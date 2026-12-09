@@ -1,0 +1,201 @@
+"""The test harness's own failure modes: each guard is shown to fire."""
+
+import copy
+import json
+import unittest
+from pathlib import Path
+
+from harness import mame
+from tools import smoke
+
+REPO = Path(__file__).resolve().parents[2]
+SCN = json.loads((REPO / "tests/smoke/boot_prompt.json").read_text())
+
+
+class TestSmokeLint(unittest.TestCase):
+    def test_shipped_manifests_are_clean(self):
+        for p in sorted((REPO / "tests/smoke").glob("*.json")):
+            self.assertEqual(smoke.lint(json.loads(p.read_text())), [], p.name)
+
+    def test_unknown_expect_key(self):
+        s = copy.deepcopy(SCN)
+        s["expect"][0]["screen_not_contains"] = ["X"]
+        self.assertTrue(any("unknown expect key" in e for e in smoke.lint(s)))
+
+    def test_unknown_top_level_key(self):
+        s = copy.deepcopy(SCN)
+        s["expcet"] = []
+        self.assertTrue(any("unknown key" in e for e in smoke.lint(s)))
+
+    def test_typed_needle_is_vacuous(self):
+        s = copy.deepcopy(SCN)
+        s["steps"].insert(1, {"op": "type", "text": s["expect"][0]["screen_contains"][0] + "\n"})
+        self.assertTrue(any("typed input" in e for e in smoke.lint(s)))
+
+    def test_expectation_needs_a_positive_needle(self):
+        s = copy.deepcopy(SCN)
+        s["expect"] = [{"snapshot": "prompt", "screen_lacks": ["X"]}]
+        self.assertTrue(any("blank screen" in e for e in smoke.lint(s)))
+
+    def test_expectation_on_untaken_snapshot(self):
+        s = copy.deepcopy(SCN)
+        s["expect"][0]["snapshot"] = "nope"
+        self.assertTrue(any("no step takes" in e for e in smoke.lint(s)))
+
+    def test_retired_set_pc_is_refused_with_the_reason(self):
+        s = copy.deepcopy(SCN)
+        s["steps"].insert(1, {"op": "set_pc", "pc": "F800"})
+        self.assertTrue(any("retired" in e and "mid-instruction" in e for e in smoke.lint(s)))
+
+    def test_machine_must_be_explicit(self):
+        s = copy.deepcopy(SCN)
+        del s["mame_args"]
+        self.assertTrue(any("mame_args" in e for e in smoke.lint(s)))
+
+    def test_control_characters_in_typed_text_are_refused(self):
+        # MAME's natural keyboard drops them (M3: a typed ctrl-P never arrived).
+        s = copy.deepcopy(SCN)
+        s["steps"].insert(1, {"op": "type", "text": "3\x10\n"})
+        self.assertTrue(any("control characters" in e for e in smoke.lint(s)))
+        s["steps"][1]["text"] = "300.307\r\n"
+        self.assertEqual(smoke.lint(s), [])
+
+    def test_cols80_needs_the_ext80_card(self):
+        s = copy.deepcopy(SCN)
+        s["cols80"] = True
+        s["mame_args"] = [a for a in s["mame_args"] if a not in ("-aux", "ext80")]
+        self.assertTrue(any("-aux ext80" in e for e in smoke.lint(s)))
+        s["mame_args"] += ["-aux", "ext80"]
+        self.assertEqual(smoke.lint(s), [])
+
+
+class TestProbe80(unittest.TestCase):
+    def test_80_column_rows_parsed_per_snapshot(self):
+        r = mame._parse("SNAP a\nROW 00\nROW80 C1C2\nSNAP b\nNOAUX\nSTATUS DONE\n", "", 0.0)
+        self.assertEqual(r.snapshots80, {"a": [b"\xC1\xC2"]})
+        self.assertTrue(r.noaux)
+
+    def test_probe_reads_only_the_text_page_of_aux_ram(self):
+        lua = (Path(mame.__file__).parent / "lua" / "probe.lua").read_text()
+        self.assertIn('assert(a >= 0x0400 and a < 0x0800', lua)
+
+
+class TestSimTier(unittest.TestCase):
+    def test_wait_text_times_out_rather_than_passing(self):
+        s = copy.deepcopy(SCN)
+        s["steps"][0] = {"op": "wait_text", "text": "NEVER SHOWN", "timeout_frames": 20}
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        status, snaps, _ = smoke.run_sim(s, rom)
+        self.assertEqual(status, "TIMEOUT")
+        self.assertTrue(smoke.check(s, snaps))
+
+
+class TestLuaPlan(unittest.TestCase):
+    def test_strings_are_escaped(self):
+        plan = mame._lua_plan(Path("/x y/o.txt"), [{"op": "type", "text": 'A"B\\C\n'}], 10)
+        self.assertIn(r'text="A\"B\\C\010"', plan)
+
+    def test_fnv_known_value(self):
+        self.assertEqual(mame.fnv32(b""), 0x811C9DC5)
+        self.assertEqual(mame.fnv32(b"a"), 0xE40C292C)
+
+
+ok, _ = mame.availability()
+
+
+@unittest.skipUnless(ok, "MAME tier unavailable")
+class TestMameIdentity(unittest.TestCase):
+    def test_run_is_refused_when_the_loaded_rom_is_not_the_expected_one(self):
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        other = bytearray(rom)
+        other[0x3000] ^= 0xFF
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        r = mame.run(SCN, rom, target, mame.find_mame(), mame.find_roms(), expect_rom=bytes(other))
+        self.assertEqual(r.status, "HARNESS_ERROR")
+        self.assertIn("does not contain the candidate", r.detail)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestPeekIsRamOnly(unittest.TestCase):
+    def test_rom_addresses_are_refused(self):
+        self.assertEqual(mame._mame_step({"op": "peek", "label": "m", "addr": "BF98", "len": 1})["addr"], 0xBF98)
+        for addr, n in (("C000", 1), ("FBB3", 1), ("BFFF", 2), ("D000", 16)):
+            with self.assertRaises(ValueError, msg=addr):
+                mame._mame_step({"op": "peek", "label": "x", "addr": addr, "len": n})
+
+    def test_probe_refuses_too(self):
+        lua = (Path(mame.__file__).parent / "lua" / "probe.lua").read_text()
+        self.assertIn("s.addr + s.len > 0xC000", lua)
+
+
+class TestContractRunner(unittest.TestCase):
+    def setUp(self):
+        from tools import contracts
+        self.contracts = contracts
+        self.base = json.loads((REPO / "tests/contracts/monitor.cout.dispatch.001.json").read_text())
+
+    def test_shipped_contract_passes(self):
+        self.assertEqual(self.contracts.run_one(self.base)["verdict"], "PASS")
+
+    def test_wrong_property_fails(self):
+        c = copy.deepcopy(self.base)
+        c["assert"]["hook_a"] = {"0900": "C2"}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+
+    def test_reference_mismatch_fails_and_mask_hides_dont_care_bits(self):
+        c = copy.deepcopy(self.base)
+        got = self.contracts.run_one(c)["measured"]["x"]
+        wrong = f"{int(got, 16) ^ 0x01:02X}"
+        c["reference"] = {"observed": {"x": wrong}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+        c["reference"] = {"observed": {"x": wrong}, "masks": {"x": "FE"}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+
+    def test_malformed_contract_is_an_error(self):
+        for mutate in (lambda c: c.update(status="done"),
+                       lambda c: c["assert"].update(retruns=True),
+                       lambda c: c.update(assert_={}) or c.pop("assert"),
+                       lambda c: c.update(status="measured", reference=None),
+                       lambda c: c["assert"].update(outcome="WAITING_FOR_KEY")):
+            c = copy.deepcopy(self.base)
+            mutate(c)
+            self.assertEqual(self.contracts.run_one(c)["verdict"], "ERROR", c)
+
+    def test_basic_prints_check_fails_on_wrong_text(self):
+        c = json.loads((REPO / "tests/contracts/basic.print.number.001.json").read_text())
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+        c["assert"]["prints"] = ["1 2 3"]
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+        c["assert"]["prints"] = ["123 -12-3 1E+09 9", ""]
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+
+    def test_basic_mode_without_lines_is_an_error(self):
+        c = json.loads((REPO / "tests/contracts/basic.print.number.001.json").read_text())
+        del c["setup"]["lines"]
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "ERROR")
+
+    def test_stub_entry_is_unsupported_not_pass(self):
+        c = copy.deepcopy(self.base)
+        c["entry"] = "SETGR"
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "UNSUPPORTED")
+
+
+class TestGateLock(unittest.TestCase):
+    def test_held_lock_exits_75_and_says_skipped(self):
+        import os
+        import subprocess
+        import sys
+        import tempfile
+        held = Path(tempfile.mkdtemp(prefix="openii-lock-"))
+        try:
+            p = subprocess.run([sys.executable, str(REPO / "tools/gate.py")], cwd=REPO,
+                               capture_output=True, text=True,
+                               env=dict(os.environ, OPENII_GATE_LOCK=str(held)))
+            self.assertEqual(p.returncode, 75)
+            self.assertIn("SKIPPED", p.stdout)
+            self.assertTrue(held.exists(), "a skipped gate must not release someone else's lock")
+        finally:
+            held.rmdir()

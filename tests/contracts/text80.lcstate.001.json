@@ -1,0 +1,22 @@
+{
+ "id": "text80.lcstate.001",
+ "description": "A BASICOUT call made with language-card RAM read comes back with LC RAM read, the same bank; OpenII restores it write-enabled.",
+ "entry": "C307",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 ch.4 (bank switching), p.151",
+ "setup": {
+  "text_window": true,
+  "a": "C1"
+ },
+ "assert": {
+  "returns": true,
+  "preserves": [
+   "a"
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "Write-enable cannot be read back: does the reference restore LC RAM write-protected or write-enabled after a firmware call?",
+  "Tested with LC RAM read in tests/firmware/test_text80.py (runner has no LC setup)."
+ ]
+}

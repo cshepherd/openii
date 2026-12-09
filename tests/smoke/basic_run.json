@@ -1,0 +1,23 @@
+{
+  "name": "basic_run",
+  "description": "BASIC cold start from the Monitor (E000G), a program typed, listed and run, a math function and an error message: catches a BASIC that does not start, crunches or lists wrongly, or whose floating point or error text is broken on the emulated machine.",
+  "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
+  "max_frames": 3000,
+  "steps": [
+    {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+    {"op": "type", "text": "E000G\n"},
+    {"op": "wait_text", "text": "]", "timeout_frames": 300},
+    {"op": "type", "text": "10 FOR I=1 TO 5:S=S+I*I:NEXT\n20 PRINT \"SUM\";S*2\nLIST\nRUN\n"},
+    {"op": "wait_text", "text": "SUM110", "timeout_frames": 900},
+    {"op": "type", "text": "PRINT SQR(2)\nFOO\n"},
+    {"op": "wait_text", "text": "ERROR", "timeout_frames": 600},
+    {"op": "wait_frames", "n": 10},
+    {"op": "snapshot", "label": "after"}
+  ],
+  "expect": [
+    {"snapshot": "after",
+     "screen_contains": ["10 FOR I = 1 TO 5:S = S + I * I: NEXT", "20 PRINT \"SUM\";S * 2", "SUM110",
+                         "1.41421356", "?SYNTAX ERROR"],
+     "screen_lacks": ["UNSUPPORTED", "?OVERFLOW"]}
+  ]
+}

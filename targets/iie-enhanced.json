@@ -1,0 +1,121 @@
+{
+  "name": "iie-enhanced",
+  "description": "Enhanced Apple IIe, NTSC, 128 KiB, 65C02: motherboard CD+EF ROM replacement",
+  "cpu": "65C02",
+  "image": {
+    "base": "C000",
+    "size": 16384,
+    "split": [
+      {
+        "file": "openii-cd.bin",
+        "start": "C000",
+        "size": 8192
+      },
+      {
+        "file": "openii-ef.bin",
+        "start": "E000",
+        "size": 8192
+      }
+    ],
+    "file": "openii-iie-enhanced.rom",
+    "fill": "00",
+    "fill_rationale": "BRK. A jump into unused ROM traps to the IRQ/BRK handler, which reports the address as an unsupported entry. $FF would run on silently on this CPU (spec 6.E forbids silent success)."
+  },
+  "io_hole": {
+    "start": "C000",
+    "end": "C0FF",
+    "_doc": "I/O overlay: never executed, never read as ROM"
+  },
+  "regions": [
+    {
+      "name": "c3",
+      "start": "C317",
+      "end": "C3FF",
+      "modules": [
+        "src/text80/c3page.s"
+      ]
+    },
+    {
+      "name": "c8",
+      "start": "C800",
+      "end": "CFFE",
+      "modules": [
+        "src/text80/c8.s",
+        "src/text80/text80.s"
+      ],
+      "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
+    }
+  ],
+  "vectors": {
+    "NMI": "NMI3",
+    "RESET": "RESET_I",
+    "IRQ": "IRQ3"
+  },
+  "includes": [
+    "src/defs.s",
+    "src/basic/zp.s"
+  ],
+  "reference": {
+    "_doc": "Identifiers of the Apple ROMs this image stands in for: used ONLY to name files in an emulator's ROM path and to refuse a candidate that claims these hashes. OpenII never reads the reference bytes.",
+    "mame_machine": "apple2ee",
+    "cd": {
+      "mame_name": "342-0304-a.e10",
+      "crc32": "443aa7c4"
+    },
+    "ef": {
+      "mame_name": "342-0303-a.e8",
+      "crc32": "95e10034"
+    }
+  },
+  "pack": [
+    {
+      "_doc": "Monitor code around the fixed entries ($F800-$FFF9): split at '*@unit' lines, largest first into the gaps.",
+      "spans": [
+        {
+          "start": "F800",
+          "end": "FFF9"
+        }
+      ],
+      "modules": [
+        "src/monitor/monitor.s",
+        "src/reset/reset.s",
+        "src/monitor/io.s",
+        "src/monitor/lores.s"
+      ],
+      "order": "size"
+    },
+    {
+      "_doc": "The 40-column text routines, from $D000.",
+      "order": "source",
+      "spans": [
+        {
+          "start": "D000",
+          "end": "DFFF"
+        }
+      ],
+      "modules": [
+        "src/text40/text40.s"
+      ]
+    },
+    {
+      "_doc": "BASIC, in source order from $E000 (after the cold and warm jumps), stepping over the fixed entries, then on into what $D000-$DFFF has left.",
+      "order": "source",
+      "spans": [
+        {
+          "start": "E000",
+          "end": "F7FF"
+        },
+        {
+          "start": "D000",
+          "end": "DFFF"
+        }
+      ],
+      "modules": [
+        "src/basic/basic.s",
+        "src/basic/math.s",
+        "src/basic/apple.s"
+      ]
+    }
+  ],
+  "_pack_doc": "Packs are placed in the order listed, each in what the earlier ones left (tools/build.py place_packs())."
+}

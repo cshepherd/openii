@@ -1,0 +1,23 @@
+{
+ "id": "text80.holes.001",
+ "description": "The firmware's slot-3 screen-hole use: $04FB mode byte $00 when active, MSLOT ($07F8) = $C3 while it owns $C800.",
+ "entry": "C300",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 Table 6-3, p.134 (MSLOT), p.136 ($04FB)",
+ "setup": {
+  "text_window": true,
+  "a": "A0"
+ },
+ "assert": {
+  "returns": true,
+  "mem": {
+   "04FB": "00",
+   "07F8": "C3"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "OpenII's meaning for each slot-3 hole ($04FB mode bits, $057B saved cell, $05FB GOTOXY x, $067B/$06FB/$077B call results) is its own: do programs read any of them?",
+  "Value of $04FB while active in the reference (OpenII: $00 plus mode bits)."
+ ]
+}

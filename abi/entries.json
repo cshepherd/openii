@@ -1,0 +1,615 @@
+{
+ "_doc": [
+  "Fixed-address firmware ABI.  Names and addresses are interface identifiers",
+  "(spec section 5), not implementation prescriptions.",
+  "impl: 'jump'   -> the entry is JMP <name>_I, the implementation lives in a code region;",
+  "      'inline' -> src/entries/<name>.s is assembled AT the entry address;",
+  "      'stub'   -> BRK $00: executing it reports UNSUPPORTED (spec 6.E: never silently succeed);",
+  "      'data'   -> fixed bytes read by other software; 'bytes' null means not yet approved,",
+  "                  and 'placeholder' is emitted instead.  A placeholder is required: the fill",
+  "                  byte is not neutral where software reads an identification byte.",
+  "kind: 'call' returns, 'nonreturning' does not, 'data' is read not executed.",
+  "verify: true while the address or behaviour still needs reference confirmation.",
+  "source: where the address comes from. spec-seed = OpenII-spec.md section 5; REF82, TRM87, FFIDX = the",
+  "        public documents listed in docs/sources.md, with pages.",
+  "falls_into: an inline entry whose code runs on into the named next entry; the build asserts",
+  "        (Merlin ERR) that it ends exactly there.",
+  "target: the implementation label a 'jump' entry jumps to, when it is not <name>_I.",
+  "approved: for a data entry with bytes, the recorded review decision (spec 6.F); the build refuses bytes without it."
+ ],
+ "entries": [
+  {
+   "name": "C3INIT",
+   "addr": "C300",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TRM87 pp.48-49 (PR#3, $C300)",
+   "verify": false,
+   "falls_into": "BASICIN",
+   "note": "80-column firmware entry: initialise, then input (KSW=$C300) or output A"
+  },
+  {
+   "name": "BASICIN",
+   "addr": "C305",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TRM87 Table 3-1, p.149 ($C305 = $38)",
+   "verify": false,
+   "falls_into": "BASICOUT"
+  },
+  {
+   "name": "BASICOUT",
+   "addr": "C307",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TRM87 Table 3-1, p.149 ($C307 = $18)",
+   "verify": false,
+   "falls_into": "PASCALID"
+  },
+  {
+   "name": "PASCALID",
+   "addr": "C30B",
+   "kind": "data",
+   "impl": "inline",
+   "source": "TRM87 Tables 3-9, 6-6, 6-7",
+   "verify": false,
+   "falls_into": "AUXMOVE",
+   "note": "Pascal 1.1 protocol bytes: $01 generic signature, $88 80-column device, then the PINIT/PREAD/PWRITE/PSTATUS offsets. An interface definition every Pascal-protocol card carries, not a machine identification byte."
+  },
+  {
+   "name": "AUXMOVE",
+   "addr": "C311",
+   "kind": "call",
+   "impl": "jump",
+   "source": "TRM87 Tables 4-8, 4-9",
+   "verify": false
+  },
+  {
+   "name": "XFER",
+   "addr": "C314",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "TRM87 Tables 4-8, 4-10",
+   "verify": false
+  },
+  {
+   "name": "BASIC_COLD",
+   "addr": "E000",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "spec-seed; FFIDX",
+   "verify": true,
+   "target": "COLDST",
+   "note": "Applesoft cold start: DOS 3.3 enters here (docs/learning-log.md, M2 corpus)"
+  },
+  {
+   "name": "BASIC_WARM",
+   "addr": "E003",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "spec-seed; FFIDX",
+   "verify": true,
+   "target": "WARMST",
+   "note": "Applesoft warm start (Monitor ctrl-C)"
+  },
+  {
+   "name": "USR_AYINT",
+   "addr": "E10C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "AYINT",
+   "source": "Applesoft manual p.45",
+   "verify": false,
+   "note": "FAC to a signed 16-bit integer at $A0 (high), $A1 (low), for USR routines"
+  },
+  {
+   "name": "USR_GIVAYF",
+   "addr": "E2F2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GIVAYF",
+   "source": "Applesoft manual p.45",
+   "verify": false,
+   "note": "A (high), Y (low) as a signed integer into the FAC, for USR routines"
+  },
+  {
+   "name": "PLOT",
+   "addr": "F800",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.68; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "HLINE",
+   "addr": "F819",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "VLINE",
+   "addr": "F828",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "CLRSCR",
+   "addr": "F832",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.220; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "CLRTOP",
+   "addr": "F836",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.220; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "NEXTCOL",
+   "addr": "F85F",
+   "kind": "call",
+   "impl": "jump",
+   "source": "TRM87 p.222; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "SETCOL",
+   "addr": "F864",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.68,225; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "SCRN",
+   "addr": "F871",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87; TRM87 pp.65-68, App. B",
+   "verify": false
+  },
+  {
+   "name": "PRNTYX",
+   "addr": "F940",
+   "kind": "call",
+   "impl": "inline",
+   "source": "FFIDX",
+   "verify": true,
+   "falls_into": "PRNTAX",
+   "note": "named only by the fileformats.org index; not in either Apple manual"
+  },
+  {
+   "name": "PRNTAX",
+   "addr": "F941",
+   "kind": "call",
+   "impl": "jump",
+   "source": "TRM87 p.68,224; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "PRBLNK",
+   "addr": "F948",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TRM87 p.223; FFIDX",
+   "verify": false,
+   "falls_into": "PRBL2",
+   "note": "REF82 OCR gave $F94B; TRM87 and the index give $F948"
+  },
+  {
+   "name": "PRBL2",
+   "addr": "F94A",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.220; TRM87 p.223",
+   "verify": false
+  },
+  {
+   "name": "BRKDEF",
+   "addr": "FA59",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "TRM87 Table 4-11 p.97",
+   "verify": true,
+   "target": "BRKRPT_I",
+   "note": "the documented normal value of the BRK vector $3F0-$3F1; the manuals name no routine here"
+  },
+  {
+   "name": "PREAD",
+   "addr": "FB1E",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.224; TRM87 pp.65-68, App. B",
+   "verify": true
+  },
+  {
+   "name": "INIT",
+   "addr": "FB2F",
+   "kind": "call",
+   "impl": "jump",
+   "source": "FFIDX",
+   "verify": false
+  },
+  {
+   "name": "SETTXT",
+   "addr": "FB39",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "SETGR",
+   "addr": "FB40",
+   "kind": "call",
+   "impl": "stub",
+   "source": "spec-seed; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "TABV",
+   "addr": "FB5B",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed",
+   "verify": false
+  },
+  {
+   "name": "ID_FBB3",
+   "addr": "FBB3",
+   "kind": "data",
+   "impl": "data",
+   "source": "TRM87 App. C p.231; REF82 App. D p.227; TN-MISC-07",
+   "verify": false,
+   "bytes": "06",
+   "note": "machine identification byte: $06 = Apple IIe family (TN-MISC-07). Approved 2026-12-09.",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-09",
+    "evidence": "TN-MISC-07 table and TRM87 agree; measured: with placeholders ProDOS 1.0.1 installs a different system global page (learning log M2)"
+   }
+  },
+  {
+   "name": "ID_FBC0",
+   "addr": "FBC0",
+   "kind": "data",
+   "impl": "data",
+   "source": "TRM87 front matter p.xx; TN-MISC-07",
+   "verify": false,
+   "bytes": "E0",
+   "note": "machine identification byte: $E0 = enhanced IIe (TN-MISC-07; the IIe Card and IIgs share it). $00 would claim a IIc and crashes MAME 0.284 apple2ee. Approved 2026-12-09.",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-09",
+    "evidence": "TN-MISC-07 table and TRM87 agree; measured: with placeholders ProDOS 1.0.1 installs a different system global page (learning log M2)"
+   }
+  },
+  {
+   "name": "BELL1",
+   "addr": "FBDD",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.217; TRM87 p.220",
+   "verify": false
+  },
+  {
+   "name": "VTAB",
+   "addr": "FC22",
+   "kind": "call",
+   "impl": "inline",
+   "source": "spec-seed; TRM87 p.65-68",
+   "verify": false,
+   "falls_into": "VTABZ"
+  },
+  {
+   "name": "VTABZ",
+   "addr": "FC24",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TRM87 Table 3-8 p.65-68",
+   "verify": false
+  },
+  {
+   "name": "CLREOP",
+   "addr": "FC42",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.218; TRM87",
+   "verify": false
+  },
+  {
+   "name": "HOME",
+   "addr": "FC58",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.68,222",
+   "verify": false
+  },
+  {
+   "name": "CR",
+   "addr": "FC62",
+   "kind": "call",
+   "impl": "jump",
+   "source": "FFIDX",
+   "verify": true,
+   "target": "NEWLINE"
+  },
+  {
+   "name": "LF",
+   "addr": "FC66",
+   "kind": "call",
+   "impl": "jump",
+   "source": "FFIDX",
+   "verify": true,
+   "target": "LINEFEED"
+  },
+  {
+   "name": "CLREOL",
+   "addr": "FC9C",
+   "kind": "call",
+   "impl": "inline",
+   "source": "REF82 p.217; TRM87",
+   "verify": false,
+   "falls_into": "CLEOLZ"
+  },
+  {
+   "name": "CLEOLZ",
+   "addr": "FC9E",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.217; TRM87",
+   "verify": true,
+   "note": "TRM87 OCR reads $FC9OE"
+  },
+  {
+   "name": "WAIT",
+   "addr": "FCA8",
+   "kind": "call",
+   "impl": "inline",
+   "source": "spec-seed; TRM87",
+   "verify": false
+  },
+  {
+   "name": "RDKEY",
+   "addr": "FD0C",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.59,224",
+   "verify": true,
+   "note": "OCR cannot tell O from 0 in both manuals"
+  },
+  {
+   "name": "KEYIN",
+   "addr": "FD1B",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; REF82 p.219",
+   "verify": false
+  },
+  {
+   "name": "RDCHAR",
+   "addr": "FD35",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.221; TRM87",
+   "verify": false
+  },
+  {
+   "name": "GETLNZ",
+   "addr": "FD67",
+   "kind": "call",
+   "impl": "inline",
+   "source": "REF82 p.218; TRM87",
+   "verify": false,
+   "falls_into": "GETLN"
+  },
+  {
+   "name": "GETLN",
+   "addr": "FD6A",
+   "kind": "call",
+   "impl": "inline",
+   "source": "spec-seed; TRM87 p.56",
+   "verify": false,
+   "falls_into": "GETLN1"
+  },
+  {
+   "name": "GETLN1",
+   "addr": "FD6F",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.219; TRM87",
+   "verify": false
+  },
+  {
+   "name": "CROUT1",
+   "addr": "FD8B",
+   "kind": "call",
+   "impl": "inline",
+   "source": "REF82 p.218; TRM87",
+   "verify": false,
+   "falls_into": "CROUT"
+  },
+  {
+   "name": "CROUT",
+   "addr": "FD8E",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87",
+   "verify": false
+  },
+  {
+   "name": "PRBYTE",
+   "addr": "FDDA",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87",
+   "verify": false
+  },
+  {
+   "name": "PRHEX",
+   "addr": "FDE3",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87",
+   "verify": false
+  },
+  {
+   "name": "COUT",
+   "addr": "FDED",
+   "kind": "call",
+   "impl": "inline",
+   "source": "spec-seed; TRM87",
+   "verify": false,
+   "falls_into": "COUT1"
+  },
+  {
+   "name": "COUT1",
+   "addr": "FDF0",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87",
+   "verify": false
+  },
+  {
+   "name": "IDROUTINE",
+   "addr": "FE1F",
+   "kind": "call",
+   "impl": "inline",
+   "source": "TN-MISC-07 (Apple II Misc. Technical Note #7, rev. May 1991)",
+   "verify": false,
+   "note": "identification call: called with carry set, an 8-bit ROM returns with carry still set (an RTS). The name is OpenII's; the note gives none."
+  },
+  {
+   "name": "MOVE",
+   "addr": "FE2C",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.220; TRM87 p.222; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "VERIFY",
+   "addr": "FE36",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.223; TRM87",
+   "verify": false
+  },
+  {
+   "name": "SETINV",
+   "addr": "FE80",
+   "kind": "call",
+   "impl": "inline",
+   "source": "REF82 p.222; TRM87; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "SETNORM",
+   "addr": "FE84",
+   "kind": "call",
+   "impl": "inline",
+   "source": "REF82 p.222; TRM87; FFIDX",
+   "verify": false,
+   "falls_into": "SETKBD"
+  },
+  {
+   "name": "SETKBD",
+   "addr": "FE89",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "SETVID",
+   "addr": "FE93",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; FFIDX",
+   "verify": false
+  },
+  {
+   "name": "WRITE",
+   "addr": "FECD",
+   "kind": "call",
+   "impl": "stub",
+   "source": "REF82 p.221-223; TRM87",
+   "verify": false,
+   "note": "cassette"
+  },
+  {
+   "name": "READ",
+   "addr": "FEFD",
+   "kind": "call",
+   "impl": "stub",
+   "source": "REF82 p.221-223; TRM87",
+   "verify": false,
+   "note": "cassette"
+  },
+  {
+   "name": "PRERR",
+   "addr": "FF2D",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.221; TRM87",
+   "verify": false
+  },
+  {
+   "name": "BELL",
+   "addr": "FF3A",
+   "kind": "call",
+   "impl": "jump",
+   "source": "spec-seed; TRM87 p.220",
+   "verify": false
+  },
+  {
+   "name": "IOREST",
+   "addr": "FF3F",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.219; TRM87",
+   "verify": false
+  },
+  {
+   "name": "IOSAVE",
+   "addr": "FF4A",
+   "kind": "call",
+   "impl": "jump",
+   "source": "REF82 p.219; TRM87",
+   "verify": false
+  },
+  {
+   "name": "IORTS",
+   "addr": "FF58",
+   "kind": "call",
+   "impl": "inline",
+   "source": "public-doc (peripheral slot discovery)",
+   "verify": true,
+   "note": "peripheral firmware JSRs here to find its slot from the stack; required by Disk II boot (M2)"
+  },
+  {
+   "name": "OLDRST",
+   "addr": "FF59",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "spec-seed",
+   "verify": true
+  },
+  {
+   "name": "MON",
+   "addr": "FF69",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "source": "spec-seed; REF82 p.87; FFIDX (MONZ)",
+   "verify": false
+  }
+ ]
+}

@@ -1,0 +1,437 @@
+"""M3: the 80-column firmware, AUXMOVE/XFER, and interrupts with every memory
+configuration, in the fast tier.  Behaviour is the Apple IIe Technical
+Reference Manual's (1987); see docs/sources.md.  Choices it leaves open have
+pending contracts in tests/contracts/text80.*."""
+
+import unittest
+
+from harness.machine import RETURNED, WAITING_FOR_KEY, Machine
+
+from .test_firmware import CH, CV, INVFLG, row_base, text_machine
+
+M80, MSLOT = 0x04FB, 0x07F8
+CSW, KSW = 0x36, 0x38
+
+
+def rom_word(m, name):
+    return m.syms[name]
+
+
+def activated(keys: bytes = b"") -> Machine:
+    """A text machine with the firmware turned on by an output call to $C300."""
+    m = text_machine()
+    m.bus.type_keys(keys)
+    r = m.call("C3INIT", a=0xC1)            # 'A' through PR#3's first call
+    assert r.outcome == RETURNED, (r.outcome, r.detail)
+    return m
+
+
+def out(m: Machine, data: bytes | str, **kw):
+    data = data.encode() if isinstance(data, str) else data
+    for b in data:
+        r = m.call("BASICOUT", a=b | 0x80, **kw)
+        assert r.outcome == RETURNED, (r.outcome, r.detail, b)
+    return r
+
+
+def screen80(m: Machine) -> list[str]:
+    return [ln.rstrip() for ln in m.bus.text_lines(cols80=True)]
+
+
+class TestC3Page(unittest.TestCase):
+    def test_documented_bytes(self):
+        m = Machine()
+        rom = lambda a: m.bus.rom[a - 0xC000]
+        # TRM87 p.149 ($C305/$C307), Tables 3-9 and 6-6 ($C30B/$C30C)
+        self.assertEqual([rom(0xC305), rom(0xC307), rom(0xC30B), rom(0xC30C)], [0x38, 0x18, 0x01, 0x88])
+        offs = {n: 0xC300 + rom(a) for n, a in
+                (("PINIT3", 0xC30D), ("PREAD3", 0xC30E), ("PWRITE3", 0xC30F), ("PSTAT3", 0xC310))}
+        for name, addr in offs.items():
+            self.assertEqual(addr, m.syms[name], name)
+
+    def test_irq_and_nmi_vectors_avoid_language_card_space(self):
+        # Programs copy $FFFE into LC RAM (TRM87 p.151): the target must be
+        # below $D000, where that RAM never appears.
+        m = Machine()
+        for v in (0xFFFA, 0xFFFE):
+            target = m.bus.rom[v - 0xC000] | m.bus.rom[v - 0xC000 + 1] << 8
+            self.assertTrue(0xC100 <= target < 0xD000, f"${v:04X} -> ${target:04X}")
+
+    def test_c8_code_ends_before_cfff(self):
+        m = Machine()
+        for n in ("WRAP80", "IRQ80", "IRQEXIT", "AUXMOVE_I", "XFER_I", "RESTATE", "STDSTATE"):
+            self.assertTrue(0xC800 <= m.syms[n] < 0xCFFF, n)
+        self.assertEqual(m.bus.rom[0xCFFF - 0xC000], 0x00, "$CFFF is fill: nothing lives there")
+
+
+class TestActivation(unittest.TestCase):
+    def test_pr3_turns_on_80_columns_and_prints(self):
+        m = activated()
+        sw = m.bus.sw
+        self.assertTrue(sw.col80 and sw.store80 and sw.altchar)
+        self.assertEqual(m.peek(CSW, 4), bytes([0x07, 0xC3, 0x05, 0xC3]))
+        self.assertEqual(m.peek(0x20, 4), bytes([0, 80, 0, 24]))
+        self.assertEqual(m.peek(M80)[0], 0x00)
+        self.assertEqual(screen80(m)[0], "A")
+        self.assertEqual(m.bus.aux[row_base(0)], 0xC1, "column 0 is in auxiliary memory")
+
+    def test_columns_alternate_aux_and_main(self):
+        m = activated()
+        out(m, "BCDEFGH")
+        self.assertEqual(screen80(m)[0], "ABCDEFGH")
+        base = row_base(0)
+        self.assertEqual(bytes(m.bus.aux[base:base + 4]), b"\xC1\xC3\xC5\xC7")
+        self.assertEqual(bytes(m.bus.main[base:base + 4]), b"\xC2\xC4\xC6\xC8")
+        self.assertFalse(m.bus.sw.page2, "PAGE2 left off")
+
+    def test_full_line_wraps_at_80(self):
+        m = activated()
+        out(m, "x" * 79 + "yz")
+        s = screen80(m)
+        self.assertEqual(len(s[0]), 80)
+        self.assertEqual(s[1], "yz")
+        self.assertEqual(m.peek(CH, 2), bytes([2, 1]))
+
+    def test_input_call_to_c300(self):
+        m = text_machine()
+        m.poke(KSW, [0x00, 0xC3])
+        m.bus.type_keys(b"Q")
+        r = m.call("C3INIT", a=0x00)
+        self.assertEqual((r.outcome, r.a), (RETURNED, 0xD1))
+        self.assertTrue(m.bus.sw.col80)
+        self.assertEqual(m.peek(KSW, 2), b"\x05\xC3")
+
+    def test_registers_kept_by_basicout(self):
+        m = activated()
+        r = m.call("BASICOUT", a=0xC2, x=0x5A, y=0xA5)
+        self.assertEqual((r.a, r.x, r.y), (0xC2, 0x5A, 0xA5))
+        self.assertEqual(m.peek(MSLOT)[0], 0xC3, "owner of $C800 recorded")
+
+
+class TestControls(unittest.TestCase):
+    def test_clear_home_and_line_controls(self):
+        m = activated()
+        out(m, "HELLO\rWORLD")
+        out(m, b"\x19")                         # ctrl-Y: home, no clear
+        self.assertEqual(m.peek(CH, 2), b"\x00\x00")
+        self.assertEqual(screen80(m)[:2], ["AHELLO", "WORLD"])
+        out(m, b"\x1a")                         # ctrl-Z: clear the line
+        self.assertEqual(screen80(m)[:2], ["", "WORLD"])
+        out(m, b"\x0c")                         # ctrl-L: clear and home
+        self.assertTrue(all(ln == "" for ln in screen80(m)))
+
+    def test_clear_to_end_of_line_and_screen(self):
+        m = activated()
+        out(m, b"\x0c" + b"0123456789\r" + b"abc\r" + b"\x19\x1c\x1c\x1c")   # home, forward 3
+        out(m, b"\x1d")                         # ctrl-]: clear to end of line
+        self.assertEqual(screen80(m)[:2], ["012", "abc"])
+        out(m, b"\x0b")                         # ctrl-K: clear to end of screen
+        self.assertEqual(screen80(m)[:2], ["012", ""])
+
+    def test_scroll_down_and_up_keep_the_cursor(self):
+        m = activated()
+        out(m, b"\x0c" + b"one\rtwo")
+        out(m, b"\x16")                         # ctrl-V: scroll down
+        self.assertEqual(screen80(m)[:3], ["", "one", "two"])
+        self.assertEqual(m.peek(CH, 2), bytes([3, 1]))
+        out(m, b"\x17")                         # ctrl-W: scroll up
+        self.assertEqual(screen80(m)[:2], ["one", "two"])
+
+    def test_inverse_normal_and_mousetext(self):
+        m = activated()
+        out(m, b"\x0c\x0fA\x0eA")
+        base = row_base(0)
+        self.assertEqual(m.bus.aux[base], 0x01, "inverse 'A' is $01, not MouseText")
+        self.assertEqual(m.bus.main[base], 0xC1)
+        out(m, b"\x1b\x0fA\x18\x0fA")           # MouseText on: $41; off again: $01
+        self.assertEqual(m.bus.aux[base + 1], 0x41)
+        self.assertEqual(m.bus.main[base + 1], 0x01)
+        out(m, b"\x0fa")
+        self.assertEqual(m.bus.aux[base + 2], 0x61, "inverse lower case")
+
+    def test_40_80_and_quit(self):
+        m = activated()
+        out(m, b"\x11")                         # ctrl-Q: 40 columns, still active
+        self.assertFalse(m.bus.sw.col80)
+        self.assertEqual((m.peek(0x21)[0], m.peek(M80)[0]), (40, 0))
+        out(m, "HI")
+        self.assertEqual(m.screen()[0][:2], "HI")
+        out(m, b"\x12")                         # ctrl-R: 80 again
+        self.assertTrue(m.bus.sw.col80)
+        out(m, b"\x15")                         # ctrl-U: quit
+        sw = m.bus.sw
+        self.assertFalse(sw.col80 or sw.altchar or sw.store80)
+        self.assertEqual(m.peek(M80)[0], 0xFF)
+        self.assertEqual(m.peek(CSW, 4), bytes([m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8,
+                                                m.syms["KEYIN"] & 0xFF, m.syms["KEYIN"] >> 8]))
+
+    def test_monitor_routines_work_in_80_columns(self):
+        m = activated()
+        out(m, "x" * 160)
+        m.poke(CH, [70, 0])
+        m.call("VTAB")
+        m.call("CLREOL")
+        self.assertEqual(screen80(m)[0], "A" + "x" * 69)
+        m.call("HOME")
+        self.assertTrue(all(ln == "" for ln in screen80(m)))
+        m.call("COUT1", a=0xD8)
+        self.assertEqual(screen80(m)[0], "X", "COUT1 prints every column in 80")
+
+    def test_80_column_scroll_moves_both_halves(self):
+        m = activated()
+        out(m, b"\x0c" + b"ab\r" + b"\r" * 23 + b"cd")
+        self.assertEqual(screen80(m)[0], "", "row 0 scrolled away")
+        self.assertEqual(screen80(m)[23], "cd")
+        self.assertEqual(screen80(m)[22], "")
+
+
+class TestInput(unittest.TestCase):
+    def test_cursor_is_inverse_space_and_key_returned(self):
+        m = activated()
+        out(m, b"\x0c")
+        r = m.call("BASICIN", max_cycles=20_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(m.bus.aux[row_base(0)], 0x20)
+        m.bus.type_keys(b"k")
+        r = m.run(100_000, sentinel=0x0803)
+        self.assertEqual((r.outcome, m.cpu.a), (RETURNED, 0xEB))
+        self.assertEqual(m.bus.aux[row_base(0)], 0xA0, "cell restored")
+
+    def test_escape_moves_and_stays(self):
+        m = activated()
+        out(m, b"\x0c\r\r\r" + b"\x1c" * 10)     # (10, 3)
+        # up, left, left, up-arrow, right-arrow, down; 'z' ends escape mode
+        # and is consumed (the same choice as RDCHAR: contract text80.esc.end)
+        m.bus.type_keys(b"\x1bIJJ\x0b\x15Mzk")
+        r = m.call("BASICIN", max_cycles=2_000_000)
+        self.assertEqual(r.a, 0xEB, "the key after escape mode")
+        self.assertEqual(m.peek(CH, 2), bytes([9, 2]))
+
+    def test_escape_4_8_and_quit(self):
+        m = activated()
+        m.bus.type_keys(b"\x1b4z")
+        m.call("BASICIN", max_cycles=2_000_000)
+        self.assertFalse(m.bus.sw.col80)
+        m.bus.type_keys(b"\x1b8z")
+        m.call("BASICIN", max_cycles=2_000_000)
+        self.assertTrue(m.bus.sw.col80)
+        m.bus.type_keys(b"\x1b\x11q")
+        r = m.call("BASICIN", max_cycles=2_000_000)
+        self.assertEqual(r.a, 0xF1, "after ESC ctrl-Q the key comes through KEYIN")
+        self.assertEqual(m.peek(M80)[0], 0xFF)
+
+    def test_escape_ctrl_d_disables_controls(self):
+        m = activated()
+        m.bus.type_keys(b"\x1b\x04z")
+        m.call("BASICIN", max_cycles=2_000_000)
+        out(m, b"\x0cAB")                       # ctrl-L ignored now
+        self.assertEqual(screen80(m)[0], "AAB")
+        out(m, b"\r")                           # CR still acts
+        self.assertEqual(m.peek(CH, 2), b"\x00\x01")
+        m.bus.type_keys(b"\x1b\x05z")
+        m.call("BASICIN", max_cycles=2_000_000)
+        out(m, b"\x0c")
+        self.assertTrue(all(ln == "" for ln in screen80(m)))
+
+
+class TestPascal(unittest.TestCase):
+    def pcall(self, m, name, a=0):
+        return m.call(name, a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
+
+    def test_init_write_gotoxy_read_status(self):
+        m = text_machine()
+        r = self.pcall(m, "PINIT3")
+        self.assertEqual((r.outcome, r.x), (RETURNED, 0))
+        self.assertTrue(m.bus.sw.col80 and m.bus.sw.store80 and m.bus.sw.altchar)
+        for b in b"\x06HI\x1e" + bytes([32 + 10, 32 + 5]) + b"Z":   # cursor off, GOTOXY(10,5)
+            r = self.pcall(m, "PWRITE3", a=b)
+            self.assertEqual(r.x, 0)
+        s = screen80(m)
+        self.assertEqual(s[0], "HI")
+        self.assertEqual(s[5], " " * 10 + "Z")
+        self.assertTrue(self.pcall(m, "PSTAT3", a=0).p & 1, "always ready for output")
+        self.assertFalse(self.pcall(m, "PSTAT3", a=1).p & 1, "no key waiting")
+        self.assertEqual(self.pcall(m, "PSTAT3", a=7).x, 3)
+        m.bus.type_keys(b"q")
+        self.assertTrue(self.pcall(m, "PSTAT3", a=1).p & 1)
+        r = self.pcall(m, "PREAD3")
+        self.assertEqual((r.a, r.x), (0x71, 0))
+
+    def test_end_of_line_returns_to_column_0_same_line(self):
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.pcall(m, "PWRITE3", a=0x06)
+        for _ in range(81):
+            self.pcall(m, "PWRITE3", a=ord("w"))
+        self.assertEqual(m.peek(CH, 2), bytes([1, 0]))
+
+    def test_cursor_shown_between_writes(self):
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.pcall(m, "PWRITE3", a=ord("A"))
+        self.assertEqual(m.bus.main[row_base(0)], 0x20, "inverse space at column 1")
+        self.pcall(m, "PWRITE3", a=ord("B"))
+        self.assertEqual(screen80(m)[0], "AB")
+
+
+class TestLanguageCardSafety(unittest.TestCase):
+    def test_basicout_with_lc_ram_read(self):
+        m = activated()
+        for bank2 in (True, False):
+            m.bus.lc1_main[:] = bytes(len(m.bus.lc1_main))     # zeros: BRK everywhere
+            m.bus.main[0xD000:0x10000] = bytes(0x3000)
+            sw = m.bus.sw
+            sw.lc_read_ram, sw.lc_bank2, sw.lc_write = True, bank2, True
+            r = m.call("BASICOUT", a=0xDA)
+            self.assertEqual(r.outcome, RETURNED, r.detail)
+            self.assertTrue(sw.lc_read_ram and sw.lc_write)
+            self.assertEqual(sw.lc_bank2, bank2)
+        self.assertEqual(screen80(m)[0], "AZZ")
+
+
+class TestAuxMemory(unittest.TestCase):
+    def test_auxmove_both_ways(self):
+        m = text_machine()
+        m.poke(0x2000, b"hello")
+        main_before = m.peek(0x3000, 5)
+        m.poke(0x3C, [0x00, 0x20, 0x04, 0x20, 0, 0, 0x00, 0x30])
+        r = m.call("AUXMOVE", a=0x11, x=0x22, y=0x33, p=0x25)
+        self.assertEqual((r.a, r.x, r.y), (0x11, 0x22, 0x33))
+        self.assertEqual(bytes(m.bus.aux[0x3000:0x3005]), b"hello")
+        self.assertEqual(m.peek(0x3000, 5), main_before, "main untouched")
+        m.bus.aux[0x4000:0x4003] = b"aux"
+        m.poke(0x3C, [0x00, 0x40, 0x02, 0x40, 0, 0, 0x00, 0x50])
+        m.call("AUXMOVE", p=0x24)
+        self.assertEqual(m.peek(0x5000, 3), b"aux")
+        self.assertFalse(m.bus.sw.ramrd or m.bus.sw.ramwrt)
+
+    def test_xfer_to_aux_with_aux_zero_page(self):
+        m = text_machine()
+        # Program in aux RAM at $6000: stores A, X, Y at $10-$12 (aux zero page), then stops.
+        m.bus.aux[0x6000:0x6007] = bytes([0x85, 0x10, 0x86, 0x11, 0x84, 0x12, 0x00])
+        m.poke(0x03ED, [0x00, 0x60])
+        m.hook(0x6006, lambda mm, c: "stop")
+        m.poke(0x0900, [0x4C, m.syms["XFER"] & 0xFF, m.syms["XFER"] >> 8])   # JMP XFER
+        m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.p, m.cpu.sp, m.cpu.pc = 0x41, 0x42, 0x43, 0x24 | 0x41, 0xF0, 0x0900
+        r = m.run(10_000)
+        self.assertEqual(r.outcome, "HOOK_STOP")
+        sw = m.bus.sw
+        self.assertTrue(sw.ramrd and sw.ramwrt and sw.altzp)
+        self.assertEqual(bytes(m.bus.aux[0x10:0x13]), b"\x41\x42\x43")
+
+
+class TestInterrupts(unittest.TestCase):
+    """A hardware IRQ taken in each memory configuration: the user's handler
+    (at IRQLOC, in main RAM) must see the standard state (TRM87 pp.152-153),
+    and the interrupted program everything as it was."""
+
+    LOOP = 0x0A00
+
+    def machine(self):
+        m = text_machine()
+        irq = m.syms["IRQ3"]
+        for bank in (m.bus.main, m.bus.aux):                 # LC RAM copies of the vector (p.151)
+            bank[0xFFFE:0x10000] = bytes([irq & 0xFF, irq >> 8])
+        m.bus.lc1_main[:] = bytes(len(m.bus.lc1_main))
+        for mem in (m.bus.main, m.bus.aux):                  # the interrupted program, in both banks
+            mem[self.LOOP:self.LOOP + 3] = bytes([0x80, 0xFE, 0xEA])   # BRA *
+        m.poke(0x0300, [0x40])                               # the user's handler: RTI
+        m.poke(0x03FE, [0x00, 0x03])
+        self.seen = []
+        m.hook(0x0300, lambda mm, c: self.seen.append(
+            (mm.bus.sw.altzp, mm.bus.sw.ramrd, mm.bus.sw.ramwrt, mm.bus.sw.lc_read_ram,
+             mm.bus.sw.page2, mm.bus.sw.intcxrom, mm.cpu.sp)))
+        return m
+
+    def take_irq(self, m, **state):
+        sw = m.bus.sw
+        for k, v in state.items():
+            setattr(sw, k, v)
+        before = {k: getattr(sw, k) for k in ("altzp", "ramrd", "ramwrt", "lc_read_ram", "lc_bank2",
+                                             "store80", "page2", "intcxrom")}
+        cpu = m.cpu
+        cpu.pc, cpu.a, cpu.x, cpu.y, cpu.p = self.LOOP, 0x11, 0x22, 0x33, 0x20 | 0x01
+        sp0 = cpu.sp
+        self.assertTrue(cpu.irq())
+        r = m.run(20_000, stop_at={self.LOOP})
+        self.assertEqual(r.outcome, "STOPPED_AT", (r.outcome, r.detail, m.describe(r.pc)))
+        after = {k: getattr(sw, k) for k in before}
+        return before, after, sp0
+
+    def test_every_configuration(self):
+        cases = [
+            {},
+            {"ramrd": True}, {"ramwrt": True}, {"ramrd": True, "ramwrt": True},
+            {"lc_read_ram": True, "lc_bank2": True, "lc_write": True},
+            {"lc_read_ram": True, "lc_bank2": False, "lc_write": True},
+            {"store80": True, "page2": True},
+            {"intcxrom": True},
+        ]
+        for state in cases:
+            with self.subTest(state=state):
+                m = self.machine()
+                before, after, sp0 = self.take_irq(m, **state)
+                self.assertEqual(after, before)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.sp), (0x11, 0x22, 0x33, sp0))
+                altzp, ramrd, ramwrt, lcram, page2, cx, _ = self.seen[0]
+                self.assertEqual((altzp, ramrd, ramwrt, lcram, page2, cx),
+                                 (False, False, False, False, False, False), "standard state")
+
+    def test_aux_stack_protocol(self):
+        m = self.machine()
+        m.bus.aux[0x0100] = 0xE0                            # main SP, kept by the program
+        m.cpu.sp = 0xC0                                      # running on the aux stack
+        before, after, sp0 = self.take_irq(m, altzp=True)
+        self.assertEqual(after, before)
+        self.assertEqual(m.cpu.sp, 0xC0)
+        self.assertEqual(self.seen[0][-1] < 0xE0, True, "the handler ran on the main stack")
+        self.assertEqual(m.bus.aux[0x0101], 0xC0 - 6, "aux pointer kept at aux $0101 during it")
+
+    def test_brk_saves_state_registers_and_address(self):
+        m = self.machine()
+        m.poke(0x03F0, [0x00, 0x03])                         # BRKV -> the RTI-less hook
+        m.poke(0x0B00, [0x00, 0x00])                         # BRK at $0B00
+        sw = m.bus.sw
+        sw.ramwrt = True
+        m.bus.aux[0x0B00:0x0B02] = bytes(2)
+        cpu = m.cpu
+        cpu.pc, cpu.a, cpu.x, cpu.y, cpu.p, cpu.sp = 0x0B00, 0x44, 0x55, 0x66, 0x30, 0xF0
+        m.hook(0x0300, lambda mm, c: "stop")
+        r = m.run(20_000)
+        self.assertEqual(r.outcome, "HOOK_STOP")
+        self.assertEqual(m.peek(0x3A, 2), b"\x00\x0B")
+        self.assertEqual(m.peek(0x44, 6), bytes([0x10, 0x44, 0x55, 0x66, 0x30 | 0x10 | 0x20 & 0xFF, 0xF0]))
+        self.assertFalse(sw.ramwrt, "standard state for the BRK handler")
+
+
+class TestReset(unittest.TestCase):
+    def test_documented_reset_details(self):
+        m = Machine()
+        m.poke(M80, 0x12)
+        r = m.boot(stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        sw = m.bus.sw
+        self.assertEqual(sw.an, [False, False, True, True], "AN0/1 off, AN2/3 on (TRM87 p.93)")
+        self.assertEqual(m.peek(M80)[0], 0xFF, "$04FB set to $FF (p.136)")
+        self.assertFalse(sw.lc_read_ram)
+        self.assertTrue(sw.lc_write and sw.lc_bank2, "ROM read, RAM write, bank 2 (p.93)")
+        self.assertTrue(any(e.addr == 0xC030 for e in m.bus.events), "beeps")
+
+
+class TestMonitorIn80(unittest.TestCase):
+    def test_pr3_from_the_monitor(self):
+        m = Machine()
+        m.boot(stop_when_waiting=True)
+        m.poke(0x0300, list(range(8)))
+        m.bus.type_keys(b"3\x10\r")
+        m.run(5_000_000, stop_when_waiting=True)
+        self.assertTrue(m.bus.sw.col80)
+        m.bus.type_keys(b"300.307\r")
+        m.run(5_000_000, stop_when_waiting=True)
+        s = screen80(m)
+        self.assertIn("0300- 00 01 02 03 04 05 06 07", s)
+        self.assertIn("*300.307", s)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,185 @@
+"""M2 harness pieces: corpus manifest/classification, disposable media, the
+generated test disk, and the boot-card stand-in.  Each guard is shown to fire."""
+
+import copy
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from harness import bootdisk, mame
+from harness.machine import Machine, WAITING_FOR_KEY
+from tools import corpus, smoke
+
+REPO = Path(__file__).resolve().parents[2]
+DISK_SCN = json.loads((REPO / "tests/smoke/disk_boot.json").read_text())
+SECTORS = [0x0, 0xE, 0xD, 0xC, 0xB, 0xA, 0x9, 0x8, 0x7, 0x6, 0x5, 0x4, 0x3, 0x2, 0x1, 0xF]
+
+
+def dos33_image(boot: bool = True) -> bytearray:
+    d = bytearray(143360)
+    d[0] = 0x01 if boot else 0x00
+    vtoc = (17 * 16) * 256
+    d[vtoc + 1], d[vtoc + 0x27], d[vtoc + 0x34], d[vtoc + 0x35] = 17, 122, 35, 16
+    return d
+
+
+def prodos_image(files: list[tuple[str, int]], dos_order: bool) -> bytearray:
+    blk = bytearray(512)
+    blk[4] = 0xF0 | 4
+    blk[5:9] = b"TEST"
+    blk[0x23], blk[0x24] = 0x27, 0x0D
+    for i, (name, ftype) in enumerate(files, start=1):
+        o = 4 + i * 0x27
+        blk[o] = 0x10 | len(name)
+        blk[o + 1:o + 1 + len(name)] = name.encode()
+        blk[o + 0x10] = ftype
+    d = bytearray(143360)
+    d[0] = 0x01
+    if dos_order:
+        a, b = corpus._BLOCK_SECTORS[2]
+        d[a * 256:(a + 1) * 256], d[b * 256:(b + 1) * 256] = blk[:256], blk[256:]
+    else:
+        d[1024:1536] = blk
+    return d
+
+
+class TestClassify(unittest.TestCase):
+    def test_dos33(self):
+        i = corpus.classify(Path("x.dsk"), bytes(dos33_image()))
+        self.assertEqual((i["fs"], i["media"], i["bootable"], i["runnable"]), ("dos33", "5.25", True, True))
+
+    def test_prodos_boot_disk_and_data_disk(self):
+        for order, ext in ((True, ".dsk"), (False, ".po")):
+            boot = corpus.classify(Path("b" + ext), bytes(prodos_image([("PRODOS", 0xFF)], order)))
+            self.assertEqual((boot["fs"], boot["volume"], boot["bootable"]), ("prodos", "/TEST", True), ext)
+            data = corpus.classify(Path("d" + ext), bytes(prodos_image([("PIC", 0x06)], order)))
+            self.assertIs(data["bootable"], False)
+            self.assertIn("data disk", data["why"])
+
+    def test_misordered_image_is_not_runnable(self):
+        i = corpus.classify(Path("x.dsk"), bytes(prodos_image([("PRODOS", 0xFF)], dos_order=False)))
+        self.assertFalse(i["runnable"])
+        self.assertIn("sector order", i["why"])
+
+    def test_800k_needs_another_controller(self):
+        i = corpus.classify(Path("x.po"), bytes(819200))
+        self.assertEqual(i["media"], "3.5")
+        self.assertFalse(i["runnable"])
+
+    def test_scan_dedupes_by_hash(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / "a.dsk").write_bytes(dos33_image())
+            (d / "b.dsk").write_bytes(dos33_image())
+            (d / "._a.dsk").write_bytes(b"\0" * 4096)          # AppleDouble sidecar
+            man = corpus.scan([d])
+            self.assertEqual(man["counts"]["images"], 1)
+            self.assertEqual(man["counts"]["duplicate_files"], 1)
+        finally:
+            shutil.rmtree(d)
+
+
+class TestOutcome(unittest.TestCase):
+    names = {0xE000: "BASIC_COLD"}
+
+    def screen(self, *rows):
+        return list(rows) + [""] * (24 - len(rows))
+
+    def test_firmware_report_beats_everything(self):
+        s = self.screen("GAME TITLE", "OPENII: UNSUPPORTED ROM ENTRY $E000", "*")
+        self.assertEqual(corpus.outcome(s, self.names), ("TRAP", "BASIC_COLD"))
+
+    def test_unnamed_trap_keeps_the_address(self):
+        s = self.screen("OPENII: UNSUPPORTED ROM ENTRY $F123")
+        self.assertEqual(corpus.outcome(s, self.names), ("TRAP", "$F123"))
+
+    def test_break_monitor_noboot_running(self):
+        self.assertEqual(corpus.outcome(self.screen("0306-  A=42 X=17 Y=05 P=30 S=FB", "*"), {})[0], "BREAK")
+        self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2", "*"), {})[0], "MONITOR")
+        self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2"), {})[0], "NO_BOOT")
+        self.assertEqual(corpus.outcome(self.screen("", "  LOADING..."), {}), ("RUNNING", "  LOADING..."))
+
+    def test_report_never_claims_a_verdict(self):
+        rep = corpus.report([{"outcome": "RUNNING", "where": "X", "title": "t"}])
+        self.assertIn("denominator 0", rep[-1])
+        self.assertNotIn("PASS", "\n".join(rep))
+
+    def test_no_manifest_is_not_run(self):
+        saved = corpus.MANIFEST
+        corpus.MANIFEST = Path(tempfile.mkdtemp()) / "none.json"
+        try:
+            import sys
+            argv, sys.argv = sys.argv, ["corpus.py", "run"]
+            try:
+                self.assertEqual(corpus.main(), 2)
+            finally:
+                sys.argv = argv
+        finally:
+            corpus.MANIFEST = saved
+
+
+class TestMedia(unittest.TestCase):
+    def test_original_is_copied_not_mounted(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            orig = d / "orig.dsk"
+            orig.write_bytes(b"\x01" * 16)
+            work = d / "work"
+            work.mkdir()
+            args, digests = mame.stage_media({"flop1": orig}, work)
+            self.assertEqual(args[0], "-flop1")
+            self.assertNotEqual(Path(args[1]).resolve(), orig.resolve())
+            self.assertEqual(mame.originals_unchanged(digests), [])
+            orig.write_bytes(b"\x02" * 16)                      # a write to the original is caught
+            self.assertEqual(mame.originals_unchanged(digests), [str(orig)])
+            with self.assertRaises(ValueError):
+                mame.stage_media({"cass": orig}, work)
+        finally:
+            shutil.rmtree(d)
+
+    def test_committed_scenarios_use_generated_media_only(self):
+        s = copy.deepcopy(DISK_SCN)
+        self.assertEqual(smoke.lint(s), [])
+        s["media"]["flop1"] = "/Users/someone/game.dsk"
+        self.assertTrue(any("generated media" in e for e in smoke.lint(s)))
+        with self.assertRaises(ValueError):
+            bootdisk.generate("/Users/someone/game.dsk")
+
+    def test_media_needs_a_controller(self):
+        s = copy.deepcopy(DISK_SCN)
+        s["mame_args"] = [a if a != "diskiing" else "" for a in s["mame_args"]]
+        self.assertTrue(any("no disk controller" in e for e in smoke.lint(s)))
+
+    def test_generated_disk(self):
+        img = bootdisk.image()
+        self.assertEqual(len(img), 143360)
+        self.assertEqual(img[0], 0x01, "one sector to load")
+
+
+class TestBootCard(unittest.TestCase):
+    def boot(self, rom=None, slot=6):
+        m = Machine(rom=rom)
+        m.install_boot_card(slot, bootdisk.boot_sector())
+        return m, m.boot(max_cycles=5_000_000, stop_when_waiting=True, trap_rom_brk=False)
+
+    def test_boots_the_test_disk(self):
+        m, r = self.boot()
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(m.screen()[1].rstrip(), "OPENII TEST DISK BOOTED FROM SLOT 6")
+
+    def test_other_slot(self):
+        m, r = self.boot(slot=4)
+        self.assertEqual(m.screen()[1].rstrip(), "OPENII TEST DISK BOOTED FROM SLOT 4")
+
+    def test_card_relies_on_iorts(self):
+        # An IORTS that is not an RTS: the card cannot find its slot, nothing boots.
+        rom = bytearray((REPO / "dist/openii-iie-enhanced.rom").read_bytes())
+        rom[0xFF58 - 0xC000] = 0xEA
+        m, r = self.boot(rom=bytes(rom))
+        self.assertNotIn("BOOTED", "\n".join(m.screen()))
+
+
+if __name__ == "__main__":
+    unittest.main()

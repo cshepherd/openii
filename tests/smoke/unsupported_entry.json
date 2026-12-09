@@ -1,0 +1,67 @@
+{
+  "name": "unsupported_entry",
+  "description": "Running an unimplemented ABI entry (SETGR) with the Monitor's G reports it by address and returns to the Monitor instead of running on: spec 6.E, never silently succeed. Exercises the BRK path through the IRQ vector on the emulated CPU.",
+  "mame_args": [
+    "-sl1",
+    "",
+    "-sl2",
+    "",
+    "-sl3",
+    "",
+    "-sl4",
+    "",
+    "-sl5",
+    "",
+    "-sl6",
+    "",
+    "-sl7",
+    "",
+    "-aux",
+    "ext80"
+  ],
+  "max_frames": 900,
+  "steps": [
+    {
+      "op": "wait_text",
+      "text": "OPENII ROM",
+      "timeout_frames": 300
+    },
+    {
+      "op": "wait_frames",
+      "n": 10
+    },
+    {
+      "op": "type",
+      "text": "FB40G\n"
+    },
+    {
+      "op": "wait_text",
+      "text": "UNSUPPORTED ROM ENTRY",
+      "timeout_frames": 300
+    },
+    {
+      "op": "wait_frames",
+      "n": 10
+    },
+    {
+      "op": "snapshot",
+      "label": "reported"
+    }
+  ],
+  "expect": [
+    {
+      "snapshot": "reported",
+      "screen_contains": [
+        "OPENII: UNSUPPORTED ROM ENTRY $FB40"
+      ],
+      "row_startswith": {
+        "1": "*FB40G",
+        "3": "*"
+      }
+    }
+  ],
+  "echo_ok": [
+    "*FB40G"
+  ],
+  "_doc": "echo_ok: row 1 only places the report; the report itself is not typed."
+}

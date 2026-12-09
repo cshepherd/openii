@@ -1,0 +1,74 @@
+# OpenII ROM
+
+Independently written, freely redistributable motherboard firmware for the
+**enhanced Apple IIe** (65C02, NTSC, 128 KiB), assembled with Merlin32. The
+specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
+
+> **Status: M4 BASIC and low-resolution graphics.** The image builds
+> reproducibly, resets, and boots slot cards. Under MAME an unchanged Disk II
+> card boots DOS 3.3 and ProDOS 8 (1.0.1, Users Disk) through their
+> initialisation. BASIC is a port of Microsoft's MIT-licensed BASIC for 6502
+> with the Applesoft-compatible statements, tokens, zero page, output formats
+> and ONERR/RESUME written from the public manual. Hi-res graphics, shapes
+> and cassette I/O report `?UNSUPPORTED ERROR`. The Monitor has the lo-res
+> routines and PREAD. The Monitor handles examine and
+> dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
+> redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
+> The built-in 80-column firmware ($C300) has the documented control
+> characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
+> columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
+> memory configuration (auxiliary memory, language card) are in place.
+> 63 of 68 ABI entries are implemented, 3 are stubs that report themselves
+> when called (SETGR, WRITE, READ), and the enhanced-IIe identification bytes
+> are in place. There is no disassembler, mini-assembler or hi-res yet.
+> **No compatibility is claimed:** 0 of 34 contracts and 0 corpus images have
+> reference measurements.
+
+## Build
+
+Requirements: Python 3 (standard library only) and Merlin32 on `PATH` (or `$MERLIN32`).
+
+```bash
+python3 tools/build.py        # or: make build
+```
+
+Outputs in `dist/`: `openii-iie-enhanced.rom` (16 KiB, $C000–$FFFF),
+`openii-cd.bin` / `openii-ef.bin` (8 KiB halves), `openii.sym` / `openii.sym.json`,
+`openii-abi.s` (entry equates), `SHA256SUMS`, `build-manifest.json` (tool
+identities, source digest, byte budget; no timestamps).
+
+## Test
+
+```bash
+make test-unit       # ~3 s: CPU core, IIe model, build self-tests, firmware properties, harness self-tests
+make test-contracts  # spec-section-8 contracts: PASS / FAIL / UNSUPPORTED, with reference denominators
+make test-smoke      # scenarios on the simulator AND MAME; the two tiers must agree
+make test-cpu        # Klaus Dormann's 6502/65C02 suites against the simulator's CPU (~40 s)
+make gate            # everything; writes the local receipt .gate/<sha>.json
+```
+
+The MAME tier needs MAME (`$OPENII_MAME`, `mame` on `PATH`, or Ample) and
+**your own** `apple2e` ROM set (`$OPENII_MAME_ROMS`, default Ample's), which
+supplies only the unchanged character and keyboard ROMs. See
+[`docs/testing.md`](docs/testing.md).
+
+## Layout
+
+```
+abi/entries.json        fixed-address ABI: name, address, stub/jump/inline/data
+targets/iie-enhanced.json  image geometry, code regions, vectors, reference identifiers
+src/                    Merlin32 sources (defs, text40, monitor, lores, reset, text80 + $C3/$C800 code, inline entries, basic/)
+third_party/BASIC-M6502 Microsoft's source as published, with PROVENANCE.md
+tools/                  build, contracts, smoke, gate, cpu_conformance
+harness/                65C02 core, IIe bus model, machine runner, MAME adapter + Lua probe
+tests/unit, tests/firmware, tests/contracts, tests/smoke
+docs/                   testing guide, learning log
+```
+
+## License
+
+Original work is MIT licensed (see `LICENSE`). The BASIC core is ported from
+Microsoft BASIC for 6502 (MIT, Copyright (c) Microsoft Corporation); its
+notice is in `NOTICE`, which the build copies to `dist/NOTICE` and which
+must accompany every copy of the image. Legal review comes before any
+release (spec section 1).

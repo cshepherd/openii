@@ -1,0 +1,15 @@
+{
+  "name": "boot_prompt",
+  "description": "Power-on reaches the monitor prompt: the reset vector, switch setup, HOME, COUT1 and KEYIN's cursor all work on the emulated machine with no cards.",
+  "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
+  "max_frames": 600,
+  "steps": [
+    {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+    {"op": "wait_frames", "n": 10},
+    {"op": "snapshot", "label": "prompt"}
+  ],
+  "expect": [
+    {"snapshot": "prompt", "screen_contains": ["OPENII ROM - M4"], "row_startswith": {"1": "*"},
+     "screen_lacks": ["UNSUPPORTED"]}
+  ]
+}

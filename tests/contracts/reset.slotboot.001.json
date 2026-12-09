@@ -1,0 +1,11 @@
+{
+  "id": "reset.slotboot.001",
+  "description": "Cold reset jumps to the ROM of the highest slot that carries the boot signature.",
+  "mode": "boot",
+  "status": "pending_reference_measurement",
+  "source": "spec-seed",
+  "setup": {"slot_rom": {"6": "boot_signature", "4": "boot_signature"}},
+  "assert": {"reaches_pc": "C600"},
+  "reference": null,
+  "questions": ["Exact signature bytes the reference checks", "Registers and ZP state on entry to $Cn00 (the Disk II ROM depends on some)"]
+}

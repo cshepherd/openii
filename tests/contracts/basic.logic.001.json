@@ -1,0 +1,21 @@
+{
+ "id": "basic.logic.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.33, 36, 76 (silent on the value)",
+ "description": "The value of a true comparison, and AND/OR/NOT: Microsoft's (true = -1, AND/OR on 16-bit integers) until measured.",
+ "setup": {
+  "lines": [
+   "PRINT 3>2;\" \";NOT 0;\" \";5 AND 3"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "-1 -1 1"
+  ]
+ },
+ "questions": [
+  "PRINT 3>2, NOT 0, 5 AND 3, 4 OR 1 on the reference.",
+  "FRE(0) above 32767 is negative (AS p.53): confirm the value with no program."
+ ]
+}

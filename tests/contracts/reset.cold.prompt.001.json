@@ -1,0 +1,11 @@
+{
+  "id": "reset.cold.prompt.001",
+  "description": "A power-on reset with no bootable card validates the reset vector and waits at a prompt with default I/O hooks.",
+  "mode": "boot",
+  "status": "pending_reference_measurement",
+  "source": "spec-seed",
+  "assert": {"outcome": "waits_for_key", "softev_valid": true,
+             "switches": {"text": true, "col80": false, "store80": false, "ramrd": false, "altzp": false, "lc_read_ram": false}},
+  "reference": null,
+  "questions": ["Reference branding differs: normalise the banner row before comparing screens (spec 6.A)."]
+}

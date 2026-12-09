@@ -1,0 +1,24 @@
+{
+ "id": "basic.list.spacing.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS p.48",
+ "description": "LIST puts a space before a keyword (unless one is already there) and one after it: '10 C = + 5 / - 6:B = - 5'.",
+ "setup": {
+  "lines": [
+   "10 C=+5/-6:B=-5",
+   "LIST"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "10 C = + 5 / - 6:B = - 5"
+  ]
+ },
+ "questions": [
+  "A space after a keyword ending in '(' (TAB(, SPC(, SCRN() and before '(' after ATN etc.: OpenII prints 'ATN (1)'.",
+  "A trailing space after a line's last keyword (OpenII prints it; a 40-character line then wraps).",
+  "REM: OpenII keeps the typed text after REM verbatim (two spaces in LIST for '10 REM X'). The manual says LIST puts one space after REM.",
+  "Does LIST start a listed line with a carriage return when the cursor is already at column 0? OpenII: no."
+ ]
+}

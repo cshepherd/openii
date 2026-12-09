@@ -1,0 +1,25 @@
+{
+ "id": "basic.zp.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS App. L (pp.140-141)",
+ "description": "BASIC's zero page: the named pointers at their documented addresses (TXTTAB $67, VARTAB $69, MEMSIZ $73, PRGEND $AF, FAC $9D, CHRGET $B1, TXTPTR $B8, RNDX $C9).",
+ "setup": {
+  "lines": [
+   "10 REM",
+   "PRINT PEEK(175)+PEEK(176)*256-PEEK(105)-PEEK(106)*256"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "0"
+  ],
+  "mem": {
+   "0067": "0108",
+   "00B1": "E6B8"
+  }
+ },
+ "questions": [
+  "Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?"
+ ]
+}

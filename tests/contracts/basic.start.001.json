@@ -1,0 +1,31 @@
+{
+ "id": "basic.start.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "Applesoft manual (AS) pp.35, 43, 140; App. L",
+ "description": "Cold start (BASIC_COLD, Monitor ctrl-B): the ']' prompt alone, HIMEM: at the top of main RAM ($C000), the program at $0801, USR and & jumps installed.",
+ "setup": {
+  "lines": [
+   "PRINT PEEK(115)+PEEK(116)*256;\" \";PEEK(103)+PEEK(104)*256"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "49152 2049"
+  ],
+  "mem": {
+   "000A": "4C",
+   "03F5": "4C",
+   "0800": "00"
+  }
+ },
+ "questions": [
+  "Does the reference print anything (a banner) at cold start? The manual names none.",
+  "HIMEM: after cold start with no DOS: $C000? And what does DOS 3.3 set it to after its boot enters $E000?",
+  "What does the reference put at $3F5-$3F7 (the & vector) at cold start, if anything? OpenII: JMP to the syntax error.",
+  "What do the jumps at $00-$02 and $03-$05 lead to? OpenII: $00 warm start, $03 Microsoft's message routine.",
+  "Is $0A-$0C (USR) set at cold start, and to what? OpenII: JMP to ILLEGAL QUANTITY.",
+  "Corpus (2026-12-09): four DOS 3.3 titles (the SNES-adapter disks) jump to $D4F4 after boot, which in OpenII is inside a math constant table. Which BASIC routine does the reference have at $D4F4, and who calls it (DOS 3.3, or the disks' own program)? Fixed internal BASIC addresses that software uses need a verify entry in abi/entries.json.",
+  "Corpus: ProDOS 8 1.0.1's BASIC.SYSTEM now reports 'UNABLE TO EXECUTE BASIC SYSTEM' (before M4 it reached the hand-off). What does it check in the ROM to accept BASIC (bytes at fixed addresses, an ID)?"
+ ]
+}

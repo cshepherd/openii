@@ -1,0 +1,242 @@
+# Learning log
+
+Spec section 10 asks for a record to carry into OpenGS: contract counts, test
+yield, failure categories, false positives, isolation incidents, bytes per
+module, emulator discrepancies. Newest first.
+
+## 2026-12-09 — M4 BASIC and low-resolution graphics
+
+**State.** BASIC is Microsoft BASIC for 6502 1.1 (MIT), translated by
+`tools/msport.py` (MACRO-10 to Merlin32, REALIO=4, LNGERR=1) and then
+maintained by hand; every change is marked `OpenII:` and visible with
+`msport.py --diff`. The Applesoft surface (token table and values, zero-page
+layout, statements, ONERR/RESUME, TRACE, SPEED, HIMEM:/LOMEM:, DEL, POP,
+graphics statements, USR/& linkage) is original code in `src/basic/apple.s`,
+written from the Applesoft manual. Monitor lo-res routines (PLOT, HLINE,
+VLINE, CLRSCR, CLRTOP, NEXTCOL, SETCOL, SCRN) and PREAD are in
+`src/monitor/lores.s`. Image 12,780 bytes used: basic 5,828, math 2,449,
+apple 907, text80 817, monitor 672, $C800 550, io 491, text40 413, reset 228,
+lores 155. 63/68 entries; 273 tests; 34 contracts, all PASS, 0
+reference-measured; 7 smoke scenarios.
+
+**Placement.** BASIC is about 9.2 KiB of code that need not sit at fixed
+addresses beyond its entries, so the build learned packing: `*@unit` splits
+a module into relocatable units, packs fill spans in order (E000-F7FF, then
+D000-DFFF), and data-only units fill leftover holes. Two lessons: a 923-byte
+table unit wasted gaps until the tables were split; a branch crossing a unit
+boundary is a build error, so units were merged where branches demanded it.
+
+**Defects found, by category.**
+- Translation (3): the translator folded addresses into numbers, which was
+  harmless until the zero page moved. LDXYI/LDWDI pairs (FAC temporaries,
+  RNDX, DSCTMP, TEMPST) pointed at the old layout, so SQR overflowed and
+  PRINT crashed into JMPER at $0090. Fixed in the translator (symbolic
+  `#<`/`#>`), then 32 folded immediates in the maintained sources. Lesson:
+  any number that came from a symbol must stay a symbol through translation.
+- Upstream (2): INLIN's `BCS GDBUFS` (should be BCC); ISCCAP compared a key
+  already masked to $03 with $83.
+- Ours (4): ONERR re-entered through GONE, so TRACE showed the erring line
+  twice; the & vector was never set; a global label with a `:local` operand
+  (the lint caught it); GETLNZ's extra CR put a blank line before each
+  prompt.
+- Test mistakes (5): a RESUME test whose error could never be fixed (an
+  intended infinite loop); the manual's space-dropping (`HEN20`, `ATN (1)`)
+  mis-expected; a DEL test that deleted its own GOSUB target; stub-based
+  tests that still used PLOT and BASIC_COLD as the unimplemented example.
+
+**Corpus.** 9 titles run under MAME (candidate only). 4 DOS 3.3 titles stop
+at $D4F4: a jump into what is, in OpenII, a math constant table, so some
+software calls a fixed address inside BASIC. ProDOS 8's BASIC.SYSTEM refuses
+the ROM ("UNABLE TO EXECUTE BASIC SYSTEM"). Neither fact is in a public
+document used here; both are contract questions (`basic.start.001`), not
+guesses.
+
+**Isolation.** BASIC questions went through a research agent reading only
+the Applesoft manual's OCR text; the agent reported "not stated" where the
+manual is silent (true = -1, TRACE format, FLASH value), and those became
+contract questions rather than guesses. One unsourced phrase found its way
+into a contract question and was removed before the gate.
+
+## 2026-12-09 — M3 80 columns, auxiliary memory, language card, interrupts
+
+**State.** The built-in slot-3 firmware: fixed $C300-$C316 bytes (entry,
+BASICIN $38, BASICOUT $18, Pascal 1.1 signature $01/$88 and entry offsets,
+AUXMOVE, XFER), 57 bytes of $C3 page code, 550 bytes at $C800 (call wrapper,
+interrupt/BRK handler, AUXMOVE, XFER) and about 820 bytes of 80-column logic
+in the $D000 region. The 40-column engine became width-aware through
+STORECELL/LOADCELL (even columns auxiliary, odd main), so the Monitor, GETLN
+and every screen entry work in 80 columns unchanged. Reset now does what
+TRM87 p.93 lists (AN2/AN3 on, LC ROM-read/RAM-write bank 2, $04FB=$FF,
+$C800 released, beep, cursor at the bottom). Image 3,424 bytes used; 50/66
+entries; 208 tests; 23 contracts, all PASS, 0 reference-measured; 6 smoke
+scenarios agree across both tiers.
+
+**Design forced by the manual.** Programs copy $FFFE into language-card RAM
+(p.151), so the IRQ vector must land below $D000. The handler sits in the $C3
+page and at $C800; every firmware call and interrupt goes in through $C3xx,
+which also switches the motherboard's $C800 ROM in. The 80-column logic stays
+in $D000 because the wrapper switches the ROM in around each call (and back,
+same bank).
+
+**Test yield.** 30 firmware tests (`tests/firmware/test_text80.py`),
+including a hardware IRQ taken in eight memory configurations (the user's
+handler must see the standard state, the program everything as it was), the
+aux-stack protocol at aux $0100/$0101, and BRK saving $44-$48 from the
+auxiliary stack. The new build lint (global label + `:local` operand) caught
+one more instance in new code (`XFER_I`) on the first build.
+
+**Emulator facts (both new, see testing.md).** MAME's natural keyboard drops
+control characters and types slowly; the first 80-column scenario failed in
+MAME for that reason, not for a firmware fault, so the lint now refuses
+control characters in typed text. Auxiliary RAM is readable from Lua only
+through the ext80 device's save item; the probe reads the text page from
+there, and the 80-column scenario agrees with the sim byte for byte.
+
+**False positives.** Four in the first run of the new tests, all in the
+tests: an 81st character wrapping as expected, uninitialised main RAM
+assumed zero, a consumed escape-ending key, a missing helper attribute.
+
+**Gaps.** MSLOT is recorded but another card's $C800 space is not restored
+after an interrupt. Language-card write-protect is not restored after a
+firmware call (it cannot be read). Both are contract questions.
+
+## 2026-12-09 — M2 disk boot (Disk II: DOS 3.3 and ProDOS 8 to the BASIC hand-off)
+
+**State.** Booting needed no new boot code. M2 adds the documented $FE1F
+identification return (TN-MISC-07) and the means to test booting: disposable
+disk media in the MAME runner, a generated original test disk, a simulator
+stand-in for the boot card, a RAM-only `peek` probe step, and the corpus
+manifest and runner. Tests: 171. Contracts: 18. Smoke: 5 scenarios, both tiers
+agree.
+
+**Corpus (`images/` plus `~/Downloads`).** 33 unique images (1 duplicate
+file), 32 titles. 9 are 140K images runnable on Disk II. With the candidate
+(15–30 s each, about 2–3 s wall time):
+- ProDOS Users Disk: ProDOS 1.0.1 loads, relocates and shows its banner, then
+  "UNABLE TO EXECUTE BASIC SYSTEM". BASIC.SYSTEM needs Applesoft in ROM
+  (PD8TRM App. A), which is M4.
+- 5 DOS 3.3 disks: DOS initialises, then enters Applesoft cold start at $E000
+  (BASIC_COLD stub, M4).
+- 2 titles run their own loaders: one reports it needs a Mockingboard (true:
+  slot 4 is empty), one is on a graphics page.
+- 1 ProDOS data disk correctly says "UNABLE TO LOAD PRODOS" (it has no PRODOS
+  file).
+- No title reached any unsupported entry other than BASIC_COLD.
+- Reference side NOT_RUN for every image: denominator 0.
+
+**Identification bytes: measured effect (local experiment, not shipped).**
+With the $FF placeholders, ProDOS 1.0.1 installs a different system global
+page: device vectors point to $90xx, and the $BF40 text is shifted a byte.
+With the documented $FBB3=$06/$FBC0=$E0 the vectors point to $D0xx (language
+card). The banner reads "APPLE ][" and MACHID ($BF98) reads $00 either way.
+Without a reference run neither is known to be right: questions are in
+contract `id.fe1f.carry.001`.
+
+**Decision (2026-12-09).** The project owner approved the documented values,
+and $FBB3=$06 and $FBC0=$E0 now ship. The build refuses data bytes that have
+no recorded approval.
+
+**Source discipline.** TN-MISC-07 and TN-MISC-02 were read at prodos8.com.
+The ProDOS 8 TRM was used for prose and tables only. Its listings, including
+the global-page listing that has MACHID's bit layout, were treated as
+off-limits, so MACHID is compared between runs, not decoded.
+
+**Isolation.** The Disk II card ROM runs only inside MAME. The simulator's
+stand-in card is original code. The new `peek` step refuses $C000 and above,
+both in the plan builder and in the Lua probe, so it can never carry ROM bytes
+out. Images are mounted as private copies, and each original's SHA-256 is
+checked after the run. `~/ADB.DISASM.dsk` turned up in a home-directory search;
+by its name it may hold a disassembly, so it was not opened or scanned.
+
+## 2026-12-09 — M1 monitor
+
+**State.** 1,891 bytes used (monitor.s 672, io.s 487, text40.s 290,
+reset.s 270, fixed-entry glue 126, inline entries 46). ABI: 59 entries; 43
+implemented, 14 stubs, 2 data pending. 27 new entries come from the public
+manuals and the fileformats.org index (see `docs/sources.md`); 13 entries in
+all are `verify: true`. Contracts: 17; 16 pass
+on properties, 1 UNSUPPORTED, **0/17 reference-measured**. Tests: 153 in about
+5 s. Smoke: 4 scenarios, both tiers agree.
+
+**What M1 added.** The Monitor's command line covers examine, range dump,
+RETURN continuation, `.addr`, deposit with `:` continuation, move, verify, `G`,
+`I`/`N`, one-byte `+`/`-`, Ctrl-E register display and change, Ctrl-P and Ctrl-K
+slot redirection, Ctrl-Y, Ctrl-B and Ctrl-C, several commands per line, and a
+bell that drops the rest of the line for an unknown command. GETLN does left-arrow
+rub-out (cancel at column 0), right-arrow pickup, Ctrl-X cancel, a bell past
+240 characters and cancel at 256, and stores control characters without echoing
+them. RDCHAR handles ESC @ A–F and the I/J/K/M motion mode. BRK saves to the
+documented $3A/$3B and $45–$49, and a cold start points $3F0 at the documented
+$FA59. Tightly spaced entries are one-to-five-byte inline sequences that run
+into the next entry; the build asserts each ends exactly there
+(`falls_into`).
+
+**Failures found by the tests, by category.**
+- Toolchain (1): Merlin32 local-label scope on a labelled line. Found by a
+  firmware test (`:EA` stored $99 at the wrong address). Undetectable in the
+  listing, which shows `ozunid_` names, so the build now lints source.
+- Harness (2): `set_pc` was mid-instruction in MAME. It passed in M0 by luck
+  of timing and was retired. A contract with a misspelt outcome crashed the
+  runner; it is now a validation ERROR.
+- Firmware (1): dumps that start at column 0 (`.addr`, RETURN) omitted their
+  address.
+- Test bugs (3): a wrong expected address (`12300a` really is $300A), a
+  helper that matched the live prompt line, and a stack-balance test that gave
+  VERIFY random 64K ranges.
+
+**Tier disagreement (true positive).** `monitor_brk` first showed Y=5F
+(sim) against Y=FF (MAME). G loads Y from the register save area, which a
+cold start does not set, so each tier showed its own power-on RAM. The
+scenario now sets Y. Whether a cold start should clear $45–$49 is a reference
+question (contract `reset.brk.save.001`).
+
+**Isolation.** No reference ROM, listing or disassembly was read. MAME runs
+kept the candidate-identity check. Sources are listed in `docs/sources.md`.
+applelogic.org failed TLS and was not retried around the error.
+
+**Deferred.** L (disassembler), `!` (mini-assembler), S (search), cassette W/R,
+ASCII input mode, the $44 memory-state byte and IRQ aux/LC save (M3), and
+80-column firmware.
+
+## 2026-12-09 — M0 skeleton
+
+**State.** The image is 16,384 bytes and reproducible (two builds are
+byte-identical; a test enforces it). 856 bytes are used. ABI: 32 entries
+seeded; 18 implemented, 12 stubs, 2 data entries pending review. Contracts:
+9; 8 pass on properties, 1 UNSUPPORTED (80-column firmware), **0/9
+reference-measured**. Smoke: 3 scenarios, passing on the simulator and MAME,
+with the tiers agreeing.
+
+**Isolation.** No reference ROM, listing or trace was read, and the
+reference firmware was not run. The MAME runs used the local `apple2e` set for
+the character and keyboard ROMs only. Every run was checked by in-emulator
+hashes to have loaded the candidate.
+
+**Emulator discrepancy / finding: the fill byte is not neutral.** The image
+was first filled with $00 (BRK), so a stray jump traps and reports itself.
+MAME 0.284's `apple2ee` then segfaulted before the first frame. Bisection
+over the fill range found a single byte: **$FBC0 = $00**. That address is a
+publicly documented machine-identification location, and $00 is the value
+that identifies a IIc, so the driver probably takes a IIc-only path on it.
+Lessons:
+1. Identification bytes must never be left to the fill, so pending `data`
+   entries now require an explicit `placeholder` ($FF for now, an
+   unclaimed value). The build refuses a pending data entry without one.
+2. Real software reads these bytes too. The approved values (spec 6.F) are a
+   research and review item, and until then programs that identify the
+   machine will not recognise it.
+3. Possibly worth reporting upstream: a ROM byte should not be able to
+   segfault the emulator.
+
+**Harness bugs found by its own guards.**
+- The smoke runner's candidate-identity check fired first and correctly, but
+  for the wrong reason: the probe had crashed and written nothing. The runner
+  now reports "probe wrote no status" with MAME's exit code before it checks
+  identity.
+- The simulator did not model the RESET line clearing the MMU's memory
+  switches, so a reset with language-card RAM mapped fetched its vector from
+  RAM. A firmware test caught it, and `IIe.reset()` now models it (it needs a
+  MAME cross-check).
+
+**Open research questions** are listed in each contract's `questions` and in
+each `verify: true` entry of `abi/entries.json`.

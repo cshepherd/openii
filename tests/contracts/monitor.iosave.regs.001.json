@@ -1,0 +1,45 @@
+{
+ "id": "monitor.iosave.regs.001",
+ "description": "IOSAVE stores A X Y P S at $45-$49 and returns with A X Y unchanged.",
+ "entry": "IOSAVE",
+ "status": "pending_reference_measurement",
+ "source": "REF82 p.219; TRM87",
+ "setup": {
+  "text_window": true,
+  "a": "11",
+  "x": "22",
+  "y": "33",
+  "p": "24"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "a",
+   "x",
+   "y"
+  ],
+  "mem": {
+   "0045": "112233"
+  },
+  "low_ram_writes_within": [
+   "0045",
+   "0046",
+   "0047",
+   "0048",
+   "0049"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Which S is saved: the caller's (after the RTS), or IOSAVE's own?",
+  "Is D cleared on return?",
+  "P as saved: are B and bit 5 set?"
+ ]
+}

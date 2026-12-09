@@ -1,0 +1,25 @@
+{
+ "id": "text80.width.001",
+ "description": "ctrl-Q through BASICOUT switches to 40 columns with the firmware still active (window 40 wide).",
+ "entry": "C307",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 Table 3-3b",
+ "setup": {
+  "text_window": true,
+  "a": "91"
+ },
+ "assert": {
+  "returns": true,
+  "switches": {
+   "col80": false
+  },
+  "mem": {
+   "0021": "28"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "A width change: does the reference keep and re-lay the text (OpenII clears the screen)?",
+  "Cursor position after a width change (OpenII: home)."
+ ]
+}

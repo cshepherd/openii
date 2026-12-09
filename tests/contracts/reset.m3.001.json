@@ -1,0 +1,34 @@
+{
+ "id": "reset.m3.001",
+ "description": "Reset as TRM87 p.93 lists it: annunciators 0/1 off and 2/3 on, LC reads ROM and writes RAM in bank 2, $04FB = $FF, 80-column firmware off.",
+ "entry": "RESET",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 p.93, p.136",
+ "setup": {
+  "text_window": true
+ },
+ "assert": {
+  "outcome": "waits_for_key",
+  "mem": {
+   "04FB": "FF"
+  },
+  "switches": {
+   "an": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "lc_read_ram": false,
+   "lc_write": true,
+   "lc_bank2": true,
+   "col80": false,
+   "altchar": false
+  }
+ },
+ "reference": null,
+ "questions": [
+  "Order of the reset steps relative to the beep and the slot scan."
+ ]
+}

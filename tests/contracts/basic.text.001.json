@@ -1,0 +1,24 @@
+{
+ "id": "basic.text.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.40, 50-54",
+ "description": "TRACE prints '#n ' before each statement; FLASH stores $7F in INVFLG; SPEED=255 is no delay.",
+ "setup": {
+  "lines": [
+   "10 X=1: Y=2",
+   "20 END",
+   "TRACE: RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "#10 #10 #20"
+  ]
+ },
+ "questions": [
+  "TRACE's exact output (the manual gives none).",
+  "FLASH's INVFLG value.",
+  "SPEED='s delay per character for each value, and where SPEED is kept (OpenII: $F1, complemented)."
+ ]
+}

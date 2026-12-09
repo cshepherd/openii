@@ -1,0 +1,17 @@
+{
+  "name": "disk_boot",
+  "description": "Power-on boots a disk through a slot-6 Disk II controller: the slot scan finds the card, the card's ROM finds its slot through IORTS, loads the boot sector and runs it, and the ROM's COUT, PRHEX and MON work afterwards. MAME runs the real Disk II card ROM; the simulator a stand-in that follows the same documented boot convention.",
+  "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "diskiing", "-sl7", "", "-aux", "ext80"],
+  "media": {"flop1": "generated:openii-bootdisk"},
+  "max_frames": 900,
+  "steps": [
+    {"op": "wait_text", "text": "BOOTED FROM SLOT", "timeout_frames": 600},
+    {"op": "wait_frames", "n": 10},
+    {"op": "snapshot", "label": "booted"}
+  ],
+  "expect": [
+    {"snapshot": "booted", "row_startswith": {"0": "OPENII ROM - M4", "1": "OPENII TEST DISK BOOTED FROM SLOT 6", "2": "*"},
+     "screen_lacks": ["UNSUPPORTED"]}
+  ],
+  "_doc": "The test disk is generated from tests/media/bootsector.s at run time (harness/bootdisk.py): original code, nothing committed but source."
+}

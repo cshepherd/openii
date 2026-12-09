@@ -1,0 +1,23 @@
+{
+ "id": "basic.errors.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.81, 115",
+ "description": "Errors: '?XX ERROR' in immediate mode, '?XX ERROR IN n' in a program; the long messages, whose table offsets are the documented codes.",
+ "setup": {
+  "lines": [
+   "10 GOTO 50",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "?UNDEF'D STATEMENT ERROR IN 10"
+  ]
+ },
+ "questions": [
+  "Does the reference start an error message with a carriage return when the cursor is at column 0 (a blank line)? OpenII: only when it is not.",
+  "Does an error ring the bell?",
+  "Unimplemented statements (HGR, HPLOT, DRAW, SHLOAD, STORE, RECALL, cassette LOAD/SAVE) report OpenII's own '?UNSUPPORTED ERROR' (code 240): not a reference behaviour."
+ ]
+}

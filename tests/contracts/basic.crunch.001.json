@@ -1,0 +1,22 @@
+{
+ "id": "basic.crunch.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.48, 77, 123; App. F",
+ "description": "Entry drops spaces outside strings, REM and DATA, matches keywords across spaces, and splits AT as documented: 'IF BETA THEN 20' lists as 'IF BET AT HEN20'.",
+ "setup": {
+  "lines": [
+   "10 IF BETA THEN 20",
+   "LIST"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "10 IF BET AT HEN20"
+  ]
+ },
+ "questions": [
+  "OpenII: AT directly followed by N or O is not AT (ATN; 'A TO'); with a space between, it is. Is that the reference's whole rule?",
+  "Are spaces inside DATA items kept on entry?"
+ ]
+}

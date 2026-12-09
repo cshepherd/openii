@@ -1,0 +1,72 @@
+{
+  "name": "text80_monitor",
+  "description": "A program's JMP $C300 (typed at the Monitor) turns the 80-column firmware on; then a store and dump work in 80 columns. Catches a broken $C3/$C800 layout, the aux/main column split and the BASICIN/BASICOUT hooks.",
+  "mame_args": [
+    "-sl1",
+    "",
+    "-sl2",
+    "",
+    "-sl3",
+    "",
+    "-sl4",
+    "",
+    "-sl5",
+    "",
+    "-sl6",
+    "",
+    "-sl7",
+    "",
+    "-aux",
+    "ext80"
+  ],
+  "cols80": true,
+  "max_frames": 2400,
+  "steps": [
+    {
+      "op": "wait_text",
+      "text": "OPENII ROM",
+      "timeout_frames": 300
+    },
+    {
+      "op": "wait_frames",
+      "n": 10
+    },
+    {
+      "op": "type",
+      "text": "300:A9 A0 4C 00 C3\n300G\n310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0\n310.31F\n"
+    },
+    {
+      "op": "wait_text",
+      "text": "0318- C9 CA CB CC CD CE CF D0",
+      "timeout_frames": 1800
+    },
+    {
+      "op": "wait_frames",
+      "n": 10
+    },
+    {
+      "op": "snapshot",
+      "label": "wide"
+    }
+  ],
+  "expect": [
+    {
+      "snapshot": "wide",
+      "row_startswith": {
+        "1": "*310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0",
+        "2": "*310.31F",
+        "3": "0310- C1 C2 C3 C4 C5 C6 C7 C8",
+        "4": "0318- C9 CA CB CC CD CE CF D0",
+        "5": "*"
+      },
+      "screen_lacks": [
+        "OPENII ROM"
+      ]
+    }
+  ],
+  "echo_ok": [
+    "*310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0",
+    "*310.31F"
+  ],
+  "_doc": "The program (LDA #$A0; JMP $C300) clears the 80-column screen and prints a space on row 0; the Monitor's prompt follows on row 1. All input is typed in one step: MAME's natural keyboard types about one character per 6-7 frames, so a second type step would queue behind the first. Typed text cannot hold control characters: MAME's natural keyboard drops them (the lint refuses them)."
+}

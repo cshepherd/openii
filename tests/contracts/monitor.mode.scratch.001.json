@@ -1,0 +1,46 @@
+{
+ "id": "monitor.mode.scratch.001",
+ "description": "The Monitor's parser keeps its state between commands in documented locations only. OpenII uses $34 (input index, documented), A1-A4 and $2E (documented CHKSUM, reused as the parse mode).",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 ch.3, Table 4-1",
+ "setup": {
+  "text_window": true,
+  "keys": "300.307\r"
+ },
+ "assert": {
+  "outcome": "waits_for_key",
+  "low_ram_writes_within": [
+   "0024",
+   "0025",
+   "0028",
+   "0029",
+   "002A",
+   "002B",
+   "002E",
+   "0033",
+   "0034",
+   "003C",
+   "003D",
+   "003E",
+   "003F",
+   "0040",
+   "0041",
+   "0042",
+   "0043",
+   "004E",
+   "004F"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Which zero-page bytes does the Monitor write while parsing a line? Is $2E among them?",
+  "Does any documented program rely on $2E surviving a Monitor command line?"
+ ]
+}

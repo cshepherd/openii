@@ -1,0 +1,17 @@
+{
+ "id": "basic.print.number.001",
+ "mode": "basic",
+ "status": "property_only",
+ "source": "AS pp.2, 4, 6, 22, 59",
+ "description": "Numbers print with no sign space and no trailing space; E notation as 1E+09.",
+ "setup": {
+  "lines": [
+   "PRINT 1;2;3;\" \";-1;2;-3;\" \";1000000000;\" \";LEN(STR$(33333.157))"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "123 -12-3 1E+09 9"
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+# build outputs: dist/ is reproducible from source (tests check it is)
+build/
+dist/
+__pycache__/
+*.pyc
+.gate.lock/
+# gate receipts and history are local verdicts, not source
+.gate/
+# never commit reference firmware or disk images (spec 1, 2)
+*.rom
+*.e8
+*.e10
+*.chr
+*.dsk
+*.do
+*.po
+*.nib
+*.woz
+*.2mg

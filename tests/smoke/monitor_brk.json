@@ -1,0 +1,20 @@
+{
+  "name": "monitor_brk",
+  "description": "A user program run with G hits BRK: the IRQ/BRK vector saves the registers and the default BRK vector shows the break address and registers, then the Monitor prompts again.",
+  "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
+  "max_frames": 1200,
+  "steps": [
+    {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+    {"op": "wait_frames", "n": 10},
+    {"op": "type", "text": "300:A9 42 A2 17 A0 5 0\n300G\n"},
+    {"op": "wait_text", "text": "A=42", "timeout_frames": 400},
+    {"op": "wait_frames", "n": 10},
+    {"op": "snapshot", "label": "broke"}
+  ],
+  "expect": [
+    {"snapshot": "broke", "row_startswith": {"3": "0306-", "4": "*"},
+     "screen_contains": ["A=42 X=17 Y=05"]}
+  ],
+  "echo_ok": [],
+  "_doc": "P and S depend on the stack and flags the Monitor leaves: not asserted (pending contract monitor.brk.regs)."
+}

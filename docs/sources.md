@@ -1,0 +1,100 @@
+# Sources
+
+Public documents the implementation was written against. They are references
+for *interfaces* (entry addresses, documented zero-page and page-3 locations,
+user-visible command syntax), never text or code to copy. Codes are those used
+in `abi/entries.json` `source` fields and in source comments.
+
+| Code   | Document | Used for |
+|--------|----------|----------|
+| SPEC   | `OpenII-spec.md` section 5 (`spec-seed`) | the seeded entry list |
+| REF82  | *Apple IIe Reference Manual* (1982), archive.org scan, OCR text | Monitor routine table (App. D), Monitor commands (ch. 5), GETLN editing |
+| TRM87  | *Apple IIe Technical Reference Manual* (1987), archive.org scan, OCR text (prose and tables only) | Monitor routine table (App. C), zero page (Table 4-1), page 3 vectors (Table 4-11), BRK handling (ch. 4), Monitor commands (ch. 3), identification bytes; M3: 80-column firmware (ch. 3: activation, Tables 3-3b, 3-6, 3-9, 3-10), AUXMOVE/XFER (Tables 4-8 to 4-10), reset (p.93), slot-3 screen holes (Table 6-3), MSLOT (p.134), the interrupt handler and memory-state byte (Tables 6-8 to 6-10, pp.147-156), Pascal 1.1 protocol bytes (Tables 6-6, 6-7) |
+| TN-MISC-07 | Apple II Miscellaneous Technical Note #7, *Apple II Family Identification* (rev. May 1991), read at prodos8.com/docs/technote/misc/07 | identification bytes per model; $FE1F returns with RTS on 8-bit ROMs |
+| TN-MISC-02 | Apple II Miscellaneous Technical Note #2, *Apple II Family Identification Routines 2.2* (rev. May 1991), prodos8.com/docs/technote/misc/02 | the identification procedure (ROM switched in, table match, $FE1F call) |
+| PD8TRM | *ProDOS 8 Technical Reference Manual* (prose and tables only; its listings were not used), prodos8.com/docs/techref | MACHID's existence and meaning, 64K requirement, BASIC.SYSTEM needs Applesoft in ROM |
+| FFIDX  | fileformats.org Apple II ROM entry index (public web page) | INIT, SETTXT, CR, LF, PRNTYX names |
+| AS     | *Applesoft BASIC Programming Reference Manual* (Apple), archive.org OCR text (`Applesoft_BASIC_Programming_Reference_Manual_Apple_Computer`); page numbers are the printed ones | M4 BASIC: statements and their ranges, output formats (number printing, comma fields, TAB/POS, LIST spacing), error messages and codes (App. A, p.81), ONERR/RESUME and the error locations (pp.81-82, 135-136), tokens (App. F), zero page (App. L), USR/& linkage (pp.45, 122), HIMEM:/LOMEM: (pp.43-44), entry crunching and AT (pp.48, 77, 123) |
+| MSB    | Microsoft BASIC for 6502 1.1, github.com/microsoft/BASIC-M6502 (MIT) | the interpreter core, ported (`third_party/BASIC-M6502/PROVENANCE.md`) |
+
+Not used, by rule: any ROM image, listing or disassembly, including the
+spec's "R only" links (CLAUDE.md). For BASIC, also never: third-party
+"Applesoft" reconstructions or source trees (e.g. msbasic forks with an
+Applesoft configuration, Apple IIgs firmware sources); only Microsoft's own
+repository above.
+
+Not used, by rule, within otherwise permitted documents: TRM87 Appendix J
+(pp. 306-348) is a Monitor ROM listing, and the ProDOS 8 TRM's listings
+(including its global-page listing). Neither has been opened. If a
+fact appears only there, it becomes a contract question.
+
+## Where the documents disagree or OCR is unreliable
+
+Each such entry carries `"verify": true` in `abi/entries.json` and waits for
+review against a second source.
+
+- **PRBLNK**: REF82 OCR reads $F94B; TRM87 and FFIDX give $F948. Using $F948.
+- **CLEOLZ**: TRM87 OCR reads "$FC9OE"; REF82 gives $FC9E.
+- **RDKEY**: both scans' OCR cannot tell O from 0; matches the spec seed.
+- **PRNTYX**: in FFIDX only. Implemented as one byte (TYA) running into PRNTAX.
+- **CR / LF**: in FFIDX only.
+- **BRKDEF ($FA59)**: TRM87 Table 4-11 gives it as the normal BRK vector
+  value; no routine name is documented. OpenII puts its break display there.
+- **Identification bytes** ($FBB3, $FBC0): TN-MISC-07 gives $06 and $E0 for
+  the enhanced IIe, and TRM87 agrees. Approved by the project owner on
+  2026-12-09 and placed (the `approved` record in `abi/entries.json`). TN-MISC-07 also lists $FBBF = [$00] for the enhanced IIe, in
+  brackets ("for your reference only"); OpenII does not place it.
+
+## Choices the documents leave open
+
+These are OpenII's own, each with a pending contract in `tests/contracts/`:
+
+- The Monitor's parse state between commands lives at $2E (documented as the
+  Monitor's cassette checksum byte, so already Monitor workspace).
+  Contract `monitor.mode.scratch.001`.
+- The BRK display line is `AAAA-  A=.. X=.. Y=.. P=.. S=..`. The documents
+  give the register line's format (Ctrl-E) but not the break line.
+- VERIFY prints each mismatch as `AAAA-SS (DD)` (source address, source byte,
+  destination byte).
+- `L`, `S`, `W`, `R` and `!` print `?UNSUPPORTED MONITOR COMMAND`, ring the
+  bell and drop the rest of the line, so they never silently succeed (spec 6.E).
+- **80-column firmware (M3).** The manual gives behaviour, not layout, so:
+  - The slot-3 screen holes hold OpenII's own state (`src/defs.s`: $04FB mode
+    byte, $057B saved cell, $05FB GOTOXY column, $067B/$06FB/$077B call
+    results). Contract `text80.holes.001`.
+  - A width change (ctrl-Q/ctrl-R, ESC 4/8) clears the screen. Contract
+    `text80.width.001`.
+  - The key that ends escape mode is consumed, as in the Monitor's RDCHAR.
+    Contract `text80.esc.end.001`.
+  - A firmware call made with language-card RAM read switches the ROM in
+    (same bank) and restores RAM read *and write-enabled*: the write state
+    cannot be read back. Contract `text80.lcstate.001`.
+  - The memory-state byte's bit 0 is internal Cx ROM; the scan is unclear
+    there. Contract `reset.brk.save.001`.
+- **Interrupts (M3).** The IRQ/BRK vector ($FFFE) points into the $C3 page:
+  programs copy $FFFE into language-card RAM (TRM87 p.151), so the handler
+  must live below $D000, as the manual's vector does. NMI does the same.
+  Known gap: restoring another card's $C800 ownership after an interrupt
+  (MSLOT) is not done, because fetching the handler from $C3xx switches the
+  motherboard's $C800 ROM in.
+- **BASIC (M4).** Where AS is silent, the choice is Microsoft's or OpenII's:
+  - Single-byte zero-page assignments inside App. L's ranges follow
+    Microsoft's layout (`src/basic/zp.s`). Contract `basic.zp.001`.
+  - TRACE prints `#n ` per statement; FLASH stores $7F in INVFLG; SPEED=
+    is kept complemented at $F1, default 255. Contract `basic.text.001`.
+  - The jumps at $00, $03 and $0A and the & vector at $3F5 are set at cold
+    start (warm start, message routine, ILLEGAL QUANTITY, SYNTAX ERROR).
+    HIMEM: starts at $C000. Contract `basic.start.001`.
+  - True is -1 and AND/OR work on 16-bit integers (Microsoft's). Contract
+    `basic.logic.001`.
+  - The unimplemented statements (HGR, HGR2, HPLOT, HCOLOR=, DRAW, XDRAW,
+    ROT=, SCALE=, SHLOAD, STORE, RECALL, cassette LOAD/SAVE) report
+    `?UNSUPPORTED ERROR`, code 240 (spec 6.E: never silently succeed).
+    Contract `basic.errors.001`.
+  - Comma fields in 80 columns, LIST's spacing around `(` and REM, and a
+    blank line before error messages. Contracts `basic.print.comma.001`,
+    `basic.list.spacing.001`.
+  - ONERR restores the stack to the erring statement's depth before the
+    handler runs. Contract `basic.onerr.001`.
+  - The lo-res routines use $2A-$2B (BAS2L/H) as the row pointer and keep
+    COLOR in both nibbles of $30. Contract `monitor.lores.001`.

@@ -1,0 +1,286 @@
+*==============================================================================
+* text40.s -- 40-column text output: row base, cursor motion, scroll, clear,
+* text mode and window setup.
+*
+* Original OpenII code.  Behaviour is written to the public descriptions of
+* these interfaces; every register and flag contract is pending reference
+* measurement (tests/contracts/).
+*
+* Window model: CH is relative to WNDLFT, so BASL holds the row base PLUS
+* WNDLFT and (BASL),CH addresses the cursor cell.  Pending contract
+* text40.bascalc.wndlft decides whether callers rely on that.
+*==============================================================================
+
+* TABV: A -> CV, then VTAB.  Preserves X, Y.
+TABV_I      STA   CV
+* VTAB_I: BASL/BASH := base of row CV.  Preserves X, Y.  (The VTAB entry is
+* inline: LDA CV falling into VTABZ.)
+VTAB_I      LDA   CV
+* BASCALC: A = row -> BASL/BASH.  Row offset is (row&7)*$80 + (row>>3)*$28.
+* Preserves X, Y.  Clobbers A and flags.
+BASCALC     PHA
+            LSR
+            AND   #$03
+            ORA   #$04
+            STA   BASH
+            PLA
+            PHA
+            AND   #$18
+            STA   BASL
+            ASL
+            ASL
+            CLC
+            ADC   BASL
+            STA   BASL
+            PLA
+            LSR
+            LDA   #0
+            ROR
+            ORA   BASL
+            CLC
+            ADC   WNDLFT
+            STA   BASL
+            RTS
+
+* INIT: page 1, then SETTXT.
+INIT_I      LDA   LOWSCR
+* SETTXT: text mode and a full-screen window, cursor row recomputed.
+SETTXT_I    LDA   TXTSET
+            STZ   WNDLFT
+            STZ   WNDTOP
+            LDA   #40
+            STA   WNDWDTH
+            LDA   #24
+            STA   WNDBTM
+            JMP   VTAB_I
+
+* CLEOLZ: blank from column Y to the window's right edge on the BASL row.
+* (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
+* Preserves X.  Clobbers A, Y.
+CLEOLZ_I    LDA   #CHR_SPACE
+:loop       CPY   WNDWDTH
+            BCS   :done
+            JSR   STORECELL
+            INY
+            BNE   :loop
+:done       RTS
+
+* STORECELL: A -> the cell in column Y of the BASL row.  With the 80-column
+* display on, even columns are in auxiliary memory, odd ones in main (TRM87
+* p.31), reached through 80STORE and PAGE2; the 80-column firmware sets
+* 80STORE and supports only full-width windows.  Preserves A, X, Y.
+STORECELL   BIT   RD80VID
+            BMI   :wide
+            STA   (BASL),Y
+            RTS
+:wide       PHY
+            PHA
+            TYA
+            LSR
+            TAY
+            PLA
+            BCS   :main
+            STA   HISCR
+            STA   (BASL),Y
+            STA   LOWSCR
+            PLY
+            RTS
+:main       STA   (BASL),Y
+            PLY
+            RTS
+
+* LOADCELL: A <- the cell in column Y of the BASL row.  Preserves X, Y.
+LOADCELL    BIT   RD80VID
+            BMI   :wide
+            LDA   (BASL),Y
+            RTS
+:wide       PHY
+            TYA
+            LSR
+            TAY
+            BCS   :main
+            STA   HISCR
+            LDA   (BASL),Y
+            STA   LOWSCR
+            PLY
+            RTS
+:main       LDA   (BASL),Y
+            PLY
+            RTS
+
+* CLREOP: blank from the cursor to the end of the window.  The cursor stays.
+* Preserves X.
+CLREOP_I    LDA   CV
+            PHA
+            LDY   CH
+            JSR   CLEOLZ_I
+:row        INC   CV
+            LDA   CV
+            CMP   WNDBTM
+            BCS   :done
+            JSR   VTAB_I
+            LDY   #0
+            JSR   CLEOLZ_I
+            BRA   :row
+:done       PLA
+            STA   CV
+            JMP   VTAB_I
+
+* HOME: blank the window and put the cursor at its top left.  Preserves X.
+HOME_I      LDA   WNDTOP
+            STA   CV
+:row        JSR   VTAB_I
+            LDY   #0
+            JSR   CLEOLZ_I
+            INC   CV
+            LDA   CV
+            CMP   WNDBTM
+            BCC   :row
+            LDA   WNDTOP
+            STA   CV
+            STZ   CH
+            JMP   VTAB_I
+
+* SCROLL: move window rows up one and blank the bottom row.
+* Clobbers A, X, Y; leaves BASL at the bottom row.
+SCROLL      LDX   WNDTOP
+:row        INX
+            CPX   WNDBTM
+            BCS   :last
+            TXA
+            JSR   BAS2CALC
+            DEX
+            TXA
+            JSR   BASCALC
+            JSR   COPYROW
+            INX
+            BNE   :row
+:last       DEX
+            TXA
+            JSR   BASCALC
+            LDY   #0
+            JMP   CLEOLZ_I
+
+* SCROLLDN: move window rows down one and blank the top row.  The cursor
+* stays.  Clobbers A, X, Y.
+SCROLLDN    LDX   WNDBTM
+:row        DEX
+            CPX   WNDTOP
+            BEQ   :first
+            BCC   :first
+            DEX
+            TXA
+            JSR   BAS2CALC
+            INX
+            TXA
+            JSR   BASCALC
+            JSR   COPYROW
+            BRA   :row
+:first      LDA   WNDTOP
+            JSR   BASCALC
+            LDY   #0
+            JSR   CLEOLZ_I
+            JMP   VTAB_I
+
+* BAS2CALC: BAS2L/BAS2H := the base of row A.  Preserves X.
+BAS2CALC    JSR   BASCALC
+            LDA   BASL
+            STA   BAS2L
+            LDA   BASH
+            STA   BAS2H
+            RTS
+
+* COPYROW: the window's width of row BAS2 into row BASL; in 80 columns both
+* halves (the window is the full width there).  Preserves X.
+COPYROW     BIT   RD80VID
+            BPL   :narrow
+            STA   HISCR
+            JSR   :forty
+            STA   LOWSCR
+:forty      LDY   #39
+            BRA   :col
+:narrow     LDY   WNDWDTH
+            DEY
+:col        LDA   (BAS2L),Y
+            STA   (BASL),Y
+            DEY
+            BPL   :col
+            RTS
+
+* COUT1: the default output hook.  Preserves A, X, Y.
+COUT1_I     PHA
+            PHX
+            PHY
+            JSR   PUTCHR
+            PLY
+            PLX
+            PLA
+            RTS
+
+* PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
+* Codes whose low seven bits are below $20 are controls; anything else prints
+* with bit 7 set, masked by INVFLG.
+PUTCHR      PHA
+            AND   #$7F
+            CMP   #$20
+            PLA
+            BCC   PUTCTRL
+            ORA   #$80
+            AND   INVFLG
+* PUTRAW: screen code A at the cursor, then advance.
+PUTRAW      LDY   CH
+            JSR   STORECELL
+* ADVANCE: cursor right, to the next line at the window's edge.
+ADVANCE     INC   CH
+            LDA   CH
+            CMP   WNDWDTH
+            BCS   NEWLINE
+            RTS
+PUTCTRL     ORA   #$80
+            CMP   #CHR_CR
+            BEQ   NEWLINE
+            CMP   #CHR_LF
+            BEQ   LINEFEED
+            CMP   #CHR_BS
+            BEQ   BACKSP
+            CMP   #CHR_BELL
+            BEQ   BELL1_I
+            RTS
+
+* NEWLINE: column 0 of the next line, scrolling at the window bottom.
+NEWLINE     STZ   CH
+* LINEFEED: next line, same column.
+LINEFEED    INC   CV
+            LDA   CV
+            CMP   WNDBTM
+            BCC   :vtab
+            DEC   CV
+            JSR   SCROLL
+:vtab       JMP   VTAB_I
+
+* UPLINE: cursor up a line, stopping at the window top.
+UPLINE      LDA   CV
+            CMP   WNDTOP
+            BEQ   :done
+            DEC   CV
+            JMP   VTAB_I
+:done       RTS
+
+* BACKSP: cursor left; from column 0 to the previous line's last column.
+BACKSP      DEC   CH
+            BPL   :done
+            LDA   WNDWDTH
+            DEC
+            STA   CH
+            JMP   UPLINE
+:done       RTS
+
+* BELL1: about a tenth of a second of 1 kHz tone.  Clobbers A, X (public
+* description); preserves Y.
+BELL1_I     LDX   #$C0
+:cycle      LDA   #$0C
+            JSR   WAIT
+            LDA   SPKR
+            DEX
+            BNE   :cycle
+            RTS

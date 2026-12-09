@@ -1,0 +1,37 @@
+{
+ "id": "id.fe1f.carry.001",
+ "description": "Identification call $FE1F: an 8-bit ROM returns at once (RTS), leaving carry as the caller set it.",
+ "entry": "IDROUTINE",
+ "status": "pending_reference_measurement",
+ "source": "TN-MISC-07",
+ "setup": {
+  "text_window": true,
+  "a": "11",
+  "x": "22",
+  "y": "33",
+  "p": "25"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "a",
+   "x",
+   "y"
+  ],
+  "low_ram_writes_within": []
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes",
+  "cycles"
+ ],
+ "reference": null,
+ "questions": [
+  "Flags on return other than carry: unchanged?",
+  "ProDOS 1.0.1 (Users Disk, 3-12-85 copy) booted on the reference: what are $BF00-$BFFF and MACHID ($BF98) after 10 s? With OpenII's placeholder ID bytes ProDOS installs a different global page (vectors at $90xx) than with the documented $FBB3=$06/$FBC0=$E0 (vectors at $D0xx); MACHID read $00 in both. Which matches the reference?",
+  "Does ProDOS 1.0.1 print 'APPLE ][' on the reference enhanced IIe too, or is that banner a symptom?"
+ ]
+}

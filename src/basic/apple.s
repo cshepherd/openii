@@ -1,0 +1,554 @@
+*==============================================================================
+* apple.s -- BASIC's Applesoft statements, start-up, and the hooks that make
+* the ported interpreter (basic.s, math.s) behave as the Applesoft manual
+* describes.
+*
+* Original OpenII code (MIT).  Behaviour: the Applesoft BASIC Programming
+* Reference Manual (docs/sources.md: AS), pages cited at each routine.  What
+* the manual leaves open is OpenII's choice and is listed in the contracts
+* basic.*.001 (tests/contracts/).
+*==============================================================================
+
+*@unit
+* COLDST: BASIC_COLD ($E000).  No banner (the manual names none): the
+* prompt alone.  HIMEM: is the top of main RAM (AS p.43), the program starts
+* at $0801 (App. L: $67-$68).
+COLDST      LDX   #$FF
+            STX   {CURLIN+$01}      ; direct, for any message
+            LDX   #$FB
+            TXS
+            LDA   #$4C              ; JMP
+            STA   START             ; $00: back to BASIC (App. L $0-$5)
+            STA   RDYJSR
+            STA   JMPER
+            STA   USRPOK            ; $0A: USR (AS p.45)
+            STA   AMPERV            ; $3F5: & (AS p.122)
+            LDA   #<WARMST
+            LDY   #>WARMST
+            STA   {START+$01}
+            STY   {START+$02}
+            LDA   #<STROUT
+            LDY   #>STROUT
+            STA   {RDYJSR+$01}
+            STY   {RDYJSR+$02}
+            LDA   #<SNERR       ; & with nothing installed: ?SYNTAX ERROR           ; (who sets $3F5 is not documented:
+            LDY   #>SNERR           ; contract basic.start.001)
+            STA   {AMPERV+$01}
+            STY   {AMPERV+$02}
+            LDA   #<FCERR           ; no USR routine yet
+            LDY   #>FCERR
+            STA   {USRPOK+$01}
+            STY   {USRPOK+$02}
+            LDX   #{{RNDX+$04}-CHRGET}
+:chrget     LDA   {INITAT-$01},X    ; CHRGET and the random seed into RAM
+            STA   {CHRGET-$01},X
+            DEX
+            BNE   :chrget
+            LDA   #STRSIZ
+            STA   FOUR6
+            STX   BITS              ; X = 0
+            STX   {LASTPT+$01}
+            STX   ERRFLG            ; no ONERR (AS p.81)
+            STX   TRCFLG            ; NOTRACE
+            STX   SPEEDZ            ; SPEED=255
+            TXA
+            PHA                     ; a zero at the stack's end stops FNDFOR
+            INX
+            STX   {BUF-$03}         ; non-zero bytes before BUF (MS INIT)
+            STX   {BUF-$04}
+            LDX   #TEMPST
+            STX   TEMPPT
+            LDA   #$00
+            LDY   #$C0
+            STA   MEMSIZ            ; HIMEM: $C000
+            STY   {MEMSIZ+$01}
+            STA   FRETOP
+            STY   {FRETOP+$01}
+            STA   $0800             ; the byte before the program is zero
+            LDA   #$01
+            LDY   #$08
+            STA   TXTTAB
+            STY   {TXTTAB+$01}
+            JSR   SCRTCH            ; NEW
+            JMP   READY
+
+* WARMST: BASIC_WARM ($E003): the program and variables kept.
+WARMST      JSR   STKINI
+            LDX   #$FF
+            STX   {CURLIN+$01}
+            JMP   READY
+
+*@unit
+* STMHK: before every statement (GONE).  Marks the stack depth the ONERR
+* handler resumes at -- the value the manual's repair routine reloads from
+* $DF (AS p.81: 68 A8 68 A6 DF 9A 48 98 48 60) -- and prints TRACE's line
+* number (AS p.40: every statement; the form "#n " is OpenII's).
+STMHK       TSX
+            INX
+            INX
+            STX   ERRSTK            ; S in GONE, before this JSR
+            BIT   TRCFLG
+            BPL   :done
+            LDX   {CURLIN+$01}
+            INX
+            BEQ   :done             ; direct statements are not traced
+            LDA   #$23              ; "#"
+            JSR   OUTDO
+            LDX   CURLIN
+            LDA   {CURLIN+$01}
+            JSR   LINPRT
+            LDA   #$20
+            JMP   OUTDO
+:done       RTS
+
+* ONERRT: carry set if an error now goes to the ONERR GOTO line: the flag
+* is on (bit 7 of $D8, AS p.135) and a program is running.  Clobbers A.
+ONERRT      LDA   {CURLIN+$01}
+            EOR   #$FF
+            BEQ   :no               ; direct mode: report it
+            BIT   ERRFLG
+            BMI   :yes
+:no         CLC
+            RTS
+:yes        SEC
+            RTS
+
+* CTRLC: ctrl-C seen while running.  Under ONERR it is error 255 (AS p.81).
+CTRLC       JSR   ONERRT
+            BCC   :rts
+            LDA   KBDSTRB
+            LDX   #$FF
+            JMP   ONERRH
+:rts        RTS
+
+* ONERRQ: error X (254: bad INPUT) goes to the ONERR line if one is active,
+* else returns for the usual handling.
+ONERRQ      JSR   ONERRT
+            BCC   :rts
+            JMP   ONERRH
+:rts        RTS
+
+* ONERRH: error X under ONERR.  Records the code at $DE (AS p.81), the line
+* at $DA-$DB (p.135) and the statement's start for RESUME, puts the stack
+* back to the erring statement's depth, and runs the ONERR's GOTO.
+ONERRH      STX   ERRNUM
+            LDA   CURLIN
+            STA   ERRLIN
+            LDA   {CURLIN+$01}
+            STA   {ERRLIN+$01}
+            LDA   OLDTXT
+            STA   ERRPOS
+            LDA   {OLDTXT+$01}
+            STA   {ERRPOS+$01}
+            LDX   ERRSTK
+            TXS
+            LDX   #TEMPST           ; string temporaries free again
+            STX   TEMPPT
+            LDA   #$00
+            STA   SUBFLG
+            LDA   ONERRP            ; the GOTO after ONERR, run here (not
+            STA   TXTPTR            ; through GONE: TRACE would show the
+            LDA   {ONERRP+$01}      ; erring line again)
+            STA   {TXTPTR+$01}
+            JSR   CHRGET            ; the line number
+            JSR   GOTO
+            JMP   NEWSTT
+
+* ONERR GOTO n (AS p.81): remember where its GOTO is, set the flag, and go
+* on with the next statement.
+ONERRS      CMP   #GOTOTK
+            BNE   SNERRA
+            LDA   TXTPTR            ; at the GOTO token
+            STA   ONERRP
+            LDA   {TXTPTR+$01}
+            STA   {ONERRP+$01}
+            LDA   #$80
+            STA   ERRFLG
+            JMP   DATA              ; skip the GOTO now
+
+* RESUME (AS p.82): the statement that erred, again.
+RESUMS      LDA   ERRLIN
+            STA   CURLIN
+            LDA   {ERRLIN+$01}
+            STA   {CURLIN+$01}
+            LDA   ERRPOS
+            STA   TXTPTR
+            LDA   {ERRPOS+$01}
+            STA   {TXTPTR+$01}
+            RTS                     ; NEWSTT from there
+
+SNERRA      JMP   SNERR
+
+*@unit
+* EMPTYN: INPUT's numeric field.  RETURN alone is not a number: "?REENTER"
+* (AS p.66).  READ and GET are unchanged.  Returns as CHRGOT would.
+EMPTYN      LDA   INPFLG
+            BNE   :back
+            JSR   CHRGOT
+            BEQ   :empty
+:back       JMP   CHRGOT
+:empty      PLA
+            PLA
+            JMP   TRMNOK
+
+* CRIFNZ: a carriage return unless the cursor is at column 0.  Preserves
+* X, Y.
+CRIFNZ      LDA   CH
+            BEQ   :rts
+            JMP   CRDO
+:rts        RTS
+
+* SPDLY: SPEED='s delay before a character (AS p.54: 255 fastest).
+* Preserves A, X, Y.
+SPDLY       PHA
+            LDA   SPEEDZ
+            BEQ   :fast
+            JSR   WAIT
+:fast       PLA
+            RTS
+
+* SETPGE: the end of the program ($AF-$B0, App. L) := VARTAB, after the
+* program has changed.  LOMEM: moves VARTAB, never this.
+SETPGE      LDA   VARTAB
+            STA   PRGEND
+            LDA   {VARTAB+$01}
+            STA   {PRGEND+$01}
+            RTS
+
+* LSTTOK: LIST's keyword for token A, at line offset Y (AS p.48: a space
+* before a keyword unless one is already there, and one after it).  The
+* keyword table is longer than 256 bytes: walked with INDEX.
+LSTTOK      PHA
+            CPY   #$04              ; first in the line: after the number's
+            BEQ   :word
+            DEY
+            LDA   (LOWTR),Y
+            BMI   :word             ; after a keyword: its space is there
+            LDA   #$20
+            JSR   OUTDO
+:word       LDA   #<RESLST
+            STA   INDEX
+            LDA   #>RESLST
+            STA   {INDEX+$01}
+            PLX
+:find       CPX   #$80
+            BEQ   :print
+:skip       JSR   :next
+            BPL   :skip
+            DEX
+            BRA   :find
+:print      JSR   :next
+            PHP
+            AND   #$7F
+            JSR   OUTDO
+            PLP
+            BPL   :print
+            LDA   #$20
+            JMP   OUTDO
+:next       LDA   (INDEX)
+            INC   INDEX
+            BNE   :n1
+            INC   {INDEX+$01}
+:n1         ORA   #$00
+            RTS
+
+* NOTIMP: a statement OpenII does not have yet (spec 6.E: say so).
+NOTIMP      LDX   #ERRNS
+            JMP   ERROR
+
+*@unit
+* Text statements (AS pp.50-53, 84).
+TEXTS       JSR   SETTXT            ; text, full window (AS p.84)
+            LDA   #23
+            JMP   TABV              ; and the cursor on the last line
+
+HOMES       JMP   HOME
+
+NORMS       JMP   SETNORM
+
+INVS        JMP   SETINV
+
+* FLASH: INVFLG $7F (the character set's flashing half); contract
+* basic.text.001.
+FLASHS      LDA   #$7F
+            STA   INVFLG
+            RTS
+
+* HTAB n, 1-255: column n of the logical line; past the window's width it
+* goes on down (AS p.50).
+HTABS       JSR   GETBYT
+            TXA
+            BEQ   FCERRB
+            DEX
+:wrap       CPX   WNDWDTH
+            BCC   :set
+            TXA
+            SBC   WNDWDTH
+            TAX
+            PHX
+            JSR   LF
+            PLX
+            BRA   :wrap
+:set        STX   CH
+            RTS
+
+* VTAB n, 1-24, absolute (AS p.50).
+VTABS       JSR   GETBYT
+            DEX
+            CPX   #24
+            BCS   FCERRB
+            TXA
+            JMP   TABV
+
+* SPEED= 0-255 (AS p.54).
+SPEEDS      JSR   GETBYT
+            TXA
+            EOR   #$FF
+            STA   SPEEDZ
+            RTS
+
+TRACES      LDA   #$80
+            DB    $2C               ; BIT abs: skips the LDA #$00
+NOTRCS      LDA   #$00
+            STA   TRCFLG
+            RTS
+
+* PR# n and IN# n, 0-7: slot n's firmware, or (0) the screen or the
+* keyboard (AS pp.71-72).
+PRSLOT      JSR   GETBYT
+            CPX   #8
+            BCS   FCERRB
+            TXA
+            BEQ   :screen
+            ORA   #$C0
+            STA   CSWH
+            STZ   CSWL
+            RTS
+:screen     JMP   SETVID
+
+INSLOT      JSR   GETBYT
+            CPX   #8
+            BCS   FCERRB
+            TXA
+            BEQ   :keys
+            ORA   #$C0
+            STA   KSWH
+            STZ   KSWL
+            RTS
+:keys       JMP   SETKBD
+
+FCERRB      JMP   FCERR
+
+* CALL a, -65535 to 65535 (AS p.43): JSR there; its RTS goes on.
+CALLS       JSR   FRMNUM
+            JSR   GETADR
+            JMP   (POKER)
+
+* & (AS p.122): the token's dispatch is AMPERV-1 ($3F5): see basic.s STMDSP.
+
+* POP (AS p.80): forget the latest GOSUB (and FORs above it).
+POPS
+            BNE   :rts
+            LDA   #$FF
+            STA   {FORPNT+$01}
+            JSR   FNDFOR
+            TXS
+            CMP   #GOSUTK
+            BEQ   :pop
+            LDX   #ERRRG
+            JMP   ERROR
+:pop        PLA                     ; token, line, text pointer
+            PLA
+            PLA
+            PLA
+            PLA
+:rts        RTS
+
+*@unit
+* Low-resolution graphics (AS pp.84-87) on the Monitor's routines.
+* GR: 40x40 with four text lines, cleared, COLOR=0.
+GRS         LDA   TXTCLR
+            LDA   MIXSET
+            LDA   LORES
+            LDA   LOWSCR
+            LDA   #$00
+            JSR   SETCOL
+            JSR   CLRTOP
+            LDA   #20
+            STA   WNDTOP
+            LDA   #23
+            JMP   TABV
+
+COLORS      JSR   GETBYT            ; 0-255, modulo 16 (AS p.85)
+            TXA
+            JMP   SETCOL
+
+* PLOT x,y: x 0-39, y 0-47.
+PLOTS       JSR   GETBYT
+            CPX   #40
+            BCS   FCERRD
+            STX   H2
+            JSR   COMBYT
+            CPX   #48
+            BCS   FCERRD
+            TXA
+            LDY   H2
+            JMP   PLOT
+
+* HLIN x1,x2 AT y.
+HLINS       JSR   GETBYT
+            CPX   #40
+            BCS   FCERRD
+            STX   V2                ; x1, for now
+            JSR   COMBYT
+            CPX   #40
+            BCS   FCERRD
+            STX   H2
+            LDA   #ATTK
+            JSR   SYNCHR
+            JSR   GETBYT
+            CPX   #48
+            BCS   FCERRD
+            TXA
+            LDY   V2
+            JMP   HLINE
+
+* VLIN y1,y2 AT x.
+VLINS       JSR   GETBYT
+            CPX   #48
+            BCS   FCERRD
+            STX   H2                ; y1, for now
+            JSR   COMBYT
+            CPX   #48
+            BCS   FCERRD
+            STX   V2
+            LDA   #ATTK
+            JSR   SYNCHR
+            JSR   GETBYT
+            CPX   #40
+            BCS   FCERRD
+            TXA
+            TAY
+            LDA   H2
+            JMP   VLINE
+
+FCERRD      JMP   FCERR
+
+*@unit
+* SCRN(x,y), 0-47 each (AS p.87).  Reached from ISFUN with the token
+* current (it carries its own "(").
+SCRNF       JSR   GTBYTC
+            CPX   #48
+            BCS   FCERRC
+            STX   H2
+            JSR   COMBYT
+            CPX   #48
+            BCS   FCERRC
+            JSR   CHKCLS
+            TXA
+            LDY   H2
+            JSR   SCRN
+            TAY
+            JMP   SNGFLT
+
+* PDL(n), 0-3 (AS p.90).
+PDLF        JSR   CONINT
+            CPX   #4
+            BCS   FCERRC
+            JSR   PREAD
+            JMP   SNGFLT
+
+FCERRC      JMP   FCERR
+
+*@unit
+* HIMEM: a (AS p.43): not below the storage in use.  Strings start again
+* below it.
+HIMEMS      JSR   FRMNUM
+            JSR   GETADR
+            LDA   POKER
+            CMP   STREND
+            LDA   {POKER+$01}
+            SBC   {STREND+$01}
+            BCC   OMERRA
+            LDA   POKER
+            LDY   {POKER+$01}
+            STA   MEMSIZ
+            STY   {MEMSIZ+$01}
+            STA   FRETOP
+            STY   {FRETOP+$01}
+            RTS
+
+* LOMEM: a (AS pp.44-45): only up, never past HIMEM:.  Variables cleared.
+LOMEMS      JSR   FRMNUM
+            JSR   GETADR
+            LDA   POKER
+            CMP   VARTAB
+            LDA   {POKER+$01}
+            SBC   {VARTAB+$01}
+            BCC   OMERRA
+            LDA   POKER
+            CMP   MEMSIZ
+            LDA   {POKER+$01}
+            SBC   {MEMSIZ+$01}
+            BCS   OMERRA
+            LDA   POKER
+            STA   VARTAB
+            LDA   {POKER+$01}
+            STA   {VARTAB+$01}
+            JMP   CLEARC
+
+OMERRA      JMP   OMERR
+
+* DEL a,b (AS p.49): lines a through b; both are needed.  Execution stops.
+DELS        BCS   SNERRB            ; a line number first
+            JSR   LINGET
+            JSR   FNDLIN            ; LOWTR: the first line >= a
+            LDA   LOWTR
+            STA   INDEX2
+            LDA   {LOWTR+$01}
+            STA   {INDEX2+$01}
+            JSR   CHKCOM
+            BCS   SNERRB
+            JSR   LINGET
+            JSR   FNDLIN            ; the first line >= b
+            BCC   :span
+            LDY   #$00              ; b itself goes too: its link
+            LDA   (LOWTR),Y
+            TAX
+            INY
+            LDA   (LOWTR),Y
+            STA   {LOWTR+$01}
+            STX   LOWTR
+:span       LDA   LOWTR             ; nothing if the end is not past the start
+            CMP   INDEX2
+            LDA   {LOWTR+$01}
+            SBC   {INDEX2+$01}
+            BCC   :done
+            LDY   #$00
+:move       LDA   LOWTR             ; [LOWTR, VARTAB) down to INDEX2
+            CMP   VARTAB
+            LDA   {LOWTR+$01}
+            SBC   {VARTAB+$01}
+            BCS   :moved
+            LDA   (LOWTR),Y
+            STA   (INDEX2),Y
+            INC   LOWTR
+            BNE   :m1
+            INC   {LOWTR+$01}
+:m1         INC   INDEX2
+            BNE   :move
+            INC   {INDEX2+$01}
+            BRA   :move
+:moved      LDA   INDEX2
+            STA   VARTAB
+            LDA   {INDEX2+$01}
+            STA   {VARTAB+$01}
+            JSR   LNKPRG
+            JSR   SETPGE
+:done       JSR   RUNC
+            JMP   READY
+
+SNERRB      JMP   SNERR
+
+* GETADR's negative range: -65535 to -1 are 1 to 65535 (AS pp.41, 43).
+N65536      DB    $91,$00,$00,$00,$00

@@ -1,0 +1,13 @@
+{
+  "id": "monitor.rdkey.dispatch.001",
+  "description": "RDKEY reads a key through the KSW hook.",
+  "entry": "RDKEY",
+  "status": "pending_reference_measurement",
+  "source": "spec-seed",
+  "setup": {"text_window": true, "x": "77", "mem": {"0038": "0009"}},
+  "hooks": {"0900": "record_rts"},
+  "assert": {"returns": true, "hook_calls": {"0900": 1}, "stack_balanced": true, "preserves": ["x"]},
+  "measure": ["registers", "flags", "stack_delta", "writes"],
+  "reference": null,
+  "questions": ["Does RDKEY on the enhanced IIe draw a cursor itself before dispatching, or is the cursor KEYIN's job?"]
+}

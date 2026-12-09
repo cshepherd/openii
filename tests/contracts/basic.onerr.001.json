@@ -1,0 +1,30 @@
+{
+ "id": "basic.onerr.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.81-82, 135-136",
+ "description": "ONERR GOTO: the code at 222, the line at 218-219, RESUME retries the statement.",
+ "setup": {
+  "lines": [
+   "10 ONERR GOTO 100",
+   "20 X = 1/Y",
+   "30 END",
+   "100 PRINT PEEK(222);\" \";PEEK(218)+PEEK(219)*256: Y=4: RESUME",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "133 20"
+  ],
+  "mem": {
+   "00DE": "85",
+   "00DA": "1400"
+  }
+ },
+ "questions": [
+  "Which bytes of $D8-$DF and $F4-$F8 hold what on the reference? OpenII: $D8 flag, $DA-$DB line, $DC-$DD statement start for RESUME, $DE code, $DF the stack mark the manual's CALL 768 routine reloads, $F4-$F5 the ONERR's GOTO.",
+  "OpenII restores the stack to the erring statement's depth before the handler runs, so repeated errors do not use it up. Measure the reference's stack pointer after each of several ONERR jumps.",
+  "Do RUN, CLEAR or NEW clear the ONERR flag?"
+ ]
+}

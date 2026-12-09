@@ -1,0 +1,19 @@
+{
+ "id": "text80.esc.end.001",
+ "description": "Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consumed; BASICIN returns the next key.",
+ "entry": "C305",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 Table 3-6",
+ "setup": {
+  "text_window": true,
+  "keys": "\u001bIZk"
+ },
+ "assert": {
+  "returns": true,
+  "a": "EB"
+ },
+ "reference": null,
+ "questions": [
+  "Is the key that ends escape mode consumed (OpenII) or returned to the caller?"
+ ]
+}

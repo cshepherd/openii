@@ -1,0 +1,389 @@
+"""Property tests of OpenII firmware in the fast tier.
+
+These check behaviour stated in public documentation, independent of any
+reference ROM (spec section 8: "add property tests independent of original
+firmware").  They do NOT establish compatibility: register/flag contracts
+measured against the reference live in tests/contracts and are judged by
+tools/contracts.py.
+
+Needs dist/ (run tools/build.py first; tools/gate.sh does).
+"""
+
+import json
+import unittest
+
+from harness.machine import (DEFAULT_SYMS, HOOK_STOP, REPO, RETURNED,
+                             TRAP_UNSUPPORTED, WAITING_FOR_KEY, Machine)
+
+WNDLFT, WNDWDTH, WNDTOP, WNDBTM, CH, CV, BASL, BASH = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28, 0x29
+INVFLG, PROMPT, CSWL, KSWL, RNDL = 0x32, 0x33, 0x36, 0x38, 0x4E
+
+
+def row_base(row: int) -> int:
+    return 0x0400 + (row & 7) * 0x80 + (row >> 3) * 0x28
+
+
+def is_screen_hole(addr: int) -> bool:
+    return 0x0400 <= addr < 0x0800 and (addr & 0x7F) >= 0x78
+
+
+def text_machine(left=0, width=40, top=0, bottom=24, ch=0, cv=0, fill=0xA0) -> Machine:
+    m = Machine()
+    m.poke(WNDLFT, [left, width, top, bottom, ch, cv])
+    m.poke(INVFLG, 0xFF)
+    cout1, keyin = m.syms["COUT1"], m.syms["KEYIN"]
+    m.poke(CSWL, [cout1 & 0xFF, cout1 >> 8, keyin & 0xFF, keyin >> 8])
+    for r in range(24):
+        b = row_base(r)
+        m.poke(b, [fill] * 40)
+    assert m.call("VTAB").outcome == RETURNED
+    return m
+
+
+def booted() -> Machine:
+    m = Machine()
+    r = m.boot(stop_when_waiting=True)
+    assert r.outcome == WAITING_FOR_KEY, (r.outcome, r.detail)
+    return m
+
+
+class TestReset(unittest.TestCase):
+    def test_cold_boot_reaches_prompt_with_banner(self):
+        m = booted()
+        screen = m.screen()
+        self.assertTrue(screen[0].startswith("OPENII ROM - M4"), screen[0])
+        self.assertEqual(screen[1][0], "*")
+
+    def test_cold_boot_leaves_valid_reset_vector_and_hooks(self):
+        m = booted()
+        soft = m.peek(0x03F2, 3)
+        self.assertEqual(soft[2], soft[1] ^ 0xA5, "power-up byte validates SOFTEV")
+        self.assertEqual(m.peek(CSWL, 2), bytes([m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8]))
+        self.assertEqual(m.peek(KSWL, 2), bytes([m.syms["KEYIN"] & 0xFF, m.syms["KEYIN"] >> 8]))
+
+    def test_warm_reset_jumps_through_valid_softev(self):
+        m = booted()
+        m.poke(0x03F2, [0x00, 0x09, 0x09 ^ 0xA5])
+        m.hook(0x0900, lambda mm, c: "stop")
+        m.poke(0x0400, 0xC1)                       # screen content to survive
+        r = m.boot(max_cycles=200_000)
+        self.assertEqual(r.outcome, HOOK_STOP)
+        self.assertEqual(m.peek(0x0400), b"\xC1", "warm reset does not clear the screen")
+
+    def test_invalid_power_up_byte_cold_starts(self):
+        m = booted()
+        m.poke(0x03F2, [0x00, 0x09, 0x00])
+        m.hook(0x0900, lambda mm, c: "stop")
+        r = m.boot(stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertTrue(m.screen()[0].startswith("OPENII ROM"))
+
+    def test_open_apple_forces_cold_start(self):
+        m = booted()
+        m.poke(0x03F2, [0x00, 0x09, 0x09 ^ 0xA5])
+        m.hook(0x0900, lambda mm, c: "stop")
+        m.bus.buttons[0] = True
+        r = m.boot(stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+
+    def test_reset_sets_display_switches(self):
+        # The memory switches are reset by hardware (IIe.reset); the display
+        # switches are the firmware's job.
+        m = Machine()
+        sw = m.bus.sw
+        sw.col80 = sw.altchar = sw.page2 = sw.mixed = True
+        sw.text = False
+        m.boot(stop_when_waiting=True)
+        self.assertFalse(sw.col80 or sw.altchar or sw.page2 or sw.mixed)
+        self.assertTrue(sw.text)
+
+    def test_reset_with_language_card_ram_mapped_still_uses_rom(self):
+        m = Machine()
+        m.bus.read(0xC083)
+        m.bus.read(0xC083)
+        for a in range(0xD000, 0x10000):
+            m.bus.write(a, 0x00)                  # BRK everywhere in LC RAM
+        r = m.boot(stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+
+    def test_boots_a_slot_with_the_boot_signature(self):
+        m = Machine()
+        card = bytearray([0xEA] * 256)
+        card[1], card[3], card[5] = 0x20, 0x00, 0x03
+        m.bus.slot_rom[6] = bytes(card)
+        r = m.boot(stop_at={0xC600})
+        self.assertEqual(r.pc, 0xC600)
+
+    def test_scans_from_slot_7_down(self):
+        m = Machine()
+        card = bytearray([0xEA] * 256)
+        card[1], card[3], card[5] = 0x20, 0x00, 0x03
+        m.bus.slot_rom[5] = bytes(card)
+        m.bus.slot_rom[7] = bytes(card)
+        r = m.boot(stop_at={0xC500, 0xC700})
+        self.assertEqual(r.pc, 0xC700)
+
+
+class TestUnsupportedIsLoud(unittest.TestCase):
+    def test_every_stub_entry_traps(self):
+        stubs = json.loads(DEFAULT_SYMS.read_text())["stubs"]
+        self.assertTrue(stubs)
+        for name in stubs:
+            r = Machine().call(name)
+            self.assertEqual(r.outcome, TRAP_UNSUPPORTED, name)
+            self.assertIn(name, r.detail)
+
+    def test_fill_traps(self):
+        # Any unused stretch of the image: a run of fill bytes past every symbol.
+        m = Machine()
+        rom = (REPO / "dist" / "openii-iie-enhanced.rom").read_bytes()
+        used = set(m.syms.values())
+        addr = next(0xC000 + i for i in range(0x1000, 0x3FF0)
+                    if rom[i:i + 16] == bytes(16) and not used & set(range(0xC000 + i, 0xC010 + i)))
+        r = m.call(addr + 8)
+        self.assertEqual(r.outcome, TRAP_UNSUPPORTED)
+
+    def test_firmware_reports_unsupported_entry_on_screen(self):
+        m = booted()
+        m.cpu.pc = m.syms["SETGR"]
+        r = m.run(500_000, trap_rom_brk=False, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertTrue(any("UNSUPPORTED ROM ENTRY $FB40" in ln for ln in m.screen()), m.screen())
+
+    def test_user_brk_goes_through_brkv(self):
+        m = booted()
+        m.poke(0x0900, [0x00, 0x00])
+        m.poke(0x03F0, [0x00, 0x0A])
+        m.hook(0x0A00, lambda mm, c: "stop")
+        m.cpu.pc = 0x0900
+        r = m.run(100_000)
+        self.assertEqual(r.outcome, HOOK_STOP)
+        self.assertEqual(m.peek(0x3A, 2), b"\x00\x09", "BRK address in PCL/PCH ($3A)")
+
+
+class TestCOUT(unittest.TestCase):
+    def test_cout_dispatches_through_csw(self):
+        # The spec's example contract, monitor.cout.dispatch.001, as a property.
+        m = text_machine()
+        m.poke(CSWL, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: "rts")
+        r = m.call("COUT", a=0xC1)
+        self.assertEqual(r.outcome, RETURNED)
+        calls = r.hook_calls[0x0900]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].a, 0xC1)
+        self.assertEqual(r.sp, 0xFF)
+
+    def test_cout1_every_cell_of_the_screen(self):
+        m = text_machine()
+        m.bus.writes = {}
+        for row in range(24):
+            for col in range(40):
+                m.poke(CH, col)
+                m.poke(CV, row)
+                m.call("VTAB")
+                ch = 0xC1 + (row + col) % 26
+                r = m.call("COUT1", a=ch, x=0x5A, y=0xA5)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, ch, 0x5A, 0xA5))
+                if not (row == 23 and col == 39):
+                    self.assertEqual(m.peek(row_base(row) + col), bytes([ch]), (row, col))
+        self.assertFalse([a for a in m.bus.writes if is_screen_hole(a & 0xFFFF)], "screen hole written")
+
+    def test_cout1_applies_invflg(self):
+        m = text_machine()
+        m.poke(INVFLG, 0x3F)
+        m.call("COUT1", a=0xC1)
+        self.assertEqual(m.peek(row_base(0)), b"\x01")
+
+    def test_cout1_wraps_at_window_width(self):
+        m = text_machine(left=5, width=10, top=2, bottom=6, cv=2)
+        for i in range(11):
+            m.call("COUT1", a=0xB0 + i % 10)
+        self.assertEqual(m.peek(row_base(2) + 5, 10), bytes(0xB0 + i for i in range(10)))
+        self.assertEqual(m.peek(row_base(3) + 5), b"\xB0")
+        self.assertEqual(m.peek(CH, 2), bytes([1, 3]))
+
+    def test_scroll_stays_inside_the_window(self):
+        m = text_machine(left=5, width=10, top=2, bottom=6, cv=2, fill=0xAE)  # '.'
+        m.call("HOME")
+        m.bus.writes = {}
+        for line in range(6):
+            for c in "ABC":
+                m.call("COUT1", a=ord(c) | 0x80)
+            m.call("COUT1", a=0x8D)
+        for a in m.bus.writes:
+            addr = a & 0xFFFF
+            if 0x0400 <= addr < 0x0800:
+                off = addr - 0x0400
+                row = next(r for r in range(24) if row_base(r) <= addr < row_base(r) + 40)
+                col = addr - row_base(row)
+                self.assertTrue(2 <= row < 6 and 5 <= col < 15, f"wrote row {row} col {col} ({off:#x})")
+        lines = m.screen()
+        self.assertEqual(lines[0], "." * 40)
+        self.assertEqual(lines[2][5:15], "ABC       ")
+        self.assertEqual(lines[5][5:15], "          ")
+        self.assertEqual(m.peek(CV), bytes([5]))
+
+    def test_backspace_and_control_codes(self):
+        m = text_machine(ch=3, cv=4)
+        m.call("COUT1", a=0x88)
+        self.assertEqual(m.peek(CH), b"\x02")
+        m.poke(CH, 0)
+        m.call("COUT1", a=0x88)
+        self.assertEqual(m.peek(CH, 2), bytes([39, 3]), "column 0 backs to the previous line's end")
+        before = bytes(m.bus.main[0x0400:0x0800])
+        m.call("COUT1", a=0x81)                    # ctrl-A: ignored
+        self.assertEqual(bytes(m.bus.main[0x0400:0x0800]), before)
+
+    def test_bell_toggles_the_speaker(self):
+        m = text_machine()
+        m.bus.events.clear()
+        r = m.call("BELL", max_cycles=2_000_000)
+        self.assertEqual(r.outcome, RETURNED)
+        clicks = [e for e in m.bus.events if e.addr == 0xC030]
+        self.assertGreater(len(clicks), 50)
+        self.assertLess(r.cycles, 200_000, "about a tenth of a second at 1.02 MHz")
+
+
+class TestScreenRoutines(unittest.TestCase):
+    def test_vtab_every_row(self):
+        for left in (0, 7):
+            m = text_machine(left=left)
+            for row in range(24):
+                r = m.call("TABV", a=row, x=0x11, y=0x22)
+                self.assertEqual((r.x, r.y), (0x11, 0x22))
+                base = m.peek(BASL)[0] | (m.peek(BASH)[0] << 8)
+                self.assertEqual(base, row_base(row) + left, f"row {row} left {left}")
+
+    def test_home_clears_only_the_window(self):
+        m = text_machine(left=4, width=20, top=3, bottom=10, ch=9, cv=8, fill=0xAE)
+        r = m.call("HOME")
+        self.assertEqual(r.outcome, RETURNED)
+        lines = m.screen()
+        for row in range(24):
+            inside = 3 <= row < 10
+            want = "." * 4 + (" " if inside else ".") * 20 + "." * 16
+            self.assertEqual(lines[row], want, row)
+        self.assertEqual(m.peek(CH, 2), bytes([0, 3]))
+        self.assertEqual(m.peek(BASL)[0] | m.peek(BASH)[0] << 8, row_base(3) + 4)
+
+
+class TestHex(unittest.TestCase):
+    def capture(self, m):
+        out = []
+        m.poke(CSWL, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: (out.append(c.a), "rts")[1])
+        return out
+
+    def test_prbyte_all_values(self):
+        m = text_machine()
+        out = self.capture(m)
+        for v in range(256):
+            out.clear()
+            r = m.call("PRBYTE", a=v, x=0x33, y=0x44)
+            self.assertEqual((r.outcome, r.x, r.y), (RETURNED, 0x33, 0x44))
+            self.assertEqual(bytes(out), bytes(c | 0x80 for c in f"{v:02X}".encode()), v)
+
+    def test_prhex_uses_low_nibble(self):
+        m = text_machine()
+        out = self.capture(m)
+        for v in range(256):
+            out.clear()
+            m.call("PRHEX", a=v)
+            self.assertEqual(out, [ord(f"{v & 15:X}") | 0x80])
+
+    def test_crout(self):
+        m = text_machine()
+        out = self.capture(m)
+        m.call("CROUT")
+        self.assertEqual(out, [0x8D])
+
+
+class TestWait(unittest.TestCase):
+    def test_public_delay_formula(self):
+        m = Machine()
+        for a in (1, 2, 3, 7, 16, 64, 128, 255):
+            r = m.call("WAIT", a=a, max_cycles=1_000_000)
+            self.assertEqual(r.outcome, RETURNED)
+            want = (26 + 27 * a + 5 * a * a) // 2
+            self.assertEqual(r.cycles, want, f"A={a}")
+            self.assertEqual(r.a, 0)
+
+
+class TestKeyboard(unittest.TestCase):
+    def test_keyin_returns_key_clears_strobe_restores_cell(self):
+        m = text_machine(ch=5, cv=2, fill=0xAE)
+        m.bus.type_keys("Q")
+        r = m.call("RDKEY", x=0x77)
+        self.assertEqual((r.outcome, r.a, r.x), (RETURNED, 0xD1, 0x77))
+        self.assertFalse(m.bus.kbd_strobe)
+        self.assertEqual(m.peek(row_base(2) + 5), b"\xAE")
+
+    def test_keyin_stirs_the_random_seed_while_waiting(self):
+        m = text_machine()
+        m.poke(RNDL, [0, 0])
+        r = m.call("KEYIN", max_cycles=20_000)
+        self.assertNotEqual(r.outcome, RETURNED)
+        self.assertNotEqual(m.peek(RNDL, 2), b"\x00\x00")
+
+    def test_rdkey_goes_through_ksw(self):
+        m = text_machine()
+        m.poke(KSWL, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: (setattr(mm.cpu, "a", 0xC8), "rts")[1])
+        r = m.call("RDKEY")
+        self.assertEqual((r.outcome, r.a), (RETURNED, 0xC8))
+
+    def test_getln_editing(self):
+        m = text_machine()
+        m.poke(PROMPT, 0xBE)                          # '>'
+        m.bus.type_keys(b"ABC\x08D\r")
+        r = m.call("GETLN", max_cycles=500_000)
+        self.assertEqual(r.outcome, RETURNED)
+        self.assertEqual(r.x, 3)
+        self.assertEqual(m.peek(0x0200, 4), b"\xC1\xC2\xC4\x8D")
+        self.assertTrue(m.screen()[0].startswith(">ABD"), m.screen()[0])
+
+    def test_getln_cancel(self):
+        m = text_machine()
+        m.poke(PROMPT, 0xBE)
+        m.bus.type_keys(b"XYZ\x18OK\r")
+        r = m.call("GETLN", max_cycles=500_000)
+        self.assertEqual((r.outcome, r.x), (RETURNED, 2))
+        self.assertEqual(m.peek(0x0200, 3), b"\xCF\xCB\x8D")
+        self.assertTrue(m.screen()[0].startswith(">XYZ\\"), m.screen()[0])
+
+
+class TestHooks(unittest.TestCase):
+    def test_setvid_setkbd(self):
+        m = Machine()
+        m.poke(CSWL, [0, 0, 0, 0])
+        m.call("SETVID")
+        m.call("SETKBD")
+        c, k = m.syms["COUT1"], m.syms["KEYIN"]
+        self.assertEqual(m.peek(CSWL, 4), bytes([c & 0xFF, c >> 8, k & 0xFF, k >> 8]))
+
+    def test_iorts_returns(self):
+        r = Machine().call("IORTS")
+        self.assertEqual((r.outcome, r.cycles), (RETURNED, 12))
+
+
+class TestStackBalance(unittest.TestCase):
+    """Every implemented returning entry leaves SP where the JSR found it."""
+
+    def test_returning_entries(self):
+        entries = json.loads((REPO / "abi/entries.json").read_text())["entries"]
+        for e in entries:
+            if e["kind"] != "call" or e["impl"] not in ("jump", "inline"):
+                continue
+            m = text_machine()
+            m.bus.type_keys("\r")
+            m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY
+            m.poke(0x9D, [0x81, 0, 0, 0, 0, 0])                       # FAC = 1, for USR_AYINT
+            m.poke(0xAC, [0])
+            r = m.call(e["name"], a=0x05, sp=0xF0, max_cycles=2_000_000)
+            self.assertEqual(r.outcome, RETURNED, e["name"])
+            self.assertEqual(r.sp, 0xF0, e["name"])
+
+
+if __name__ == "__main__":
+    unittest.main()

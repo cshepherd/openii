@@ -1,0 +1,33 @@
+{
+ "id": "reset.brk.save.001",
+ "description": "A BRK saves its address at $3A/$3B and A X Y P S at $45-$49, then jumps through $3F0.",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 p.97 (Table 4-11), ch.4 BRK handling",
+ "setup": {
+  "text_window": true,
+  "keys": "300:A9 42 A2 17 A0 05 00\r300G\r",
+  "mem": {
+   "03F0": "59FA"
+  }
+ },
+ "assert": {
+  "outcome": "waits_for_key",
+  "mem": {
+   "003A": "0603",
+   "0045": "421705"
+  }
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Saved PC: the BRK's address (OpenII) or BRK+2?",
+  "S as saved: before or after the interrupt pushed P/PC?",
+  "Memory state byte $44 (TRM87 Table 6-10, OpenII implements it): bit 0's meaning is unclear in the scan; OpenII uses internal Cx ROM."
+ ]
+}

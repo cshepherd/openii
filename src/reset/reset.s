@@ -1,0 +1,124 @@
+*==============================================================================
+* reset.s -- reset, interrupts and BRK, slot boot.
+*
+* Original OpenII code.  Work package A.  Pending contracts: which switches
+* reset touches and in what order, what a warm reset preserves, the AN3
+* state, and the BRK save details (which PC is saved, S).
+*
+* Interrupts and BRK are handled in the $C3/$C800 space (src/text80/c8.s),
+* where language-card RAM can never hide the handler.
+*==============================================================================
+
+*@unit
+* INITIO: normal video, page 1 text mode, 40 columns, full window, default
+* I/O hooks, 80-column firmware off.  Clobbers A.  Preserves X, Y.
+INITIO      LDA   #$FF
+            STA   INVFLG
+            STA   M80
+            STA   CLR80COL
+            STA   CLRALTCHAR
+            LDA   MIXCLR
+            JSR   INIT_I
+            JSR   SETVID_I
+            JMP   SETKBD_I
+
+*@unit
+* RESET: the CPU's reset vector.
+RESET_I     CLD
+            LDX   #$FF
+            TXS
+            STA   CLR80STORE
+            STA   RDMAINRAM
+            STA   WRMAINRAM
+            STA   SETSLOTCX
+            STA   SETSTDZP
+            STA   SETINTC3
+            STA   CLR80COL
+            STA   CLRALTCHAR
+            LDA   LCROMWBK2         ; ROM read, RAM write, bank 2 (TRM87 p.93)
+            LDA   LCROMWBK2
+            LDA   CLRAN0            ; annunciators 0, 1 off; 2, 3 on (p.93)
+            LDA   CLRAN1
+            LDA   SETAN2
+            LDA   SETAN3
+            BIT   KBDSTRB
+            BIT   CLRROM            ; peripheral $C800 ROMs off
+            JSR   INITIO
+            LDA   #23               ; cursor at the bottom (p.93)
+            JSR   TABV_I
+            JSR   BELL1_I
+            BIT   BUTN0             ; open-apple held: force a cold start
+            BMI   COLD
+            LDA   SOFTEV+1
+            EOR   #$A5
+            CMP   PWREDUP
+            BNE   COLD
+            JMP   (SOFTEV)
+
+COLD        LDA   #<MON
+            STA   SOFTEV
+            LDA   #>MON
+            STA   SOFTEV+1
+            EOR   #$A5
+            STA   PWREDUP
+            LDA   #<BRKDEF          ; the documented normal value, $FA59
+            STA   BRKV
+            LDA   #>BRKDEF
+            STA   BRKV+1
+            JSR   HOME_I
+            LDX   #MSG_BANNER-MSGS
+            JSR   PUTMSG
+            JSR   SLOTBOOT
+            JMP   MON_I
+
+*@unit
+* SLOTBOOT: jump to the first slot, 7 down to 1, whose ROM carries the
+* boot signature ($Cn01=$20, $Cn03=$00, $Cn05=$03).  Returns if none does.
+* Uses A1L/A1H as the slot pointer.
+SLOTBOOT    STZ   A1L
+            LDA   #$C7
+:slot       STA   A1H
+            LDY   #1
+            LDA   (A1L),Y
+            CMP   #$20
+            BNE   :next
+            LDY   #3
+            LDA   (A1L),Y
+            BNE   :next
+            LDY   #5
+            LDA   (A1L),Y
+            CMP   #$03
+            BNE   :next
+            JMP   (A1L)
+:next       LDA   A1H
+            DEC
+            CMP   #$C0
+            BNE   :slot
+            RTS
+
+*@unit
+* ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is
+* filled with BRK): report it and enter the Monitor.  Reached from the BRK
+* handler (c8.s) with the break saved at PCL/PCH and the ROM readable.
+ROMBRK      JSR   INITIO
+            JSR   NEWOUT
+            LDX   #MSG_UNSUP-MSGS
+            JSR   PUTMSG
+            LDA   PCH
+            JSR   PRBYTE_I
+            LDA   PCL
+            JSR   PRBYTE_I
+            LDX   #$FF
+            TXS
+            JMP   MON_I
+
+*@unit
+* BRKRPT: what the default BRKV ($FA59, entry BRKDEF) does: the break
+* address and the registers on one line, then the Monitor.
+BRKRPT_I    JSR   NEWOUT
+            JSR   PRPCDASH
+            LDX   #2
+            JSR   PRBL2_I
+            JSR   PRREGS
+            JMP   MON_I
+

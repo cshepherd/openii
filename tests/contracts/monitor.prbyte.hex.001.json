@@ -1,0 +1,13 @@
+{
+  "id": "monitor.prbyte.hex.001",
+  "description": "PRBYTE prints A as two hex digits through COUT.",
+  "entry": "PRBYTE",
+  "status": "pending_reference_measurement",
+  "source": "spec-seed",
+  "setup": {"text_window": true, "a": "3C", "x": "11", "y": "22"},
+  "assert": {"returns": true, "stack_balanced": true, "preserves": ["x", "y"], "mem": {"0400": "B3C3", "0024": "02"},
+             "low_ram_writes_within": ["0024"]},
+  "measure": ["registers", "flags", "stack_delta", "writes"],
+  "reference": null,
+  "questions": ["A on return?"]
+}

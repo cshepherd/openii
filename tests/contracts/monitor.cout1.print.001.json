@@ -1,0 +1,13 @@
+{
+  "id": "monitor.cout1.print.001",
+  "description": "COUT1 puts a printable character at the cursor, advances CH, and keeps A, X and Y.",
+  "entry": "COUT1",
+  "status": "pending_reference_measurement",
+  "source": "public-doc",
+  "setup": {"text_window": true, "a": "C1", "x": "5A", "y": "A5"},
+  "assert": {"returns": true, "stack_balanced": true, "preserves": ["a", "x", "y"], "mem": {"0400": "C1", "0024": "01"},
+             "low_ram_writes_within": ["0024"]},
+  "measure": ["registers", "flags", "stack_delta", "writes"],
+  "reference": null,
+  "questions": ["Does BASL include WNDLFT (text40.bascalc.wndlft)?", "Are characters below $A0 printed or treated as controls?"]
+}

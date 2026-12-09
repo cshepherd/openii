@@ -1,0 +1,31 @@
+{
+ "id": "text80.activate.001",
+ "description": "An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to $C307/$C305, sets 80STORE, 80COL and ALTCHAR, a full 80x24 window, and prints A.",
+ "entry": "C300",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 pp.48-49 (activation), p.149 ($C305/$C307), Table 3-3b",
+ "setup": {
+  "text_window": true,
+  "a": "C1"
+ },
+ "assert": {
+  "returns": true,
+  "preserves": [
+   "a"
+  ],
+  "switches": {
+   "col80": true,
+   "store80": true,
+   "altchar": true
+  },
+  "mem": {
+   "0036": "07C305C3",
+   "0020": "00500018"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "Does the first call clear the screen before printing (OpenII: yes)?",
+  "Cursor position after activation: top left of the cleared window (OpenII) or kept?"
+ ]
+}

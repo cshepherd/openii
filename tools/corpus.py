@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""corpus.py -- the local disk-image corpus (spec section 9): manifest and runner.
+
+  python3 tools/corpus.py scan DIR [DIR ...]     write build/corpus/manifest.json
+  python3 tools/corpus.py list                   what the manifest holds
+  python3 tools/corpus.py run [--seconds 15] [--only SHA_PREFIX ...]
+
+Images stay where they are: the manifest records paths and SHA-256 and lives
+under build/ (ignored by git), because the corpus is the user's own and is not
+redistributed.  Every run mounts a private copy (harness/mame.py stage_media)
+and checks afterwards that the original did not change.
+
+Reference runs are the lab's job, not this workspace's.  So a run here
+classifies only what the CANDIDATE did, and the corpus verdict stays NOT_RUN
+on the reference side: denominator 0, no PASS.  What a candidate run is good
+for is finding work: results are grouped by the first unsupported ROM entry
+reached, ranked by the number of distinct titles that reach it.
+
+Candidate outcomes:
+  TRAP <ENTRY>    the firmware reported an unimplemented entry (spec 6.E)
+  BREAK           the default BRK display appeared (a BRK outside ROM)
+  MONITOR         the Monitor prompt, with neither of the above
+  RUNNING         the screen is the disk's, not the firmware's
+  NO_BOOT         the firmware's banner and nothing else
+  HARNESS_ERROR   the run itself failed
+
+Exit: 0 ran (informational), 1 harness errors, 2 NOT_RUN (no manifest, no
+MAME, or nothing runnable).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+from harness import mame  # noqa: E402
+from harness.iie import decode_char  # noqa: E402
+
+MANIFEST = REPO / "build" / "corpus" / "manifest.json"
+JOURNAL = REPO / "build" / "results" / "corpus.jsonl"
+ROM = REPO / "dist" / "openii-iie-enhanced.rom"
+SYMS = REPO / "dist" / "openii.sym.json"
+TARGET = REPO / "targets" / "iie-enhanced.json"
+
+EXTS = {".dsk", ".do", ".po", ".woz", ".nib", ".2mg"}
+SIZE_525 = 143360
+# The machine for every run: Disk II (16-sector) in slot 6, nothing else.
+MAME_ARGS = ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "",
+             "-sl6", "diskiing", "-sl7", "", "-aux", "ext80"]
+
+# ProDOS block n of a DOS-ordered 140K image = two DOS logical sectors.
+_BLOCK_SECTORS = {0: (0x0, 0xE), 1: (0xD, 0xC), 2: (0xB, 0xA), 3: (0x9, 0x8),
+                  4: (0x7, 0x6), 5: (0x5, 0x4), 6: (0x3, 0x2), 7: (0x1, 0xF)}
+
+
+# ------------------------------------------------------------------- scan
+def _block(data: bytes, n: int, dos_order: bool) -> bytes:
+    if not dos_order:
+        return data[n * 512:(n + 1) * 512]
+    track, i = divmod(n, 8)
+    a, b = _BLOCK_SECTORS[i]
+    return (data[(track * 16 + a) * 256:(track * 16 + a + 1) * 256]
+            + data[(track * 16 + b) * 256:(track * 16 + b + 1) * 256])
+
+
+def _prodos(data: bytes, dos_order: bool) -> dict | None:
+    """The volume directory, if block 2 holds a valid ProDOS volume header."""
+    try:
+        hdr = _block(data, 2, dos_order)
+    except IndexError:
+        return None
+    # storage type $F, no previous block, entry length $27, 13 entries a block
+    if len(hdr) < 512 or hdr[4] >> 4 != 0xF or hdr[0] | hdr[1] or hdr[0x23] != 0x27 or hdr[0x24] != 0x0D:
+        return None
+    vol = hdr[5:5 + (hdr[4] & 0x0F)].decode("latin-1")
+    names, n, seen = [], 2, set()
+    while n and n not in seen and len(seen) < 64:
+        seen.add(n)
+        d = _block(data, n, dos_order)
+        if len(d) < 512:
+            break
+        for e in range(13):
+            o = 4 + e * 0x27
+            st = d[o]
+            if st and st >> 4 not in (0xE, 0xF):
+                names.append((d[o + 1:o + 1 + (st & 0x0F)].decode("latin-1"), d[o + 0x10]))
+        n = d[2] | d[3] << 8
+    return {"volume": vol, "files": names}
+
+
+def _dos33(data: bytes) -> bool:
+    vtoc = data[(17 * 16) * 256:(17 * 16 + 1) * 256]
+    return len(vtoc) == 256 and vtoc[1] == 17 and vtoc[0x27] == 122 and vtoc[0x34] == 35 and vtoc[0x35] == 16
+
+
+def classify(path: Path, data: bytes) -> dict:
+    ext = path.suffix.lower()
+    info = {"container": ext.lstrip("."), "size": len(data), "media": "unknown",
+            "fs": "unknown", "volume": None, "bootable": None, "runnable": False, "why": ""}
+    payload, order_dos = data, ext in (".dsk", ".do")
+    if ext == ".2mg" and data[:4] == b"2IMG":
+        fmt = int.from_bytes(data[0x0C:0x10], "little")
+        off, ln = int.from_bytes(data[0x18:0x1C], "little"), int.from_bytes(data[0x1C:0x20], "little")
+        payload, order_dos = data[off:off + ln], fmt == 0
+    if ext == ".woz":
+        info.update(media="5.25" if data[:4] == b"WOZ2" or data[:4] == b"WOZ1" else "unknown")
+        info.update(runnable=info["media"] == "5.25", why="WOZ: filesystem not inspected")
+        return info
+    if ext == ".nib":
+        info.update(media="5.25", runnable=True, why="nibble image: filesystem not inspected")
+        return info
+    size = len(payload)
+    info["media"] = {SIZE_525: "5.25", 819200: "3.5"}.get(size, "hdd" if size > 819200 else "unknown")
+    if size == SIZE_525 and order_dos and _dos33(payload):
+        info.update(fs="dos33", bootable=payload[0] == 0x01)
+    pro, misordered = _prodos(payload, order_dos), False
+    if pro is None and size == SIZE_525:
+        pro, misordered = _prodos(payload, not order_dos), True
+        pro = pro if pro else None
+    if pro and info["fs"] == "unknown":
+        files = {n.upper(): t for n, t in pro["files"]}
+        info.update(fs="prodos", volume="/" + pro["volume"],
+                    bootable=files.get("PRODOS") == 0xFF)
+        if misordered:
+            info["why"] = "sector order does not match the file extension"
+    info["runnable"] = info["media"] == "5.25" and ext in (".dsk", ".do", ".po") and not info["why"]
+    if info["media"] != "5.25":
+        info["why"] = info["why"] or f"{info['media']} media: needs a controller other than Disk II"
+    elif info["bootable"] is False:
+        info["why"] = "no boot code a Disk II boot can reach (data disk)"
+    return info
+
+
+def scan(dirs: list[Path]) -> dict:
+    images: dict[str, dict] = {}
+    for d in dirs:
+        for p in sorted(Path(d).expanduser().rglob("*")):
+            if p.suffix.lower() not in EXTS or not p.is_file() or ".app/" in str(p) or p.name.startswith("._"):
+                continue
+            data = p.read_bytes()
+            sha = hashlib.sha256(data).hexdigest()
+            if sha in images:
+                images[sha]["duplicates"].append(str(p))
+                continue
+            images[sha] = {"sha256": sha, "path": str(p), "title": p.stem, "duplicates": [],
+                           **classify(p, data),
+                           "expected_machine": "iie-enhanced-128k", "input_script": None,
+                           "timeout_s": 15, "reference_status": "NOT_RUN"}
+    titles = {i["title"].lower() for i in images.values()}
+    return {"_doc": "local corpus manifest: user's own images, never redistributed. "
+                    "reference_status is the lab's to fill.",
+            "scanned": [str(Path(d).expanduser()) for d in dirs],
+            "counts": {"images": len(images), "unique_titles": len(titles),
+                       "runnable": sum(1 for i in images.values() if i["runnable"]),
+                       "duplicate_files": sum(len(i["duplicates"]) for i in images.values())},
+            "images": sorted(images.values(), key=lambda i: i["path"])}
+
+
+# -------------------------------------------------------------------- run
+TRAP_RE = re.compile(r"OPENII: UNSUPPORTED ROM ENTRY \$([0-9A-F]{4})")
+BREAK_RE = re.compile(r"^[0-9A-F]{4}-  A=[0-9A-F]{2} X=")
+
+
+def outcome(lines: list[str], entry_names: dict[int, str]) -> tuple[str, str]:
+    """Classify a candidate screen.  Order matters: the firmware's own reports
+    win over anything else on the screen."""
+    text = "\n".join(lines)
+    m = TRAP_RE.search(text)
+    if m:
+        addr = int(m.group(1), 16)
+        return "TRAP", entry_names.get(addr, f"${addr:04X}")
+    for ln in lines:
+        if BREAK_RE.match(ln):
+            return "BREAK", ln[:4]
+    body = [ln.rstrip() for ln in lines if ln.strip()]
+    if "*" in body:
+        return "MONITOR", ""
+    if body and all(ln.startswith("OPENII ROM") for ln in body):
+        return "NO_BOOT", ""
+    return "RUNNING", body[0][:40] if body else "(blank text page)"
+
+
+def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str]) -> dict:
+    marks = [s for s in (5, 15, 60) if s <= seconds] or [seconds]
+    steps, last = [], 0
+    for s in marks:
+        steps += [{"op": "wait_frames", "n": (s - last) * 60}, {"op": "snapshot", "label": f"t{s}"}]
+        last = s
+    scn = {"mame_args": MAME_ARGS, "max_frames": seconds * 60 + 120, "steps": steps}
+    r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(),
+                 media={"flop1": Path(img["path"])}, wall_timeout_s=60 + seconds * 4)
+    res = {"sha256": img["sha256"], "title": img["title"], "status": r.status, "detail": r.detail,
+           "pc": f"{r.pc:04X}", "wall_s": round(r.wall_s, 1), "milestones": {}}
+    if r.status == "HARNESS_ERROR":
+        res["outcome"], res["where"] = "HARNESS_ERROR", r.detail
+        return res
+    for label, rows in r.snapshots.items():
+        lines = ["".join(decode_char(c) for c in row) for row in rows]
+        kind, where = outcome(lines, entry_names)
+        res["milestones"][label] = {"outcome": kind, "where": where,
+                                    "screen_sha": hashlib.sha256(b"".join(rows)).hexdigest()[:16]}
+    final = res["milestones"][f"t{marks[-1]}"] if res["milestones"] else {"outcome": "HARNESS_ERROR", "where": "no snapshot"}
+    # The first firmware report wins: a trap at 5 s is the first divergence even if the screen moved on.
+    first = next((m for m in res["milestones"].values() if m["outcome"] in ("TRAP", "BREAK")), final)
+    res["outcome"], res["where"] = first["outcome"], first["where"]
+    return res
+
+
+def report(results: list[dict]) -> list[str]:
+    out = []
+    clusters: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for r in results:
+        clusters[(r["outcome"], r["where"])].add(r["title"].lower())
+    out.append("corpus: candidate outcomes, clustered by first firmware report, ranked by distinct titles")
+    for (kind, where), titles in sorted(clusters.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        out.append(f"  {len(titles):3d} title(s)  {kind:<13} {where:<20} {', '.join(sorted(titles))[:80]}")
+    out.append(f"corpus: {len(results)} run(s); reference NOT_RUN for all: denominator 0, "
+               f"no compatibility verdict (the lab runs the reference)")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("scan")
+    s.add_argument("dirs", nargs="+", type=Path)
+    sub.add_parser("list")
+    r = sub.add_parser("run")
+    r.add_argument("--seconds", type=int, default=15)
+    r.add_argument("--only", nargs="*", default=[])
+    a = ap.parse_args()
+
+    if a.cmd == "scan":
+        man = scan(a.dirs)
+        MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+        MANIFEST.write_text(json.dumps(man, indent=1) + "\n")
+        c = man["counts"]
+        print(f"corpus: {c['images']} unique images ({c['duplicate_files']} duplicate files), "
+              f"{c['unique_titles']} titles, {c['runnable']} runnable on Disk II -> {MANIFEST.relative_to(REPO)}")
+        return 0
+
+    if not MANIFEST.exists():
+        print("corpus: NOT_RUN -- no manifest; run: python3 tools/corpus.py scan DIR", file=sys.stderr)
+        return 2
+    man = json.loads(MANIFEST.read_text())
+
+    if a.cmd == "list":
+        for i in man["images"]:
+            flag = "run " if i["runnable"] else "skip"
+            print(f"{flag} {i['sha256'][:12]} {i['media']:>7} {i['fs']:<7} {str(i['volume'] or ''):<16} "
+                  f"{i['title'][:36]:<36} {i['why']}")
+        return 0
+
+    ok, mame_path = mame.availability()
+    if not ok:
+        print(f"corpus: NOT_RUN -- MAME tier unavailable: {mame_path}", file=sys.stderr)
+        return 2
+    todo = [i for i in man["images"] if i["runnable"]
+            and (not a.only or any(i["sha256"].startswith(p) for p in a.only))]
+    if not todo:
+        print("corpus: NOT_RUN -- nothing runnable selected", file=sys.stderr)
+        return 2
+    rom = ROM.read_bytes()
+    target = json.loads(TARGET.read_text())
+    syms = json.loads(SYMS.read_text())["symbols"]
+    entries = json.loads((REPO / "abi/entries.json").read_text())["entries"]
+    names = {int(e["addr"], 16): e["name"] for e in entries}
+    names.update({int(v, 16): k for k, v in syms.items() if int(v, 16) not in names})
+    rom_sha = hashlib.sha256(rom).hexdigest()
+    version = mame.mame_version(mame_path)
+    results = []
+    JOURNAL.parent.mkdir(parents=True, exist_ok=True)
+    for img in todo:
+        res = run_image(img, rom, target, a.seconds, names)
+        results.append(res)
+        print(f"corpus: {img['title'][:34]:<34} {res['outcome']:<13} {res['where']:<22} {res['wall_s']:5.1f}s")
+        with JOURNAL.open("a") as j:
+            j.write(json.dumps({"t": time.time(), "rom_sha256": rom_sha, "mame": version,
+                                "seconds": a.seconds, **res}) + "\n")
+    for ln in report(results):
+        print(ln)
+    return 1 if any(r["outcome"] == "HARNESS_ERROR" for r in results) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

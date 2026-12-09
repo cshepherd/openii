@@ -1,0 +1,35 @@
+{
+ "id": "monitor.setinv.flag.001",
+ "description": "SETINV sets INVFLG to $3F (inverse); Y on return is the documented $3F.",
+ "entry": "SETINV",
+ "status": "pending_reference_measurement",
+ "source": "REF82 p.222; TRM87",
+ "setup": {
+  "text_window": true,
+  "y": "00"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "x"
+  ],
+  "mem": {
+   "0032": "3F"
+  },
+  "low_ram_writes_within": [
+   "0032"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Y on return: documented as $3F -- confirm.",
+  "A and flags on return?"
+ ]
+}

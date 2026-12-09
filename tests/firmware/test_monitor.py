@@ -1,0 +1,400 @@
+"""M1: the Monitor's commands and the entries added with it, in the fast tier.
+
+Behaviour is the user-visible one the Apple IIe manuals describe (see
+docs/sources.md); output layout details not stated there (e.g. VERIFY's
+mismatch line) are OpenII's choices and carry pending contracts.
+"""
+
+import unittest
+
+from harness.machine import (HOOK_STOP, RETURNED, TRAP_UNSUPPORTED,
+                             WAITING_FOR_KEY, Machine)
+
+from .test_firmware import CH, CV, INVFLG, row_base, text_machine
+
+SAVEA = 0x45
+
+
+def monitor() -> Machine:
+    m = Machine()
+    r = m.boot(stop_when_waiting=True)
+    assert r.outcome == WAITING_FOR_KEY, (r.outcome, r.detail)
+    return m
+
+
+def type_line(m: Machine, text: str | bytes, cycles: int = 3_000_000, **kw):
+    data = text.encode() if isinstance(text, str) else text
+    m.bus.type_keys(data + b"\r")
+    r = m.run(cycles, stop_when_waiting=True, **kw)
+    return r
+
+
+def lines(m: Machine) -> list[str]:
+    return [ln.rstrip() for ln in m.screen()]
+
+
+def after(m: Machine, command: str) -> list[str]:
+    """The screen lines following the last line, above the live prompt, that
+    shows `*command`."""
+    ls = lines(m)
+    live = m.peek(CV)[0]
+    idx = max(i for i, ln in enumerate(ls[:live]) if ln == "*" + command)
+    return ls[idx + 1:]
+
+
+class TestExamine(unittest.TestCase):
+    def setUp(self):
+        self.m = monitor()
+        self.m.poke(0x0300, list(range(0x00, 0x20)))
+
+    def test_examine_one(self):
+        type_line(self.m, "305")
+        self.assertEqual(after(self.m, "305")[0], "0305- 05")
+
+    def test_range_within_a_line(self):
+        type_line(self.m, "300.307")
+        self.assertEqual(after(self.m, "300.307")[0], "0300- 00 01 02 03 04 05 06 07")
+
+    def test_range_breaks_at_multiples_of_eight(self):
+        type_line(self.m, "302.30A")
+        out = after(self.m, "302.30A")
+        self.assertEqual(out[:2], ["0302- 02 03 04 05 06 07", "0308- 08 09 0A"])
+
+    def test_return_alone_continues_to_the_next_multiple_of_eight(self):
+        type_line(self.m, "300")
+        type_line(self.m, "")
+        self.assertEqual(after(self.m, "")[0], "0301- 01 02 03 04 05 06 07")
+        type_line(self.m, "")
+        self.assertEqual(after(self.m, "")[0], "0308- 08 09 0A 0B 0C 0D 0E 0F")
+
+    def test_dot_alone_dumps_from_the_last_opened(self):
+        type_line(self.m, "304")
+        type_line(self.m, ".309")
+        self.assertEqual(after(self.m, ".309")[:2], ["0305- 05 06 07", "0308- 08 09"])
+
+    def test_second_address_below_first_shows_one_byte(self):
+        type_line(self.m, "305.301")
+        self.assertEqual(after(self.m, "305.301")[0], "0305- 05")
+
+    def test_only_the_last_four_digits_count_and_lowercase_hex(self):
+        type_line(self.m, "10030a")
+        self.assertEqual(after(self.m, "10030a")[0], "030A- 0A")
+
+    def test_several_commands_on_a_line(self):
+        type_line(self.m, "301 303")
+        self.assertEqual(after(self.m, "301 303")[:2], ["0301- 01", "0303- 03"])
+
+
+class TestStoreMoveVerify(unittest.TestCase):
+    def setUp(self):
+        self.m = monitor()
+
+    def test_deposit_and_continue(self):
+        type_line(self.m, "300:A9 1 60")
+        type_line(self.m, ":EA")
+        self.assertEqual(self.m.peek(0x300, 4), bytes([0xA9, 0x01, 0x60, 0xEA]))
+
+    def test_examine_then_colon_stores_at_next_changeable(self):
+        type_line(self.m, "310")
+        type_line(self.m, ":42 43")
+        self.assertEqual(self.m.peek(0x310, 2), b"\x42\x43")
+
+    def test_move(self):
+        self.m.poke(0x300, [1, 2, 3, 4])
+        type_line(self.m, "400<300.303M")
+        self.assertEqual(self.m.peek(0x400, 4), bytes([1, 2, 3, 4]))
+
+    def test_move_into_its_own_source_replicates(self):
+        # The documented pattern fill: dest = source + 1 copies the first byte on.
+        self.m.poke(0x300, [0xAB])
+        type_line(self.m, "301<300.30EM")
+        self.assertEqual(self.m.peek(0x300, 16), bytes([0xAB] * 16))
+
+    def test_verify_reports_only_mismatches(self):
+        self.m.poke(0x300, [1, 2, 3, 4])
+        self.m.poke(0x400, [1, 9, 3, 4])
+        type_line(self.m, "400<300.303V")
+        self.assertEqual(after(self.m, "400<300.303V")[0], "0301-02 (09)")
+        type_line(self.m, "300<300.303V")
+        self.assertEqual(after(self.m, "300<300.303V")[0], "*", "identical: no output")
+
+
+class TestGoAndRegisters(unittest.TestCase):
+    def setUp(self):
+        self.m = monitor()
+
+    def test_go_runs_and_returns(self):
+        type_line(self.m, "300:A9 42 A2 07 60")
+        type_line(self.m, "300G")
+        self.assertEqual(self.m.peek(SAVEA, 2), b"\x42\x07", "registers saved on return")
+        self.assertEqual(lines(self.m)[self.m.peek(CV)[0]], "*", "back at the prompt")
+
+    def test_g_alone_uses_last_opened(self):
+        type_line(self.m, "300:A9 55 60")
+        type_line(self.m, "300")
+        type_line(self.m, "G")
+        self.assertEqual(self.m.peek(SAVEA), b"\x55")
+
+    def test_ctrl_e_shows_and_opens_registers(self):
+        self.m.poke(SAVEA, [0x0A, 0xFF, 0xD8, 0xB0, 0xF8])
+        type_line(self.m, b"\x05")
+        self.assertIn("A=0A X=FF Y=D8 P=B0 S=F8", lines(self.m))
+        type_line(self.m, ":11 22")
+        self.assertEqual(self.m.peek(SAVEA, 2), b"\x11\x22")
+
+    def test_go_passes_saved_registers(self):
+        self.m.poke(SAVEA, [0x33, 0x44, 0x55, 0x00])
+        type_line(self.m, "300:8D 10 03 8E 11 03 8C 12 03 60")
+        type_line(self.m, "300G")
+        self.assertEqual(self.m.peek(0x310, 3), b"\x33\x44\x55")
+
+    def test_brk_reports_address_and_registers(self):
+        type_line(self.m, "300:A9 42 00 00")
+        type_line(self.m, "300G")
+        out = after(self.m, "300G")
+        self.assertTrue(out[0].startswith("0302-") and "A=42" in out[0], out)
+        self.assertEqual(self.m.peek(0x3A, 2), b"\x02\x03", "PCL/PCH")
+        self.assertEqual(self.m.peek(SAVEA), b"\x42")
+
+    def test_cold_start_sets_the_documented_brk_vector(self):
+        self.assertEqual(self.m.peek(0x3F0, 2), b"\x59\xFA")
+
+
+class TestOtherCommands(unittest.TestCase):
+    def setUp(self):
+        self.m = monitor()
+
+    def test_hex_arithmetic(self):
+        for cmd, want in (("20+13", "=33"), ("4A-C", "=3E"), ("FF+4", "=03"), ("3-4", "=FF")):
+            type_line(self.m, cmd)
+            self.assertEqual(after(self.m, cmd)[0], want, cmd)
+
+    def test_inverse_and_normal(self):
+        type_line(self.m, "I")
+        self.assertEqual(self.m.peek(INVFLG), b"\x3F")
+        type_line(self.m, "N")
+        self.assertEqual(self.m.peek(INVFLG), b"\xFF")
+
+    def test_ctrl_p_sends_output_to_the_slot(self):
+        self.m.hook(0xC600, lambda mm, c: "stop")
+        r = type_line(self.m, b"6\x10")
+        self.assertEqual(r.outcome, HOOK_STOP)
+        self.assertEqual(self.m.peek(0x36, 2), b"\x00\xC6")
+
+    def test_ctrl_p_zero_restores_the_screen(self):
+        self.m.poke(0x36, [0x00, 0x09])
+        self.m.hook(0x0900, lambda mm, c: "rts")
+        type_line(self.m, b"0\x10")
+        self.assertEqual(self.m.peek(0x36, 2), bytes([self.m.syms["COUT1"] & 0xFF, self.m.syms["COUT1"] >> 8]))
+
+    def test_ctrl_k_takes_input_from_the_slot(self):
+        self.m.hook(0xC500, lambda mm, c: "stop")
+        r = type_line(self.m, b"5\x0b")
+        self.assertEqual(r.outcome, HOOK_STOP)
+        self.assertEqual(self.m.peek(0x38, 2), b"\x00\xC5")
+
+    def test_ctrl_y_calls_the_user_vector(self):
+        self.m.poke(0x3F8, [0x60])
+        self.m.hook(0x03F8, lambda mm, c: "rts")
+        type_line(self.m, b"\x19")
+        r = type_line(self.m, "300")
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(after(self.m, "300")[0][:5], "0300-")
+
+    def test_ctrl_b_enters_basic(self):
+        r = type_line(self.m, b"\x02")
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(lines(self.m)[self.m.peek(CV)[0]], "]")
+
+    def test_unknown_command_beeps_and_drops_the_rest(self):
+        self.m.poke(0x300, [0x11, 0x22])
+        self.m.bus.events.clear()
+        type_line(self.m, "300 Z 301")
+        out = after(self.m, "300 Z 301")
+        self.assertEqual(out[0], "0300- 11")
+        self.assertNotIn("0301- 22", out)
+        self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events), "bell")
+
+    def test_documented_unimplemented_commands_say_so(self):
+        for cmd in ("300L", "S", "!"):
+            type_line(self.m, cmd)
+            self.assertEqual(after(self.m, cmd)[0], "?UNSUPPORTED MONITOR COMMAND", cmd)
+
+
+class TestLineInput(unittest.TestCase):
+    def setUp(self):
+        self.m = text_machine()
+        self.m.poke(0x33, 0xBE)
+
+    def getln(self, keys: bytes):
+        self.m.bus.type_keys(keys)
+        return self.m.call("GETLN", max_cycles=3_000_000)
+
+    def test_controls_are_stored_not_echoed(self):
+        r = self.getln(b"A\x07B\r")
+        self.assertEqual(r.x, 3)
+        self.assertEqual(self.m.peek(0x200, 3), b"\xC1\x87\xC2")
+        self.assertTrue(self.m.screen()[0].startswith(">AB "))
+
+    def test_left_arrow_with_nothing_to_rub_out_cancels(self):
+        r = self.getln(b"\x08OK\r")
+        self.assertEqual(r.x, 2)
+        self.assertTrue(self.m.screen()[0].startswith(">\\"))
+
+    def test_right_arrow_picks_up_the_screen(self):
+        self.m.poke(row_base(0), [0xA0, 0xD8, 0xD9])     # " XY" after the prompt
+        r = self.getln(b"\x15\x15\r")
+        self.assertEqual(r.x, 2)
+        self.assertEqual(self.m.peek(0x200, 2), b"\xD8\xD9")
+
+    def test_bell_after_240_characters_and_cancel_at_256(self):
+        self.m.bus.events.clear()
+        r = self.getln(b"A" * 241 + b"\r")
+        self.assertEqual((r.outcome, r.x), (RETURNED, 241))
+        self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events))
+        r = self.getln(b"B" * 256 + b"OK\r")
+        self.assertEqual(r.x, 2, "a 256-character line is cancelled")
+
+    def test_getlnz_returns_first(self):
+        self.m.poke(CH, 5)
+        self.m.bus.type_keys(b"\r")
+        self.m.call("GETLNZ")
+        self.assertEqual(self.m.screen()[1][0], ">")
+
+    def test_getln1_has_no_prompt(self):
+        self.m.bus.type_keys(b"Q\r")
+        self.m.call("GETLN1")
+        self.assertEqual(self.m.screen()[0][0], "Q")
+
+    def test_escape_codes_in_rdchar(self):
+        m = self.m
+        m.poke(CH, [10, 5])
+        m.call("VTAB")
+        m.bus.type_keys(b"\x1bA\x1bD\x1bKKK\x1bZZ")       # right; up; right x3 (escape mode); exit; key Z
+        r = m.call("RDCHAR")
+        self.assertEqual(r.a, 0xDA)
+        self.assertEqual(m.peek(CH, 2), bytes([14, 4]))
+
+    def test_escape_at_clears(self):
+        m = self.m
+        m.poke(row_base(3), [0xC1] * 40)
+        m.bus.type_keys(b"\x1b@Q")
+        m.call("RDCHAR")
+        self.assertEqual(m.screen()[3].strip(), "")
+        self.assertEqual(m.peek(CH, 2), b"\x00\x00")
+
+
+class TestNewEntries(unittest.TestCase):
+    def capture(self, m):
+        out = []
+        m.poke(0x36, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: (out.append(c.a & 0x7F), "rts")[1])
+        return out
+
+    def test_prntax_and_prntyx(self):
+        m = text_machine()
+        out = self.capture(m)
+        m.call("PRNTAX", a=0x12, x=0x34)
+        self.assertEqual(bytes(out), b"1234")
+        out.clear()
+        m.call("PRNTYX", y=0xAB, x=0xCD)
+        self.assertEqual(bytes(out), b"ABCD")
+
+    def test_prblnk_and_prbl2(self):
+        m = text_machine()
+        out = self.capture(m)
+        m.call("PRBLNK")
+        self.assertEqual(bytes(out), b"   ")
+        out.clear()
+        m.call("PRBL2", x=5)
+        self.assertEqual(bytes(out), b" " * 5)
+        out.clear()
+        m.call("PRBL2", x=0)
+        self.assertEqual(len(out), 256)
+
+    def test_prerr(self):
+        m = text_machine()
+        out = self.capture(m)
+        m.call("PRERR")
+        self.assertEqual(bytes(out), b"ERR\x07")
+
+    def test_setinv_setnorm_y(self):
+        m = text_machine()
+        r = m.call("SETINV")
+        self.assertEqual((r.y, m.peek(INVFLG)), (0x3F, b"\x3F"))
+        r = m.call("SETNORM")
+        self.assertEqual((r.y, m.peek(INVFLG)), (0xFF, b"\xFF"))
+
+    def test_clreol_cleop_clreop(self):
+        m = text_machine(fill=0xAE, ch=10, cv=5)
+        m.call("CLREOL")
+        self.assertEqual(m.screen()[5], "." * 10 + " " * 30)
+        m.call("VTAB")
+        m.call("CLEOLZ", y=30)
+        m.call("CLREOP")
+        lines = m.screen()
+        self.assertEqual(lines[4], "." * 40)
+        self.assertTrue(all(ln == " " * 40 for ln in lines[6:]))
+        self.assertEqual(m.peek(CH, 2), bytes([10, 5]), "the cursor stays")
+
+    def test_crout1_clears_then_returns(self):
+        m = text_machine(fill=0xAE, ch=10, cv=5)
+        m.call("CROUT1")
+        self.assertEqual(m.screen()[5], "." * 10 + " " * 30)
+        self.assertEqual(m.peek(CH, 2), bytes([0, 6]))
+
+    def test_vtabz_takes_a(self):
+        m = text_machine()
+        m.call("VTABZ", a=9)
+        self.assertEqual(m.peek(0x28)[0] | m.peek(0x29)[0] << 8, row_base(9))
+
+    def test_cr_and_lf_entries(self):
+        m = text_machine(ch=7, cv=3)
+        m.call("LF")
+        self.assertEqual(m.peek(CH, 2), bytes([7, 4]))
+        m.call("CR")
+        self.assertEqual(m.peek(CH, 2), bytes([0, 5]))
+
+    def test_init_and_settxt(self):
+        m = text_machine(left=3, width=10, top=4, bottom=9)
+        m.bus.sw.text = False
+        m.bus.sw.page2 = True
+        m.call("INIT")
+        self.assertEqual(m.peek(0x20, 4), bytes([0, 40, 0, 24]))
+        self.assertTrue(m.bus.sw.text)
+        self.assertFalse(m.bus.sw.page2)
+
+    def test_iosave_iorest_round_trip(self):
+        m = text_machine()
+        m.call("IOSAVE", a=0x11, x=0x22, y=0x33, p=0xE5, sp=0xE0)
+        self.assertEqual(m.peek(SAVEA, 5), bytes([0x11, 0x22, 0x33, 0xE5 | 0x30, 0xE0]))
+        r = m.call("IOREST", a=0, x=0, y=0, p=0x24)
+        self.assertEqual((r.a, r.x, r.y), (0x11, 0x22, 0x33))
+
+    def test_move_and_verify_entries(self):
+        m = text_machine()
+        m.poke(0x1000, [9, 8, 7])
+        m.poke(0x3C, [0x00, 0x10, 0x02, 0x10, 0, 0, 0x00, 0x20])
+        m.call("MOVE")
+        self.assertEqual(m.peek(0x2000, 3), bytes([9, 8, 7]))
+        m.poke(0x3C, [0x00, 0x10, 0x02, 0x10, 0, 0, 0x00, 0x20])
+        out = self.capture(m)
+        m.call("VERIFY")
+        self.assertEqual(out, [], "identical blocks print nothing")
+
+    def test_idroutine_returns_with_carry_untouched(self):
+        # TN-MISC-07: an 8-bit ROM returns from $FE1F at once; carry set on
+        # return tells the caller it is not on a 16-bit machine.
+        m = text_machine()
+        for p in (0x25, 0x24):
+            r = m.call("IDROUTINE", a=0x11, x=0x22, y=0x33, p=p)
+            self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 1), (RETURNED, 0x11, 0x22, 0x33, p & 1))
+        self.assertEqual(m.syms["IDROUTINE"], 0xFE1F)
+
+    def test_bell1_keeps_y(self):
+        r = text_machine().call("BELL1", y=0x5A, max_cycles=500_000)
+        self.assertEqual((r.outcome, r.y), (RETURNED, 0x5A))
+
+
+if __name__ == "__main__":
+    unittest.main()

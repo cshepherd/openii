@@ -1,0 +1,289 @@
+"""The build's checks, proved able to fail.
+
+A checker that passes by finding nothing looks exactly like one that stopped
+looking (fgx docs/testing.md).  Each check here is handed a broken input and
+must say no.  Every case assembles in its own scratch tree with the real
+Merlin32, so these also catch a Merlin32 upgrade that changes its listing or
+exit status.
+"""
+
+import copy
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools import build
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def have_merlin() -> bool:
+    return shutil.which(build.MERLIN) is not None
+
+
+@unittest.skipUnless(have_merlin(), "merlin32 not installed")
+class TestBuildChecksFail(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="openii-build-"))
+        shutil.copytree(REPO / "src", self.tmp / "src")
+        self.target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        self.entries = json.loads((REPO / "abi/entries.json").read_text())["entries"]
+        self._repo = build.REPO
+        build.REPO = self.tmp
+
+    def tearDown(self):
+        build.REPO = self._repo
+        shutil.rmtree(self.tmp)
+
+    def assemble(self, target=None, entries=None):
+        target = target or self.target
+        entries = entries or self.entries
+        asm = self.tmp / "build/asm"
+        asm.mkdir(parents=True, exist_ok=True)
+        units, image, text = build.layout_and_assemble(target, entries, asm)
+        rows = build.listing_mod.parse(text)
+        syms = build.listing_mod.symbols(rows)
+        return build.check_image(image, rows, syms, target, entries,
+                                 build.declared_low_ram([self.tmp / p for p in target["includes"]])) + \
+            build.check_units(rows, syms, units)
+
+    def edit(self, rel, old, new):
+        p = self.tmp / rel
+        s = p.read_text()
+        self.assertIn(old, s)
+        p.write_text(s.replace(old, new, 1))
+
+    def test_clean_tree_passes(self):
+        self.assertEqual(self.assemble(), [])
+
+    def test_packed_unit_that_can_run_off_its_end_is_refused(self):
+        self.edit("src/reset/reset.s", "            JSR   PRREGS\n            JMP   MON_I",
+                  "            JSR   PRREGS\n            JSR   MON_I")
+        self.assertTrue(any("can run on" in e for e in self.assemble()))
+
+    def test_packed_unit_starting_with_a_local_label_is_refused(self):
+        self.edit("src/reset/reset.s", "*@unit\n* BRKRPT:", "*@unit\n:orphan      RTS\n* BRKRPT:")
+        with self.assertRaisesRegex(build.BuildError, "global label"):
+            self.assemble()
+
+    def test_packed_unit_too_big_for_every_gap_is_refused(self):
+        self.edit("src/reset/reset.s", "*@unit\n* BRKRPT:", "*@unit\nBIGUNIT     DS    600\n            RTS\n*@unit\n* BRKRPT:")
+        with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+            self.assemble()
+
+    def test_packing_is_deterministic(self):
+        a = self.assemble_image()
+        self.assertEqual(a, self.assemble_image())
+
+    def assemble_image(self):
+        _, image, _ = build.layout_and_assemble(self.target, self.entries, self.tmp / "build/asm")
+        return image
+
+    def test_inline_entry_overrunning_the_next_is_an_assembly_error(self):
+        # COUT is inline and exactly 3 bytes; COUT1 follows at +3.
+        self.edit("src/entries/COUT.s", "JMP   (CSWL)", "NOP\n            JMP   (CSWL)")
+        with self.assertRaisesRegex(build.BuildError, "negative"):
+            self.assemble()
+
+    def test_region_overflow_is_an_assembly_error(self):
+        t = copy.deepcopy(self.target)
+        t["regions"][0]["end"] = "D07F"
+        with self.assertRaises(build.BuildError):
+            self.assemble(target=t)
+
+    def test_65816_opcode_is_refused(self):
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     XBA\n            PHA")
+        errs = self.assemble()
+        self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
+
+    def test_rockwell_bit_opcode_is_refused(self):
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     HEX   07\n            PHA")
+        # HEX is Data to the assembler: the check reads Code lines, so emit it as code
+        self.edit("src/text40/text40.s", "HEX   07", "SMB0  $10")
+        try:
+            errs = self.assemble()
+        except build.BuildError:
+            return  # this Merlin32 refuses SMB0 itself: also a refusal
+        self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
+
+    def test_global_label_with_local_operand_is_refused(self):
+        # Merlin32 resolves the :local in the previous label's scope, silently.
+        self.assertEqual(build.lint_sources(self.tmp / "src"), [])
+        self.edit("src/text40/text40.s", "CLEOLZ_I    LDA   #CHR_SPACE\n:loop",
+                  "CLEOLZ_I    BRA   :loop\n:loop")
+        errs = build.lint_sources(self.tmp / "src")
+        self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
+
+    def test_undeclared_zero_page_is_refused(self):
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $E0\n            PHA")
+        errs = self.assemble()
+        self.assertTrue(any("$00E0" in e and "does not declare" in e for e in errs), errs)
+
+    def test_undeclared_page3_is_refused(self):
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $0300\n            PHA")
+        errs = self.assemble()
+        self.assertTrue(any("$0300" in e for e in errs), errs)
+
+    def test_misplaced_entry_is_refused(self):
+        e = copy.deepcopy(self.entries)
+        # Point the manifest at a wrong address but assemble the right one:
+        # the generator places by manifest, so fake a listing mismatch instead.
+        asm = self.tmp / "build/asm"
+        asm.mkdir(parents=True, exist_ok=True)
+        _, image, text = build.layout_and_assemble(self.target, e, asm)
+        rows = build.listing_mod.parse(text)
+        syms = build.listing_mod.symbols(rows)
+        syms["COUT"] += 1
+        errs = build.check_image(image, rows, syms, self.target, e)
+        self.assertTrue(any("COUT" in x and "declared" in x for x in errs), errs)
+
+    def test_missing_entry_is_refused(self):
+        asm = self.tmp / "build/asm"
+        asm.mkdir(parents=True, exist_ok=True)
+        _, image, text = build.layout_and_assemble(self.target, self.entries, asm)
+        rows = build.listing_mod.parse(text)
+        syms = build.listing_mod.symbols(rows)
+        del syms["HOME"]
+        errs = build.check_image(image, rows, syms, self.target, self.entries)
+        self.assertTrue(any("HOME missing" in x for x in errs), errs)
+
+    def test_reference_crc_is_refused(self):
+        t = copy.deepcopy(self.target)
+        asm = self.tmp / "build/asm"
+        asm.mkdir(parents=True, exist_ok=True)
+        _, image, text = build.layout_and_assemble(t, self.entries, asm)
+        import zlib
+        t["reference"]["ef"]["crc32"] = f"{zlib.crc32(image[0x2000:]) & 0xFFFFFFFF:08x}"
+        rows = build.listing_mod.parse(text)
+        errs = build.check_image(image, rows, build.listing_mod.symbols(rows), t, self.entries)
+        self.assertTrue(any("reference ROM's CRC32" in x for x in errs), errs)
+
+    def test_vector_to_non_instruction_is_refused(self):
+        t = copy.deepcopy(self.target)
+        t["vectors"]["RESET"] = "MSGS"
+        errs = self.assemble(target=t)
+        self.assertTrue(any("RESET vector" in x for x in errs), errs)
+
+    def test_pending_data_entry_needs_a_placeholder(self):
+        e = copy.deepcopy(self.entries)
+        for x in e:
+            if x["impl"] == "data":
+                x["bytes"] = None
+                x.pop("placeholder", None)
+        with self.assertRaisesRegex(build.BuildError, "placeholder"):
+            self.assemble(entries=e)
+
+    def test_data_bytes_need_a_recorded_approval(self):
+        e = copy.deepcopy(self.entries)
+        for x in e:
+            if x["impl"] == "data":
+                self.assertIsNotNone(x["bytes"], x["name"])
+                x.pop("approved", None)
+        with self.assertRaisesRegex(build.BuildError, "no recorded approval"):
+            self.assemble(entries=e)
+
+    def test_entry_inside_a_region_is_refused(self):
+        t = copy.deepcopy(self.target)
+        t["regions"][0]["end"] = "E001"
+        with self.assertRaisesRegex(build.BuildError, "inside region"):
+            self.assemble(target=t)
+
+
+@unittest.skipUnless(have_merlin(), "merlin32 not installed")
+
+class TestNotice(unittest.TestCase):
+    def test_notice_is_checked(self):
+        self.assertIn("Microsoft", build.notice_text())
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "NOTICE"
+            with self.assertRaises(build.BuildError):
+                build.notice_text(f)                                   # missing
+            f.write_text((build.REPO / "NOTICE").read_text().replace("Microsoft Corporation", "X"))
+            with self.assertRaises(build.BuildError):
+                build.notice_text(f)                                   # Microsoft's line gone
+
+    def test_dist_carries_the_notice(self):
+        dist = build.REPO / "dist"
+        self.assertEqual((dist / "NOTICE").read_text(), (build.REPO / "NOTICE").read_text())
+        self.assertIn("  NOTICE\n", (dist / "SHA256SUMS").read_text())
+
+
+class TestPlacement(unittest.TestCase):
+    """The packers on their own: pure functions of sizes and gaps."""
+
+    def units(self, *sizes, pack=0):
+        return [build.Unit(f"U{i}", "m.s", Path(f"u{i}.s"), size, pack) for i, size in enumerate(sizes)]
+
+    def test_source_order_keeps_neighbours_together_and_steps_over_an_entry(self):
+        # gap $E006-$E10B (262 bytes) then $E10F-$E2F1: a 200-byte unit, then
+        # one of 100 that no longer fits before the entry at $E10C.
+        placed = build.pack_in_order(self.units(200, 100, 50), [(0xE006, 0xE10B), (0xE10F, 0xE2F1)])
+        self.assertEqual({a: [u.name for u in us] for a, us in placed.items()},
+                         {0xE006: ["U0"], 0xE10F: ["U1", "U2"]})
+
+    def test_source_order_never_goes_back_to_an_earlier_gap(self):
+        # U2 (10 bytes) would fit in the first gap's tail, but must follow U1.
+        placed = build.pack_in_order(self.units(90, 50, 10), [(0, 99), (200, 299)])
+        self.assertEqual({a: [u.name for u in us] for a, us in placed.items()}, {0: ["U0"], 200: ["U1", "U2"]})
+
+    def test_source_order_overflow_is_refused(self):
+        with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+            build.pack_in_order(self.units(60, 60), [(0, 99)])
+
+    def test_spans_are_filled_in_the_order_given(self):
+        target = {"regions": [], "pack": [{"order": "source", "modules": [],
+                                           "spans": [{"start": "E000", "end": "E0FF"}, {"start": "D000", "end": "D0FF"}]}]}
+        placed = build.place_packs(target, self.units(200, 200), set())
+        self.assertEqual(sorted(placed), [0xD000, 0xE000])
+        self.assertEqual(placed[0xE000][0].name, "U0")
+
+    def test_a_later_pack_uses_what_the_earlier_left(self):
+        target = {"regions": [], "pack": [
+            {"order": "source", "modules": [], "spans": [{"start": "D000", "end": "D0FF"}]},
+            {"order": "source", "modules": [], "spans": [{"start": "D000", "end": "D0FF"}]}]}
+        us = self.units(100) + self.units(50, pack=1)
+        placed = build.place_packs(target, us, set())
+        self.assertEqual(sorted(placed), [0xD000, 0xD064])
+
+    def test_a_span_over_a_region_is_refused(self):
+        target = {"regions": [{"name": "c8", "start": "C800", "end": "CFFE"}],
+                  "pack": [{"modules": [], "spans": [{"start": "CF00", "end": "D0FF"}]}]}
+        with self.assertRaisesRegex(build.BuildError, "overlaps region c8"):
+            build.place_packs(target, [], set())
+
+    def test_unknown_order_is_refused(self):
+        target = {"regions": [], "pack": [{"order": "random", "modules": [], "spans": []}]}
+        with self.assertRaisesRegex(build.BuildError, "unknown order"):
+            build.place_packs(target, [], set())
+
+class TestReproducible(unittest.TestCase):
+    def test_two_builds_are_identical(self):
+        outs = []
+        for _ in range(2):
+            d = Path(tempfile.mkdtemp(prefix="openii-repro-"))
+            try:
+                build.build(REPO / "targets/iie-enhanced.json", d / "dist", d / "asm")
+                outs.append({p.name: p.read_bytes() for p in (d / "dist").iterdir()})
+            finally:
+                shutil.rmtree(d)
+        self.assertEqual(outs[0].keys(), outs[1].keys())
+        for k in outs[0]:
+            self.assertEqual(outs[0][k], outs[1][k], f"{k} differs between two builds")
+
+    def test_dist_matches_a_fresh_build(self):
+        dist = REPO / "dist/openii-iie-enhanced.rom"
+        if not dist.exists():
+            self.skipTest("no dist/ yet")
+        d = Path(tempfile.mkdtemp(prefix="openii-fresh-"))
+        try:
+            build.build(REPO / "targets/iie-enhanced.json", d / "dist", d / "asm")
+            self.assertEqual((d / "dist/openii-iie-enhanced.rom").read_bytes(), dist.read_bytes(),
+                             "dist/ is stale: run tools/build.py")
+        finally:
+            shutil.rmtree(d)
+
+
+if __name__ == "__main__":
+    unittest.main()

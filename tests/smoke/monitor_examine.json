@@ -1,0 +1,19 @@
+{
+  "name": "monitor_examine",
+  "description": "Monitor store then range examine: typed lines go through the keyboard latch, GETLN and the command parser, and the stored bytes come back in a dump line.",
+  "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
+  "max_frames": 1200,
+  "steps": [
+    {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+    {"op": "wait_frames", "n": 10},
+    {"op": "type", "text": "300:C1 C2 C3\n300.302\n"},
+    {"op": "wait_text", "text": "0300- C1 C2 C3", "timeout_frames": 400},
+    {"op": "wait_frames", "n": 10},
+    {"op": "snapshot", "label": "dumped"}
+  ],
+  "expect": [
+    {"snapshot": "dumped", "row_startswith": {"1": "*300:C1 C2 C3", "2": "*300.302", "3": "0300- C1 C2 C3", "4": "*"}}
+  ],
+  "echo_ok": ["*300:C1 C2 C3", "*300.302"],
+  "_doc": "echo_ok: rows 1-2 check the echo; the dump row is produced by the parser and is not in the typed text."
+}

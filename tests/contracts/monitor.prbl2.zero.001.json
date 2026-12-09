@@ -1,0 +1,30 @@
+{
+ "id": "monitor.prbl2.zero.001",
+ "description": "PRBL2 with X=0 prints 256 blanks (X counts down through zero).",
+ "entry": "PRBL2",
+ "status": "pending_reference_measurement",
+ "source": "REF82 p.220; TRM87 p.223",
+ "setup": {
+  "text_window": true,
+  "x": "00",
+  "y": "5A"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "y"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Does X=0 print 256 blanks or none?",
+  "X on return is 0?"
+ ]
+}

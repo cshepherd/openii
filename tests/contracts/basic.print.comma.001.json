@@ -1,0 +1,22 @@
+{
+ "id": "basic.print.comma.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS p.70",
+ "description": "PRINT's comma: fields at positions 1, 17 and 33; the third only when the cursor is before position 25; past that, a new line.",
+ "setup": {
+  "lines": [
+   "PRINT \"A\",\"B\",\"C\",\"D\""
+  ]
+ },
+ "assert": {
+  "prints": [
+   "A               B               C",
+   "D"
+  ]
+ },
+ "questions": [
+  "The same fields in 80 columns, or more of them?",
+  "Past the last field: a carriage return (OpenII), or the next field on the next line?"
+ ]
+}

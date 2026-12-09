@@ -1,0 +1,36 @@
+{
+ "id": "monitor.clreop.cursor.001",
+ "description": "CLREOP blanks from the cursor to the window bottom and leaves CH/CV unchanged.",
+ "entry": "CLREOP",
+ "status": "pending_reference_measurement",
+ "source": "REF82 p.218; TRM87",
+ "setup": {
+  "text_window": true,
+  "mem": {
+   "0024": "0A",
+   "0025": "05"
+  },
+  "x": "5A"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "x"
+  ],
+  "mem": {
+   "0024": "0A05"
+  }
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": null,
+ "questions": [
+  "Y and A on return?",
+  "Is BASL left at the cursor row?"
+ ]
+}
