@@ -165,6 +165,45 @@ class TestContractRunner(unittest.TestCase):
         c["reference"] = {"observed": {"x": wrong}, "masks": {"x": "FE"}}
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
 
+    def f8only(self, entry, keys=None, fill="00"):
+        c = {"id": "t.f8only", "entry": entry, "status": "property_only", "source": "test",
+             "setup": {"lc_f8_only": fill}, "assert": {"same_as_rom": True}}
+        if keys is not None:
+            c["setup"].update({"text_window": True, "keys": keys})
+        return c
+
+    def test_lc_f8_only_maps_a_rom_copy_over_the_fill(self):
+        m = self.contracts.prepare(self.f8only("IOSAVE", fill="A5"))
+        sw = m.bus.sw
+        self.assertTrue(sw.lc_read_ram and sw.lc_bank2 and not sw.lc_write)
+        self.assertEqual({m.bus.read(a) for a in range(0xD000, 0xF800)}, {0xA5})
+        sw.lc_read_ram = False
+        rom = bytes(m.bus.read(a) for a in range(0xF800, 0x10000))
+        sw.lc_read_ram, sw.lc_bank2 = True, False
+        self.assertEqual({m.bus.read(a) for a in range(0xD000, 0xE000)}, {0xA5}, "bank 1 too")
+        self.assertEqual(bytes(m.bus.read(a) for a in range(0xF800, 0x10000)), rom)
+
+    def test_same_as_rom_fails_when_the_run_reads_the_fill(self):
+        # The run's own state need not be broken: the trampoline stores
+        # $D000 (the fill, not the ROM's byte) where the check compares it.
+        c = self.f8only("IOSAVE")
+        c["setup"]["mem"] = {"0300": "AD00D08D10036C1203", "0312": "4AFF"}
+        c["entry"] = "0300"
+        c["assert"]["mem"] = {"0310": "00"}
+        r = self.contracts.run_one(c)
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertTrue(any("same_as_rom: $0310" in w for w in r["why"]), r["why"])
+
+    def test_same_as_rom_passes_when_nothing_below_f800_is_used(self):
+        c = self.f8only("IOSAVE")
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS",
+                         self.contracts.run_one(c)["why"])
+
+    def test_same_as_rom_needs_the_setup(self):
+        c = self.f8only("IOSAVE")
+        del c["setup"]["lc_f8_only"]
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "ERROR")
+
     def test_reference_p_ignores_bits_4_and_5_only(self):
         c = copy.deepcopy(self.base)
         got = int(self.contracts.run_one(c)["measured"]["p"], 16)

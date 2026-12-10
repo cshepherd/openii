@@ -46,10 +46,11 @@ JOURNAL = REPO / "build" / "results" / "contracts.jsonl"
 
 KNOWN = {"id", "entry", "mode", "status", "source", "description", "setup", "hooks",
          "assert", "measure", "reference", "questions"}
-KNOWN_SETUP = {"text_window", "a", "x", "y", "p", "sp", "mem", "keys", "slot_rom", "buttons", "lines"}
+KNOWN_SETUP = {"text_window", "a", "x", "y", "p", "sp", "mem", "keys", "slot_rom", "buttons", "lines",
+               "lc_f8_only"}
 KNOWN_ASSERT = {"returns", "outcome", "hook_calls", "hook_a", "stack_balanced", "preserves",
                 "a", "x", "y", "sp", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
-                "softev_valid", "switches", "prints"}
+                "softev_valid", "switches", "prints", "same_as_rom"}
 OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP,
             "stopped_at": STOPPED_AT, "returned": RETURNED}
 STATUSES = {"pending_reference_measurement", "measured", "property_only"}
@@ -75,6 +76,8 @@ def validate(c: dict) -> list[str]:
         errs.append(f"assert outcome must be one of {sorted(OUTCOMES)}")
     if not c.get("assert"):
         errs.append("no assertions: a contract that checks nothing passes on anything")
+    if c.get("assert", {}).get("same_as_rom") and "lc_f8_only" not in c.get("setup", {}):
+        errs.append("assert same_as_rom needs setup.lc_f8_only")
     if c.get("mode") == "basic" and not c.get("setup", {}).get("lines"):
         errs.append("mode 'basic' needs setup.lines (what to type at the prompt)")
     return errs
@@ -119,6 +122,18 @@ def prepare(c: dict) -> Machine:
         rom = bytearray([0xEA] * 256)
         rom[1], rom[3], rom[5] = 0x20, 0x00, 0x03
         m.bus.slot_rom[int(slot)] = bytes(rom)
+    if "lc_f8_only" in s:
+        # Language-card RAM read (bank 2, write-protected): $F800-$FFFF a copy
+        # of the ROM's, $D000-$F7FF (both $D000 banks) the fill byte, as when
+        # a program loads its own code there (contract reset.f8only.001).
+        fill = hx(s["lc_f8_only"])
+        bus = m.bus
+        top = bytes(bus.read(a) for a in range(0xF800, 0x10000))
+        bus.main[0xD000:0xF800] = bytes([fill]) * 0x2800
+        bus.lc1_main[:] = bytes([fill]) * 0x1000
+        bus.main[0xF800:0x10000] = top
+        sw = bus.sw
+        sw.lc_read_ram, sw.lc_bank2, sw.lc_write, sw.lc_prewrite = True, True, False, False
     for i, down in enumerate(s.get("buttons", [])):
         m.bus.buttons[i] = bool(down)
     for addr, behaviour in c.get("hooks", {}).items():
@@ -127,6 +142,46 @@ def prepare(c: dict) -> Machine:
         act = "rts" if behaviour == "record_rts" else "stop"
         m.hook(hx(addr), lambda mm, call, act=act: act)
     return m
+
+
+def execute(m: Machine, c: dict):
+    """Run a prepared contract: (result, printed lines or None, entry SP or None)."""
+    s, a = c.get("setup", {}), c["assert"]
+    m.bus.writes = {}
+    if c.get("mode") == "basic":
+        r, printed = basic_lines(m, s["lines"])
+        return r, printed, None
+    if c.get("mode") == "boot":
+        stop = {hx(a["reaches_pc"])} if "reaches_pc" in a else None
+        return m.boot(max_cycles=3_000_000, stop_at=stop, stop_when_waiting=True), None, None
+    sp0 = hx(s.get("sp", "FF"))
+    r = m.call(c["entry"], a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
+               p=hx(s.get("p", "24")), sp=sp0, max_cycles=2_000_000,
+               stop_when_waiting=True)
+    return r, None, sp0
+
+
+def same_as_rom(c: dict, m: Machine, r) -> list[str]:
+    """The run again without setup.lc_f8_only (ROM read): the same outcome,
+    screen and named memory, or the differences."""
+    plain = json.loads(json.dumps(c))
+    del plain["setup"]["lc_f8_only"]
+    m2 = prepare(plain)
+    r2, _, _ = execute(m2, plain)
+    fails = []
+    if r.outcome != r2.outcome:
+        fails.append(f"same_as_rom: outcome {r.outcome} at {m.describe(r.pc)}, "
+                     f"from ROM {r2.outcome}")
+    a, b = m.screen(hide_cursor=True), m2.screen(hide_cursor=True)
+    rows = [i for i in range(len(b)) if a[i] != b[i]]
+    if rows:
+        fails.append(f"same_as_rom: screen rows {rows[:6]} differ; row {rows[0]} "
+                     f"{a[rows[0]].rstrip()!r}, from ROM {b[rows[0]].rstrip()!r}")
+    for addr, data in c["assert"].get("mem", {}).items():
+        n = len(bytes.fromhex(data))
+        if m.peek(hx(addr), n) != m2.peek(hx(addr), n):
+            fails.append(f"same_as_rom: ${addr} differs from the ROM run")
+    return fails
 
 
 def run_one(c: dict) -> dict:
@@ -139,20 +194,7 @@ def run_one(c: dict) -> dict:
         return {"id": c["id"], "verdict": "ERROR", "why": [str(e)]}
     s = c.get("setup", {})
     a = c["assert"]
-    m.bus.writes = {}
-    printed = None
-    if c.get("mode") == "basic":
-        r, printed = basic_lines(m, s["lines"])
-        sp0 = None
-    elif c.get("mode") == "boot":
-        stop = {hx(a["reaches_pc"])} if "reaches_pc" in a else None
-        r = m.boot(max_cycles=3_000_000, stop_at=stop, stop_when_waiting=True)
-        sp0 = None
-    else:
-        sp0 = hx(s.get("sp", "FF"))
-        r = m.call(c["entry"], a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
-                   p=hx(s.get("p", "24")), sp=sp0, max_cycles=2_000_000,
-                   stop_when_waiting=True)
+    r, printed, sp0 = execute(m, c)
 
     measured = {
         "outcome": r.outcome, "a": f"{r.a:02X}", "x": f"{r.x:02X}", "y": f"{r.y:02X}",
@@ -208,6 +250,8 @@ def run_one(c: dict) -> dict:
         lo, hi, pw = m.peek(0x03F2, 3)
         if pw != hi ^ 0xA5:
             fails.append("power-up byte does not validate SOFTEV")
+    if a.get("same_as_rom"):
+        fails += same_as_rom(c, m, r)
     for name, want in a.get("switches", {}).items():
         if getattr(m.bus.sw, name) != want:
             fails.append(f"switch {name} is {getattr(m.bus.sw, name)}, want {want}")

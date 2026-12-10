@@ -75,6 +75,17 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
+Monitor must keep working when a program replaces $D000-$F7FF in the
+language card and keeps only a copy of $F800-$FFFF above it. The owner
+gave DOS 3.3's Integer BASIC as the reason. How DOS does this is a lab
+question, not something to read out of DOS. A new setup key
+(`lc_f8_only`) builds that state; a new check (`same_as_rom`) reruns the
+session from ROM and compares outcome, screen and named memory. OpenII
+fails at the first character printed: the 40-column display code (about
+490 bytes) is at $D000, as are ESCKEY, the banner and HCALLX. Pending the
+lab and a placement round.
+
 **Five more contracts: the plotting position, $F6F0, $44, switches, ROT
 (basic.hires.pen.001, basic.hires.f6f0.001, reset.brk.state.001,
 basic.hires.switches.001, basic.hires.rot.001).** All 64 contracts now have

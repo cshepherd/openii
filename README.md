@@ -31,7 +31,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. The Monitor's L command
 > disassembles; there is no mini-assembler yet.
-> **No compatibility is claimed:** 64 of 64 contracts and 0 corpus images
+> **No compatibility is claimed:** 64 of 65 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build
