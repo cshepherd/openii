@@ -1,0 +1,24 @@
+{
+ "id": "basic.trace.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)",
+ "description": "TRACE and NOTRACE shift $F2 right one bit, TRACE then setting bit 7 ($A5 -> $D2); statements are traced while bit 7 is set. Under BASIC.SYSTEM OpenII traces every program, because BASIC.SYSTEM leaves $F2 = $A5, while the reference does not: the questions ask what else the reference's decision depends on.",
+ "setup": {
+  "lines": [
+   "POKE 242,165: TRACE: PRINT PEEK(242)"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "210",
+   ""
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "Under BASIC.SYSTEM (18-JUN-84 and 1.5), right after boot: 10 PRINT PEEK(242) / 20 PRINT \"B\" / RUN. What is printed, and is anything traced? The same with 5 POKE 242,165 added; with the program started by -file instead of RUN; and after TRACE then NOTRACE typed first.",
+  "While such a program runs under BASIC.SYSTEM, which BASIC entry starts each statement ($D7D2, $D820, or BASIC's own loop), and which zero-page bytes are read at the moment the reference decides whether to print '#n '?",
+  "Without a disk, is there any value of $F2 with bit 7 set that does not trace (try $A5 set by a POKE inside the program, and after RUN, CLEAR, NEW)?"
+ ]
+}

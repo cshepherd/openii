@@ -1,0 +1,27 @@
+{
+ "id": "basic.dos.005",
+ "entry": "BAS_DB5C",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)",
+ "description": "$DB5C prints A through BASIC's output (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged (Street Scenes and the Mathe disks call it).",
+ "setup": {
+  "text_window": true,
+  "a": "C1",
+  "x": "12",
+  "y": "34"
+ },
+ "assert": {
+  "returns": true,
+  "a": "41",
+  "stack_balanced": true,
+  "preserves": [
+   "x",
+   "y"
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "The reference returned P = $35 (C set): is C always set, whatever A?",
+  "Does $DB5C apply INVERSE/FLASH (INVFLG) and SPEED= as PRINT does, and does it go through CSW (a hook at $36-$37)?"
+ ]
+}

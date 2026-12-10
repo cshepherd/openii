@@ -168,7 +168,7 @@ class TestControls(unittest.TestCase):
         out(m, b"\x15")                         # ctrl-U: quit
         sw = m.bus.sw
         self.assertFalse(sw.col80 or sw.altchar or sw.store80)
-        self.assertEqual(m.peek(M80)[0], 0xFF)
+        self.assertEqual(m.peek(M80)[0], 0xF7)                 # text80.holes.001 answer 1
         self.assertEqual(m.peek(CSW, 4), bytes([m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8,
                                                 m.syms["KEYIN"] & 0xFF, m.syms["KEYIN"] >> 8]))
 
@@ -239,7 +239,7 @@ class TestInput(unittest.TestCase):
         m.bus.type_keys(b"\x1b\x11q")
         r = m.call("BASICIN", max_cycles=2_000_000)
         self.assertEqual(r.a, 0xF1, "after ESC ctrl-Q the key comes through KEYIN")
-        self.assertEqual(m.peek(M80)[0], 0xFF)
+        self.assertEqual(m.peek(M80)[0], 0xF7)                 # as ctrl-U (ESC ctrl-Q unmeasured)
 
     def test_escape_ctrl_d_disables_controls(self):
         m = activated()

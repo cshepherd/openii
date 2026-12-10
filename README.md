@@ -15,20 +15,20 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > the lo-res routines and PREAD. BASIC's output details and the fixed BASIC
 > addresses DOS 3.3 and ProDOS's BASIC.SYSTEM call follow reference
 > measurements made by a separate lab session (`docs/lab-brief.md`). DOS 3.3
-> programs run on the candidate. ProDOS 1.1.1 reads $FB09-$FB10: OpenII now
-> holds its own signature there, chosen to meet the check (basic.dos.004,
-> awaiting the lab's confirmation). The Monitor handles examine and
+> programs run on the candidate, and ProDOS 8 (every version in the owner's
+> archive, 1.0 to 1.9) starts BASIC.SYSTEM: ProDOS checks $FB09-$FB10, where
+> OpenII holds its own signature (basic.dos.004). The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control
 > characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
 > columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
 > memory configuration (auxiliary memory, language card) are in place.
-> 72 of 78 ABI entries are implemented; 3 are stubs that report themselves
+> 73 of 79 ABI entries are implemented; 3 are stubs that report themselves
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 21 of 45 contracts and 0 corpus images
+> **No compatibility is claimed:** 22 of 48 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build

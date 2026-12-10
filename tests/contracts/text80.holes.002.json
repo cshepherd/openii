@@ -1,0 +1,24 @@
+{
+ "id": "text80.holes.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: text80.holes.001 answer 1 (reviewed ticket 2026-12-10, replacement)",
+ "description": "Screen holes software reads as the 80-column firmware leaves them. OpenII: $04FB is $01 while active, $F7 after ctrl-U (and ESC ctrl-Q), $FF at reset; $057B/$05FB/$047B are the column, row and last CH; $067B the last call's A, $06FB its X; $077B the Pascal cursor's saved cell and $07FB Pascal's GOTOXY column (both written only by Pascal calls).",
+ "setup": {
+  "lines": [
+   "PR#3",
+   "POKE 768,PEEK(1275)"
+  ]
+ },
+ "assert": {
+  "mem": {
+   "0300": "01"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "What does the firmware leave in $077B, $07FB, $067B and $06FB after PR#3 and after PRINT \"ABC\" in 80 columns (Crime and Punishment, Graphics Magician IIe, FrEdSender and MouseDesk FR read $077B; FrEdSender $07FB; Graphics Magician $067B)? And after a Pascal 1.1 PINIT and PWRITE?",
+  "$04FB after ESC ctrl-Q (ctrl-U gives $F7), and what PR#3 does when $04FB holds $F7 or $FF beforehand: is any setting carried over?",
+  "Spanish Grammar writes the slot-0 holes $0478, $04F8, $0578, $05F8, $06F8 and the firmware reads them: which routine reads them, and does its behaviour depend on the values?"
+ ]
+}

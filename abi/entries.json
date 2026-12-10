@@ -143,6 +143,16 @@
    "note": "Fixed by DOS 3.3's table or code: DOS's error X: ONERR, or a BREAK stop if A=3, else returns."
   },
   {
+   "name": "BAS_DB5C",
+   "addr": "DB5C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "OUTDO",
+   "source": "LAB: contract basic.dos.004 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged."
+  },
+  {
    "name": "BASIC_COLD",
    "addr": "E000",
    "kind": "nonreturning",
@@ -307,10 +317,10 @@
    "addr": "FB09",
    "kind": "data",
    "impl": "data",
-   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule)",
-   "verify": true,
+   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule); LAB: basic.dos.004 answers 1-3 (confirmed)",
+   "verify": false,
    "bytes": "CFF0E5EEC9C9FADF",
-   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rule given in AF-A2FS post #29 holds: each byte with bit 5 masked added to an 8-bit sum that is rotated left through 9 bits, and (sum XOR $80) + 11 = 0, i.e. a sum of $75. Original text, not the reference's bytes. verify: the thread itself disagrees (sum or string compare), so basic.dos.004 asks the lab to test the rule on the reference.",
+   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rule given in AF-A2FS post #29 holds: each byte with bit 5 masked added to an 8-bit sum that is rotated left through 9 bits, and (sum XOR $80) + 11 = 0, i.e. a sum of $75. Original text, not the reference's bytes. Confirmed (basic.dos.004): with these bytes patched into the reference ProDOS 1.1.1 and BASIC.SYSTEM 1.5 start normally, and with $FB09 XOR $01 they refuse; the candidate reaches the reference's MACHID on all 44 ProDOS versions in the archive, and the 166 archive images that read $FB09-$FB10 behave the same with these bytes.",
    "approved": {
     "by": "project owner",
     "date": "2026-12-10",

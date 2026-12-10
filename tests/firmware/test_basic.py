@@ -827,6 +827,21 @@ class TestReferenceMeasured(unittest.TestCase):
             self.s.type("FOO")                                         # an error
             self.assertEqual(self.s.m.peek(0x17)[0], v)
 
+    def test_trace_and_notrace_shift_f2(self):                     # basic.dos.004 answer 1
+        for start, cmd, want in ((0x80, "NOTRACE", 0x40), (0xA0, "NOTRACE", 0x50),
+                                 (0x40, "TRACE", 0xA0), (0xA5, "TRACE", 0xD2)):
+            with self.subTest(start=start, cmd=cmd):
+                self.s.type(f"POKE 242,{start}: {cmd}")
+                self.assertEqual(self.s.m.peek(0xF2)[0], want)
+        self.s.type("NOTRACE: NOTRACE")
+        for v, traced in ((128, True), (165, True), (0, False), (64, False), (1, False)):
+            with self.subTest(poke=v):
+                self.s.type("NEW")
+                self.s.type(f"10 POKE 242,{v}")
+                self.s.type('20 PRINT "A"')
+                self.s.type("30 POKE 242,0")
+                self.assertEqual(self.s.out("RUN"), ["#20 A", "#30"] if traced else ["A"])
+
     def test_hplot_leaves_f3_alone(self):                          # basic.dos.003 answer 2
         self.s.type("FLASH: HGR: HPLOT 10,10 TO 20,20: TEXT")
         self.assertEqual(self.s.m.peek(0xF3)[0], 0x40)
@@ -1016,6 +1031,17 @@ class TestDosEntries(unittest.TestCase):
             a = word(s.m, a)
         self.stmt_stub(s, a)
         self.assertEqual(s.out("RUN")[:3], ["#10 #15 #100 ERR133 L20", "#100 #100 #15 #20 X=1", "#30"])
+
+    def test_db5c_prints_and_returns_the_character(self):          # basic.dos.004 answer 1
+        for a, shown in ((0xC1, "A"), (0x41, "A"), (0x61, "a")):
+            with self.subTest(a=a):
+                m = basic()
+                m.hook(0xFDED, lambda mm, c: None)
+                r = m.call("BAS_DB5C", a=a, x=0x12, y=0x34, sp=0xF0, trampoline=0x0300)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.sp), (RETURNED, a & 0x7F, 0x12, 0x34, 0xF0))
+                self.assertEqual(cout_text(r), shown)
+        r = basic().call("BAS_DB5C", a=0x8D, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a), (RETURNED, 0x0D))
 
     def test_fd10_reads_through_ksw_keeping_x_and_y(self):         # basic.dos.002 answer 3
         m = basic()

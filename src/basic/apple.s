@@ -330,10 +330,13 @@ SPEEDS      JSR   GETBYT
             STA   SPEEDZ
             RTS
 
-TRACES      LDA   #$80
-            DB    $2C               ; BIT abs: skips the LDA #$00
-NOTRCS      LDA   #$00
-            STA   TRCFLG
+* TRACE / NOTRACE: $F2 shifted right one bit, TRACE with bit 7 then set
+* ($A5 -> $D2; NOTRACE $80 -> $40), as the reference stores them; bit 7
+* alone turns tracing on (basic.dos.004 answer 1).
+TRACES      SEC
+            ROR   TRCFLG
+            RTS
+NOTRCS      LSR   TRCFLG
             RTS
 
 * PR# n and IN# n, 0-7: slot n's firmware, or (0) the screen or the

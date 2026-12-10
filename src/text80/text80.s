@@ -68,8 +68,8 @@ SETWIN      STA   WNDWDTH
 
 * QUIT80: firmware off: 40 columns, primary character set, hooks to COUT1
 * and KEYIN (ctrl-U, ESC ctrl-Q).
-QUIT80      LDA   #$FF
-            STA   M80
+QUIT80      LDA   #$F7              ; $F7 after ctrl-U (text80.holes.001
+            STA   M80               ;   answer 1); bit 7 set: inactive
             STA   CLR80COL
             STA   CLRALTCHAR
             STA   CLR80STORE

@@ -75,6 +75,34 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**ProDOS boots (basic.dos.004, text80.holes.001 replaced).** The lab ran
+the candidate against the reference on one disk per distinct PRODOS file in
+the archive (44, from 1.0 to 1.9): the same MACHID everywhere. The rule
+behind the signature held up on the reference: OpenII's bytes patched in
+start ProDOS 1.1.1 and BASIC.SYSTEM 1.5, the same bytes with one bit flipped
+do not, and the 166 archive images that read $FB09-$FB10 (ProDOS loaders,
+copy programs, Merlin, Print Shop Companion, Ultima IV) behave the same with
+them. SIG_FB09 is no longer marked verify.
+
+What the boots exposed instead: TRACE. Under BASIC.SYSTEM about 20 disks
+differed only by trace output, and on Yellow Submarine the trace text broke
+a BRUN. BASIC.SYSTEM leaves $F2 = $A5 after every command; OpenII traces
+whenever bit 7 is set, the reference does not trace there, yet without a
+disk it does trace for a POKEd $A5. That contradiction is asked in
+basic.trace.001 rather than guessed at. TRACE and NOTRACE themselves now
+store what the reference stores (a shift right, TRACE adding bit 7).
+Street Scenes and the Mathe disks call $DB5C, which prints a character:
+a new entry, a jump to OUTDO. Quitting the 80-column firmware leaves $F7 in
+$04FB, as ctrl-U does on the reference.
+
+The replacement holes ticket corrects the earlier "no dependency": the
+lab's first boot scan had failed on every image. Software does read what
+the firmware leaves in the slot-3 holes: $04FB on 98 images, $057B and
+$047B, and $077B, $07FB and $067B by a handful (Crime and Punishment,
+Graphics Magician IIe, FrEdSender, MouseDesk). What the reference leaves in
+the last three is asked in text80.holes.002; OpenII keeps Pascal state
+there today.
+
 **The Open A2 ROM Specification (OA2FS).** The owner approved it as a
 source (MIT, prose and tables; the owner checked it holds no ROM code). Run
 against the 54 open contract questions it answered 15, partly answered 14

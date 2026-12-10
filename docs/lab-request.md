@@ -1,18 +1,16 @@
 # OpenII lab request: reference measurements wanted
 
-24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+26 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
-## basic.dos.004
+## basic.dos.005
 
-$FB09-$FB10 hold OpenII's own signature, 'OpenIIz_' in high-bit ASCII, chosen to meet the acceptance rule the owner gives for ProDOS 1.1.1's read there (rotate-left sum of the bytes with bit 5 masked = $75) instead of the reference's bytes. Checked here: the first and last bytes, read from BASIC.
+$DB5C prints A through BASIC's output (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged (Street Scenes and the Mathe disks call it).
 
-- Source: LAB: basic.dos.003 answer 4 (reviewed ticket 2026-12-10); owner decision 2026-12-10 (abi/entries.json SIG_FB09)
-- Setup: BASIC cold start, then type:
-  - `PRINT PEEK(64265);" ";PEEK(64272)`
+- Source: LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)
+- Setup: call `BAS_DB5C` with {"a": "C1", "text_window": true, "x": "12", "y": "34"}
 - Questions:
-  1. The candidate at this commit (dist/openii-iie-enhanced.rom) with ProDOS 1.1.1 + BASIC.SYSTEM (18-JUN-84), and any other ProDOS 8 versions in the archive: MACHID ($BF98), the screen after 25 s, and does STARTUP run to the ']' prompt?
-  2. On the reference, with $FB09-$FB10 patched to the candidate's eight bytes there: MACHID and BASIC.SYSTEM's start-up. Then the same with only $FB09 patched to the candidate's byte XOR $01 (the rule's sum is no longer $75): does it fail? (This tests a sum rather than exact bytes without reporting the reference's bytes.)
-  3. Does any other software in the corpus read $FB09-$FB10 (the 1392-image boot scan)?
+  1. The reference returned P = $35 (C set): is C always set, whatever A?
+  2. Does $DB5C apply INVERSE/FLASH (INVFLG) and SPEED= as PRINT does, and does it go through CSW (a hook at $36-$37)?
 
 ## basic.hires.001
 
@@ -37,6 +35,18 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
+
+## basic.trace.001
+
+TRACE and NOTRACE shift $F2 right one bit, TRACE then setting bit 7 ($A5 -> $D2); statements are traced while bit 7 is set. Under BASIC.SYSTEM OpenII traces every program, because BASIC.SYSTEM leaves $F2 = $A5, while the reference does not: the questions ask what else the reference's decision depends on.
+
+- Source: LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `POKE 242,165: TRACE: PRINT PEEK(242)`
+- Questions:
+  1. Under BASIC.SYSTEM (18-JUN-84 and 1.5), right after boot: 10 PRINT PEEK(242) / 20 PRINT "B" / RUN. What is printed, and is anything traced? The same with 5 POKE 242,165 added; with the program started by -file instead of RUN; and after TRACE then NOTRACE typed first.
+  2. While such a program runs under BASIC.SYSTEM, which BASIC entry starts each statement ($D7D2, $D820, or BASIC's own loop), and which zero-page bytes are read at the moment the reference decides whether to print '#n '?
+  3. Without a disk, is there any value of $F2 with bit 7 set that does not trace (try $A5 set by a POKE inside the program, and after RUN, CLEAR, NEW)?
 
 ## id.fe1f.carry.001
 
@@ -108,6 +118,7 @@ KEYIN returns the pressed key with bit 7 set and clears the keyboard strobe.
 - Questions:
   1. Is Y preserved?
   2. Does the enhanced IIe's KEYIN change the screen cell under the cursor permanently?
+  3. basic.dos.004 answer 1: at a ']' prompt the reference's screen held a plain space in the cursor cell at the moment it was read, where OpenII holds the flashing form ($60). While KEYIN waits (40 columns, firmware off), what does the cell hold over time (sample every few frames for 2 s): is it rewritten in turns, and with which values?
 
 ## monitor.lores.001
 
@@ -232,6 +243,19 @@ Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consu
 - Setup: call `C305` with {"keys": "\u001bIZk", "text_window": true}
 - Questions:
   1. Is the key that ends escape mode consumed (OpenII) or returned to the caller?
+
+## text80.holes.002
+
+Screen holes software reads as the 80-column firmware leaves them. OpenII: $04FB is $01 while active, $F7 after ctrl-U (and ESC ctrl-Q), $FF at reset; $057B/$05FB/$047B are the column, row and last CH; $067B the last call's A, $06FB its X; $077B the Pascal cursor's saved cell and $07FB Pascal's GOTOXY column (both written only by Pascal calls).
+
+- Source: LAB: text80.holes.001 answer 1 (reviewed ticket 2026-12-10, replacement)
+- Setup: BASIC cold start, then type:
+  - `PR#3`
+  - `POKE 768,PEEK(1275)`
+- Questions:
+  1. What does the firmware leave in $077B, $07FB, $067B and $06FB after PR#3 and after PRINT "ABC" in 80 columns (Crime and Punishment, Graphics Magician IIe, FrEdSender and MouseDesk FR read $077B; FrEdSender $07FB; Graphics Magician $067B)? And after a Pascal 1.1 PINIT and PWRITE?
+  2. $04FB after ESC ctrl-Q (ctrl-U gives $F7), and what PR#3 does when $04FB holds $F7 or $FF beforehand: is any setting carried over?
+  3. Spanish Grammar writes the slot-0 holes $0478, $04F8, $0578, $05F8, $06F8 and the firmware reads them: which routine reads them, and does its behaviour depend on the values?
 
 ## text80.lcstate.001
 
