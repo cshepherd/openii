@@ -1,0 +1,25 @@
+{
+ "id": "monitor.list.disasm.001",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 ch.3 (Monitor commands); owner request 2026-12-10",
+ "description": "The Monitor's L command lists memory as disassembled 65C02 instructions. OpenII has no disassembler yet and answers ?UNSUPPORTED MONITOR COMMAND; this contract asks the reference's output format and state so one can be written.",
+ "setup": {
+  "text_window": true,
+  "keys": "300:A9 42 8D 00 C0 B1 3C 6C 00 03 D0 FE 02 1A 80 FA 60\r300L\r"
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "measure": [
+  "writes"
+ ],
+ "questions": [
+  "The screen after '300L', row by row: how many instructions are listed, and the exact layout of a row (address, separator, the instruction's bytes, mnemonic, operand), with the columns each part starts at.",
+  "How each addressing mode's operand is written (immediate, zero page, absolute, indexed, (zp,X), (zp),Y, (zp), (abs), (abs,X), accumulator, implied), and a relative branch: is the target address shown, the offset, or both?",
+  "The 65C02's added opcodes ($1A INC A, $80 BRA, $B2 (zp), $DA PHX ...): are they listed with mnemonics? How are undefined opcodes ($02 here) shown, and how many bytes does the listing step over them?",
+  "A second 'L' with no address: does it continue after the last instruction listed? Where is that address kept ($3A-$3B PCL/PCH?), and what other zero page does L write ($2A, $2E, $2F, others)?",
+  "In 80 columns (after PR#3), does the row layout or the number of rows change?",
+  "Does L list through COUT (CSW), so that output can go to a printer slot?"
+ ]
+}

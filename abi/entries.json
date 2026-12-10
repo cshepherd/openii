@@ -516,6 +516,15 @@
    "verify": false
   },
   {
+   "name": "MON_FB60",
+   "addr": "FB60",
+   "kind": "call",
+   "impl": "stub",
+   "source": "owner 2026-12-10: clears the screen and prints the boot screen",
+   "verify": true,
+   "note": "Contract monitor.fb60.banner.001 asks the lab for the behaviour; a stub (BRK) until then."
+  },
+  {
    "name": "SETPWRC",
    "addr": "FB6F",
    "kind": "call",

@@ -1,0 +1,32 @@
+{
+ "id": "monitor.fb60.banner.001",
+ "entry": "MON_FB60",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-10: $FB60 clears the screen and prints the boot screen (verify: true in abi/entries.json)",
+ "description": "$FB60 clears the screen and prints the power-on screen (OpenII would print its own banner, never the reference's text). A stub until the reference is measured.",
+ "setup": {
+  "text_window": true,
+  "mem": {
+   "0400": "C1C2C3",
+   "0024": "0A05"
+  }
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "questions": [
+  "Does $FB60 return to its caller? Registers and flags on return, and cycles?",
+  "What does it clear: the whole screen or the window, and does it first reset the window, text mode, page, 80-column state or INVFLG?",
+  "Where is the banner placed (row, column, centring) and where is the cursor left (CH, CV, BASL)?",
+  "Does it print through COUT (CSW) or store to the screen directly? Does it beep?",
+  "Which zero-page and page-3 bytes does it write?",
+  "Which software calls $FB60 (any in the corpus)?"
+ ]
+}

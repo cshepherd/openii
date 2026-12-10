@@ -1,0 +1,24 @@
+{
+ "id": "basic.lowercase.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-10; no manual or reviewed contract covers lowercase input",
+ "description": "Lowercase typed at BASIC's prompt: whether keywords and variable names are accepted as uppercase, what a stored line lists as, and what GETLN leaves in the input buffer. OpenII today: lowercase keywords give ?SYNTAX ERROR (a stored line is kept as typed).",
+ "setup": {
+  "lines": [
+   "10 print \"hi\":a=1:PRINT A",
+   "LIST",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Are lowercase keywords accepted, in direct statements (print 1+2) and in program lines? What do the setup's LIST and RUN print?",
+  "How does LIST show line 10: are the keywords tokenized, and is the lowercase text inside the quotes kept?",
+  "Are lowercase variable names the same variables as uppercase ones (a=1:PRINT A)?",
+  "What does GETLN leave at $0200 for lowercase keys, before BASIC sees the line? Does it depend on 40/80 columns or on the firmware being active?",
+  "Does the Monitor treat lowercase hex digits and commands as uppercase (300.30f, 300l)?"
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "id": "monitor.f88e.insds.001",
+ "entry": "MON_F88E",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.disks.001 answer 4 (five opcodes measured); owner 2026-12-10: length 1 for BRK and for the 65C02's added encodings (22, by the owner's count), as the 6502's decoder gave",
+ "description": "$F88E decodes the opcode in A: $2F = its length less one, $2E the Monitor's addressing-mode code and $2A a byte the reference also writes (OpenII leaves $2E and $2A). Measured so far: $D8 and $02 give $2E $00, $A9 $21, $20 and $AD $82; $2A holds the opcode for the four defined ones and $80 for $02. The owner states that BRK ($00) and the opcodes the 65C02 added decode as length 1, as on the 6502; OpenII today gives them their 65C02 lengths (BRK 2), from harness/opcodes.py.",
+ "setup": {
+  "text_window": true,
+  "a": "A9",
+  "x": "00",
+  "y": "5A"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "y"
+  ],
+  "mem": {
+   "002F": "01"
+  },
+  "low_ram_writes_within": [
+   "002A",
+   "002E",
+   "002F"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "questions": [
+  "What does $2E encode: which bits give the addressing mode, which the operand length, and how are they split? Give the code for one opcode of each 65C02 addressing mode (immediate, zero page, zp,X, zp,Y, absolute, abs,X, abs,Y, (zp,X), (zp),Y, (zp), (abs), (abs,X), relative, implied, accumulator, and the zp/relative form of BBR/BBS if the reference decodes it).",
+  "Which opcodes give length 1 ($2F = 0)? The owner expects BRK ($00) and every encoding the 65C02 added to the 6502 (22 by the owner's count) to give 1, as undefined ones do. Which of these give $2F = 0, and do any others ($1A, $3A, $5A, $DA, $7A, $FA, $64, $74, $9C, $9E, $80, $89, $34, $3C, $04, $0C, $14, $1C, $7C and the (zp) forms $12, $32, $52, $72, $92, $B2, $D2, $F2)? And give $2E and $2A for BRK and for these.",
+  "$2A: is it always the opcode for a defined opcode and $80 for an undefined one, or does it vary otherwise?",
+  "A and X on return: what are they in general ($D8 gave A $1B, X $88)? Flags?",
+  "Does $F88E read or write anything else (other zero page, PCL/PCH at $3A-$3B)?"
+ ]
+}
