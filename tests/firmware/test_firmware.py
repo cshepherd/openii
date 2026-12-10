@@ -114,6 +114,28 @@ class TestReset(unittest.TestCase):
         r = m.boot(stop_at={0xC600})
         self.assertEqual(r.pc, 0xC600)
 
+    def test_slot_rom_finds_its_slot_in_00_01_and_07f8(self):
+        # reset.slotboot.001 answer 2: $00-$01 = $Cn00, $07F8 = $Cn, X = 0
+        m = Machine()
+        card = bytearray([0xEA] * 256)
+        card[1], card[3], card[5] = 0x20, 0x00, 0x03
+        m.bus.slot_rom[6] = bytes(card)
+        r = m.boot(stop_at={0xC600})
+        self.assertEqual(r.pc, 0xC600)
+        self.assertEqual((m.peek(0x00, 2), m.peek(0x07F8)[0]), (b"\x00\xC6", 0xC6))
+        cpu = m.cpu
+        self.assertEqual((cpu.a, cpu.x, cpu.y, cpu.p & 0xC3), (0x20, 0x00, 0xFF, 0x81), "N and C set, Z clear")
+
+    def test_each_signature_byte_counts(self):
+        for off in (1, 3, 5):
+            m = Machine()
+            card = bytearray([0xEA] * 256)
+            card[1], card[3], card[5] = 0x20, 0x00, 0x03
+            card[off] ^= 0x01
+            m.bus.slot_rom[6] = bytes(card)
+            r = m.boot(stop_at={0xC600}, stop_when_waiting=True)
+            self.assertEqual(r.outcome, WAITING_FOR_KEY, off)
+
     def test_scans_from_slot_7_down(self):
         m = Machine()
         card = bytearray([0xEA] * 256)
@@ -158,7 +180,7 @@ class TestUnsupportedIsLoud(unittest.TestCase):
         m.cpu.pc = 0x0900
         r = m.run(100_000)
         self.assertEqual(r.outcome, HOOK_STOP)
-        self.assertEqual(m.peek(0x3A, 2), b"\x00\x09", "BRK address in PCL/PCH ($3A)")
+        self.assertEqual(m.peek(0x3A, 2), b"\x02\x09", "BRK + 2 in PCL/PCH ($3A)")
 
 
 class TestCOUT(unittest.TestCase):

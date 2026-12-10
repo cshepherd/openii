@@ -2,7 +2,7 @@
  "id": "text80.lcstate.001",
  "description": "A BASICOUT call made with language-card RAM read comes back with LC RAM read, the same bank; OpenII restores it write-enabled.",
  "entry": "C307",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 ch.4 (bank switching), p.151",
  "setup": {
   "text_window": true,
@@ -14,7 +14,21 @@
    "a"
   ]
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C1"
+  },
+  "masks": {},
+  "answers": {
+   "1": "As it was: write-enabled stays write-enabled and write-protected stays write-protected. Each of four states was set before the call: RAM read with bank 1 or bank 2, each write-enabled or write-protected. After $C307 with A $C1, the read state and bank were unchanged in every case. A byte written to $D000 afterwards landed in RAM exactly when it did without the call. This held with the firmware inactive and after PR#3. A came back $C1.",
+   "2": "Noted."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Write-enable cannot be read back: does the reference restore LC RAM write-protected or write-enabled after a firmware call?",
   "Tested with LC RAM read in tests/firmware/test_text80.py (runner has no LC setup)."

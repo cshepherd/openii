@@ -172,6 +172,19 @@ class TestControls(unittest.TestCase):
         self.assertEqual(m.peek(CSW, 4), bytes([m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8,
                                                 m.syms["KEYIN"] & 0xFF, m.syms["KEYIN"] >> 8]))
 
+    def test_ctrl_q_keeps_40_columns_of_text_and_the_row(self):
+        # text80.width.001 answers 1, 2: not a clear; CV kept, column 0
+        m = activated()
+        line = "0123456789" * 5
+        out(m, b"\x0c\r\r" + line.encode())
+        out(m, b"\x11")
+        sw = m.bus.sw
+        self.assertFalse(sw.col80 or sw.store80)
+        self.assertTrue(sw.altchar, "ALTCHAR left on")
+        self.assertEqual(m.screen()[2], line[:40])
+        self.assertEqual(m.peek(0x20, 4), bytes([0, 40, 0, 24]))
+        self.assertEqual((m.peek(CH)[0], m.peek(CV)[0], m.peek(0x057B)[0]), (0, 2, 0))
+
     def test_monitor_routines_work_in_80_columns(self):
         m = activated()
         out(m, "x" * 160)
@@ -218,39 +231,55 @@ class TestInput(unittest.TestCase):
         self.assertEqual((r.outcome, m.cpu.a), (RETURNED, 0xEB))
         self.assertEqual(m.bus.aux[row_base(0)], 0xA0, "cell restored")
 
+    def test_basicin_returns_esc_itself(self):
+        # $C305 runs no escape mode: ESC comes back at once (text80.esc.end.001)
+        m = activated()
+        m.bus.type_keys(b"\x1bIZk")
+        r = m.call("BASICIN", max_cycles=2_000_000)
+        self.assertEqual((r.outcome, r.a), (RETURNED, 0x9B))
+
+    def test_escape_mode_shows_the_plus_cursor(self):
+        m = activated()
+        out(m, b"\x0c")
+        m.bus.type_keys(b"\x1b")
+        r = m.call("RDCHAR", max_cycles=200_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(m.bus.aux[row_base(0)], 0x2B, "the inverse '+' of escape mode")
+
     def test_escape_moves_and_stays(self):
         m = activated()
         out(m, b"\x0c\r\r\r" + b"\x1c" * 10)     # (10, 3)
         # up, left, left, up-arrow, right-arrow, down; 'z' ends escape mode
-        # and is consumed (the same choice as RDCHAR: contract text80.esc.end)
+        # and is consumed.  Escape mode is RDCHAR's, in 80 columns too
+        # (text80.esc.end.001 answer 1)
         m.bus.type_keys(b"\x1bIJJ\x0b\x15Mzk")
-        r = m.call("BASICIN", max_cycles=2_000_000)
+        r = m.call("RDCHAR", max_cycles=2_000_000)
         self.assertEqual(r.a, 0xEB, "the key after escape mode")
         self.assertEqual(cursor80(m), bytes([9, 2]))
 
     def test_escape_4_8_and_quit(self):
         m = activated()
         m.bus.type_keys(b"\x1b4z")
-        m.call("BASICIN", max_cycles=2_000_000)
+        m.call("RDCHAR", max_cycles=2_000_000)
         self.assertFalse(m.bus.sw.col80)
         m.bus.type_keys(b"\x1b8z")
-        m.call("BASICIN", max_cycles=2_000_000)
+        m.call("RDCHAR", max_cycles=2_000_000)
         self.assertTrue(m.bus.sw.col80)
         m.bus.type_keys(b"\x1b\x11q")
-        r = m.call("BASICIN", max_cycles=2_000_000)
+        r = m.call("RDCHAR", max_cycles=2_000_000)
         self.assertEqual(r.a, 0xF1, "after ESC ctrl-Q the key comes through KEYIN")
         self.assertEqual(m.peek(M80)[0], 0xFF)                 # text80.holes.002 answer 2
 
     def test_escape_ctrl_d_disables_controls(self):
         m = activated()
         m.bus.type_keys(b"\x1b\x04z")
-        m.call("BASICIN", max_cycles=2_000_000)
+        m.call("RDCHAR", max_cycles=2_000_000)
         out(m, b"\x0cAB")                       # ctrl-L ignored now
         self.assertEqual(screen80(m)[0], "AAB")
         out(m, b"\r")                           # CR still acts
         self.assertEqual(m.peek(CH, 2), b"\x00\x01")
         m.bus.type_keys(b"\x1b\x05z")
-        m.call("BASICIN", max_cycles=2_000_000)
+        m.call("RDCHAR", max_cycles=2_000_000)
         out(m, b"\x0c")
         self.assertTrue(all(ln == "" for ln in screen80(m)))
 
@@ -474,8 +503,9 @@ class TestInterrupts(unittest.TestCase):
         m.hook(0x0300, lambda mm, c: "stop")
         r = m.run(20_000)
         self.assertEqual(r.outcome, "HOOK_STOP")
-        self.assertEqual(m.peek(0x3A, 2), b"\x00\x0B")
-        self.assertEqual(m.peek(0x44, 6), bytes([0x10, 0x44, 0x55, 0x66, 0x30 | 0x10 | 0x20 & 0xFF, 0xF0]))
+        self.assertEqual(m.peek(0x3A, 2), b"\x02\x0B", "BRK + 2 (reset.brk.save.001 answer 1)")
+        # S: after the BRK's three pushes, less one (answer 2)
+        self.assertEqual(m.peek(0x44, 6), bytes([0x10, 0x44, 0x55, 0x66, 0x30 | 0x10 | 0x20 & 0xFF, 0xEC]))
         self.assertFalse(sw.ramwrt, "standard state for the BRK handler")
 
 

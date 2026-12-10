@@ -1,8 +1,8 @@
 {
  "id": "reset.brk.save.001",
- "description": "A BRK saves its address at $3A/$3B and A X Y P S at $45-$49, then jumps through $3F0.",
+ "description": "A BRK saves its address + 2 at $3A/$3B and A X Y P S at $45-$49, then jumps through $3F0 (assert corrected to the reference, answer 1).",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 p.97 (Table 4-11), ch.4 BRK handling",
  "setup": {
   "text_window": true,
@@ -14,7 +14,7 @@
  "assert": {
   "outcome": "waits_for_key",
   "mem": {
-   "003A": "0603",
+   "003A": "0803",
    "0045": "421705"
   }
  },
@@ -24,7 +24,26 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "003A": "0803",
+    "0044": "00",
+    "0045": "42170530"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "BRK+2. The BRK at $0306 saved $0308 in $3A-$3B, and the Monitor's register display shows '0308-'. Other placements agree: a BRK at $030A saved $030C.",
+   "2": "After the interrupt's pushes, and one byte lower still. A program that recorded S just before its BRK saw $EC, and $49 received $E8: the 3 bytes the BRK pushed, plus one more.",
+   "3": "$44 is written at every BRK. Bit 0 was 1 only when INTCXROM was on. Bit 6 was 1 only when 80STORE and PAGE2 were both on (either one alone left it 0). HIRES on and the plain state gave $00. These are the only bits seen set, in the states tested. SLOTC3ROM on with an empty slot 3 never reached the handler."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). The Monitor was entered at $FF65, with $03F0-$03F1 set to $FA59 as the contract gives. $45-$48 saved A $42, X $17, Y $05, P $30. $49 depends on S, so it is left out of observed."
+ },
  "questions": [
   "Saved PC: the BRK's address (OpenII) or BRK+2?",
   "S as saved: before or after the interrupt pushed P/PC?",

@@ -1,14 +1,52 @@
 {
-  "id": "monitor.cout.dispatch.001",
-  "description": "COUT hands A to the routine CSW points at, once, and returns. The spec's example contract.",
-  "entry": "COUT",
-  "status": "pending_reference_measurement",
-  "source": "spec-seed",
-  "setup": {"text_window": true, "a": "C1", "x": "5A", "y": "A5", "mem": {"0036": "0009"}},
-  "hooks": {"0900": "record_rts"},
-  "assert": {"returns": true, "hook_calls": {"0900": 1}, "hook_a": {"0900": "C1"}, "stack_balanced": true,
-             "low_ram_writes_within": []},
-  "measure": ["registers", "flags", "stack_delta", "writes"],
-  "reference": null,
-  "questions": ["Which registers and flags does COUT itself change before dispatching?"]
+ "id": "monitor.cout.dispatch.001",
+ "description": "COUT hands A to the routine CSW points at, once, and returns. The spec's example contract.",
+ "entry": "COUT",
+ "status": "measured",
+ "source": "spec-seed",
+ "setup": {
+  "text_window": true,
+  "a": "C1",
+  "x": "5A",
+  "y": "A5",
+  "mem": {
+   "0036": "0009"
+  }
+ },
+ "hooks": {
+  "0900": "record_rts"
+ },
+ "assert": {
+  "returns": true,
+  "hook_calls": {
+   "0900": 1
+  },
+  "hook_a": {
+   "0900": "C1"
+  },
+  "stack_balanced": true,
+  "low_ram_writes_within": []
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED"
+  },
+  "masks": {},
+  "answers": {
+   "1": "None. A lab routine at $0900 (CSW = $0900) recorded what it was entered with: A $C1, X $5A, Y $A5 and P exactly as passed to COUT (entry P $24, $E7 and $2D, so D set stays set). S was 2 below the caller's S, so COUT passes control without a JSR of its own. It was called once. COUT itself wrote nothing in RAM, and the call returned with what the routine left."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). observed carries only the outcome, because the registers on return are the hook routine's."
+ },
+ "questions": [
+  "Which registers and flags does COUT itself change before dispatching?"
+ ]
 }

@@ -1,39 +1,59 @@
 {
-  "id": "monitor.prbyte.hex.001",
-  "description": "PRBYTE prints A as two hex digits through COUT. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
-  "entry": "PRBYTE",
-  "status": "pending_reference_measurement",
-  "source": "spec-seed",
-  "setup": {
-    "text_window": true,
-    "a": "3C",
-    "x": "11",
-    "y": "22"
-  },
-  "assert": {
-    "returns": true,
-    "stack_balanced": true,
-    "preserves": [
-      "x",
-      "y"
-    ],
-    "mem": {
-      "0400": "B3C3",
-      "0024": "02"
-    },
-    "low_ram_writes_within": [
-      "0024",
-      "0035"
-    ]
-  },
-  "measure": [
-    "registers",
-    "flags",
-    "stack_delta",
-    "writes"
+ "id": "monitor.prbyte.hex.001",
+ "description": "PRBYTE prints A as two hex digits through COUT. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
+ "entry": "PRBYTE",
+ "status": "measured",
+ "source": "spec-seed",
+ "setup": {
+  "text_window": true,
+  "a": "3C",
+  "x": "11",
+  "y": "22"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "x",
+   "y"
   ],
-  "reference": null,
-  "questions": [
-    "A on return?"
+  "mem": {
+   "0400": "B3C3",
+   "0024": "02"
+  },
+  "low_ram_writes_within": [
+   "0024",
+   "0035"
   ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C3",
+   "x": "11",
+   "y": "22",
+   "mem": {
+    "0400": "B3C3",
+    "0024": "02",
+    "0035": "22"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $C3, the last digit printed, with bit 7 set. X and Y are kept. 258 cycles."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
+ "questions": [
+  "A on return?"
+ ]
 }

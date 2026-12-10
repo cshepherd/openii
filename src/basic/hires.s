@@ -161,24 +161,20 @@ HMOVE       LDA   LINNUM
 *@unit
 * HDOT: plot the pen's dot in colour byte A; it becomes the last dot.
 HDOT        STA   HLASTC
-            LDA   #$80
-            STA   HPLOTD
             LDX   #$02
             JMP   HCALLX
 
 *@unit
 * HLINTO: from the pen to (LINNUM, X) in the last dot's colour, both ends
-* drawn, the pen ending there.  With no dot plotted yet, only the pen moves
-* (AS p.89: no line is drawn).
+* drawn, the pen ending there.  There is no 'no dot yet' state: before any
+* HPLOT the line starts wherever $E0-$E2 point (basic.hires.001 answer 8;
+* nothing writes $EB, answer 2).
 HLINTO      STX   LY2
             LDA   LINNUM
             STA   LX2
             LDA   {LINNUM+$01}
             STA   {LX2+$01}
-            BIT   HPLOTD
-            BMI   :draw
-            JMP   HMOVE
-:draw       LDX   #$04
+            LDX   #$04
             JMP   HCALLX
 
 *@unit

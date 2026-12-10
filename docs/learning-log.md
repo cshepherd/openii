@@ -75,6 +75,40 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Every contract measured; seven answers changed OpenII.** The lab
+answered the 21 contracts still waiting. Fourteen passed as they stood. The
+other seven, and what changed:
+- BRK saves its address + 2, as the Monitor shows it, and S one below the
+  interrupt's pushes.
+- IOSAVE saves its own S and returns A = P, X = S.
+- CLREOP and HOME return A = the row base's low byte and Y = 0.
+- The slot scan reads $Cn05, $Cn03, $Cn01 in that order, and enters with
+  $00-$01 = $Cn00, $07F8 = $Cn, X = 0 and Y = $FF (from a replacement
+  ticket that carried the registers).
+- Ctrl-Q in 80 columns keeps each row's first 40 characters and the
+  cursor's row.
+- $C305 runs no escape mode: RDCHAR does, in both widths. The 80-column '+'
+  cursor stays, through a new $C3 entry RDCHAR calls.
+- A hi-res line steps across or down, never both, and shapes wrap at the
+  edges. One measured line fixes the rule: across while
+  (i+1)|dy| <= (j+1)|dx|, the one rule in the matching family that ends
+  every line on its target. XDRAW counts the dots it lights, ROT is at $F9,
+  and HPLOT TO with no earlier dot draws anyway.
+
+The first basic.hires.001 ticket lacked the blank row before the prompt;
+the lab's capture tool had dropped blank rows, and a replacement restored
+it. Three of the seven contracts had guessed the old behaviour in their own
+asserts; those were corrected to the measured values. Two checker fixes:
+P's bits 4 and 5 are not compared (MAME shows bit 4 set), and cycle counts
+compare as numbers.
+
+Not done, and left for a decision:
+- DRAW leaves its plotting position at the shape's end (answer 5), and
+  rotation turns by eighths at larger SCALE (answer 3).
+- BRK's $44 state byte has the reference's bits 0 and 6 only (answer 3).
+- The hi-res core still switches INTCXROM, where the reference touches no
+  switch (answer 10).
+
 **The 46-disk set matches (basic.disks.002).** On 2d7835f Street Scenes and
 Make402 end as on the reference, and every other disk in the set gives the
 reference's final text screen and 40/80-column state. The one remaining

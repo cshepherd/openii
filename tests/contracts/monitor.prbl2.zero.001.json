@@ -2,7 +2,7 @@
  "id": "monitor.prbl2.zero.001",
  "description": "PRBL2 with X=0 prints 256 blanks (X counts down through zero).",
  "entry": "PRBL2",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "REF82 p.220; TRM87 p.223",
  "setup": {
   "text_window": true,
@@ -22,7 +22,23 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "A0",
+   "x": "00",
+   "y": "5A"
+  },
+  "masks": {},
+  "answers": {
+   "1": "256 blanks. With X = 0 it wrote 256 screen cells (6 full rows and 16 more), leaving CH at $10, in 31718 cycles. X = 3 gives 3 blanks.",
+   "2": "Yes. X is $00 on return, A is $A0, and Y is kept."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Does X=0 print 256 blanks or none?",
   "X on return is 0?"

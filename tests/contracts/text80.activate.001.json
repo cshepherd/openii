@@ -2,7 +2,7 @@
  "id": "text80.activate.001",
  "description": "An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to $C307/$C305, sets 80STORE, 80COL and ALTCHAR, a full 80x24 window, and prints A.",
  "entry": "C300",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 pp.48-49 (activation), p.149 ($C305/$C307), Table 3-3b",
  "setup": {
   "text_window": true,
@@ -23,7 +23,28 @@
    "0020": "00500018"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C1",
+   "mem": {
+    "0036": "07C305C3",
+    "0020": "00500018",
+    "0024": "0000",
+    "057B": "01",
+    "05FB": "00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. Text placed on the 40-column screen before the call was blanked, and the whole screen was rewritten (966 cells). Then the character was printed.",
+   "2": "Top left of the cleared window: after printing 'A' the 80-column column ($057B) is $01 and the row ($05FB) $00, and CH and CV are 0. 80COL, 80STORE and ALTCHAR are on, CSW/KSW are $C307/$C305, the window is 0/80/0/24, and $04FB holds $01. 34500 cycles."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Does the first call clear the screen before printing (OpenII: yes)?",
   "Cursor position after activation: top left of the cleared window (OpenII) or kept?"

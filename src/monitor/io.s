@@ -137,8 +137,9 @@ PRREGS      LDX   #0
 *@unit
 REGNAMES    ASC   "AXYPS"
 
-* IOSAVE: A, X, Y, P and the caller's S to the register save area; CLD.
-* Returns with A, X, Y as they came.
+* IOSAVE: A, X, Y, P and S (IOSAVE's own, the return address on top) to
+* the register save area; CLD.  Returns A = the saved P, X = the saved S,
+* Y kept (monitor.iosave.regs.001 answers 1-3).
 IOSAVE_I    STA   SAVEA
             STX   SAVEX
             STY   SAVEY
@@ -146,11 +147,7 @@ IOSAVE_I    STA   SAVEA
             PLA
             STA   SAVEP
             TSX
-            INX
-            INX
             STX   SAVES
-            LDX   SAVEX
-            LDA   SAVEA
             CLD
             RTS
 
@@ -294,12 +291,11 @@ SCR2ASC     CMP   #$80
 RDCHAR_I    JSR   RDKEY
             CMP   #CHR_ESC
             BNE   :done
-:esc        JSR   RDKEY
-            JSR   UPCASE
-            JSR   ESCAPE
+:esc        JSR   ESCKEY
             BCS   :esc
             BRA   RDCHAR_I
 :done       RTS
+
 
 *@unit
 * ESCAPE: act on the escape code in A.  C=1 if escape mode continues.

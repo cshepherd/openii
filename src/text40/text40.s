@@ -125,9 +125,15 @@ CLREOP_I    LDA   CV
             BRA   :row
 :done       PLA
             STA   CV
-            JMP   VTAB_I
+* VTABAY: BASL for CV, then A = BASL's low byte and Y = 0, as CLREOP and
+* HOME return (monitor.clreop.cursor.001, monitor.home.window.001).
+VTABAY      JSR   VTAB_I
+            LDY   #0
+            LDA   BASL
+            RTS
 
-* HOME: blank the window and put the cursor at its top left.  Preserves X.
+* HOME: blank the window and put the cursor at its top left.  Preserves X;
+* returns A = BASL's low byte, Y = 0.
 HOME_I      LDA   WNDTOP
             STA   CV
 :row        JSR   VTAB_I
@@ -143,7 +149,7 @@ HOME_I      LDA   WNDTOP
             BIT   RD80VID           ; the 80-column display: its column too
             BPL   :vt               ;   (CH alone would not move it)
             STZ   COL80
-:vt         JMP   VTAB_I
+:vt         BRA   VTABAY
 
 * SCROLL: move window rows up one and blank the bottom row.
 * Clobbers A, X, Y; leaves BASL at the bottom row.
@@ -293,3 +299,20 @@ BELL1_I     LDX   #$C0
             DEX
             BNE   :cycle
             RTS
+
+* ESCKEY: RDCHAR's escape key and its action (here for room); C=1 if escape
+* mode continues.  RDCHAR, not the input hook, runs escape mode
+* (text80.esc.end.001 answer 1); with the internal 80-column firmware as the hook ($C305, slot-3 ROM
+* internal) the firmware reads and acts on the key.
+ESCKEY      LDA   KSWH
+            CMP   #$C3
+            BNE   :std
+            LDA   KSWL
+            CMP   #$05
+            BNE   :std
+            BIT   RDC3ROM
+            BMI   :std
+            JMP   ESC3
+:std        JSR   RDKEY
+            JSR   UPCASE
+            JMP   ESCAPE

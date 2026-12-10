@@ -2,7 +2,7 @@
  "id": "monitor.clreop.cursor.001",
  "description": "CLREOP blanks from the cursor to the window bottom and leaves CH/CV unchanged.",
  "entry": "CLREOP",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "REF82 p.218; TRM87",
  "setup": {
   "text_window": true,
@@ -28,7 +28,27 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "80",
+   "x": "5A",
+   "y": "00",
+   "mem": {
+    "0024": "0A05",
+    "0028": "8006"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Y $00 and A $80 (the low byte of the cursor row's base address, $0680 for row 5). X is unchanged. The Z flag varied with the entry registers ($36 with A = Y = 0, $34 with A $33, Y $77). It blanks from CH on the cursor row to the bottom of the window: 750 cells, always with $A0 (INVFLG $3F also gave $A0).",
+   "2": "Yes. BASL/BASH ($28-$29) are left at $0680, the cursor row. CH and CV are unchanged."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Y and A on return?",
   "Is BASL left at the cursor row?"

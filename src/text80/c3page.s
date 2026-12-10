@@ -32,6 +32,11 @@ PSTAT3      PHA
             LDA   #F_PSTATUS
             JMP   WRAP80
 
+* ESC3: RDCHAR's escape key while the firmware has the keyboard.
+ESC3        PHA
+            LDA   #F_ESC
+            JMP   WRAP80
+
 * IRQ3: the CPU's IRQ/BRK vector.  The enhanced IIe's vector points into the
 * $C3 page (TRM87 p.156) because programs copy $FFFE into language-card RAM
 * (p.151): the handler must live where that RAM never reaches.

@@ -2,7 +2,7 @@
  "id": "monitor.setinv.flag.001",
  "description": "SETINV sets INVFLG to $3F (inverse); Y on return is the documented $3F.",
  "entry": "SETINV",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "REF82 p.222; TRM87",
  "setup": {
   "text_window": true,
@@ -27,7 +27,24 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "y": "3F",
+   "mem": {
+    "0032": "3F"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Confirmed: Y $3F.",
+   "2": "A and X are unchanged ($77 and $55 in, the same out). P $34: N and Z clear, from Y. 20 cycles, only $32 written."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Y on return: documented as $3F -- confirm.",
   "A and flags on return?"

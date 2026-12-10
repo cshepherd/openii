@@ -12,7 +12,7 @@
     {"op": "snapshot", "label": "broke"}
   ],
   "expect": [
-    {"snapshot": "broke", "row_startswith": {"3": "0306-", "4": "*"},
+    {"snapshot": "broke", "row_startswith": {"3": "0308-", "4": "*"},
      "screen_contains": ["A=42 X=17 Y=05"]}
   ],
   "echo_ok": [],

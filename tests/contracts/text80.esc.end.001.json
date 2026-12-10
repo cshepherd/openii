@@ -1,8 +1,8 @@
 {
  "id": "text80.esc.end.001",
- "description": "Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consumed; BASICIN returns the next key.",
+ "description": "$C305 runs no escape mode: ESC comes back at once (assert corrected to the reference, answer 1). Escape mode is RDCHAR's; that path is tested in tests/firmware/test_text80.py.",
  "entry": "C305",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 Table 3-6",
  "setup": {
   "text_window": true,
@@ -10,9 +10,22 @@
  },
  "assert": {
   "returns": true,
-  "a": "EB"
+  "a": "9B"
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "9B"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Neither, at $C305: on the reference $C305 handles no escape mode. Called with the keys ESC I Z k, it returned $9B (the ESC itself) at once, with the firmware inactive and after PR#3 alike. RDKEY ($FD0C) returns $9B too. Escape mode is handled by RDCHAR ($FD35). There I moves the cursor and stays in escape mode, and Z ends it and is consumed. RDCHAR then returns the next key: $EB for 'k' with MAME's Caps Lock off ($CB with it on). ESC I k left RDCHAR still waiting, because K is a movement key. This held in 40 columns and in 80 columns."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). The contract's a 'EB' is what RDCHAR returns for this key sequence, not $C305."
+ },
  "questions": [
   "Is the key that ends escape mode consumed (OpenII) or returned to the caller?"
  ]

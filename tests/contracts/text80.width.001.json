@@ -2,7 +2,7 @@
  "id": "text80.width.001",
  "description": "ctrl-Q through BASICOUT switches to 40 columns with the firmware still active (window 40 wide).",
  "entry": "C307",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 Table 3-3b",
  "setup": {
   "text_window": true,
@@ -17,7 +17,24 @@
    "0021": "28"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "91",
+   "mem": {
+    "0021": "28"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "It keeps the text. In this contract's setup (firmware not active) $91 changes nothing: still 40 columns with 80COL off, the window stays 40 wide and CSW/KSW stay $FDF0/$FD1B. With the firmware active (after PR#3) and text on screen, $91 switches to 40 columns (80COL and 80STORE off, ALTCHAR left on, window 0/40/0/24). Each row keeps its first 40 characters on the 40-column screen; the rest of each row is dropped. The screen is not cleared.",
+   "2": "Not home. The cursor row is kept (CV 11 after the change) and the column becomes 0 (CH 0, $057B 0)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "A width change: does the reference keep and re-lay the text (OpenII clears the screen)?",
   "Cursor position after a width change (OpenII: home)."

@@ -379,7 +379,8 @@ SHAPE_TABLE = bytes.fromhex("01 00 04 00 12 3F 20 64 2D 15 36 1E 07 00")
 
 
 def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set:
-    """The shape's dots by AS p.92's rules, quarter turns only."""
+    """The shape's dots by AS p.92's rules, quarter turns only; the screen
+    wraps at 280 columns and 192 rows (basic.hires.001 answer 6)."""
     dots, q = set(), (rot >> 4) & 3
     step = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}
     for b in code:
@@ -390,10 +391,27 @@ def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set
             if b >> (3 * i) == 0:
                 break                       # this and every later section zero
             for _ in range(scale or 256):
-                if has_p and s & 4 and 0 <= x < 280 and 0 <= y < 192:
-                    dots.add((x, y))
+                if has_p and s & 4:
+                    dots.add((x % 280, y % 192))
                 dx, dy = step[(s + q) & 3]
                 x, y = x + dx, y + dy
+    return dots
+
+
+def line_dots(x0: int, y0: int, x1: int, y1: int) -> set:
+    """A line as basic.hires.001 answer 1 measured it: every step across or
+    down, never both; across while (i+1)|dy| <= (j+1)|dx| (the rule OpenII
+    chose to fit the measured rows)."""
+    a, b = abs(x1 - x0), abs(y1 - y0)
+    sx, sy = (1 if x1 >= x0 else -1), (1 if y1 >= y0 else -1)
+    i = j = 0
+    dots = {(x0, y0)}
+    for _ in range(a + b):
+        if (i + 1) * b <= (j + 1) * a:
+            i += 1
+        else:
+            j += 1
+        dots.add((x0 + sx * i, y0 + sy * j))
     return dots
 
 
@@ -446,14 +464,16 @@ class TestHires(unittest.TestCase):
         self.assertEqual(self.m.peek(hrow(10), 40), bytes([0x7F] * 40))
         self.s.type("HGR: HPLOT 5,191 TO 5,0")
         self.assertEqual(lit(self.m), {(5, y) for y in range(192)})
-        self.s.type("HGR: HPLOT 0,0 TO 191,191")
-        self.assertEqual(lit(self.m), {(i, i) for i in range(192)})
-        self.s.type("HGR: HPLOT 279,0 TO 0,191")
+        self.s.type("HGR: HPLOT 0,0 TO 279,191")                         # basic.hires.001 answer 1
         dots = lit(self.m)
-        self.assertEqual(len(dots), 280)                                     # one per column
-        self.assertTrue({(279, 0), (0, 191)} <= dots)
-        ys = [y for x, y in sorted(dots, reverse=True)]
-        self.assertEqual(ys, sorted(ys))                                     # monotone
+        self.assertEqual(len(dots), 279 + 191 + 1)
+        self.assertEqual(sorted(x for x, y in dots if y == 2), [2, 3, 4])
+        self.assertEqual(sorted(x for x, y in dots if y == 191), [279])
+        self.assertEqual(dots, line_dots(0, 0, 279, 191))
+        self.s.type("HGR: HPLOT 0,0 TO 191,191")
+        self.assertEqual(lit(self.m), line_dots(0, 0, 191, 191))
+        self.s.type("HGR: HPLOT 279,0 TO 0,191")
+        self.assertEqual(lit(self.m), line_dots(279, 0, 0, 191))
 
     def test_hplot_to_continues_in_the_last_dots_colour(self):
         self.s.type("HGR: HCOLOR=3: HPLOT 0,0: HCOLOR=0: HPLOT TO 10,0 TO 10,5")
@@ -492,13 +512,22 @@ class TestHires(unittest.TestCase):
         self.s.type("DRAW 1 AT 50,50")
         self.assertEqual(self.s.out("DRAW 1 AT 50,50: PRINT PEEK(234)"), [str(len(shape_dots(SHAPE_TABLE[4:], 50, 50)))])
 
+    def test_xdraw_counts_the_dots_that_were_not_lit(self):
+        # basic.hires.001 answer 4: XDRAW's $EA counts the other way from DRAW's
+        self.put_shapes()
+        n = len(shape_dots(SHAPE_TABLE[4:], 50, 50))
+        self.s.type("HGR: ROT=0: SCALE=1")
+        self.assertEqual(self.s.out("XDRAW 1 AT 50,50: PRINT PEEK(234)"), [str(n)])
+        self.assertEqual(self.s.out("XDRAW 1 AT 50,50: PRINT PEEK(234)"), ["0"])
+        self.assertEqual(lit(self.m), set())
+
     def test_shape_number_and_position_ranges(self):
         self.put_shapes()
         self.s.type("HGR")
         for st in ("DRAW 0 AT 1,1", "DRAW 2 AT 1,1", "XDRAW 1 AT 280,0", "DRAW 1 AT 0,192"):
             self.assertEqual(self.s.out(st), ["", "?ILLEGAL QUANTITY ERROR"], st)  # AS p.98
 
-    def test_shapes_off_the_edge_are_clipped(self):
+    def test_shapes_off_the_edge_wrap(self):
         self.put_shapes()
         self.s.type("HGR: HCOLOR=3: ROT=0: SCALE=9: DRAW 1 AT 1,1")
         self.assertEqual(lit(self.m), shape_dots(SHAPE_TABLE[4:], 1, 1, 0, 9))

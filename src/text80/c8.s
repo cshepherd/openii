@@ -199,15 +199,12 @@ BRK80       TYA
             BPL   :copy
             LDA   SAVES
             CLC
-            ADC   #6
-            STA   SAVES             ; S as it was before the BRK
-            LDA   PCL               ; the stacked PC is the BRK's address + 2
-            SEC
-            SBC   #2
-            STA   PCL
-            BCS   :pc
-            DEC   PCH
-:pc         LDA   PCH
+            ADC   #2
+            STA   SAVES             ; S after the BRK's three pushes, less one
+            LDA   PCL               ; PCL/PCH keep the stacked PC, the BRK's
+            CMP   #2                ;   address + 2 (reset.brk.save.001
+            LDA   PCH               ;   answers 1, 2); A := the BRK's page
+            SBC   #0
             CMP   #$C1
             BCC   :user
             CMP   #$D0

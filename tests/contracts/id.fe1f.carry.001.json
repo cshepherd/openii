@@ -2,7 +2,7 @@
  "id": "id.fe1f.carry.001",
  "description": "Identification call $FE1F: an 8-bit ROM returns at once (RTS), leaving carry as the caller set it.",
  "entry": "IDROUTINE",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TN-MISC-07",
  "setup": {
   "text_window": true,
@@ -28,7 +28,26 @@
   "writes",
   "cycles"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "11",
+   "x": "22",
+   "y": "33",
+   "p": "35",
+   "cycles": "12"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes, unchanged. P came back as it went in for entry P $25, $24, $E7 and $20 (N, V, D, I, Z and C all kept). The call takes 12 cycles in all, JSR included, and writes nothing.",
+   "2": "Measured with ProDOS 1.0.1 (1-JAN-84) from the owner's archive (APPLER Emulator's PRODOS.DSK, with BASIC.SYSTEM). I could not identify the Users Disk 3-12-85 copy itself. At 10 s, MACHID ($BF98) is $B2. The device vectors at $BF10-$BF2F point to $D0xx (one driver address for most units), apart from three entries at $F800 and $FF00. MLI entry $BF00 is a jump into the global page. So the reference matches the documented-ID-bytes case (vectors at $D0xx), with MACHID $B2, not $00.",
+   "3": "Yes. The reference also shows 'APPLE ][' (row 9), with 'PRODOS 1.0.1   1-JAN-84' on row 11 and the copyright line on row 23, from about 5 s after power-on. The banner is not a symptom."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Flags on return other than carry: unchanged?",
   "ProDOS 1.0.1 (Users Disk, 3-12-85 copy) booted on the reference: what are $BF00-$BFFF and MACHID ($BF98) after 10 s? With OpenII's placeholder ID bytes ProDOS installs a different global page (vectors at $90xx) than with the documented $FBB3=$06/$FBC0=$E0 (vectors at $D0xx); MACHID read $00 in both. Which matches the reference?",

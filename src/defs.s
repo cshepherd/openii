@@ -8,6 +8,8 @@
 *==============================================================================
 
 * ---- shared RAM ABI (spec 5) ------------------------------------------------
+LOC0        EQU   $00               ; the slot boot's pointer to $Cn00 (reset.slotboot.001)
+LOC1        EQU   $01
 WNDLFT      EQU   $20
 WNDWDTH     EQU   $21
 WNDTOP      EQU   $22

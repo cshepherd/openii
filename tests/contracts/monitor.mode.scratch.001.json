@@ -2,7 +2,7 @@
  "id": "monitor.mode.scratch.001",
  "description": "The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page). Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 ch.3, Table 4-1; OA2FS zero page ($31 MODE)",
  "setup": {
   "text_window": true,
@@ -39,7 +39,19 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Entered at $FF65 (MON) with the keys '300.307' and RETURN. In zero page it wrote $24, $25, $28, $29, $2A, $31 ($00), $33 ($AA, the prompt), $34, $35, $3C-$41 and $4E-$4F (the key-wait counter). All of these are within the contract's list. $2B, $42 and $43 were not written. It also used the input buffer at $0200-$0207. It then printed the one row of memory and waited at the '*' prompt."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Which zero-page bytes does the Monitor write while parsing a line? (OpenII: MODE at $31, as OA2FS documents.)"
  ]

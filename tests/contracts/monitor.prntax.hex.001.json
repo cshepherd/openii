@@ -2,7 +2,7 @@
  "id": "monitor.prntax.hex.001",
  "description": "PRNTAX prints A then X as four hex digits. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
  "entry": "PRNTAX",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 p.68,224",
  "setup": {
   "text_window": true,
@@ -31,7 +31,27 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C2",
+   "x": "AB",
+   "y": "5A",
+   "mem": {
+    "0400": "B1B2C1C2",
+    "0024": "04",
+    "0035": "5A"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $C2, the last digit printed, with bit 7 set. X stays $AB and Y is kept. 521 cycles."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "A and X on return?"
  ]

@@ -152,8 +152,9 @@ class TestGoAndRegisters(unittest.TestCase):
         type_line(self.m, "300:A9 42 00 00")
         type_line(self.m, "300G")
         out = after(self.m, "300G")
-        self.assertTrue(out[0].startswith("0302-") and "A=42" in out[0], out)
-        self.assertEqual(self.m.peek(0x3A, 2), b"\x02\x03", "PCL/PCH")
+        # BRK at $0302: the saved and shown address is BRK + 2 (reset.brk.save.001 answer 1)
+        self.assertTrue(out[0].startswith("0304-") and "A=42" in out[0], out)
+        self.assertEqual(self.m.peek(0x3A, 2), b"\x04\x03", "PCL/PCH")
         self.assertEqual(self.m.peek(SAVEA), b"\x42")
 
     def test_cold_start_sets_the_documented_brk_vector(self):
@@ -366,8 +367,12 @@ class TestNewEntries(unittest.TestCase):
 
     def test_iosave_iorest_round_trip(self):
         m = text_machine()
-        m.call("IOSAVE", a=0x11, x=0x22, y=0x33, p=0xE5, sp=0xE0)
-        self.assertEqual(m.peek(SAVEA, 5), bytes([0x11, 0x22, 0x33, 0xE5 | 0x30, 0xE0]))
+        r = m.call("IOSAVE", a=0x11, x=0x22, y=0x33, p=0xE5, sp=0xE0)
+        # S saved is IOSAVE's own (the return address on top); A = P, X = S on
+        # return, Y kept (monitor.iosave.regs.001 answers 1-3)
+        self.assertEqual(m.peek(SAVEA, 5), bytes([0x11, 0x22, 0x33, 0xE5 | 0x30, 0xDE]))
+        self.assertEqual((r.a, r.x, r.y), (0xE5 | 0x30, 0xDE, 0x33))
+        self.assertFalse(r.p & 0x08, "CLD")
         r = m.call("IOREST", a=0, x=0, y=0, p=0x24)
         self.assertEqual((r.a, r.x, r.y), (0x11, 0x22, 0x33))
 

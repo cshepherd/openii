@@ -1,13 +1,60 @@
 {
-  "id": "monitor.home.window.001",
-  "description": "HOME blanks the text window and puts the cursor at its top left.",
-  "entry": "HOME",
-  "status": "pending_reference_measurement",
-  "source": "spec-seed",
-  "setup": {"text_window": true, "mem": {"0400": "C1C2C3", "0024": "0A05"}},
-  "assert": {"returns": true, "stack_balanced": true, "mem": {"0400": "A0A0A0", "0024": "0000", "0028": "0004"},
-             "low_ram_writes_within": ["0024", "0025", "0028", "0029"]},
-  "measure": ["registers", "flags", "stack_delta", "writes"],
-  "reference": null,
-  "questions": ["Registers on return?", "Does HOME write blanks with INVFLG applied?"]
+ "id": "monitor.home.window.001",
+ "description": "HOME blanks the text window and puts the cursor at its top left.",
+ "entry": "HOME",
+ "status": "measured",
+ "source": "spec-seed",
+ "setup": {
+  "text_window": true,
+  "mem": {
+   "0400": "C1C2C3",
+   "0024": "0A05"
+  }
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "mem": {
+   "0400": "A0A0A0",
+   "0024": "0000",
+   "0028": "0004"
+  },
+  "low_ram_writes_within": [
+   "0024",
+   "0025",
+   "0028",
+   "0029"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "y": "00",
+   "mem": {
+    "0400": "A0A0A0",
+    "0024": "0000",
+    "0028": "0004"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $00, Y $00, X unchanged ($5A in, $5A out). P had Z set in one run ($36) and clear in another ($34), depending on the entry registers. It writes CH, CV and BASL/BASH, then 960 screen cells. 16456 cycles.",
+   "2": "No. HOME writes $A0 with INVFLG $FF and with INVFLG $3F alike."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
+ "questions": [
+  "Registers on return?",
+  "Does HOME write blanks with INVFLG applied?"
+ ]
 }

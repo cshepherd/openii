@@ -144,7 +144,12 @@ HPUTT       LDY   HCOLB
             RTS
 
 * HLINC: a line from the pen to (LX2, LY2) in colour byte HLASTC, both ends
-* drawn, the pen ending there.
+* drawn, the pen ending there.  Each step moves across or down, never both
+* (basic.hires.001 answer 1: 0,0 TO 279,191 lights 279 + 191 + 1 dots).
+* Across while the line at the next column is still within the next row:
+* with the absolute deltas A and B, after i steps across and j down,
+* across iff (i+1)B <= (j+1)A.  LERR keeps 2((i+1)B - (j+1)A),
+* starting at 2(B - A); across adds 2B, down takes 2A.
 HLINC       LDA   #$00
             STA   LSX
             STA   LSY
@@ -172,90 +177,85 @@ HLINC       LDA   #$00
             EOR   #$FF
             ADC   #$01              ; carry was clear
 :ypos       STA   LABY
-            LDA   {LABX+$01}
-            BNE   :xmaj
+            SEC                     ; LERR := 2(B - A)
+            LDA   LABY
+            SBC   LABX
+            STA   LERR
+            LDA   #$00
+            SBC   {LABX+$01}
+            ASL   LERR
+            ROL
+            STA   {LERR+$01}
+            CLC                     ; LCNT := A + B steps
             LDA   LABX
-            CMP   LABY
-            BCS   :xmaj
-            JMP   HLINTY
-:xmaj       LDA   LABX              ; X is the long axis: |dX| steps
+            ADC   LABY
             STA   LCNT
             LDA   {LABX+$01}
+            ADC   #$00
             STA   {LCNT+$01}
-            LSR
-            STA   {LERR+$01}
-            LDA   LABX
-            ROR
-            STA   LERR              ; error = |dX| / 2
-:xl         LDA   LCNT
+:loop       LDA   LCNT
             ORA   {LCNT+$01}
             BEQ   :end
-            JSR   HSTEPX
-            SEC
+            LDA   {LERR+$01}
+            BMI   :x
+            ORA   LERR
+            BNE   :y
+:x          JSR   HSTEPX
+            LDX   #$01
+:xa         CLC
             LDA   LERR
-            SBC   LABY
+            ADC   LABY
+            STA   LERR
+            BCC   :xb
+            INC   {LERR+$01}
+:xb         DEX
+            BPL   :xa
+            BRA   :plot
+:y          JSR   HSTEPY
+            LDX   #$01
+:ya         SEC
+            LDA   LERR
+            SBC   LABX
             STA   LERR
             LDA   {LERR+$01}
-            SBC   #$00
+            SBC   {LABX+$01}
             STA   {LERR+$01}
-            BPL   :xp
-            CLC
-            LDA   LERR
-            ADC   LABX
-            STA   LERR
-            LDA   {LERR+$01}
-            ADC   {LABX+$01}
-            STA   {LERR+$01}
-            JSR   HSTEPY
-:xp         JSR   HPOSN
+            DEX
+            BPL   :ya
+:plot       JSR   HPOSN
             JSR   HPUT
             LDA   LCNT
             BNE   :dec
             DEC   {LCNT+$01}
 :dec        DEC   LCNT
-            JMP   :xl
+            BRA   :loop
 :end        RTS
 
-* HLINTY: Y is the long axis (|dY| > |dX|, so |dX| < 256).
-HLINTY      LDA   LABY
-            STA   LCNT
-            LSR
-            STA   LERR              ; error = |dY| / 2, 16-bit
-            LDA   #$00
-            STA   {LERR+$01}
-:yl         LDA   LCNT
-            BEQ   :end
-            JSR   HSTEPY
-            SEC
-            LDA   LERR
-            SBC   LABX
-            STA   LERR
-            LDA   {LERR+$01}
-            SBC   #$00
-            STA   {LERR+$01}
-            BPL   :yp
-            CLC
-            LDA   LERR
-            ADC   LABY
-            STA   LERR
-            LDA   {LERR+$01}
-            ADC   #$00
-            STA   {LERR+$01}
-            JSR   HSTEPX
-:yp         JSR   HPOSN
-            JSR   HPUT
-            DEC   LCNT
-            JMP   :yl
-:end        RTS
-
-* HSTEPX / HSTEPY: the pen one dot along LSX / LSY.
+* HSTEPX / HSTEPY: the pen one dot along LSX / LSY.  The screen wraps: off
+* the right edge to x = 0, the left to 279, and at 192 rows (basic.hires.001
+* answer 6, for shapes; a line never leaves the screen).
 HSTEPX      BIT   LSX
             BMI   :left
             INC   HGRX
-            BNE   :done
+            BNE   :r
             INC   {HGRX+$01}
+:r          LDA   {HGRX+$01}
+            BEQ   :done
+            LDA   HGRX
+            CMP   #$18              ; 280
+            BCC   :done
+            STZ   HGRX
+            STZ   {HGRX+$01}
 :done       RTS
 :left       LDA   HGRX
+            ORA   {HGRX+$01}
+            BNE   :l
+            LDA   #$17              ; 279
+            STA   HGRX
+            LDA   #$01
+            STA   {HGRX+$01}
+            RTS
+:l          LDA   HGRX
             BNE   :low
             DEC   {HGRX+$01}
 :low        DEC   HGRX
@@ -264,8 +264,16 @@ HSTEPX      BIT   LSX
 HSTEPY      BIT   LSY
             BMI   :up
             INC   HGRY
-            RTS
-:up         DEC   HGRY
+            LDA   HGRY
+            CMP   #192
+            BCC   :d
+            STZ   HGRY
+:d          RTS
+:up         LDA   HGRY
+            BNE   :u
+            LDA   #192
+            STA   HGRY
+:u          DEC   HGRY
             RTS
 
 * HSHPC: draw the shape at SPTR from the pen.  Each byte holds sections
@@ -351,32 +359,25 @@ HVEC        STA   DSEC
             BNE   :rep
             RTS
 
-* HSDOT: a shape's dot at the pen, if it is on the screen.  Counts a dot
-* already lit (HCOLL); XDRAW inverts the dot, DRAW plots in HCOLOR.
-HSDOT       LDA   {HGRX+$01}
-            BEQ   :xok
-            CMP   #$01
-            BNE   :off
-            LDA   HGRX
-            CMP   #$18
-            BCS   :off
-:xok        LDA   HGRY
-            CMP   #192
-            BCS   :off
-            LDA   #$80
-            STA   HPLOTD
-            JSR   HPOSN
+* HSDOT: a shape's dot at the pen (the screen wraps, so always on it).
+* The collision count: DRAW counts dots already lit, XDRAW dots that were
+* not (basic.hires.001 answer 4).  XDRAW inverts the dot's bit alone, bit 7
+* kept (answer 7); DRAW plots in HCOLOR.
+HSDOT       JSR   HPOSN
             LDA   HMASK
             AND   #$7F              ; the dot's bit alone
             TAX
             LDY   HCOLB
             AND   (HBASL),Y
-            BEQ   :clear
+            BEQ   :was
+            LDA   #$80              ; lit
+:was        EOR   DMODE             ; DRAW: lit counts; XDRAW: unlit counts
+            BPL   :nocnt
             INC   HCOLL
-:clear      BIT   DMODE
+:nocnt      BIT   DMODE
             BMI   :xor
             JMP   HPUT
 :xor        TXA
             EOR   (HBASL),Y
             STA   (HBASL),Y
-:off        RTS
+            RTS

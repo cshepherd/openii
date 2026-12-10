@@ -165,6 +165,14 @@ class TestContractRunner(unittest.TestCase):
         c["reference"] = {"observed": {"x": wrong}, "masks": {"x": "FE"}}
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
 
+    def test_reference_p_ignores_bits_4_and_5_only(self):
+        c = copy.deepcopy(self.base)
+        got = int(self.contracts.run_one(c)["measured"]["p"], 16)
+        c["reference"] = {"observed": {"p": f"{got ^ 0x30:02X}"}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS", "bits 4/5 are not flags")
+        c["reference"] = {"observed": {"p": f"{got ^ 0x01:02X}"}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL", "C is a flag")
+
     def test_register_asserts_fail_on_a_wrong_value(self):
         c = copy.deepcopy(self.base)
         got = self.contracts.run_one(c)["measured"]
@@ -200,7 +208,7 @@ class TestContractRunner(unittest.TestCase):
         for c in cs:
             pending = c["status"] == "pending_reference_measurement"
             self.assertEqual(f"## {c['id']}\n" in text, pending, c["id"])
-        self.assertIn("basic.hires.001", text)
+        self.assertIn("contracts await a reference measurement", text)
         self.assertEqual((REPO / "docs/lab-request.md").read_text(), text,
                          "docs/lab-request.md is stale: python3 tools/contracts.py --questions docs/lab-request.md")
         self.assertNotIn("measured", "".join(ln for ln in text.splitlines() if ln.startswith("## ")))

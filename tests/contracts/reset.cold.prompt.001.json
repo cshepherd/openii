@@ -1,11 +1,35 @@
 {
-  "id": "reset.cold.prompt.001",
-  "description": "A power-on reset with no bootable card validates the reset vector and waits at a prompt with default I/O hooks.",
-  "mode": "boot",
-  "status": "pending_reference_measurement",
-  "source": "spec-seed",
-  "assert": {"outcome": "waits_for_key", "softev_valid": true,
-             "switches": {"text": true, "col80": false, "store80": false, "ramrd": false, "altzp": false, "lc_read_ram": false}},
-  "reference": null,
-  "questions": ["Reference branding differs: normalise the banner row before comparing screens (spec 6.A)."]
+ "id": "reset.cold.prompt.001",
+ "description": "A power-on reset with no bootable card validates the reset vector and waits at a prompt with default I/O hooks.",
+ "mode": "boot",
+ "status": "measured",
+ "source": "spec-seed",
+ "assert": {
+  "outcome": "waits_for_key",
+  "softev_valid": true,
+  "switches": {
+   "text": true,
+   "col80": false,
+   "store80": false,
+   "ramrd": false,
+   "altzp": false,
+   "lc_read_ram": false
+  }
+ },
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Noted. With no bootable card (slot 6 empty), power-on shows 'Apple //e' centred on row 0 (15 spaces first), row 1 blank and the ']' prompt on row 2, and waits for a key."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Power-on, MAME default slots except slot 6 empty, as the lab brief gives."
+ },
+ "questions": [
+  "Reference branding differs: normalise the banner row before comparing screens (spec 6.A)."
+ ]
 }

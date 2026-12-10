@@ -2,7 +2,7 @@
  "id": "monitor.setnorm.flag.001",
  "description": "SETNORM sets INVFLG to $FF (normal).",
  "entry": "SETNORM",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "REF82 p.222; TRM87",
  "setup": {
   "text_window": true,
@@ -27,7 +27,23 @@
   "stack_delta",
   "writes"
  ],
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "y": "FF",
+   "mem": {
+    "0032": "FF"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Confirmed: Y $FF. A and X are unchanged, N is set (P $B4), and only $32 is written. 17 cycles."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ },
  "questions": [
   "Y on return: documented as $FF -- confirm."
  ]

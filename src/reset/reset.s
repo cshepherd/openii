@@ -73,24 +73,29 @@ COLD        LDA   #<MON
 
 *@unit
 * SLOTBOOT: jump to the first slot, 7 down to 1, whose ROM carries the
-* boot signature ($Cn01=$20, $Cn03=$00, $Cn05=$03).  Returns if none does.
-* Uses A1L/A1H as the slot pointer.
-SLOTBOOT    STZ   A1L
+* boot signature ($Cn05=$03, $Cn03=$00, $Cn01=$20, read in that order;
+* the first mismatch moves on).  $07F8 holds $Cn during each check, and
+* $00-$01 point at $Cn00, as the slot ROM finds them (reset.slotboot.001).
+* Returns if no slot has it.
+SLOTBOOT    STZ   LOC0
             LDA   #$C7
-:slot       STA   A1H
-            LDY   #1
-            LDA   (A1L),Y
-            CMP   #$20
-            BNE   :next
-            LDY   #3
-            LDA   (A1L),Y
-            BNE   :next
+:slot       STA   LOC1
+            STA   MSLOT
             LDY   #5
-            LDA   (A1L),Y
+            LDA   (LOC0),Y
             CMP   #$03
             BNE   :next
-            JMP   (A1L)
-:next       LDA   A1H
+            LDY   #3
+            LDA   (LOC0),Y
+            BNE   :next
+            LDY   #1
+            LDA   (LOC0),Y
+            CMP   #$20
+            BNE   :next
+            LDX   #$00              ; enter with A $20, X $00, Y $FF; N and C
+            LDY   #$FF              ;   set, Z clear (reset.slotboot.001)
+            JMP   (LOC0)
+:next       LDA   LOC1
             DEC
             CMP   #$C0
             BNE   :slot
@@ -99,14 +104,19 @@ SLOTBOOT    STZ   A1L
 *@unit
 * ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is
 * filled with BRK): report it and enter the Monitor.  Reached from the BRK
-* handler (c8.s) with the break saved at PCL/PCH and the ROM readable.
+* handler (c8.s) with BRK + 2 saved at PCL/PCH and the ROM readable.
 ROMBRK      JSR   INITIO
             JSR   NEWOUT
             LDX   #MSG_UNSUP-MSGS
             JSR   PUTMSG
+            LDA   PCL               ; the BRK's address: PCL/PCH less 2
+            SEC
+            SBC   #2
+            PHA
             LDA   PCH
+            SBC   #0
             JSR   PRBYTE_I
-            LDA   PCL
+            PLA
             JSR   PRBYTE_I
             LDX   #$FF
             TXS

@@ -20,8 +20,9 @@ F_PINIT     EQU   $83
 F_PREAD     EQU   $84
 F_PWRITE    EQU   $85
 F_PSTATUS   EQU   $86
+F_ESC       EQU   7                 ; RDCHAR's escape key (ESC3)
 
-F80TAB      DA    OUT80,IN80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80
+F80TAB      DA    OUT80,IN80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80,ESCK80
 
 * INIT80: the $C300 entry (PR#3 / IN#3, or a program's JSR $C300).  Turns the
 * firmware on, then does what the call was for: input if KSW pointed at
@@ -56,9 +57,32 @@ SET80       STA   SET80STORE
             STA   SET80COL
             LDA   #80
             BRA   SETWIN
-* SET40: 40 columns with the firmware still active.
-SET40       STA   CLR80COL
+* SET40: 40 columns with the firmware still active.  Not a clear: each
+* row keeps its first 40 characters, the cursor keeps its row and goes to
+* column 0; ALTCHAR stays (text80.width.001 answers 1, 2).  Columns are
+* copied from the right: main byte y, written at step y, held column 2y+1,
+* which no later (smaller) column needs.
+SET40       LDX   #23
+:row        TXA
+            JSR   BASCALC
+            LDY   #39
+:cell       JSR   LOADCELL          ; leaves PAGE2 off: the store is main
+            STA   (BASL),Y
+            DEY
+            BPL   :cell
+            DEX
+            BPL   :row
+            STA   CLR80COL
+            STA   CLR80STORE
             LDA   #40
+            STA   WNDWDTH
+            STZ   WNDLFT
+            STZ   WNDTOP
+            LDA   #24
+            STA   WNDBTM
+            STZ   CH
+            STZ   COL80
+            JMP   VTAB_I
 SETWIN      STA   WNDWDTH
             STZ   WNDLFT
             STZ   WNDTOP
@@ -192,19 +216,15 @@ IN80        BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
             LDY   CH
             JSR   STORECELL
 IN80K       LDA   #$20              ; inverse space
-            JSR   GETKEY80
-            CMP   #CHR_ESC
-            BNE   :done
-:esc        LDA   #$2B              ; inverse '+'
+            JMP   GETKEY80          ; ESC too: escape mode is RDCHAR's
+                                    ;   (text80.esc.end.001 answer 1)
+
+* ESCK80: one key of escape mode, for RDCHAR (through ESC3): the '+'
+* cursor, the key, its action.  C=1 if escape mode continues.
+ESCK80      LDA   #$2B              ; inverse '+'
             JSR   GETKEY80
             JSR   UPCASE
-            JSR   ESC80
-            BCS   :esc
-            LDA   M80               ; ESC ctrl-Q turned the firmware off
-            INC                     ;   ($FF): the next key comes through
-            BNE   IN80K             ;   RDKEY's cursor and the hook, now
-            JMP   RDKEY_I           ;   KEYIN
-:done       RTS
+            JMP   ESC80
 
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
 GETKEY80    TAX                     ; the cursor code

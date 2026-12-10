@@ -1,11 +1,38 @@
 {
-  "id": "reset.slotboot.001",
-  "description": "Cold reset jumps to the ROM of the highest slot that carries the boot signature.",
-  "mode": "boot",
-  "status": "pending_reference_measurement",
-  "source": "spec-seed",
-  "setup": {"slot_rom": {"6": "boot_signature", "4": "boot_signature"}},
-  "assert": {"reaches_pc": "C600"},
-  "reference": null,
-  "questions": ["Exact signature bytes the reference checks", "Registers and ZP state on entry to $Cn00 (the Disk II ROM depends on some)"]
+ "id": "reset.slotboot.001",
+ "description": "Cold reset jumps to the ROM of the highest slot that carries the boot signature.",
+ "mode": "boot",
+ "status": "measured",
+ "source": "spec-seed",
+ "setup": {
+  "slot_rom": {
+   "6": "boot_signature",
+   "4": "boot_signature"
+  }
+ },
+ "assert": {
+  "reaches_pc": "C600"
+ },
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "STOPPED_AT",
+   "a": "20",
+   "x": "00",
+   "y": "FF",
+   "p": "B5"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Three bytes: offsets $05, $03 and $01 of each slot ROM, read in that order. The scan moves to the next slot at the first byte that does not match. With Disk II cards in slots 4 and 6 (no disks), the reference read $C705, then $C605, $C603 and $C601, and entered $C600; slot 4 was never examined. Changing slot 6's ROM byte at offset 01, 03 or 05 in MAME made the reference skip slot 6 and boot slot 4 instead (reading $C405, $C403, $C401). Changing offset 07, 04 or $FF did not. The values are the Disk II's own bytes at those offsets, which are the published ProDOS boot signature ($Cn01 $20, $Cn03 $00, $Cn05 $03).",
+   "2": "On entry to $C600: A $20, X $00, Y $FF, P $B5, S $FD. $00-$01 hold $C600 (the address being entered), $07F8 holds $C6, CSW is $FDF0 and KSW $FD1B. Zero-page bytes the slot ROM read before writing them: $00, $01 ($C6), $26, $27, $2B, $2E, $2F, $35-$39, $3C, $3D, $40 and $41. Some of these may be the 65C02's dummy reads rather than real uses."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the 2026-12-10 ticket for reset.slotboot.001, whose observed was empty. The answers are unchanged. observed: the reference stops at the expected milestone, the first instruction fetched at $C600, with these registers (P as MAME shows it, bit 4 set). It never reaches slot 4. Power-on with -sl4 diskiing -sl6 diskiing (no disks). Answer 1 gives published signature values that the card ROMs carry, and an exact-byte requirement: flagged for review."
+ },
+ "questions": [
+  "Exact signature bytes the reference checks",
+  "Registers and ZP state on entry to $Cn00 (the Disk II ROM depends on some)"
+ ]
 }

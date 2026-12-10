@@ -81,7 +81,7 @@
     },
     {
       "op": "wait_text",
-      "text": "Q1/",
+      "text": "Q3/",
       "timeout_frames": 3000
     },
     {
@@ -97,7 +97,7 @@
     {
       "snapshot": "after",
       "screen_contains": [
-        "Q1/64/127/12"
+        "Q3/64/127/12"
       ],
       "screen_lacks": [
         "ERROR",

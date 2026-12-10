@@ -3,7 +3,7 @@
  "description": "Reset as TRM87 p.93 lists it: annunciators 0/1 off and 2/3 on, LC reads ROM and writes RAM in bank 2, $04FB = $FF, 80-column firmware off.",
  "entry": "RESET",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 p.93, p.136",
  "setup": {
   "text_window": true
@@ -27,7 +27,22 @@
    "altchar": false
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "04FB": "FF"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Order seen from power-on, by soft-switch and memory accesses, all within the first frame unless stated. (1) Display set to text, page 1 and lo-res. (2) Annunciators 0 and 1 off. (3) $04FB set to $FF. (4) Annunciators 2 and 3 on. (5) Open-Apple and Solid-Apple buttons read. (6) The slot-3 ROM and 80-column switches (80STORE, PAGE2) are switched on and off and left off, and the keyboard strobe is cleared. (7) The beep: the speaker is toggled through frames 0-6. (8) The slot scan in frame 7, slots 7 down to 1, storing $Cn in $07F8 before each check. (9) BASIC's cold start. The reference ROM makes no language-card switch access during reset. At the prompt afterwards: ROM read, bank 2, RAM write-enabled (a byte written to $D000 appeared in bank-2 RAM, not bank 1); 80COL, 80STORE and ALTCHAR off; $04FB $FF. So the language-card state is the hardware's power-on state."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Power-on with no bootable card. Annunciator states come from the accesses: AN0 and AN1 off, AN2 and AN3 on."
+ },
  "questions": [
   "Order of the reset steps relative to the beep and the slot scan."
  ]

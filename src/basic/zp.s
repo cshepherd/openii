@@ -182,8 +182,7 @@ HPAG        EQU   $E6    ; page being drawn: $20 (HGR) or $40 (HGR2)  bytes 1
 HSCALE      EQU   $E7    ; SCALE=  bytes 1
 HSHAPE      EQU   $E8    ; shape table address (AS p.96)  bytes 2
 HCOLL       EQU   $EA    ; collision counter (App. L $EA)  bytes 1
-HROT        EQU   $F0    ; ROT=  bytes 1
-HPLOTD      EQU   $EB    ; bit 7: a dot has been plotted (HPLOT TO, AS p.89)  bytes 1
+HROT        EQU   $F9    ; ROT= (basic.hires.001 answer 2)  bytes 1
 * Statement-time working storage: FAC and ARG are free once a statement's
 * numbers are parsed.
 LSX         EQU   FAC    ; line: X step ($FF = left)

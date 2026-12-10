@@ -1,7 +1,7 @@
 {
  "id": "basic.hires.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.87-99, App. L p.141; TRM87 pp.23-37",
  "description": "Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPLOT lines, DRAW/XDRAW of the manual's example shape (AS p.96), the collision counter at 234.",
  "setup": {
@@ -16,7 +16,7 @@
  },
  "assert": {
   "prints": [
-   "1/64/127/12",
+   "3/64/127/12",
    ""
   ],
   "mem": {
@@ -33,6 +33,36 @@
   "XDRAW: OpenII inverts the dot's bit and leaves bit 7 alone. Does the reference change bit 7?",
   "HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.",
   "HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?",
-  "Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?"
- ]
+  "Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?",
+  "The ticket's observed prints has no blank row between '3/64/127/12' and the prompt; every other BASIC contract's has one (basic.disks.002 answer 3 confirms it for PRINT output). Is it there in this program's run, or was it trimmed?"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "3/64/127/12",
+    ""
+   ],
+   "mem": {
+    "00E8": "FC1D"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "HCOLOR=5 leaves $E4 = $AA (170) and HCOLOR=6 leaves $D5 (213), as OpenII has them. The first line printed differs from this contract's assert: PEEK(8192) is 3, not 1. A line on the reference moves one step at a time, either across or down, never both together. HPLOT 0,0 TO 279,191 lights 471 dots (279 + 191 + 1): row 0 has x = 0 and 1, row 1 x = 1 and 2, row 2 x = 2-4, and row 191 x = 279 only.",
+   "2": "ROT is at $F9 (249), not $F0: ROT=37 then ROT=19 wrote $25 then $13 there, and $F0 read 0. SCALE is at $E7 (231) and the page at $E6 (230): $20 after HGR, $40 after HGR2. HPLOT x,y leaves the position in $E0-$E1 (x) and $E2 (y), $E5 the byte column, $30 the dot's mask and $1C the colour byte, as in basic.hires.002. Nothing was written to $EB by HPLOT, HPLOT TO, DRAW, XDRAW or HGR2. The collision counter is $EA.",
+   "3": "At SCALE=2 the reference turns by eighths. With the manual's shape, ROT=8 draws 24 dots in a shape turned 45 degrees, unlike ROT=0. ROT=4, 12 and 20 give yet another 36-dot shape. ROT=0, 16 and 32 give the same dots, because this shape looks the same after a quarter turn. ROT=20 does not draw as ROT=16.",
+   "4": "12 for the setup. DRAW clears $EA, then counts the dots it plots that were already lit: 12 when drawn twice in the same place, 4 when drawn one dot to the right of itself, 2 across a lit row. XDRAW counts the other way, the dots that were not lit before: 12 on a blank screen, 0 over its own shape, 8 when offset one dot, 10 across a lit row.",
+   "5": "$E0-$E2 keep x,y, but the plotting position ends where the shape's last vector left it (2 dots below 140,100 for this shape). A following DRAW n starts there: its dots were 2 rows lower. HPLOT TO x2,y2 also starts from that point but keeps the direction and length from x,y to x2,y2. So after DRAW 1 AT 140,100, HPLOT TO 0,0 drew a line ending at 0,2, 2 rows off. $E0-$E2 then hold x2,y2.",
+   "6": "It wraps; no dots are skipped. Off the right edge, dots appear from x = 0. Off the left edge, from x = 279. Vertically it wraps at 192 rows, not 256: drawn at y = 0, the shape's top dots land on rows 190 and 191, and drawn at y = 191 its bottom dots land on rows 0 and 1. All 12 dots are drawn in every case.",
+   "7": "No. XDRAW leaves bit 7 as it was. On backgrounds of $7F and $FF the changed bytes kept bit 7 clear and set respectively ($3F, $5F, $7B, $7C and $BF, $DF, $FB, $FC), and the same held on $00 and $80.",
+   "8": "No dot appeared. As the first statement after power-on, HGR: HCOLOR=3: HPLOT TO 100,100 plotted nothing on page 1. $E0-$E2 became 100,100, and $26-$27 read $F300 afterwards, left from MAME's power-on memory, so the line went wherever that pointed. The program did not reach its next statement within 25 s. So the result depends on whatever is left in those bytes; the reference has no 'no dot yet' state.",
+   "9": "No. HGR2 accesses only $C050, $C052, $C055 and $C057 (and clears page 2), and 80STORE read on (bit 7 set) before and after HGR2 with the firmware active.",
+   "10": "The reference's HPLOT, HPLOT TO, DRAW and XDRAW make no soft-switch access except the keyboard read every statement makes. With INTCXROM turned on (POKE 49159,0) first, HPLOT 10,10 TO 100,50 drew the same 131 dots as with it off. So on the reference, drawing does not care about INTCXROM. Whether software depends on that was not surveyed.",
+   "11": "It is there; it was trimmed. Two new runs of the setup show '3/64/127/12', then a blank row, then the ']' prompt, the same as other PRINT output. The earlier ticket's tool printed only non-blank rows, which dropped it."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the 2026-12-10 ticket for basic.hires.001: observed prints now include the blank row, and answer 11 is new. Answers 1-10 are unchanged. BASIC cold start, setup typed as given; the RUN output was the same in two runs. Answer 8 depends on MAME's power-on memory contents."
+ }
 }

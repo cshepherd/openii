@@ -224,11 +224,15 @@ def run_one(c: dict) -> dict:
             if k == "mem":
                 continue
             mask = hx(ref.get("masks", {}).get(k, "FF")) if k in ("a", "x", "y", "p", "sp") else None
+            if k == "p":
+                # Bits 4 and 5 of P are not flags (they exist only in a pushed
+                # copy); MAME shows bit 4 set, the simulator clear.
+                mask &= 0xCF
             got = measured.get(k)
             if mask is not None:
                 if hx(got) & mask != hx(v) & mask:
                     fails.append(f"reference: {k}={got}, reference {v} (mask {mask:02X})")
-            elif got != v:
+            elif str(got) != str(v):              # cycles: an int here, text in a ticket
                 fails.append(f"reference: {k}={got}, reference {v}")
     return {"id": c["id"], "verdict": "FAIL" if fails else "PASS", "why": fails,
             "measured": measured, "reference_checked": ref_checked, "status": c["status"]}
