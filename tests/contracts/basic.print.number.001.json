@@ -1,7 +1,7 @@
 {
  "id": "basic.print.number.001",
  "mode": "basic",
- "status": "property_only",
+ "status": "pending_reference_measurement",
  "source": "AS pp.2, 4, 6, 22, 59",
  "description": "Numbers print with no sign space and no trailing space; E notation as 1E+09.",
  "setup": {
@@ -13,5 +13,8 @@
   "prints": [
    "123 -12-3 1E+09 9"
   ]
- }
+ },
+ "questions": [
+  "AS p.32 shows PRINT 11.11111145 as 11.1111115 and 11.1111114519 as 11.1111114. OpenII (Microsoft 1.1's FOUT) prints 11.1111114 for both: both inputs give the same stored value (exponent $84, mantissa $31C71CCD), so the reference must differ in input conversion or output rounding. Measure the stored bytes of X=11.11111145 and the printed form of each."
+ ]
 }

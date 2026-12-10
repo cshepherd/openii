@@ -472,3 +472,130 @@ class TestSavedProgram(unittest.TestCase):
         want = self.image([(10, bytes([self.PRINT]) + b'"HI";'), (20, bytes([self.GOTO]) + b"40")])
         self.assertEqual(s.m.peek(0x0801, len(want)), want)
         self.assertEqual(word(s.m, VARTAB), 0x0801 + len(want))
+
+
+class TestManualExamples(unittest.TestCase):
+    """Printed results the Applesoft manual gives (page cited per case)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Session()
+
+    def check(self, cases):
+        for line, want in cases:
+            with self.subTest(line=line):
+                self.assertEqual(self.s.out(line), want if isinstance(want, list) else [want])
+
+    def test_arithmetic_and_number_format(self):
+        self.check([("PRINT 10-4", "6"),                                       # p.2
+                    ("PRINT -23.460", "-23.46"), ("PRINT 6523", "6523"),          # p.4
+                    ("PRINT 999999999", "999999999"),
+                    ("PRINT 99999999.9", "99999999.9"),                         # p.32
+                    ("PRINT 99999999.99", "100000000"),
+                    ("PRINT 11.1111114519", "11.1111114"),
+                    ("PRINT ABS(-3.451)", "3.451"),                             # p.150
+                    ("PRINT COS(2)", "-.416146836"),                            # p.151 (OCR: .415)
+                    ("PRINT EXP(2)", "7.3890561"),                              # p.152
+                    ("PRINT INT(2.389)", "2")])                                 # p.154
+
+    @unittest.expectedFailure
+    def test_rounding_of_a_tenth_digit_five(self):
+        # AS p.32 prints 11.1111115.  Microsoft's FOUT (scale by MUL10 seven
+        # times, add 1/2, truncate) gives 11.1111114 for the same stored value
+        # (11.11111145094): rounding drift in the scaling.  Contract
+        # basic.print.number.001 asks the lab how the reference rounds.
+        self.check([("PRINT 11.11111145", "11.1111115")])
+
+    def test_integer_variables(self):
+        self.check([("A%=1.7: PRINT A%", "1"), ("A%=.999: PRINT A%", "0"),      # p.18
+                    ("A%=-.01: PRINT A%", "-1"),
+                    ("A%=123.999999959999: PRINT A%", "123"),                   # p.31
+                    ("B%=123.99999996: PRINT B%", "124"),
+                    ("C%=12345.999995999: PRINT C%", "12345"),
+                    ("D%=12345.999996: PRINT D%", "12346")])
+
+    def test_strings(self):
+        self.check([('PRINT LEFT$("APPLESOFT",5)', "APPLE"),                    # p.60
+                    ('PRINT RIGHT$("APPLESOFT"+"WARE",8)', "SOFTWARE"),         # p.61
+                    ('PRINT MID$("APPLESOFT",3)', "PLESOFT"),
+                    ('PRINT MID$("APPLESOFT",3,5)', "PLESO"),
+                    ('PRINT LEFT$("AB",9);RIGHT$("AB",9);"/";MID$("AB",5);"/"', "ABAB//"),
+                    ('PRINT LEN("AN APPLE A DAY")', "14"),                      # p.155
+                    ('PRINT ASC("Q")', "81"), ("PRINT CHR$(65)", "A"),          # p.150
+                    ('S$="567.8": PRINT VAL(S$)', "567.8"),                     # p.21
+                    ('PRINT VAL("12AB")', "12"),                                # p.59
+                    ('PRINT LEN(Q$);Q$;3', "03"),                               # p.19
+                    ('PRINT STR$(100000000000)', "1E+11")])                     # p.59
+
+    def test_string_errors(self):
+        self.check([('PRINT LEFT$("A",0)', "?ILLEGAL QUANTITY ERROR"),          # p.60
+                    ('PRINT MID$("A",256)', "?ILLEGAL QUANTITY ERROR"),         # p.61
+                    ('PRINT RIGHT$("A",0)', "?ILLEGAL QUANTITY ERROR"),
+                    ('PRINT MID$("AB",1,0)', "?ILLEGAL QUANTITY ERROR"),
+                    ('PRINT MID$("AB",0)', "?ILLEGAL QUANTITY ERROR"),
+                    ('PRINT ASC("")', "?ILLEGAL QUANTITY ERROR"),               # p.60
+                    ("PRINT CHR$(256)", "?ILLEGAL QUANTITY ERROR"),
+                    ('A$="X": FOR I=1 TO 8: A$=A$+A$: NEXT', "?STRING TOO LONG ERROR"),  # p.19
+                    ('PRINT "A"+1', "?TYPE MISMATCH ERROR")])                   # p.72
+
+    def test_numeric_errors(self):
+        self.check([("PRINT 1/0", "?DIVISION BY ZERO ERROR"),                  # p.115
+                    ("PRINT SQR(-1)", "?ILLEGAL QUANTITY ERROR"),
+                    ("PRINT LOG(0)", "?ILLEGAL QUANTITY ERROR"),
+                    ("PRINT 1E38*10", "?OVERFLOW ERROR"),                       # p.31
+                    ("PRINT 1E-38/1E10", "0")])                                 # p.116: underflow is 0
+
+    def test_arrays(self):
+        self.check([("X(10)=3: PRINT X(10)", "3"),                              # p.58: 0-10
+                    ("Y(11)=1", "?BAD SUBSCRIPT ERROR"),
+                    ("Z(1)=1: DIM Z(100)", "?REDIM'D ARRAY ERROR"),
+                    ("DIM W(2,2): W(1,1,1)=1", "?BAD SUBSCRIPT ERROR"),
+                    ("V(-1)=1", "?ILLEGAL QUANTITY ERROR")])                    # p.115
+
+    def test_functions_and_loops(self):
+        s = Session()
+        s.type("100 DEF FN A(W)=2*W+W")
+        s.type("110 PRINT FN A(23)")
+        self.assertEqual(s.out("RUN"), ["69"])                                  # p.73
+        self.assertEqual(s.out("PRINT FN Q(1)"), ["?UNDEF'D FUNCTION ERROR"])  # p.74
+        self.assertEqual(s.out("NEXT"), ["?NEXT WITHOUT FOR ERROR"])            # p.79
+        self.assertEqual(s.out("FOR I=1 TO 0: PRINT \"X\";: NEXT: PRINT"), ["X"])  # p.78: once
+        self.assertEqual(s.out("FOR I=1 TO 2: FOR J=1 TO 2: PRINT I;J;\" \";: NEXT J,I: PRINT"),
+                         ["11 12 21 22"])                                       # p.79
+        self.assertEqual(s.out("FOR I=3 TO 1 STEP -1: PRINT I;: NEXT: PRINT"), ["321"])  # p.13
+        self.assertEqual(s.out("RETURN"), ["?RETURN WITHOUT GOSUB ERROR"])     # p.80
+
+    def test_on_goto_falls_through_and_range(self):
+        s = Session()
+        s.type('10 ON X GOTO 100,200: PRINT "FELL";')
+        s.type("20 END")
+        s.type('100 PRINT "ONE": END')
+        s.type('200 PRINT "TWO": END')
+        self.assertEqual(s.out("X=0: RUN 10"), ["FELL"])                        # p.81
+        self.assertEqual(s.out("RUN"), ["FELL"])
+        s.type("5 X=3")
+        self.assertEqual(s.out("RUN"), ["FELL"])
+        s.type("5 X=2")
+        self.assertEqual(s.out("RUN"), ["TWO"])
+        s.type("5 X=256")
+        self.assertEqual(s.out("RUN"), ["?ILLEGAL QUANTITY ERROR IN 10"])
+
+    def test_rnd(self):
+        s = Session()
+        self.assertEqual(s.out("A=RND(-3): B=RND(1): A=RND(-3): C=RND(1): PRINT B=C"), ["-1" if False else s.out("PRINT 1=1")[0]])  # p.102
+        self.assertEqual(s.out("A=RND(1): PRINT A=RND(0)"), s.out("PRINT 1=1"))
+        self.assertEqual(s.out("A=RND(1): PRINT A<1 AND A>=0"), s.out("PRINT 1=1"))
+
+    def test_get_and_illegal_direct(self):
+        s = Session()
+        self.assertEqual(s.out("GET A$"), ["?ILLEGAL DIRECT ERROR"])             # p.67
+        s.type('10 GET A$: PRINT "[";A$;"]"')
+        s.m.bus.type_keys(b"RUN\r")
+        s.m.run(5_000_000, stop_when_waiting=True)
+        s.m.bus.type_keys(b"Z")
+        s.m.run(5_000_000, stop_when_waiting=True)
+        self.assertIn("[Z]", s.screen())                                         # no echo, no RETURN
+
+    def test_cant_continue(self):
+        s = Session()
+        self.assertEqual(s.out("CONT"), ["?CAN'T CONTINUE ERROR"])              # p.39

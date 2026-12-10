@@ -3785,7 +3785,9 @@ RLZRET      JMP   PUTNEW                 ; SETUP FAC TO POINT TO DESC.
 * IT TAKES THE LEFTMOST # CHARACTERS OF THE STRING.
 * IF # .GT. THE LEN OF THE STRING, IT RETURNS THE WHOLE STRING.
 LEFT        JSR   PREAM                  ; TEST PARAMETERS.
-            CMP   (DSCPNT),Y
+            BNE   LEFTOK                 ; OpenII: a count of 0 is ILLEGAL
+            JMP   FCERR                  ; QUANTITY (AS pp.60-61)
+LEFTOK      CMP   (DSCPNT),Y
             TYA
 RLEFT       BCC   RLEFT1
             LDA   (DSCPNT),Y
@@ -3810,7 +3812,9 @@ PULMOR      TYA
             JSR   MOVDO                  ; GO MOVE IT.
             JMP   PUTNEW
 RIGHT       JSR   PREAM
-            CLC                          ; [LENGTH DES'D]-[LENGTH]-1.
+            BNE   RIGHTOK                ; OpenII: as LEFT$
+            JMP   FCERR
+RIGHTOK     CLC                          ; [LENGTH DES'D]-[LENGTH]-1.
             SBC   (DSCPNT),Y
             EOR   #$FF                   ; NEGATE.
             JMP   RLEFT
@@ -3826,6 +3830,9 @@ MID         LDA   #$FF                   ; DEFAULT.
             BEQ   MID2                   ; NO THIRD PARAM.
             JSR   CHKCOM                 ; MUST HAVE COMMA.
             JSR   GETBYT                 ; GET THE LENGTH INTO "FACLO".
+            TXA                          ; OpenII: a length of 0 is ILLEGAL
+            BNE   MID2                   ; QUANTITY (AS p.61)
+            JMP   FCERR
 MID2        JSR   PREAM                  ; CHECK IT OUT.
             BEQ   GOFUC                  ; THERE IS NO POSTION 0
             DEX                          ; COMPUTE OFFSET.

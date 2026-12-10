@@ -172,6 +172,17 @@ class TestContractRunner(unittest.TestCase):
         c["assert"]["prints"] = ["123 -12-3 1E+09 9", ""]
         self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
 
+    def test_lab_request_names_every_pending_contract_and_nothing_measured(self):
+        cs = [json.loads(f.read_text()) for f in sorted((REPO / "tests/contracts").glob("*.json"))]
+        text = self.contracts.lab_request(cs)
+        for c in cs:
+            pending = c["status"] == "pending_reference_measurement"
+            self.assertEqual(f"## {c['id']}\n" in text, pending, c["id"])
+        self.assertIn("basic.dos.001", text)
+        self.assertEqual((REPO / "docs/lab-request.md").read_text(), text,
+                         "docs/lab-request.md is stale: python3 tools/contracts.py --questions docs/lab-request.md")
+        self.assertNotIn("measured", "".join(ln for ln in text.splitlines() if ln.startswith("## ")))
+
     def test_basic_mode_without_lines_is_an_error(self):
         c = json.loads((REPO / "tests/contracts/basic.print.number.001.json").read_text())
         del c["setup"]["lines"]

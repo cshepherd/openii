@@ -35,6 +35,20 @@ the manual's example shape table at four rotations and three scales; a smoke
 scenario checks the same on MAME. 11 of the 12 hi-res tests passed on the
 first run; the twelfth found that TEXT did not return from page 2.
 
+**Manual examples.** About 70 printed results from the Applesoft manual
+became tests. Two real differences: Microsoft returns "" for LEFT$/RIGHT$
+with a count of 0 and MID$ with a length of 0, where the manual says ILLEGAL
+QUANTITY (fixed, marked OpenII:); and PRINT 11.11111145 shows 11.1111114,
+the manual 11.1111115. Both of the manual's p.32 inputs store the same
+value, so the reference must convert or round differently from Microsoft
+1.1's FOUT (the port's MUL10 matches the source line for line): an expected
+failure and a lab question, not a guess. One "failure" was the manual's OCR
+(COS(2) is -.416146836, not -.415...).
+
+**Lab request.** `docs/lab-request.md` gathers every pending contract's
+setup and questions (36) for the research role: the held-out validation
+step of M5 starts there.
+
 **Saved programs.** Spec 6.E asks for tokenized programs as well as typed
 source: a test builds a program image from AS App. F token values and
 Microsoft's line layout, as a loader would, and checks LIST and RUN.

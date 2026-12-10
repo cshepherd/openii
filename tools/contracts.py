@@ -18,6 +18,8 @@ and the summary reports how many contracts have reference measurements at
 all.  A property PASS without a reference is NOT a compatibility claim.
 
   python3 tools/contracts.py [ID ...] [--json]
+  python3 tools/contracts.py --questions [FILE]   the lab request: every
+      contract awaiting a reference measurement, with its setup and questions
 Exit 0 when nothing FAILs or ERRORs; 1 otherwise.  UNSUPPORTED is counted
 and printed, not hidden.
 """
@@ -221,10 +223,41 @@ def run_one(c: dict) -> dict:
             "measured": measured, "reference_checked": ref_checked, "status": c["status"]}
 
 
+def lab_request(contracts: list[dict]) -> str:
+    """Markdown for the research role: what to measure on the reference and
+    why.  Built from the contracts alone (no ROM bytes, no candidate results)."""
+    pending = [c for c in contracts if c.get("status") == "pending_reference_measurement"]
+    out = ["# OpenII lab request: reference measurements wanted", "",
+           f"{len(pending)} contracts await a reference measurement. For each, run the "
+           "setup on the reference machine and report the observations as a sanitized "
+           "ticket (spec section 8: masked register values, printed text, memory bytes "
+           "named in the contract; never ROM bytes or traces).", ""]
+    for c in pending:
+        out += [f"## {c['id']}", "", c.get("description", "").strip(), "",
+                f"- Source: {c.get('source', '')}"]
+        s = c.get("setup", {})
+        if c.get("mode") == "basic":
+            out.append("- Setup: BASIC cold start, then type:")
+            out += [f"  - `{ln}`" for ln in s.get("lines", [])]
+        elif c.get("mode") == "boot":
+            out.append("- Setup: power on" + (f", {json.dumps(s)}" if s else ""))
+        else:
+            out.append(f"- Setup: call `{c.get('entry')}` with {json.dumps(s, sort_keys=True)}")
+        qs = c.get("questions", [])
+        if qs:
+            out += ["- Questions:"] + [f"  {i}. {q}" for i, q in enumerate(qs, 1)]
+        else:
+            out.append("- Questions: none beyond the observations the assertions name "
+                       f"({', '.join(sorted(c.get('assert', {})))}).")
+        out.append("")
+    return "\n".join(out)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--questions", nargs="?", const="-", metavar="FILE")
     a = ap.parse_args()
     contracts = []
     for p in sorted(CONTRACTS.glob("*.json")):
@@ -234,6 +267,16 @@ def main() -> int:
             return 1
         if not a.ids or c["id"] in a.ids:
             contracts.append(c)
+    if a.questions:
+        text = lab_request(contracts)
+        if a.questions == "-":
+            print(text)
+        else:
+            Path(a.questions).write_text(text)
+            print(f"contracts: lab request for "
+                  f"{sum(c.get('status') == 'pending_reference_measurement' for c in contracts)} "
+                  f"contracts written to {a.questions}")
+        return 0
     results = [run_one(c) for c in contracts]
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
     with open(JOURNAL, "a") as f:
