@@ -1,18 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-27 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
-
-## basic.dos.003
-
-The other fixed BASIC addresses BASIC.SYSTEM uses: $F273 sets normal text (INVFLG $FF, $F3 zero) and returns A=$FF, X=0, Y kept, nothing else in zero page changed. $D43F (the prompt without its CR) and $D820 (one statement, then on through the program) are checked in tests/firmware/test_basic.py (TestDosEntries).
-
-- Source: LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)
-- Setup: call `BAS_F273` with {"a": "12", "mem": {"0032": "3F", "00F3": "80"}, "text_window": true, "x": "55", "y": "33"}
-- Questions:
-  1. $D820 with TRACE on: is '#n ' printed for the statement it runs? And under ONERR, an error in that statement (for example a division by zero): does RESUME retry that statement as it would one reached normally?
-  2. $F3 on the reference: what else writes it (statements, entries) and with which values? OpenII keeps HPLOT's 'a dot has been plotted' flag there, so $F273 (and nothing else) clears it.
-  3. ProDOS reads $D000 and $E000 with the ROM selected during start-up (basic.dos.002 answer 3): change those two ROM bytes on the reference (one at a time) and report whether MACHID bit 5 or BASIC.SYSTEM's start-up changes.
-  4. ProDOS 8 with OpenII: run a ProDOS 1.1.1 + BASIC.SYSTEM (18-JUN-84) disk with the candidate image (dist/openii-iie-enhanced.rom) and report MACHID ($BF98) and the screen; OpenII has $4C at $E000.
+24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -28,7 +16,7 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   - `RUN`
 - Questions:
   1. HCOLOR 5 and 6: which is orange (odd dots, bit 7) and which blue (even dots, bit 7)? OpenII: 5 = $AA pattern (odd), 6 = $D5 (even).
-  2. Where are ROT and SCALE kept, and the drawing page? OpenII: ROT $F0, SCALE $E7, page $E6, last dot's colour $E5, 'a dot was plotted' $F3.
+  2. Where are ROT and SCALE kept, and the drawing page? OpenII: ROT $F0, SCALE $E7, page $E6, last dot's colour $E5, 'a dot was plotted' $EB ($F3 is FLASH's mask on the reference, basic.dos.003).
   3. ROT values that are not multiples of 16, at SCALE 2 and more (AS p.99: eight orientations at SCALE=2): OpenII draws quarter turns only (ROT 20 draws as 16). Measure ROT=8 at SCALE=2.
   4. The collision counter (234): OpenII counts the dots a DRAW/XDRAW lands on that were already lit, from 0 at each DRAW. Measure it for a shape drawn twice (OpenII: 12 for the manual's shape).
   5. After DRAW n AT x,y, where is the pen for a following 'DRAW n' or 'HPLOT TO'? OpenII: back at x,y.
@@ -77,15 +65,6 @@ COUT1 puts a printable character at the cursor, advances CH, and keeps A, X and 
 - Questions:
   1. Does BASL include WNDLFT (text40.bascalc.wndlft)?
   2. Are characters below $A0 printed or treated as controls?
-
-## monitor.fd10.dispatch.001
-
-$FD10 reads one character through the KSW hook and returns it with X and Y unchanged (BASIC.SYSTEM's start-up uses it).
-
-- Source: LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)
-- Setup: call `MON_FD10` with {"mem": {"0038": "0009"}, "text_window": true, "x": "77", "y": "66"}
-- Questions:
-  1. Anything $FD10 writes besides what the KSW routine does (zero page, screen holes)?
 
 ## monitor.home.window.001
 
@@ -167,16 +146,6 @@ PRNTAX prints A then X as four hex digits.
 - Questions:
   1. A and X on return?
 
-## monitor.rdkey.dispatch.001
-
-RDKEY reads a key through the KSW hook.
-
-- Source: spec-seed
-- Setup: call `RDKEY` with {"mem": {"0038": "0009"}, "text_window": true, "x": "77"}
-- Questions:
-  1. Does RDKEY on the enhanced IIe draw a cursor itself before dispatching, or is the cursor KEYIN's job?
-  2. basic.dos.002 answer 3: with a KSW stub returning 'Q', RDKEY returned Y=0 where $FD10 kept Y. Is Y set from CH (try CH=7) or always 0, and what are A and Y when the KSW routine is entered? OpenII's RDKEY jumps through KSW with A, X and Y as given.
-
 ## monitor.setinv.flag.001
 
 SETINV sets INVFLG to $3F (inverse); Y on return is the documented $3F.
@@ -245,6 +214,22 @@ An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to
   1. Does the first call clear the screen before printing (OpenII: yes)?
   2. Cursor position after activation: top left of the cleared window (OpenII) or kept?
 
+## text80.cursor.001
+
+The 80-column cursor's column. The reference keeps it in $057B (row in $05FB) and sets CH to 0 after every character; a nonzero CH or a POKE 1403 moves the cursor, and 41 archive programs POKE 1403 (text80.holes.001). OpenII keeps the column in CH and $057B is its own saved cell: a known difference, to be reworked once the questions below are measured. Checked here: PR#3 gives an 80-column window.
+
+- Source: LAB: text80.holes.001 answer 3 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `PR#3`
+  - `PRINT PEEK(33)`
+- Questions:
+  1. In 80 columns, how do POS(0), HTAB, TAB(, SPC( and the comma fields find the column while CH reads 0? Measure PEEK(36), PEEK(1403) and POS(0) after HTAB 30, after PRINT TAB(40);, after PRINT SPC(10);, and after PRINT "A","B";.
+  2. GETLN in 80 columns (the ']' prompt and the Monitor's '*'): which location holds the column while a line is typed, and do the left arrow, the right arrow (picking up screen characters) and ctrl-X move it through CH or $057B?
+  3. The row in $05FB: is CV ($25) also kept, and does a POKE 1531,n or POKE 37,n then PRINT move the cursor to row n?
+  4. Escape moves in 80 columns (ESC I J K M and the arrow keys) and ctrl-L/ctrl-Y/ctrl-] style controls: which of $24, $25, $057B, $05FB change?
+  5. $047B is written 0 per character and $067B holds the character printed: do they mean anything else, and is anything ever read back from them?
+  6. With the firmware active and the display at 40 columns (ESC 4), which location holds the column?
+
 ## text80.esc.end.001
 
 Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consumed; BASICIN returns the next key.
@@ -253,17 +238,6 @@ Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consu
 - Setup: call `C305` with {"keys": "\u001bIZk", "text_window": true}
 - Questions:
   1. Is the key that ends escape mode consumed (OpenII) or returned to the caller?
-
-## text80.holes.001
-
-The firmware's slot-3 screen-hole use: $04FB mode byte $00 when active, MSLOT ($07F8) = $C3 while it owns $C800.
-
-- Source: TRM87 Table 6-3, p.134 (MSLOT), p.136 ($04FB)
-- Setup: call `C300` with {"a": "A0", "text_window": true}
-- Questions:
-  1. OpenII's meaning for each slot-3 hole ($04FB mode bits, $057B saved cell, $05FB GOTOXY x, $067B/$06FB/$077B call results) is its own: do programs read any of them?
-  2. Value of $04FB while active in the reference (OpenII: $00 plus mode bits).
-  3. basic.list.wrap.001 answer 2 saw PEEK(36) read 0 in the middle of a printed line in 80 columns. Where does the 80-column firmware keep the cursor's column, and what does CH ($24) read during and after a PRINT? OpenII keeps the column in CH (0-79).
 
 ## text80.lcstate.001
 

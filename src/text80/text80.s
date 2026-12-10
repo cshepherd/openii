@@ -40,7 +40,8 @@ INIT80      PHA
             JMP   OUT80
 
 * ACT80: firmware on, hooks to BASICIN/BASICOUT, 80 columns.
-ACT80       STZ   M80
+ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.001)
+            STA   M80
             LDA   #<BASICOUT
             STA   CSWL
             LDA   #>BASICOUT
@@ -125,7 +126,7 @@ SCRCODE     BIT   INVFLG
             LDA   M80
             LSR
             PLA
-            BCS   :done             ; MouseText on: keep $40-$5F
+            BCC   :done             ; MouseText on (bit 0 clear): keep $40-$5F
             AND   #$3F
 :done       RTS
 
@@ -158,11 +159,11 @@ INV80       LDA   INVFLG
             STA   INVFLG
             RTS
 MTOFF80     LDA   M80
-            AND   #$FE
+            ORA   #$01
             STA   M80
             RTS
 MTON80      LDA   M80
-            ORA   #$01
+            AND   #$FE
             STA   M80
             RTS
 SCRDN80     JSR   SCROLLDN
@@ -181,7 +182,11 @@ CLRLINE     LDY   #0
 * IN80: a key, with a steady inverse-space cursor (an inverse '+' in escape
 * mode) and the escape codes of Table 3-6 acted on.  Returns the key with bit
 * 7 set.  Stirs RNDL/RNDH while waiting, like KEYIN.
-IN80        LDA   #$20              ; inverse space
+IN80        BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
+            BMI   IN80K             ;   is in the cell; A is its character
+            LDY   CH
+            JSR   STORECELL
+IN80K       LDA   #$20              ; inverse space
             JSR   GETKEY80
             CMP   #CHR_ESC
             BNE   :done
@@ -191,8 +196,8 @@ IN80        LDA   #$20              ; inverse space
             JSR   ESC80
             BCS   :esc
             BIT   M80               ; ESC ctrl-Q turned the firmware off:
-            BPL   IN80              ;   the next key comes through KEYIN
-            JMP   KEYIN_I
+            BPL   IN80K             ;   the next key comes through RDKEY's
+            JMP   RDKEY_I           ;   cursor and the hook, now KEYIN
 :done       RTS
 
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
@@ -258,7 +263,8 @@ CTLON80     LDA   M80
 * In: A.  Out: A, X = error code (0), C for PSTATUS.
 
 * PINIT: firmware on (hooks untouched), 80x24, cleared, cursor shown.
-PINIT80     STZ   M80
+PINIT80     LDA   #$01
+            STA   M80
             JSR   SET80
             JSR   PCURON
             LDX   #0

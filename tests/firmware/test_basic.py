@@ -748,9 +748,43 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertIn("BREAK\x07 IN 10", cout_text(self.s.type("RUN")))
 
     def test_flash_inverse_normal_values(self):                    # basic.text.001 answer 2
-        for st, want in (("FLASH", 0x7F), ("INVERSE", 0x3F), ("NORMAL", 0xFF)):
+        self.assertEqual(self.s.m.peek(0xF3)[0], 0x00)              # cold start (basic.dos.003)
+        for st, want, mask in (("FLASH", 0x7F, 0x40), ("INVERSE", 0x3F, 0x00),
+                               ("FLASH", 0x7F, 0x40), ("NORMAL", 0xFF, 0x00)):
             self.s.type(st)
-            self.assertEqual(self.s.m.peek(0x32)[0], want, st)
+            self.assertEqual((self.s.m.peek(0x32)[0], self.s.m.peek(0xF3)[0]), (want, mask), st)
+
+    def test_zero_page_seen_by_called_code(self):                  # basic.zp.002 answer 1
+        # CALL's code finds its own address in $50-$51, $11 = 0, and the
+        # bytes POKEd for it on the way still there.
+        self.s.m.poke(0x0300, [x for a, i in ((0x50, 0), (0x51, 1), (0x11, 2), (0x0E, 3), (0x0F, 4),
+                                              (0x12, 5), (0x13, 6), (0x17, 7))
+                               for x in (0xA5, a, 0x8D, 0x80 + i, 0x03)] + [0x60])
+        self.s.type("POKE 14,0: POKE 15,150: POKE 18,7: POKE 19,8: POKE 23,96: CALL 768")
+        self.assertEqual(self.s.m.peek(0x0380, 8), bytes([0x00, 0x03, 0x00, 0, 150, 7, 8, 96]))
+        self.assertEqual(self.s.out("POKE 14,206: POKE 18,1: IF PEEK(14) = 206 AND PEEK(18) > 0 THEN PRINT 1"),
+                         ["1"])
+
+    def test_string_literal_descriptor_points_into_the_program(self):  # basic.zp.002 answer 1
+        self.s.type('10 GOSUB 30: RESTORE: S = PEEK(86) + PEEK(87) * 256')
+        self.s.type('20 PRINT PEEK(S);" ";PEEK(S + 1);" ";PEEK(S + 2): END')
+        self.s.type('30 SR$ = "ABC": RETURN')
+        self.assertEqual(self.s.out("RUN"), ["65 66 67"])
+        self.assertEqual(self.s.out('SR$ = "ABC": PRINT PEEK(85)'), ["3"])
+
+    def test_resting_zero_page_values(self):                       # basic.zp.002 answer 1
+        self.assertEqual(self.s.out("PRINT PEEK(82);\" \";PEEK(143);\" \";PEEK(144)"), ["85 3 76"])
+
+    def test_23_is_never_written_and_does_not_suppress_output(self):  # basic.zp.002 answer 1
+        for v in (255, 128, 96):
+            self.s.type(f"POKE 23,{v}")
+            self.assertEqual(self.s.out('PRINT "X"'), ["X"])
+            self.s.type("FOO")                                         # an error
+            self.assertEqual(self.s.m.peek(0x17)[0], v)
+
+    def test_hplot_leaves_f3_alone(self):                          # basic.dos.003 answer 2
+        self.s.type("FLASH: HGR: HPLOT 10,10 TO 20,20: TEXT")
+        self.assertEqual(self.s.m.peek(0xF3)[0], 0x40)
 
     def test_speed_is_kept_as_256_minus_speed(self):               # basic.text.001 answer 3
         self.assertEqual(self.s.m.peek(0xF1)[0], 1)                # cold start: SPEED=255
@@ -923,6 +957,20 @@ class TestDosEntries(unittest.TestCase):
         self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xFF, 0x00, 0x33))
         zp[0x32], zp[0xF3] = 0xFF, 0x00
         self.assertEqual(m.peek(0, 256), bytes(zp))                    # nothing else in zero page
+
+    def test_d820_under_trace_and_onerr(self):                     # basic.dos.003 answer 1
+        s = Session()
+        s.type("5 TRACE")
+        s.type("10 ONERR GOTO 100: D = 0")
+        s.type("15 CALL 768")
+        s.type('20 X = 1 / D: PRINT "X=";X')
+        s.type("30 END")
+        s.type('100 PRINT "ERR";PEEK(222);" L";PEEK(218)+PEEK(219)*256: D = 1: RESUME')
+        a = word(s.m, TXTTAB)
+        while word(s.m, a + 2) != 20:
+            a = word(s.m, a)
+        self.stmt_stub(s, a)
+        self.assertEqual(s.out("RUN")[:3], ["#10 #15 #100 ERR133 L20", "#100 #100 #15 #20 X=1", "#30"])
 
     def test_fd10_reads_through_ksw_keeping_x_and_y(self):         # basic.dos.002 answer 3
         m = basic()

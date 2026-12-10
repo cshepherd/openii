@@ -319,6 +319,33 @@ class TestKeyboard(unittest.TestCase):
         self.assertFalse(m.bus.kbd_strobe)
         self.assertEqual(m.peek(row_base(2) + 5), b"\xAE")
 
+    def test_rdkey_shows_the_cursor_and_enters_the_hook_with_a_and_ch(self):
+        # monitor.rdkey.dispatch.001: the cell in its flashing form, A = the
+        # original character, Y = CH, X kept; the hook puts the cell back.
+        m = text_machine(ch=7, cv=2, fill=0xDA)
+        seen = {}
+
+        def hook(mm, c):
+            seen.update(a=c.a, x=c.x, y=c.y, cell=mm.peek(row_base(2) + 7)[0])
+            mm.cpu.a = 0xD1
+            return "rts"
+        m.poke(KSWL, [0x00, 0x09])
+        m.hook(0x0900, hook)
+        r = m.call("RDKEY", x=0x77, y=0x22)
+        self.assertEqual(seen, {"a": 0xDA, "x": 0x77, "y": 7, "cell": 0x5A})
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x77, 7))
+        self.assertEqual(m.peek(row_base(2) + 7)[0], 0x5A)               # left flashing
+
+    def test_fd10_is_the_hook_alone(self):                         # monitor.fd10.dispatch.001
+        m = text_machine(ch=7, cv=2, fill=0xDA)
+        seen = {}
+        m.poke(KSWL, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: seen.update(a=c.a, y=c.y) or "rts")
+        r = m.call("MON_FD10", a=0x12, x=0x77, y=0x22)
+        self.assertEqual(seen, {"a": 0x12, "y": 0x22})
+        self.assertEqual((r.outcome, r.x, r.y), (RETURNED, 0x77, 0x22))
+        self.assertEqual(m.peek(row_base(2) + 7)[0], 0xDA)               # no cursor
+
     def test_keyin_stirs_the_random_seed_while_waiting(self):
         m = text_machine()
         m.poke(RNDL, [0, 0])

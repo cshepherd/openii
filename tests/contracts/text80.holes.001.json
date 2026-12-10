@@ -1,8 +1,8 @@
 {
  "id": "text80.holes.001",
- "description": "The firmware's slot-3 screen-hole use: $04FB mode byte $00 when active, MSLOT ($07F8) = $C3 while it owns $C800.",
+ "description": "The firmware's slot-3 screen-hole use: $04FB reads $01 when active, MSLOT ($07F8) = $C3 while it owns $C800 (reference-measured).",
  "entry": "C300",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 Table 6-3, p.134 (MSLOT), p.136 ($04FB)",
  "setup": {
   "text_window": true,
@@ -11,11 +11,31 @@
  "assert": {
   "returns": true,
   "mem": {
-   "04FB": "00",
+   "04FB": "01",
    "07F8": "C3"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "A0",
+   "mem": {
+    "04FB": "01",
+    "07F8": "C3",
+    "0021": "50"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes, mainly $057B. Static scan of 4822 Applesoft programs on 923 disk images of the owner's Apple II archive, for PEEK and POKE of the slot-3 holes with a literal address: $057B (1403) is POKEd by 41 programs on 9 disks (CUE FrEdBase, MicroDiary, Vocabulary Lessons, Datalinker, a modem utility, the IIe diagnostics disk, Fatcat, a graphics utility), always to set the 80-column cursor column before PRINT, e.g. POKE 1403,(80 - LEN(PH$)) / 2: PRINT PH$. $04FB (1275): POKE 1275,87 in the DOS Anatomy disk's HELLO. $077B (1915): PEEKed with $0778-$077A by ASCII Express Pro (PFM.A). $07F8-$07FB: Crown of Arthain saves PEEK(2040) and PEEK(2041) and later POKEs them back, and uses 2042 and 2043 as its own storage. No program touched $047B, $05FB, $067B or $06FB. Machine code: the same 1392 bootable images were booted 25 s each on the reference with taps on all 64 screen-hole bytes. No code outside the firmware and BASIC read a hole value written by the firmware or BASIC, and the firmware and BASIC read no hole value written by other code (the taps were checked first: they log BASIC's PEEK(1403) and POKE 1403 in 80 columns). Boot-time code (DOS, ProDOS, loaders, games) keeps its own values in holes; it writes and reads them itself and depends on nothing the firmware leaves there. The scan covers only the first 25 s of each boot, so programs reached later through menus are covered only by the static scan.",
+   "2": "$01. After this setup, and after PR#3 from BASIC, $04FB reads $01; the firmware stores it again on every character it prints, keeping the value it finds: after POKE 1275,87 printing carries on normally in 80 columns and PEEK(1275) still reads 87.",
+   "3": "In the slot-3 holes: $057B is the column (0-79), $05FB the row. CH ($24) is set to 0 on every character printed in 80 columns, so PEEK(36) reads 0 during and after a PRINT. Taps during PRINT \"ABCDE\"; in 80 columns: for each character the firmware writes $067B (the character), $07F8 ($C3), $05FB (the row), $057B (the new column, 1 to 5), $04FB ($01), $047B (0) and CH (0). Afterwards PEEK(1403) gives the column. Moving the cursor in 80 columns: POKE 1403,60 then PRINT puts the text at column 60; HTAB 30 and HTAB 70 work; POKE 36,50 then PRINT puts it at column 50. A nonzero CH when the next character is printed moves the cursor to that column, after which CH reads 0 again. In 40 columns, with the firmware not active, POKE 1403 has no effect. The 41 programs of answer 1 rely on POKE 1403 moving the cursor."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": ""
+ },
  "questions": [
   "OpenII's meaning for each slot-3 hole ($04FB mode bits, $057B saved cell, $05FB GOTOXY x, $067B/$06FB/$077B call results) is its own: do programs read any of them?",
   "Value of $04FB while active in the reference (OpenII: $00 plus mode bits).",

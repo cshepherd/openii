@@ -45,6 +45,7 @@ COLDST      LDX   #$FF
             STX   {LASTPT+$01}
             STX   ERRFLG            ; no ONERR (AS p.81)
             STX   TRCFLG            ; NOTRACE
+            STX   FLSHMK            ; no FLASH (basic.dos.003 answer 2)
             TXA
             PHA                     ; a zero at the stack's end stops FNDFOR
             INX
@@ -279,13 +280,19 @@ TEXTS       LDA   LOWSCR            ; page 1 (after HGR2)
 
 HOMES       JMP   HOME
 
-NORMS       JMP   SETNORM
+* NORMAL, INVERSE, FLASH: INVFLG $FF, $3F, $7F (basic.text.001) and $F3
+* 0, 0, $40 (basic.dos.003 answer 2).
+NORMS       STZ   FLSHMK
+            JMP   SETNORM
 
-INVS        JMP   SETINV
+INVS        STZ   FLSHMK
+            JMP   SETINV
 
 * FLASH: INVFLG $7F (the character set's flashing half); contract
 * basic.text.001.
-FLASHS      LDA   #$7F
+FLASHS      LDA   #$40
+            STA   FLSHMK
+            LDA   #$7F
             STA   INVFLG
             RTS
 
@@ -628,10 +635,9 @@ DOSSTM      PHP
 :syn        JMP   SNERR
 
 * DOSNRM ($F273): normal text: INVFLG $FF and $F3 zero; returns A = $FF,
-* X = 0, Y kept.  $F3 is OpenII's HPLOTD, so HPLOT TO afterwards starts as
-* if nothing had been plotted.
+* X = 0, Y kept.
 DOSNRM      LDX   #$00
-            STX   HPLOTD
+            STX   FLSHMK
             LDA   #$FF
             STA   INVFLG
             RTS

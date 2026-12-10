@@ -1,7 +1,7 @@
 {
  "id": "basic.dos.003",
  "entry": "BAS_F273",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)",
  "description": "The other fixed BASIC addresses BASIC.SYSTEM uses: $F273 sets normal text (INVFLG $FF, $F3 zero) and returns A=$FF, X=0, Y kept, nothing else in zero page changed. $D43F (the prompt without its CR) and $D820 (one statement, then on through the program) are checked in tests/firmware/test_basic.py (TestDosEntries).",
  "setup": {
@@ -24,7 +24,29 @@
    "00F3": "00"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in); question 3 with ProDOS 1.1.1 (18-SEP-84) and BASIC.SYSTEM dated 18-JUN-84",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "FF",
+   "x": "00",
+   "y": "33",
+   "mem": {
+    "0032": "FF",
+    "00F3": "00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured with this program: 5 TRACE / 10 ONERR GOTO 100: D = 0 / 15 CALL 768 / 20 X = 1 / D: PRINT \"X=\";X / 30 END / 100 PRINT \"ERR\";PEEK(222);\" L\";PEEK(218)+PEEK(219)*256: D = 1: RESUME. The CALL runs lab code that points TXTPTR at line 20's first byte, sets CURLIN to 20, A to that byte ('X'), carry set and Z clear, and enters $D820. The same program without line 15 is the comparison. TRACE: no '#20 ' is printed for the statement $D820 starts with; the following statement of the line is traced as usual. Screen via $D820: '#10 #15 #100 ERR133 L20', '#100 #100 #15 #20 X=1', '#30'. Normal flow: '#10 #20 #100 ERR133 L20', '#100 #100 #20 #20 X=1', '#30'. ONERR and RESUME: the division by zero is caught (code 133, line 20 in $DA-$DB, as in the normal flow) and RESUME retries the statement (X=1 printed). One difference: the retried statement is traced with the number of the line that entered $D820 (#15), not #20.",
+   "2": "Only NORMAL (stores 0), INVERSE (0), FLASH ($40), $F273 (0) and the cold start (0, at power-on and by CALL 57344) wrote $F3. Watched with a write tap, statement by statement, over: PRINT, HOME, TEXT, GR, COLOR=, PLOT, HGR, HGR2, HCOLOR=, HPLOT x,y, HPLOT TO x,y, HPLOT x,y TO x,y, DRAW and XDRAW (a one-vector shape table), ROT=, SCALE=, an error (1/0), NEW, RUN, CLEAR, SPEED=, PR#0, IN#0, LIST. None of these writes $F3. So on the reference $F3 is only the mask FLASH sets (with INVFLG at $32); nothing there records that a dot was plotted.",
+   "3": "The ROM byte was patched in MAME's ROM region before power-on, then ProDOS 1.1.1 with BASIC.SYSTEM (18-JUN-84) was booted for 25 s. $D000 changed to $5A, and in another run to $00: MACHID $B2, '128K OF RANDOM ACCESS MEMORY', STARTUP runs to the prompt, the same as unchanged. $E000 changed to $20: MACHID still $B2; BASIC.SYSTEM stops with '***  UNABLE TO EXECUTE BASIC SYSTEM  ***' (its own $E000 check, basic.dos.002 answer 3). So for these values neither byte affects ProDOS's memory detection or its start-up; only BASIC.SYSTEM's check depends on $E000.",
+   "4": "Not measured. It needs I's candidate image (dist/openii-iie-enhanced.rom), and the lab brief lists only docs/, the contracts and the spec as readable in the OpenII repository. Waiting for the owner's decision."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": ""
+ },
  "questions": [
   "$D820 with TRACE on: is '#n ' printed for the statement it runs? And under ONERR, an error in that statement (for example a division by zero): does RESUME retry that statement as it would one reached normally?",
   "$F3 on the reference: what else writes it (statements, entries) and with which values? OpenII keeps HPLOT's 'a dot has been plotted' flag there, so $F273 (and nothing else) clears it.",

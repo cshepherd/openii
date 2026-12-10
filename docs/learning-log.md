@@ -75,6 +75,33 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Fourth ticket round (basic.dos.003, basic.zp.002 again,
+monitor.fd10.dispatch.001, monitor.rdkey.dispatch.001, text80.holes.001).**
+Only one contract failed on import ($04FB reads $01 when the firmware is
+active: bit 0 now means MouseText off), but three answers changed things:
+
+- RDKEY, not KEYIN, shows the cursor: the hook is entered with the cell
+  already flashing, A = its original character and Y = CH, and putting it
+  back is the hook's job. KEYIN now restores A; IN80 restores it in 40
+  columns; $FD10 is the bare JMP (KSW). The first version keyed the cursor
+  on $04FB, which a test machine without a reset (and the archive's
+  POKE 1275,87) broke; RD80VID is the switch now.
+- $F3 is FLASH's mask on the reference ($40; NORMAL, INVERSE, $F273 and
+  cold start 0) and nothing else, so HPLOT's flag moved to $EB.
+- The 80-column cursor column lives in $057B on the reference, CH is reset
+  to 0 per character, and 41 archive programs POKE 1403 to centre text.
+  OpenII keeps it in CH. That is a rework of the shared text path (GETLN,
+  POS, HTAB, LIST's break), so text80.cursor.001 asks how the reference's
+  BASIC and GETLN find the column before any code moves.
+
+The zero-page scan found real users of BASIC's internals: CALLed code reads
+its own address from $50-$51, SSI loaders read the first string descriptor
+at $55, and programs POKE parameters into $0E-$17 and $8B-$8E for their
+machine code. OpenII matched every one, and never writes $17; these are
+tests now. The $D820 TRACE/ONERR sequence matched the reference row for row
+without changes. ProDOS with the candidate is not measured: the lab may not
+read dist/, and this side has no ProDOS image in the corpus manifest.
+
 **Third ticket round (basic.dos.002, basic.list.wrap.001, basic.start.002,
 basic.zp.002).** These came straight back from the questions the second
 round raised; the owner confirmed the review before import, since the lab

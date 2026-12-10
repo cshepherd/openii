@@ -160,6 +160,7 @@ ERRNUM      EQU   $DE    ; code of the last error (p.136: PEEK(222))  bytes 1
 ERRSTK      EQU   $DF    ; stack pointer when the error happened  bytes 1
 SPEEDZ      EQU   $F1    ; SPEED= value, complemented (App. L $F0-$F3 flags)  bytes 1
 TRCFLG      EQU   $F2    ; bit 7: TRACE on  bytes 1
+FLSHMK      EQU   $F3    ; FLASH's $40, else 0 (basic.dos.003 answer 2)  bytes 1
 ONERRP      EQU   $F4    ; ONERR GOTO n: n's first digit (App. L $F4-$F8; basic.onerr.001)  bytes 2
 ONERRL      EQU   $F6    ; the ONERR statement's line (basic.onerr.001)  bytes 2
 
@@ -180,7 +181,7 @@ HSCALE      EQU   $E7    ; SCALE=  bytes 1
 HSHAPE      EQU   $E8    ; shape table address (AS p.96)  bytes 2
 HCOLL       EQU   $EA    ; collision counter (App. L $EA)  bytes 1
 HROT        EQU   $F0    ; ROT=  bytes 1
-HPLOTD      EQU   $F3    ; bit 7: a dot has been plotted (HPLOT TO, AS p.89)  bytes 1
+HPLOTD      EQU   $EB    ; bit 7: a dot has been plotted (HPLOT TO, AS p.89)  bytes 1
 * Statement-time working storage: FAC and ARG are free once a statement's
 * numbers are parsed.
 LSX         EQU   FAC    ; line: X step ($FF = left)

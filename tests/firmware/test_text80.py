@@ -71,7 +71,7 @@ class TestActivation(unittest.TestCase):
         self.assertTrue(sw.col80 and sw.store80 and sw.altchar)
         self.assertEqual(m.peek(CSW, 4), bytes([0x07, 0xC3, 0x05, 0xC3]))
         self.assertEqual(m.peek(0x20, 4), bytes([0, 80, 0, 24]))
-        self.assertEqual(m.peek(M80)[0], 0x00)
+        self.assertEqual(m.peek(M80)[0], 0x01)                       # text80.holes.001
         self.assertEqual(screen80(m)[0], "A")
         self.assertEqual(m.bus.aux[row_base(0)], 0xC1, "column 0 is in auxiliary memory")
 
@@ -153,7 +153,7 @@ class TestControls(unittest.TestCase):
         m = activated()
         out(m, b"\x11")                         # ctrl-Q: 40 columns, still active
         self.assertFalse(m.bus.sw.col80)
-        self.assertEqual((m.peek(0x21)[0], m.peek(M80)[0]), (40, 0))
+        self.assertEqual((m.peek(0x21)[0], m.peek(M80)[0]), (40, 1))
         out(m, "HI")
         self.assertEqual(m.screen()[0][:2], "HI")
         out(m, b"\x12")                         # ctrl-R: 80 again

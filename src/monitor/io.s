@@ -197,25 +197,36 @@ VERIFY_I    LDA   (A1L)
             RTS
 
 *@unit
-* RDKEY: one key through the input hook.
-RDKEY_I     JMP   (KSWL)
-
-*@unit
-* KEYIN: the default input hook.  Shows a flashing cursor at CH, stirs
-* RNDL/RNDH while it waits, clears the strobe, returns the key in A with bit
-* 7 set.  Preserves X.  Clobbers Y.
-KEYIN_I     LDY   CH
+* RDKEY: one key through the input hook, entered with A = the character
+* under the cursor and Y = CH.  In 40 columns RDKEY shows the cursor first,
+* the cell in its flashing form, and putting it back is the hook's job
+* (monitor.rdkey.dispatch.001).  On the 80-column display the firmware's
+* input routine draws its own cursor (not measured).  $FD10 (RDKEYH) is the
+* hook alone, A, X and Y as given.
+RDKEY_I     LDY   CH
             JSR   LOADCELL
+            BIT   RD80VID
+            BMI   RDKEYH
             PHA
             AND   #$3F
             ORA   #$40
             JSR   STORECELL
+            PLA
+RDKEYH      JMP   (KSWL)
+
+*@unit
+* KEYIN: the default input hook.  Entered from RDKEY with the cursor shown
+* and A = the character under it; stirs RNDL/RNDH while it waits, puts A
+* back at CH, clears the strobe, returns the key in A with bit 7 set.
+* Preserves X.  Clobbers Y.
+KEYIN_I     PHA
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
 :poll       LDA   KBD
             BPL   :wait
             PLA
+            LDY   CH
             JSR   STORECELL
             LDA   KBD
             BIT   KBDSTRB

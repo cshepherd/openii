@@ -1,39 +1,53 @@
 {
-  "id": "monitor.fd10.dispatch.001",
-  "description": "$FD10 reads one character through the KSW hook and returns it with X and Y unchanged (BASIC.SYSTEM's start-up uses it).",
-  "entry": "MON_FD10",
-  "status": "pending_reference_measurement",
-  "source": "LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)",
-  "setup": {
-    "text_window": true,
-    "x": "77",
-    "y": "66",
-    "mem": {
-      "0038": "0009"
-    }
+ "id": "monitor.fd10.dispatch.001",
+ "description": "$FD10 reads one character through the KSW hook and returns it with X and Y unchanged (BASIC.SYSTEM's start-up uses it).",
+ "entry": "MON_FD10",
+ "status": "measured",
+ "source": "LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)",
+ "setup": {
+  "text_window": true,
+  "x": "77",
+  "y": "66",
+  "mem": {
+   "0038": "0009"
+  }
+ },
+ "hooks": {
+  "0900": "record_rts"
+ },
+ "assert": {
+  "returns": true,
+  "hook_calls": {
+   "0900": 1
   },
-  "hooks": {
-    "0900": "record_rts"
-  },
-  "assert": {
-    "returns": true,
-    "hook_calls": {
-      "0900": 1
-    },
-    "stack_balanced": true,
-    "preserves": [
-      "x",
-      "y"
-    ]
-  },
-  "measure": [
-    "registers",
-    "flags",
-    "stack_delta",
-    "writes"
-  ],
-  "reference": null,
-  "questions": [
-    "Anything $FD10 writes besides what the KSW routine does (zero page, screen holes)?"
+  "stack_balanced": true,
+  "preserves": [
+   "x",
+   "y"
   ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "x": "77",
+   "y": "66"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Nothing. With KSW pointing at a lab routine at $0900 (returns 'Q' in A; one variant also records the registers and screen it is entered with), $FD10 changed no zero-page byte and none of the 64 screen-hole bytes, and drew no cursor: the cell under the cursor was unchanged when the KSW routine was entered. It enters the routine with A, X and Y as given to $FD10 (Y=$66, and $22 with CH=7 in another run, so Y is not taken from CH) and returns what the routine leaves: A from it, X and Y as it leaves them (a routine that changes Y returns the changed Y). S is back at its entry value. observed x and y assume a routine that leaves X and Y alone."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": ""
+ },
+ "questions": [
+  "Anything $FD10 writes besides what the KSW routine does (zero page, screen holes)?"
+ ]
 }

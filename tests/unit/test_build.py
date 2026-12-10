@@ -124,9 +124,9 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $EB\n            PHA")
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $D7\n            PHA")
         errs = self.assemble()
-        self.assertTrue(any("$00EB" in e and "does not declare" in e for e in errs), errs)
+        self.assertTrue(any("$00D7" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
         self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $0300\n            PHA")

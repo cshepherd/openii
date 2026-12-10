@@ -131,7 +131,7 @@ CLRROM      EQU   $CFFF             ; releases every card's $C800 space
 * ---- slot 3's screen holes (TRM87 Table 6-3: slot 3 / auxiliary-slot card
 * RAM).  OpenII's use of each is its own: contract text80.holes pending.
 M80         EQU   $04FB             ; 80-col firmware mode; reset sets $FF (TRM87 p.136)
-*                                     $FF inactive; else b0 MouseText, b1 controls
+*                                     $FF inactive; else b0 MouseText off, b1 controls
 *                                     off, b2 Pascal cursor off, b3/b4 GOTOXY x/y
 *                                     pending, b5 Pascal cursor shown
 CURSAV      EQU   $057B             ; the character under the input cursor

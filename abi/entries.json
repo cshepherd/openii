@@ -470,7 +470,7 @@
    "addr": "FD10",
    "kind": "call",
    "impl": "jump",
-   "target": "RDKEY_I",
+   "target": "RDKEYH",
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by BASIC.SYSTEM's calls: one character through KSW, X and Y unchanged."
