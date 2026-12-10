@@ -303,6 +303,21 @@
    "note": "the documented normal value of the BRK vector $3F0-$3F1; the manuals name no routine here"
   },
   {
+   "name": "SIG_FB09",
+   "addr": "FB09",
+   "kind": "data",
+   "impl": "data",
+   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02 and BASIC.SYSTEM refuses); owner-supplied acceptance rule",
+   "verify": true,
+   "bytes": "CFF0E5EEC9C9FADF",
+   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rotate-left sum of the bytes with bit 5 masked ((acc + (b & $DF)) rotated left through 9 bits, 8 kept) is $75, the value the owner gives as ProDOS 1.1.1's test. Original text, not the reference's bytes. verify: the rule awaits the lab's confirmation (basic.dos.004).",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-10",
+    "evidence": "owner decision 2026-12-10: an original signature meeting ProDOS's check instead of the reference's bytes (basic.dos.003 answer 4)"
+   }
+  },
+  {
    "name": "PREAD",
    "addr": "FB1E",
    "kind": "call",

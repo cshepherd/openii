@@ -1,6 +1,18 @@
 # OpenII lab request: reference measurements wanted
 
-23 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+
+## basic.dos.004
+
+$FB09-$FB10 hold OpenII's own signature, 'OpenIIz_' in high-bit ASCII, chosen to meet the acceptance rule the owner gives for ProDOS 1.1.1's read there (rotate-left sum of the bytes with bit 5 masked = $75) instead of the reference's bytes. Checked here: the first and last bytes, read from BASIC.
+
+- Source: LAB: basic.dos.003 answer 4 (reviewed ticket 2026-12-10); owner decision 2026-12-10 (abi/entries.json SIG_FB09)
+- Setup: BASIC cold start, then type:
+  - `PRINT PEEK(64265);" ";PEEK(64272)`
+- Questions:
+  1. The candidate at this commit (dist/openii-iie-enhanced.rom) with ProDOS 1.1.1 + BASIC.SYSTEM (18-JUN-84), and any other ProDOS 8 versions in the archive: MACHID ($BF98), the screen after 25 s, and does STARTUP run to the ']' prompt?
+  2. On the reference, with $FB09-$FB10 patched to the candidate's eight bytes there: MACHID and BASIC.SYSTEM's start-up. Then the same with only $FB09 patched to the candidate's byte XOR $01 (the rule's sum is no longer $75): does it fail? (This tests a sum rather than exact bytes without reporting the reference's bytes.)
+  3. Does any other software in the corpus read $FB09-$FB10 (the 1392-image boot scan)?
 
 ## basic.hires.001
 

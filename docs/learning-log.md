@@ -75,6 +75,18 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**An original ProDOS signature.** The owner's decision for $FB09-$FB10:
+not the reference's bytes but OpenII's own, 'OpenIIz_' in high-bit ASCII,
+chosen so that the acceptance rule the owner gives for ProDOS 1.1.1's read
+(each byte with bit 5 masked, added, rotated left through nine bits; $75 at
+the end) holds. A sum would explain the lab's finding that one changed byte
+is enough to fail. The bytes are a data entry with the owner's approval, as
+the identification bytes are, still marked verify: basic.dos.004 asks the
+lab to boot ProDOS on the candidate and to test the rule on the reference by
+patching in OpenII's bytes, and the same bytes with one bit flipped, so no
+reference byte has to cross. The test checks the rule and that it fails on a
+changed byte (bit 5, masked, does not count).
+
 **ProDOS and the edge cases (basic.dos.003 again, text80.cursor.002).**
 The lab ran the candidate image (the owner allowed it) with ProDOS 1.1.1
 and BASIC.SYSTEM: OpenII's banner, ProDOS's, then UNABLE TO EXECUTE BASIC

@@ -416,3 +416,30 @@ class TestStackBalance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def prodos_signature_sum(data: bytes) -> int:
+    """The acceptance rule the owner gives for ProDOS 1.1.1's read of
+    $FB09-$FB10 (abi/entries.json SIG_FB09): each byte with bit 5 masked is
+    added, then the 9-bit result rotated left into 8 bits."""
+    assert len(data) == 8
+    acc = 0
+    for b in data:
+        v = acc + (b & 0xDF)
+        acc = ((v << 1) | (v >> 8)) & 0xFF
+    return acc
+
+
+class TestProdosSignature(unittest.TestCase):
+    def test_fb09_holds_an_original_signature_meeting_the_rule(self):
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        sig = rom[0xFB09 - 0xC000:0xFB11 - 0xC000]
+        self.assertEqual(bytes(c & 0x7F for c in sig), b"OpenIIz_")
+        self.assertEqual(prodos_signature_sum(sig), 0x75)
+
+    def test_rule_fails_on_a_changed_byte_and_ignores_bit_5(self):
+        sig = bytes(c | 0x80 for c in b"OpenIIz_")
+        for i in range(8):
+            flip = lambda mask: bytes(b ^ mask if j == i else b for j, b in enumerate(sig))
+            self.assertNotEqual(prodos_signature_sum(flip(0x01)), 0x75, i)
+            self.assertEqual(prodos_signature_sum(flip(0x20)), 0x75, i)       # masked
