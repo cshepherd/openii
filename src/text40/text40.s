@@ -316,3 +316,24 @@ ESCKEY      LDA   KSWH
 :std        JSR   RDKEY
             JSR   UPCASE
             JMP   ESCAPE
+
+* BANNER ($FB60): clear the text window and put the banner on screen row 0,
+* centred, stored straight into main screen memory in normal characters
+* (not through COUT, INVFLG ignored; in 80 columns it shows letter-spaced).
+* Modes and the window stay; the cursor ends at the window's top left.
+* Returns A = $C1, X kept, Y = 0, Z set, C clear (monitor.fb60.banner.001).
+* The text is OpenII's own (the reference's is not copied).
+BANLEN      EQU   MSG_UNSUP-MSG_BANNER-1
+BANNER_I    PHX
+            JSR   HOME_I
+            LDX   #BANLEN-1
+:put        LDA   MSG_BANNER,X
+            ORA   #$80
+            STA   {$0400+{40-BANLEN}/2},X
+            DEX
+            BPL   :put
+            PLX
+            LDA   #$C1
+            CLC
+            LDY   #$00
+            RTS

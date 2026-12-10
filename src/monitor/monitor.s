@@ -276,6 +276,29 @@ CMD_GO
             JMP   (A1L)
 
 *@unit
+* CMD_LIST: L lists 20 instructions from the address typed, or after the
+* last listed (PCL/PCH, monitor.list.disasm.001 answer 4); disasm.s.
+CMD_LIST
+            BCC   :cont
+            LDA   A2L
+            STA   PCL
+            LDA   A2H
+            STA   PCH
+:cont       LDX   #$10
+            JSR   HCALLX
+            LDA   #M_NONE
+            RTS
+
+*@unit
+* XCOUT: COUT for code in the internal $C100-$CFFF ROM: the slot ROMs back
+* in for the call, the internal ROM again after (HCALLX restores the
+* caller's setting at the end).
+XCOUT       STA   SETSLOTCX
+            JSR   COUT
+            STA   SETINTCX
+            RTS
+
+*@unit
 CMD_MOVE    JSR   MOVE_I
             LDA   #M_NONE
             RTS
@@ -365,7 +388,7 @@ CMDTAB      DA    CMD_END,CMD_END
             DA    CMD_DOT,CMD_COLON,CMD_PLUS,CMD_MINUS,CMD_LT
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
             DA    CMD_REGS,CMD_PR,CMD_IN,CMD_USER,CMD_BASIC,CMD_CONT
-            DA    CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO
+            DA    CMD_LIST,CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 
 *@unit
@@ -378,35 +401,3 @@ MSG_TODO    ASC   "?UNSUPPORTED MONITOR COMMAND"
             DB    0
 MSG_ERR     ASC   "ERR"
             DB    0
-
-*@unit
-* INSLEN ($F88E): A = an opcode -> $2F = its length less one (0, 1 or 2);
-* opcodes the 65C02 does not define count as one byte.  Y kept; A and X
-* changed (basic.disks.001 answer 4, basic.hires.002 answer 5: Make402
-* reads only $2F).  Lengths: the 65C02 instruction set (TRM87 App. A), as
-* harness/opcodes.py holds it; two bits an opcode, opcode&3 the field.
-INSLEN_I    PHY
-            TAX
-            LSR
-            LSR
-            TAY
-            LDA   INSTAB,Y
-            PHA
-            TXA
-            AND   #$03
-            TAY
-            PLA
-:shift      DEY
-            BMI   :got
-            LSR
-            LSR
-            BRA   :shift
-:got        AND   #$03
-            STA   INSLEN
-            PLY
-            RTS
-INSTAB
-            HEX   0515042A1515082A0615042A1515082A
-            HEX   0414042A151408280415042A1515082A
-            HEX   0515042A1515082A1515042A1515082A
-            HEX   0515042A151408280515042A15140828

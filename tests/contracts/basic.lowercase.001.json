@@ -1,7 +1,7 @@
 {
  "id": "basic.lowercase.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-10; no manual or reviewed contract covers lowercase input",
  "description": "Lowercase typed at BASIC's prompt: whether keywords and variable names are accepted as uppercase, what a stored line lists as, and what GETLN leaves in the input buffer. OpenII today: lowercase keywords give ?SYNTAX ERROR (a stored line is kept as typed).",
  "setup": {
@@ -19,6 +19,29 @@
   "How does LIST show line 10: are the keywords tokenized, and is the lowercase text inside the quotes kept?",
   "Are lowercase variable names the same variables as uppercase ones (a=1:PRINT A)?",
   "What does GETLN leave at $0200 for lowercase keys, before BASIC sees the line? Does it depend on 40/80 columns or on the firmware being active?",
-  "Does the Monitor treat lowercase hex digits and commands as uppercase (300.30f, 300l)?"
- ]
+  "Does the Monitor treat lowercase hex digits and commands as uppercase (300.30f, 300l)?",
+  "Replacement wanted for the 2026-12-10 ticket: observed prints lacks the blank row before the prompt that every other BASIC contract records (the capture trimmed blank rows, as for basic.hires.001). Please re-capture with blank rows kept."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "hi",
+    "1",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes, in both. Direct: 'print 1+2' prints 3. In a program line too. The setup's LIST shows the line as ' 10  PRINT \"hi\":A = 1: PRINT A' and RUN prints 'hi' then '1'.",
+   "2": "Tokenized: LIST shows the keywords in capitals, exactly as for a line typed in capitals, and the variable name in capitals too. The text inside the quotes is kept in lowercase. Text after REM and unquoted DATA items are kept in lowercase as well ('10 data hello, World' lists as 'DATA  hello, World' and READ gives 'hello' and 'World').",
+   "3": "Yes. 'a=7:print A;a' prints 77, and 'A=8: print a' prints 8. A variable name is the same whether typed in lowercase or capitals.",
+   "4": "Exactly the keys typed, with bit 7 set, lowercase not changed: for keys 'aBz{|}~' and Return, GETLN ($FD6A) leaves $E1 $C2 $FA $FB $FC $FD $FE $8D at $0200 and returns X = 7. The same in 40 columns with no 80-column firmware (CSW $FDF0) and in 80 columns with the firmware active after PR#3 (CSW $C307). So the uppercasing in answers 1-3 is BASIC's, done when it reads the line, not GETLN's.",
+   "5": "Yes. Lowercase commands and hex digits work as capitals: 'a00:1a 2b' stores the two bytes, 'a00.a01' and 'A00.A01' both print '0A00- 1A 2B', and '300l' lists.",
+   "6": "Done: a new capture with blank rows kept shows 'hi', '1', then one blank row, then the ']' prompt. The earlier capture dropped the blank row."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the 2026-12-10 ticket for basic.lowercase.001: observed prints now include the blank row (answer 6). Answers 1-5 are unchanged. BASIC cold start, setup typed as given, after a lowercase marker line. MAME's Caps Lock starts on; of three new runs, the one where the Caps Lock toggle took (the marker echoed in lowercase) gave this output; the other two, with capitals typed, gave the same rows in capitals and were discarded."
+ }
 }

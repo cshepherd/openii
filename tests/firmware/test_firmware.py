@@ -530,20 +530,54 @@ class TestDiskEntries(unittest.TestCase):
         r = m.call("OUTPORT", a=0x00)
         self.assertEqual((r.a, r.y, m.peek(CSWL, 2)), (0xFD, 0xF0, bytes([0xF0, 0xFD])))
 
-    def test_f88e_instruction_length(self):                          # basic.disks.001 answer 4
-        for op, n in ((0xD8, 0), (0xA9, 1), (0x20, 2), (0xAD, 2), (0x02, 0), (0xB2, 1), (0x7C, 2), (0xFF, 0)):
+    # $F88E decodes as the 6502 did (monitor.f88e.insds.001): the measured
+    # opcodes of basic.disks.001 answer 4, and BRK and 65C02 additions as one byte.
+    ADDED_65C02 = {0x1A, 0x3A, 0x5A, 0xDA, 0x7A, 0xFA, 0x64, 0x74, 0x9C, 0x9E, 0x80, 0x89, 0x34, 0x3C,
+                   0x04, 0x0C, 0x14, 0x1C, 0x7C, 0x12, 0x32, 0x52, 0x72, 0x92, 0xB2, 0xD2, 0xF2}
+    MODE_CODE = {"imp": 0x00, "acc": 0x00, "imm": 0x21, "zp": 0x81, "zpx": 0x91, "zpy": 0x85, "abs": 0x82,
+                 "absx": 0x92, "absy": 0x86, "izx": 0x59, "izy": 0x4D, "ind": 0x4A, "rel": 0x9D}
+
+    def test_f88e_measured_opcodes(self):
+        for op, n, mode, op2a in ((0xD8, 0, 0x00, 0xD8), (0xA9, 1, 0x21, 0xA9), (0x20, 2, 0x82, 0x20),
+                                  (0xAD, 2, 0x82, 0xAD), (0x02, 0, 0x00, 0x80), (0x00, 0, 0x00, 0x00),
+                                  (0xB2, 0, 0x00, 0x80), (0x9C, 0, 0x00, 0x80)):
             with self.subTest(op=op):
                 m = text_machine()
                 r = m.call("MON_F88E", a=op, y=0x34)
-                self.assertEqual((r.outcome, r.y, m.peek(0x2F)[0]), (RETURNED, 0x34, n))
+                self.assertEqual((r.outcome, r.y), (RETURNED, 0x00))
+                self.assertEqual((m.peek(0x2F)[0], m.peek(0x2E)[0], m.peek(0x2A)[0]), (n, mode, op2a))
 
-    def test_f88e_agrees_with_the_opcode_table(self):
+    def test_f88e_all_256_and_intcxrom_kept(self):
         from harness.opcodes import MODE_LEN, OPCODES
         m = text_machine()
         for op in range(256):
             m.call("MON_F88E", a=op)
-            want = MODE_LEN[OPCODES[op][1]] if op in OPCODES else 0
-            self.assertEqual(m.peek(0x2F)[0], want, f"${op:02X}")
+            defined = op in OPCODES and op not in self.ADDED_65C02
+            mode = "imp" if op == 0 else OPCODES[op][1] if defined else None
+            code = self.MODE_CODE[mode] if defined else 0
+            self.assertEqual(m.peek(0x2A, 1)[0], op if defined else 0x80, f"${op:02X}")
+            self.assertEqual(m.peek(0x2E, 2), bytes([code, code & 3]), f"${op:02X}")
+            if defined and op:
+                self.assertEqual(code & 3, MODE_LEN[mode], f"${op:02X}")
+            self.assertFalse(m.bus.sw.intcxrom)
+        self.assertEqual(sum(op in OPCODES and op not in self.ADDED_65C02 for op in range(256)), 151)
+
+    def test_fb60_clears_the_window_and_shows_the_banner(self):
+        # monitor.fb60.banner.001 answers 1-3: the window only, row 0 always,
+        # normal characters, cursor at the window's top left
+        m = text_machine(left=5, width=20, top=3, bottom=15)
+        m.poke(0x0400 + 0x28 * 2, b"\xC1" * 40)         # row 16 (outside the window)
+        m.poke(0x32, 0x3F)
+        r = m.call("MON_FB60", a=0x55, x=0x66, y=0x77)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 0x83), (RETURNED, 0xC1, 0x66, 0x00, 0x02))
+        row0 = m.screen()[0]
+        text = row0.strip()
+        self.assertTrue(text.startswith("OPENII"), row0)
+        self.assertEqual(row0.index(text), (40 - len(text)) // 2, "centred")
+        self.assertTrue(all(b & 0x80 for b in m.peek(0x0400 + row0.index(text), len(text))), "normal characters")
+        self.assertEqual(m.peek(0x0400 + 0x28 * 2, 40), b"\xC1" * 40, "outside the window kept")
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], m.peek(0x28, 2)), (0, 3, bytes([0x85, 0x05])))
+        self.assertEqual(m.peek(0x20, 4), bytes([5, 20, 3, 15]))
 
     def test_setvid_still_keeps_x_and_y(self):
         m = text_machine()

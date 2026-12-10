@@ -30,6 +30,8 @@ KSWL        EQU   $38
 KSWH        EQU   $39
 MONIDX      EQU   $34               ; Monitor input-buffer index ("34:n" repeats a line)
 INSLEN      EQU   $2F               ; $F88E leaves an instruction's length less one (basic.disks.001)
+INSMODE     EQU   $2E               ; $F88E: addressing-mode code (monitor.f88e.insds.001)
+INSOP       EQU   $2A               ; $F88E: the opcode, $80 if undefined (shares BAS2L's byte)
 YSAV1       EQU   $35               ; COUT1 saves Y here (monitor.cout1.print.001 answer 2)
 PCL         EQU   $3A               ; address of the last BRK
 PCH         EQU   $3B

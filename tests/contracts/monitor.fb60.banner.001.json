@@ -1,7 +1,7 @@
 {
  "id": "monitor.fb60.banner.001",
  "entry": "MON_FB60",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-10: $FB60 clears the screen and prints the boot screen (verify: true in abi/entries.json)",
  "description": "$FB60 clears the screen and prints the power-on screen (OpenII would print its own banner, never the reference's text). A stub until the reference is measured.",
  "setup": {
@@ -27,6 +27,35 @@
   "Where is the banner placed (row, column, centring) and where is the cursor left (CH, CV, BASL)?",
   "Does it print through COUT (CSW) or store to the screen directly? Does it beep?",
   "Which zero-page and page-3 bytes does it write?",
-  "Which software calls $FB60 (any in the corpus)?"
- ]
+  "Which software calls $FB60 (any in the corpus)?",
+  "Replacement wanted for the 2026-12-10 ticket: please move 'cycles' from observed into an answer, as earlier tickets did. Exact timing is not compared for this entry."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C1",
+   "x": "00",
+   "y": "00",
+   "p": "36",
+   "mem": {
+    "0024": "0000",
+    "0028": "0004",
+    "0400": "A0A0A0"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes, it returns. A comes back $C1 for every entry A tried ($00, $55, $FF, $11); X is kept; Y comes back $00; P $36 (entry P $24). 16595 cycles with the contract's setup, JSR included; 34456 with the 80-column firmware active. S is balanced.",
+   "2": "It clears the text window, not the whole screen, and leaves the window itself, text/graphics mode, mixed mode, PAGE2, 80-column state and INVFLG as they were. With window 5/20/3/15, graphics on, mixed on, PAGE2 on and INVFLG $3F, the rows outside the window kept their text, all those settings were unchanged afterwards, and the call took 5106 cycles. With the full window the whole screen is cleared. In 80 columns (PR#3) row 0's auxiliary half was blank afterwards too.",
+   "3": "Always on screen row 0, whatever the window: the 9 characters 'Apple //e' start at column 15 of the 40-column screen, i.e. main screen bytes $040F-$0417, in normal (not inverse) characters even with INVFLG $3F. In 80 columns the same main bytes are written and the matching auxiliary bytes stay blank, so the banner appears letter-spaced in columns 31-47. The cursor is left at the window's top left: CH 0, CV = WNDTOP, BASL/BASH = that row's address plus WNDLFT (full window: CV 0, BASL $0400; window 5/20/3/15: CV 3, BASL $0585).",
+   "4": "It stores to the screen directly: with CSW pointed at a counting hook, the hook was never called and the banner still appeared. No beep: the speaker ($C030) was not touched. It reads the 80-column and alternate-character state ($C01F, $C01E) and touches the INTCXROM switches ($C007, $C006) once each; INTCXROM is off again on return.",
+   "5": "From ROM code: zero page $24 (CH), $25 (CV), $28-$29 (BASL/BASH) only. Nothing in page 3. In 80 columns the firmware's cursor bytes $057B and $05FB were 0 afterwards.",
+   "6": "A static byte scan of the lab corpus (26186 files) found a subroutine call or jump to $FB60 in binaries including the Big Mac/Merlin assembler (ASM.OBJ), EDASM, Locksmith 5.0, Dig Dug, Infiltrator, Land of the Pyramids, Com-Ware and a Beagle Basic file, and two BASIC programs that CALL it (CAT TRICKS on CatDialers, TSPS 2 on CatsMeow). 24 further hits are old Integer BASIC/Monitor copies loaded into the language card, and a few are ROM image files, which do not count. Byte matches were not confirmed by running.",
+   "7": "Done: cycles left out of observed. They are in answer 1: 16595 cycles with the setup, JSR included."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the 2026-12-10 ticket for monitor.fb60.banner.001: cycles moved to answer 7. Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). observed mem: the setup's $C1C2C3 at $0400 is cleared to blanks (the banner starts at $040F), CH = CV = 0 and BASL $0400. The banner text is in answer 3 only, since OpenII prints its own."
+ }
 }

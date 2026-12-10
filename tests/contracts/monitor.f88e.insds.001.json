@@ -1,9 +1,9 @@
 {
  "id": "monitor.f88e.insds.001",
  "entry": "MON_F88E",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.disks.001 answer 4 (five opcodes measured); owner 2026-12-10: length 1 for BRK and for the 65C02's added encodings (22, by the owner's count), as the 6502's decoder gave",
- "description": "$F88E decodes the opcode in A: $2F = its length less one, $2E the Monitor's addressing-mode code and $2A a byte the reference also writes (OpenII leaves $2E and $2A). Measured so far: $D8 and $02 give $2E $00, $A9 $21, $20 and $AD $82; $2A holds the opcode for the four defined ones and $80 for $02. The owner states that BRK ($00) and the opcodes the 65C02 added decode as length 1, as on the 6502; OpenII today gives them their 65C02 lengths (BRK 2), from harness/opcodes.py.",
+ "description": "$F88E decodes the opcode in A: $2F = its length less one, $2E the Monitor's addressing-mode code and $2A a byte the reference also writes (all three as the reference, assert corrected to answers 1-4: Y returns $00). Measured so far: $D8 and $02 give $2E $00, $A9 $21, $20 and $AD $82; $2A holds the opcode for the four defined ones and $80 for $02. The owner states that BRK ($00) and the opcodes the 65C02 added decode as length 1, as on the 6502; OpenII today gives them their 65C02 lengths (BRK 2), from harness/opcodes.py.",
  "setup": {
   "text_window": true,
   "a": "A9",
@@ -13,17 +13,17 @@
  "assert": {
   "returns": true,
   "stack_balanced": true,
-  "preserves": [
-   "y"
-  ],
+  "preserves": [],
   "mem": {
-   "002F": "01"
+   "002A": "A9",
+   "002E": "2101"
   },
   "low_ram_writes_within": [
    "002A",
    "002E",
    "002F"
-  ]
+  ],
+  "y": "00"
  },
  "measure": [
   "registers",
@@ -36,6 +36,30 @@
   "Which opcodes give length 1 ($2F = 0)? The owner expects BRK ($00) and every encoding the 65C02 added to the 6502 (22 by the owner's count) to give 1, as undefined ones do. Which of these give $2F = 0, and do any others ($1A, $3A, $5A, $DA, $7A, $FA, $64, $74, $9C, $9E, $80, $89, $34, $3C, $04, $0C, $14, $1C, $7C and the (zp) forms $12, $32, $52, $72, $92, $B2, $D2, $F2)? And give $2E and $2A for BRK and for these.",
   "$2A: is it always the opcode for a defined opcode and $80 for an undefined one, or does it vary otherwise?",
   "A and X on return: what are they in general ($D8 gave A $1B, X $88)? Flags?",
-  "Does $F88E read or write anything else (other zero page, PCL/PCH at $3A-$3B)?"
- ]
+  "Does $F88E read or write anything else (other zero page, PCL/PCH at $3A-$3B)?",
+  "Replacement wanted for the 2026-12-10 ticket: please move 'cycles' from observed into an answer, as earlier tickets did. Exact timing is not compared for this entry."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "y": "00",
+   "mem": {
+    "002A": "A9",
+    "002E": "2101"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured for all 256 opcodes (entry X $00, Y $5A). Each 6502 addressing mode gives one value of $2E: immediate $21, zero page $81, zp,X $91, zp,Y $85, absolute $82, abs,X $92, abs,Y $86, (zp,X) $59, (zp),Y $4D, (abs) $4A, relative $9D, implied and accumulator $00. In every case the low two bits of $2E equal $2F, the operand byte count. The reference has no code for the 65C02's added modes: (zp), (abs,X), and the BBR/BBS opcodes ($0F, $1F ... $FF) all give $00, like an undefined opcode.",
+   "2": "$2F = 0 for exactly 134 opcodes: the 29 one-byte 6502 instructions (BRK included) and every opcode that is not one of the 151 documented 6502 opcodes. All 27 encodings listed in this question ($1A $3A $5A $DA $7A $FA $64 $74 $9C $9E $80 $89 $34 $3C $04 $0C $14 $1C $7C and the eight (zp) forms) give $2F = 0, $2E = $00, $2A = $80. BRK gives $2F = 0, $2E = $00, $2A = $00. Every documented 6502 opcode gives its 6502 length.",
+   "3": "Always one of two values: the opcode itself for the 151 documented 6502 opcodes, and $80 for every other opcode. No other value occurred. ($80 is BRA's opcode on the 65C02, but here it is the undefined marker.)",
+   "4": "Working values with no evident meaning: over the 256 opcodes there are 103 different A/X pairs. For the setup's $A9: A $3D, X $89, P $34. Y is always $00 on return, for every opcode, so this contract's 'preserves y' does not hold on the reference. N, Z and C vary with the opcode.",
+   "5": "No. With a read tap on $0000-$03FF (stack page excluded) the routine read nothing there, and it wrote only $2A, $2E and $2F, plus the stack. It does not touch PCL/PCH ($3A-$3B).",
+   "6": "Done: cycles left out of observed. For the record, the call took 232 cycles for $A9 with the setup, JSR included."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the 2026-12-10 ticket for monitor.f88e.insds.001: cycles moved to answer 6. Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). A, X and P are left out of observed: they are leftovers of the decoding (answer 4). The 65C02 opcodes decoding as length 1 is what SD040a.dsk's code relocator needs: it walks code with $F88E, and on the candidate (65C02 lengths) it loses step at the first $00 byte. Answer 1 gives the Monitor's own codes, which are RAM values software can read after calling $F88E; flagged for review."
+ }
 }

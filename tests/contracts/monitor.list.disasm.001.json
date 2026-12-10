@@ -1,15 +1,18 @@
 {
  "id": "monitor.list.disasm.001",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 ch.3 (Monitor commands); owner request 2026-12-10",
- "description": "The Monitor's L command lists memory as disassembled 65C02 instructions. OpenII has no disassembler yet and answers ?UNSUPPORTED MONITOR COMMAND; this contract asks the reference's output format and state so one can be written.",
+ "description": "The Monitor's L command lists memory as disassembled 65C02 instructions. The setup's 37 bytes are exactly 20 instructions, so L ends with PCL/PCH at $0325 (answer 4's rule).",
  "setup": {
   "text_window": true,
-  "keys": "300:A9 42 8D 00 C0 B1 3C 6C 00 03 D0 FE 02 1A 80 FA 60\r300L\r"
+  "keys": "300:A9 42 8D 00 C0 B1 3C 6C 00 03 D0 FE 02 1A 80 FA 60 10 7C B6 10 BE 00 20 61 10 0A 00 84 96 81 0C 95 20 4C 00 03\r300L\r"
  },
  "assert": {
-  "outcome": "waits_for_key"
+  "outcome": "waits_for_key",
+  "mem": {
+   "003A": "2503"
+  }
  },
  "measure": [
   "writes"
@@ -20,6 +23,30 @@
   "The 65C02's added opcodes ($1A INC A, $80 BRA, $B2 (zp), $DA PHX ...): are they listed with mnemonics? How are undefined opcodes ($02 here) shown, and how many bytes does the listing step over them?",
   "A second 'L' with no address: does it continue after the last instruction listed? Where is that address kept ($3A-$3B PCL/PCH?), and what other zero page does L write ($2A, $2E, $2F, others)?",
   "In 80 columns (after PR#3), does the row layout or the number of rows change?",
-  "Does L list through COUT (CSW), so that output can go to a printer slot?"
- ]
+  "Does L list through COUT (CSW), so that output can go to a printer slot?",
+  "Replacement wanted for the 2026-12-10 ticket: the importer refused it because answers 1-3 quote listing rows (instruction text). Please give the same facts in words: column positions, how each mode's operand is written (e.g. 'immediate: #, $, two hex digits'), what an undefined opcode shows, without whole mnemonic-and-operand rows.",
+  "Replacement wanted: the setup now defines all 20 instructions L lists (before, rows after $0310 listed the lab's own stub, which the candidate cannot reproduce, so observed $3A $0324 could not be compared). Please re-run with the new setup and give $3A-$3B after L, and the 20 rows in words where they differ from what answers 1-3 predict."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "003A": "2503"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "20 instructions, starting at $0300, then the '*' prompt on row 23. Each row is preceded by a carriage return, so a blank row follows the '*300L' echo. Row layout, column numbers counted from 0: the address as four uppercase hex digits at columns 0-3; a '-' at column 4; spaces at 5-7; the instruction's bytes from column 8, each as two uppercase hex digits with one space between (so a one-byte instruction fills 8-9, two bytes 8-12, three bytes 8-15), the rest of that field blank up to column 19; the mnemonic, three uppercase letters, at columns 20-22; spaces at 23-25; the operand from column 26. An instruction with no operand ends at column 22. Rows have no trailing text. For the setup the rows are, in order: load immediate, store absolute, load (zp),Y, jump (abs), branch-if-not-equal, four rows for $02, $1A, $80 and $FA (answer 3), return from subroutine at $0310, then the ten rows answer 8 lists (new setup).",
+   "2": "All hex is uppercase with a leading '$'. Immediate: '#', '$', two hex digits. Zero page: '$', two hex digits. Absolute: '$', four hex digits. Zero page indexed: '$', two hex digits, then ',X' or ',Y'. Absolute indexed: '$', four hex digits, then ',X' or ',Y'. (zp,X): '(', '$', two hex digits, ',X)'. (zp),Y: '(', '$', two hex digits, '),Y'. (abs): '(', '$', four hex digits, ')'. Accumulator and implied: no operand at all (shift and rotate on A show no 'A'). Relative branches: only the target address, '$' and four hex digits, computed from the next instruction's address plus the signed offset; the offset itself is not shown (offset $FE at $030A shows target $030A; offset $7C at $030F shows $038D). (zp), (abs,X) and the other 65C02 forms are not decoded (answer 3).",
+   "3": "No mnemonics for them. Every 65C02 addition tried ($1A, $80, $FA, $B2, $7C, $89) is listed exactly like an undefined opcode such as $02: its one byte in the bytes field, and three question marks in the mnemonic field (columns 20-22), with no operand. The listing then steps one byte, so the following bytes are decoded as new instructions: after $B2 at $030E, its operand byte $10 at $030F was listed as a branch. Opcode $00 lists with its mnemonic, BRK, as a one-byte instruction.",
+   "4": "Yes: a second 'L' with no address lists the next 20 instructions from where the first stopped (tested with the earlier setup, where it went on from $0324). With the new setup, $3A-$3B hold $0325 after the listing: the address after the last row, kept low byte first at $3A. Writes during the whole session (store command, GETLN and L) went to $24-$25, $28-$29, $2A-$2F, $31, $33-$35, $3A-$3B, $3C-$3F and $40-$41; I did not separate L's own. After L with the new setup, $2F = $02 (the last instruction's length less one); $2A and $2E held $D0 and $80, not the values $F88E leaves for that opcode.",
+   "5": "No change: after PR#3, L still lists 20 rows with the same columns; rows are not widened.",
+   "6": "Yes. With CSW pointed at a hook that records each character and then goes on to COUT1 (or $C307 in 80 columns), the hook received every character of the listing.",
+   "8": "Re-run twice with the new setup; both runs gave the same screen and $3A-$3B = $0325. All 20 rows are as answers 1-3 predict; none differs. Rows 1-10 are as before ($0300-$0310). Rows 11-20, each in the answer 1 layout: $0311 branch-if-plus with target $038F (offset $7C); $0313 load X, zero page indexed by Y, operand '$10,Y'; $0315 load X, absolute indexed by Y, '$2000,Y'; $0318 add with carry, (zp,X), '($10,X)'; $031A shift left on A, no operand; $031B opcode $00 as the one-byte BRK; $031C store Y, zero page, '$96'; $031E store A, (zp,X), '($0C,X)'; $0320 store A, zero page indexed by X, '$20,X'; $0322 jump, absolute, '$0300'. Then the '*' prompt on row 23."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Replaces the earlier tickets for monitor.list.disasm.001: re-run with the new setup (question 8). observed $3A-$3B is now $0325. Answers 2, 3, 5 and 6 are unchanged; answer 1 changes only in its last sentence; answer 4 gives the new setup's values. Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). Entry MON ($FF65), keys as the setup."
+ }
 }

@@ -1231,6 +1231,7 @@ NOTSPC      STA   ENDCHR                 ; IF IT'S A QUOTE, THIS WILL
             BEQ   STRNG                  ; YES, DO SPECIAL STRING HANDLING.
             BIT   DORES                  ; TEST FLAG.
             BVS   STUFFH                 ; NO CRUNCH, JUST STORE.
+            JSR   UPA                    ; OpenII: LOWER CASE AS CAPITALS
             CMP   #$3F                   ; A QMARK?
             BNE   KLOOP1
             LDA   #PRINTK                ; YES, STUFF A "PRINT" TOKEN.
@@ -1251,7 +1252,7 @@ MUSTCR      STY   BUFPTR                 ; SAVE BUFFER POINTER.
             DEX
 RESER       INY
 RESPUL      INX
-RESCON      LDA   $0200,X
+RESCON      JSR   UPBUF
             CMP   #$20                   ; OpenII: SKIP SPACES INSIDE A WORD.
             BEQ   RESPUL
             SEC                          ; PREPARE TO SUBSTARCT.
@@ -1309,8 +1310,18 @@ NTHIS2      SEC                          ; YES: [INDEX] TO THE NEXT WORD.
 NTHIS3      LDY   #$00
             LDA   (INDEX),Y              ; IS IT THE END?
             BNE   RESCON                 ; NO, TRY THE NEXT WORD.
-            LDA   $0200,X                ; YES, END OF TABLE. GET 1ST CHR.
-            BPL   GETBPT                 ; STORE IT AWAY (ALWAYS BRANCHES).
+            JSR   UPBUF                  ; YES, END OF TABLE. GET 1ST CHR.
+            BRA   GETBPT                 ; STORE IT AWAY.
+* OpenII: UPBUF: A := buffer character X, a-z as A-Z (UPA: A itself).
+* Outside strings, REM and DATA a line's lower case reads as capitals:
+* keywords and variable names (basic.lowercase.001 answers 1-3).
+UPBUF       LDA   $0200,X
+UPA         CMP   #$61
+            BCC   :r
+            CMP   #$7B
+            BCS   :r
+            AND   #$DF
+:r          RTS
 CRDONE      STA   {BUF-$03},Y            ; SO THAT IF THIS IS A DIR STATEMENT
 * ITS END WILL LOOK LIKE END OF PROGRAM.
             DEC   {TXTPTR+$01}

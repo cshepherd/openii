@@ -519,10 +519,11 @@
    "name": "MON_FB60",
    "addr": "FB60",
    "kind": "call",
-   "impl": "stub",
-   "source": "owner 2026-12-10: clears the screen and prints the boot screen",
-   "verify": true,
-   "note": "Contract monitor.fb60.banner.001 asks the lab for the behaviour; a stub (BRK) until then."
+   "impl": "jump",
+   "source": "owner 2026-12-10; LAB: contract monitor.fb60.banner.001, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Clears the window, banner on row 0 centred (OpenII's own text), cursor at the window's top left.",
+   "target": "BANNER_I"
   },
   {
    "name": "SETPWRC",

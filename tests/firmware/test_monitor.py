@@ -217,9 +217,74 @@ class TestOtherCommands(unittest.TestCase):
         self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events), "bell")
 
     def test_documented_unimplemented_commands_say_so(self):
-        for cmd in ("300L", "S", "!"):
+        for cmd in ("S", "!"):
             type_line(self.m, cmd)
             self.assertEqual(after(self.m, cmd)[0], "?UNSUPPORTED MONITOR COMMAND", cmd)
+
+
+class TestList(unittest.TestCase):
+    """L (monitor.list.disasm.001): 20 rows; address, bytes from column 8,
+    mnemonic at 20, operand at 26; 65C02 additions and undefined opcodes
+    are ??? and one byte; a branch shows its target."""
+
+    SETUP = "300:A9 42 8D 00 C0 B1 3C 6C 00 03 D0 FE 02 1A 80 FA 60 10 7C B6 10 BE 00 20 61 10 0A 00 84 96 81 0C 95 20 4C 00 03"
+
+    def listing(self, m, cmd):
+        type_line(m, cmd, cycles=6_000_000)
+        out = after(m, cmd)
+        self.assertEqual(out[0], "", "a CR before each row")
+        return out[1:21]
+
+    def test_rows_and_continuation(self):
+        m = monitor()
+        type_line(m, self.SETUP)
+        rows = self.listing(m, "300L")
+        self.assertEqual(rows[0], "0300-   A9 42" + " " * 7 + "LDA   #$42")
+        self.assertEqual(rows[1], "0302-   8D 00 C0" + " " * 4 + "STA   $C000")
+        self.assertEqual([r[20:] for r in rows[2:10]],
+                         ["LDA   ($3C),Y", "JMP   ($0300)", "BNE   $030A", "???", "???", "???", "???", "RTS"])
+        self.assertEqual(rows[5], "030C-   02          ???")
+        self.assertEqual([r[20:] for r in rows[10:20]],
+                         ["BPL   $038F", "LDX   $10,Y", "LDX   $2000,Y", "ADC   ($10,X)", "ASL", "BRK",
+                          "STY   $96", "STA   ($0C,X)", "STA   $20,X", "JMP   $0300"])
+        self.assertEqual(m.peek(0x3A, 2), b"\x25\x03", "PCL/PCH after the last row")
+        self.assertEqual(self.listing(m, "L")[0][:5], "0325-", "L alone continues")
+        self.assertEqual(self.listing(m, "300l")[0][:5], "0300-", "lower case")
+        self.assertFalse(m.bus.sw.intcxrom)
+
+    def test_every_opcode(self):
+        # opcode n at $1000 + 3n, then two NOPs; L walks the lot
+        from harness.opcodes import OPCODES
+        from .test_firmware import TestDiskEntries
+        added = TestDiskEntries.ADDED_65C02
+        m = monitor()
+        for op in range(256):
+            m.poke(0x1000 + 3 * op, [op, 0xEA, 0xEA])
+        m.poke(0x3A, [0x00, 0x10])
+        seen = {}
+        while int.from_bytes(m.peek(0x3A, 2), "little") < 0x1300:
+            for row in self.listing(m, "L"):
+                addr = int(row[:4], 16)
+                if addr < 0x1300 and addr % 3 == 0x1000 % 3:
+                    seen[(addr - 0x1000) // 3] = row[20:23]
+        for op in range(256):
+            want = OPCODES[op][0] if op in OPCODES and op not in added else "???"
+            self.assertEqual(seen.get(op), want, f"${op:02X}")
+
+    def test_output_goes_through_a_slot_card(self):
+        # answer 6: through COUT; a card's own ROM must be in for the call
+        m = monitor()
+        card = bytearray([0xEA] * 256)
+        card[0:11] = bytes([0xEE, 0x00, 0x08, 0xD0, 0x03, 0xEE, 0x01, 0x08,   # a 16-bit count at $0800,
+                            0x4C, 0xF0, 0xFD])                                #   then on to COUT1
+        m.bus.slot_rom[1] = bytes(card)
+        type_line(m, "1\x10")                                       # ctrl-P: output to slot 1
+        m.poke(0x0800, [0, 0])
+        type_line(m, "300L", cycles=6_000_000)
+        count = int.from_bytes(m.peek(0x0800, 2), "little")
+        self.assertGreater(count, 20 * 22, "every character of the listing")
+        self.assertTrue(any(ln.startswith("0300-   ") for ln in lines(m)))
+        self.assertFalse(m.bus.sw.intcxrom)
 
 
 class TestLineInput(unittest.TestCase):

@@ -75,6 +75,28 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Lowercase, $FB60, $F88E and L (four owner-requested contracts).**
+- BASIC reads a-z as capitals outside strings, REM and DATA; GETLN leaves
+  the keys as typed.
+- $FB60 clears the window and puts OpenII's own banner, centred, on
+  row 0.
+- $F88E decodes as the 6502 did. The owner said BRK and the 65C02's
+  additions count as one byte, and the lab confirmed it: 151 opcodes are
+  defined, and all 27 additions (not 22) decode as undefined.
+- L lists 20 rows in the reference's layout.
+
+Room was the hard part: the main ROM's free bytes are all in small gaps.
+The decoder went into the internal $C400 ROM, and L's tables and helpers
+into the unused $C100-$C2FF ROM, both reached through HCALLX. L prints
+through XCOUT, which puts the slot ROMs back around COUT, so a printer
+card still gets the listing.
+
+Two ticket problems went back to the lab. Its capture again trimmed a
+blank row. Exact cycle counts had moved into observed, where the checker
+compares them exactly. The first L contract also had a flaw of mine:
+only half of its 20 instructions were defined, so the reference listed
+the lab's own memory, and its $3A value could not be reproduced.
+
 **Every contract measured; seven answers changed OpenII.** The lab
 answered the 21 contracts still waiting. Fourteen passed as they stood. The
 other seven, and what changed:

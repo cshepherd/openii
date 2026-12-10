@@ -37,6 +37,13 @@ HCLEAR      STA   HPAG
             JMP   HCALLX
 
 *@unit
+* INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on
+* return (monitor.f88e.insds.001).
+INSLEN_I    STA   INSOP
+            LDX   #$0E
+            JMP   HCALLX
+
+*@unit
 * HCALLX: call hgrcore.s routine X (0, 2, 4, 6) with the internal $C100-$CFFF
 * ROM switched in, then put INTCXROM back as the caller had it (TRM87
 * Table 4-7: RDCXROM bit 7, SETINTCX, SETSLOTCX).
@@ -60,6 +67,8 @@ HCXTAB      DA    {HCLRC-$01}
             DA    {HPOSC-$01}
             DA    {HPLOTC-$01}
             DA    {HFILLC-$01}
+            DA    {INSDSC-$01}           ; $0E: $F88E's decoder (insds.s)
+            DA    {LISTC-$01}            ; $10: the Monitor's L (disasm.s)
 
 *@unit
 * HCOLOR= 0-7 (AS p.89).  The byte is the pattern for an even byte column:

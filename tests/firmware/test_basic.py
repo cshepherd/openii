@@ -415,6 +415,21 @@ def line_dots(x0: int, y0: int, x1: int, y1: int) -> set:
     return dots
 
 
+class TestLowerCase(unittest.TestCase):
+    # basic.lowercase.001: lower case reads as capitals outside strings,
+    # REM and DATA; keywords, variable names and LIST as for capitals.
+    def test_keywords_variables_and_what_is_kept(self):
+        s = Session()
+        self.assertEqual(s.out("print 1+2"), ["3"])
+        s.type('10 print "hi":a=1:PRINT A')
+        s.type("20 data hello, World")
+        s.type("30 rem lower Case")
+        self.assertEqual(s.out("LIST"), ["", ' 10  PRINT "hi":A = 1: PRINT A', " 20  DATA  hello, World",
+                                         " 30  REM  lower Case"])
+        self.assertEqual(s.out("a=7:print A;a"), ["77"])
+        self.assertEqual(s.out("read x$,y$:print x$;y$"), ["helloWorld"])
+
+
 class TestHires(unittest.TestCase):
     def setUp(self):
         self.s = Session()
