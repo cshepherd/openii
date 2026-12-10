@@ -221,6 +221,46 @@
    "note": "Fixed by BASIC.SYSTEM's calls: normal text (INVFLG $FF, $F3 zero); returns A=$FF, X=0, Y kept."
   },
   {
+   "name": "BAS_F3F6",
+   "addr": "F3F6",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Fills the hi-res page $E6 with the colour pattern in $1C (odd byte columns adjusted); A ignored; returns A = 0, Y = 0, X kept.",
+   "target": "HFILLE"
+  },
+  {
+   "name": "BAS_F411",
+   "addr": "F411",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.disks.001 answer 4, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Hi-res position: A = vertical, X/Y = horizontal low/high; sets $E0-$E2, $26-$27 (row address on page $E6), $E5 (byte column), $30 (dot bit plus bit 7), $1C (HCOLOR's pattern for the column); returns A = 0, Y = $E5.",
+   "target": "HPOSNE"
+  },
+  {
+   "name": "BAS_F457",
+   "addr": "F457",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Hi-res dot: as $F411, then plots the dot in colour $E4.",
+   "target": "HPLOTE"
+  },
+  {
+   "name": "BAS_F6EC",
+   "addr": "F6EC",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "HCOLOR= X from machine code: the colour byte to $E4 and A; X, Y kept; X of 8 or more is ?ILLEGAL QUANTITY.",
+   "target": "HCOLX"
+  },
+  {
    "name": "PLOT",
    "addr": "F800",
    "kind": "call",
@@ -384,6 +424,16 @@
    "impl": "jump",
    "source": "spec-seed",
    "verify": false
+  },
+  {
+   "name": "SETPWRC",
+   "addr": "FB6F",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.disks.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Street Scenes calls it: $03F4 := $03F3 EOR $A5, returned in A with flags from A; X, Y kept.",
+   "target": "SETPWRC_I"
   },
   {
    "name": "ID_FBB3",
@@ -664,9 +714,19 @@
    "name": "SETVID",
    "addr": "FE93",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "spec-seed; FFIDX",
-   "verify": false
+   "verify": false,
+   "note": "Two bytes before OUTPORT ($FE95): a branch to SETVID_I through OUTPORT's file."
+  },
+  {
+   "name": "OUTPORT",
+   "addr": "FE95",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.disks.001 answer 4, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Output to slot A (PR#n from machine code): CSW := $Cn00, or COUT1 for A = 0; A to $3E; returns A = CSW high, X = $36, Y = CSW low."
   },
   {
    "name": "WRITE",

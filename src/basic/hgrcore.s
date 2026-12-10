@@ -29,6 +29,43 @@ HCLRC       LDA   HPAG
 HDOTC       JSR   HPOSN
             JMP   HPUT
 
+* HPOSC ($F411's core): position the pen's dot; HTMP := HCOLOR's pattern
+* for its column.  HPLOTC ($F457's): the same, then plot it in that pattern.
+HPOSC       JSR   HPOSN
+            LDA   HGRHC
+            JMP   HCOLADJ
+HPLOTC      JSR   HPOSC
+            JMP   HPUTT
+
+* HFILLC ($F3F6's core): fill page HPAG with the pattern in HTMP: even
+* byte columns get HTMP, odd ones its column-adjusted form.
+HFILLC      LDA   #$01              ; the odd columns' byte, into HMASK
+            STA   HCOLB             ;   (scratch here)
+            LDA   HTMP
+            PHA
+            JSR   HCOLADJ
+            LDA   HTMP
+            STA   HMASK
+            PLA
+            STA   HTMP
+            LDA   HPAG
+            STA   HBASH
+            LDY   #$00
+            STY   HBASL
+            LDX   #$20              ; 8 KiB
+:page       TYA                     ; a row's byte columns start at even
+            LSR                     ;   addresses, so Y's parity is theirs
+            LDA   HTMP
+            BCC   :put
+            LDA   HMASK
+:put        STA   (HBASL),Y
+            INY
+            BNE   :page
+            INC   HBASH
+            DEX
+            BNE   :page
+            RTS
+
 * HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG.
 HPOSN       LDA   HGRY
             AND   #$C0              ; 64 * (Y div 64)
@@ -75,31 +112,33 @@ HPOSN       LDA   HGRY
             LDA   HMTAB,X
             STA   HMASK
             RTS
-HMTAB       DB    $01,$02,$04,$08,$10,$20,$40
+HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
 
-* HPUT: write the dot at HPOSN's place in colour byte HLASTC.  The colour
-* byte is for even byte columns; in odd ones a coloured pattern's dots swap
-* (an odd column's bit 0 is an odd dot).  Bit 7 comes from the colour.
-HPUT        LDA   HLASTC
-            STA   HTMP
+* HCOLADJ: HTMP := colour byte A for HCOLB's column.  The byte is for even
+* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
+* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
+HCOLADJ     STA   HTMP
             LDA   HCOLB
             LSR
-            BCC   :put
+            BCC   :done
             LDA   HTMP
             AND   #$7F
-            BEQ   :put              ; black
+            BEQ   :done             ; black
             CMP   #$7F
-            BEQ   :put              ; white
+            BEQ   :done             ; white
             LDA   HTMP
             EOR   #$7F
             STA   HTMP
-:put        LDY   HCOLB
-            LDA   HMASK
-            ORA   #$80
-            STA   HREPL
+:done       RTS
+
+* HPUT: write the dot at HPOSN's place in colour byte HLASTC (HPUTT: in
+* the pattern already in HTMP).  Bit 7 comes from the colour.
+HPUT        LDA   HLASTC
+            JSR   HCOLADJ
+HPUTT       LDY   HCOLB
             LDA   (HBASL),Y
             EOR   HTMP
-            AND   HREPL
+            AND   HMASK             ; the dot's bit and bit 7
             EOR   (HBASL),Y         ; old with the replaced bits from HTMP
             STA   (HBASL),Y
             RTS
@@ -327,15 +366,17 @@ HSDOT       LDA   {HGRX+$01}
             LDA   #$80
             STA   HPLOTD
             JSR   HPOSN
+            LDA   HMASK
+            AND   #$7F              ; the dot's bit alone
+            TAX
             LDY   HCOLB
-            LDA   (HBASL),Y
-            AND   HMASK
+            AND   (HBASL),Y
             BEQ   :clear
             INC   HCOLL
 :clear      BIT   DMODE
             BMI   :xor
             JMP   HPUT
-:xor        LDA   (HBASL),Y
-            EOR   HMASK
+:xor        TXA
+            EOR   (HBASL),Y
             STA   (HBASL),Y
 :off        RTS

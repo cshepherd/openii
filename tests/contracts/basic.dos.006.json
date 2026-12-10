@@ -1,6 +1,6 @@
 {
  "id": "basic.dos.006",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.trace.003 answer 1 (reviewed ticket 2026-12-10)",
  "description": "$ED24 prints A*256+X unsigned in decimal through COUT (no leading zeros or spaces) and returns A = the last digit with bit 7 clear, X = 0, Y = the digit count, C and Z set. BASIC.SYSTEM prints a trace's line number with it. Here a stub at $0300 (LDA #$00, LDX #$14, JSR $ED24, then A, X, Y to $0320-$0322) is CALLed from a program.",
  "setup": {
@@ -22,7 +22,28 @@
    "0322": "02"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "20",
+    ""
+   ],
+   "mem": {
+    "0320": "30",
+    "0321": "00",
+    "0322": "02"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A = X = $00 prints '0' and returns A = $30, X = $00, Y = $01, P = $37 (entry P $24), S balanced, in 750 cycles (much faster than any other value tried). A = X = $FF prints '65535' and returns A = $35, X = $00, Y = $05, P = $37, in 7493 cycles. Also: $0014 prints '20' (A $30, Y $02, 8022 cycles); $2710 prints '10000' (A $30, Y $05, 7200); $0009 prints '9' (A $39, Y $01, 8650). Every value tried was printed at the cursor with bit 7 set, CH advancing by the number of digits.",
+   "2": "INVERSE/FLASH: yes, the digits go through COUT like any output. 12345 printed with INVFLG $3F and with INVFLG $7F put $31-$35 in the screen cells ($B1-$B5 with $FF), and A came back $35 in all three cases. SPEED=: yes, 12345 took 7302 cycles with $F1 = $01 and 62722 with $F1 = $40. Zero-page writes for $0014: $0D-$0E, $11, $52-$53, $55-$57, $5E-$61, $83, $92, $99-$9A, $9D-$A2, $A4-$AE, then $35 and CH ($24) by the output itself. That is the FAC, the string temporaries and the other bytes PRINT of a number uses. $FFFF and $2710 write the same set. For $0000 the set is smaller: $0D-$0E, $11, $52-$53, $55-$57, $5E-$5F, $9D-$A2, $AB-$AE, $35, $24. Page 1: the digits are built as text at $0100 with bit 7 clear and a $00 after the last digit ('2', '0', then $00 at $0102 for 20), as PRINT of a number does. $0103-$0109 are written too (with '0' digits) for every value but $0000, and the stack below S is used for return addresses."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Called from a lab stub with the cursor at row 11, column 6 (CH 5), INVFLG $FF unless stated, entry P $24."
+ },
  "questions": [
   "A = X = 0 (prints '0'?) and A = X = $FF ('65535'?): output and A, X, Y, P on return.",
   "Does it apply INVERSE/FLASH and SPEED= as PRINT does, and which zero-page bytes does it write (OpenII: the FAC and the string temporaries, as PRINT of a number)?"

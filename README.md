@@ -24,11 +24,11 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
 > columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
 > memory configuration (auxiliary memory, language card) are in place.
-> 75 of 81 ABI entries are implemented; 3 are stubs that report themselves
+> 81 of 87 ABI entries are implemented; 3 are stubs that report themselves
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 30 of 53 contracts and 0 corpus images
+> **No compatibility is claimed:** 32 of 54 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build

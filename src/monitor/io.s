@@ -16,6 +16,14 @@ SETKBD_I    LDA   #<KEYIN
             RTS
 
 *@unit
+* SETPWRC ($FB6F): the power-up byte $03F4 := $03F3 EOR $A5; returns it in
+* A, flags from A, X and Y kept (basic.disks.001 answer 1).
+SETPWRC_I   LDA   {SOFTEV+$01}
+            EOR   #$A5
+            STA   PWREDUP
+            RTS
+
+*@unit
 * SETVID: CSW := COUT1.  Preserves X, Y.
 SETVID_I    LDA   #<COUT1
             STA   CSWL

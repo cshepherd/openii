@@ -75,6 +75,27 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**What the remaining disks call (basic.disks.001).** None of the last
+differences was BASIC.SYSTEM. Each was a ROM entry that a program calls
+directly and OpenII lacked or placed elsewhere. Street Scenes calls $FB6F,
+not $FB38 (OpenII's code at $FB6F simply ran on). The ProDOS 1.7 menu disk
+calls $FE95 to send output to slot 3. CtC Boot, Intercept and a ProDOS
+1.1.1 disk call BASIC's hi-res routines by address: $F6EC (HCOLOR= X),
+$F411 (position), $F457 (plot) and $F3F6 (fill the page). The two "new"
+failures were not regressions: the same calls had landed in other code
+before. The hi-res position is a calling convention as much as an entry,
+since programs plot through the bytes $F411 leaves: the row address at
+$26-$27, the byte column at $E5, the dot's bit plus bit 7 at $30, the
+colour pattern at $1C. OpenII's hi-res core now keeps its position there
+too, sharing $26-$27 and $30 with lo-res, as the reference does. SETVID
+($FE93) sits two bytes before $FE95, so it is now a branch into code kept
+in OUTPORT's file.
+
+Left for later: Make402 calls $F88E (an instruction-length decoder; OpenII
+has no disassembler) and then eight Applesoft internals. ONERR without the
+manual's repair routine leaks 9 bytes of stack per handled error on the
+reference, until OUT OF MEMORY and then a crash; OpenII does not leak.
+
 **The hook works; the line number needed $ED24 (basic.trace.003).** On the
 67e7c61 build BASIC.SYSTEM takes OpenII's trace "#" as its statement hook
 exactly as on the reference (same stack, same $F8, jumps to $D820), and

@@ -167,16 +167,17 @@ STMSTK      EQU   $F8    ; S before each statement, program or direct (basic.tra
 
 * ---- high-resolution graphics (App. L p.141; single bytes in its "general
 * use" and "flags" ranges: contract basic.hires.001) -------------------------
-HBASL       EQU   $D0    ; row base pointer (App. L $D0-$D5: hi-res scratch)  bytes 2
-HBASH       EQU   $D1
-HMASK       EQU   $D2    ; the dot's bit within its byte  bytes 1
-HCOLB       EQU   $D3    ; the dot's byte column, 0-39  bytes 1
-HREPL       EQU   $D4    ; bits a plot replaces  bytes 1
-HTMP        EQU   $D5    ; pattern adjusted for the column  bytes 1
+* The position bytes are where $F411 leaves them on the reference, since
+* programs call it and then plot through them (basic.disks.001 answer 4).
+HBASL       EQU   $26    ; row base pointer (GBASL, shared with lo-res)  bytes 2
+HBASH       EQU   $27
+HMASK       EQU   $30    ; the dot's bit, plus bit 7 (shared with lo-res COLOR)  bytes 1
+HCOLB       EQU   $E5    ; the dot's byte column, 0-39  bytes 1
+HTMP        EQU   $1C    ; the colour pattern for that column  bytes 1
+HLASTC      EQU   $D0    ; colour byte of the last dot plotted (HPLOT TO, AS p.89; App. L $D0-$D5 hi-res scratch)  bytes 1
 HGRX        EQU   $E0    ; pen X, 0-279 (App. L $E0-$E2)  bytes 2
 HGRY        EQU   $E2    ; pen Y, 0-191  bytes 1
 HGRHC       EQU   $E4    ; HCOLOR='s colour byte (App. L $E4)  bytes 1
-HLASTC      EQU   $E5    ; colour byte of the last dot plotted (HPLOT TO, AS p.89)  bytes 1
 HPAG        EQU   $E6    ; page being drawn: $20 (HGR) or $40 (HGR2)  bytes 1
 HSCALE      EQU   $E7    ; SCALE=  bytes 1
 HSHAPE      EQU   $E8    ; shape table address (AS p.96)  bytes 2

@@ -1,37 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-23 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
-
-## basic.disks.001
-
-Without a disk, a bit-7 value POKEd into $F2 traces from the next statement (basic.trace.001 answer 3). The questions are the disks that still differ from the reference after the trace fix, and two new differences on the 67e7c61 build.
-
-- Source: LAB: basic.trace.003 answers 1-3 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `10 POKE 242,128: PRINT "A"`
-  - `20 PRINT "B"`
-  - `RUN`
-- Questions:
-  1. Street Scenes (PRODOS 8 V1.4 B) calls $FB38: with what A, X, Y, flags and ROM/RAM state, from where, and what does the reference's $FB38 do for it, as seen from outside (registers and memory on return, screen, soft switches)? It stops OpenII with 'UNSUPPORTED ROM ENTRY $FB38'.
-  2. CtC Boot (PRODOS 1.0.1) now prints '?TYPE MISMATCH ERROR IN 255' on the candidate (it matched on e4e9c58): what is line 255, and what does each statement of it do on the reference (values of the variables involved, PEEKs, CALLs)?
-  3. Intercept 1.3 (PRODOS 1.1.1) now drops into the Monitor at $5554 on the candidate (it matched on e4e9c58): the candidate's last ROM entry points called before the BRK, with A, X, Y, S, and the BASIC statement being run.
-  4. The PRODOS 8 V1.7 menu disk (empty 40-column screen on the candidate), Make402 (ends in the Monitor), and the PRODOS 1.1.1 disk that drops into the Monitor: on the candidate, the first ROM address entered that has no counterpart behaviour (an 'UNSUPPORTED ROM ENTRY' message, a BRK, or the last ROM entry before things diverge), with registers.
-  5. Run this setup on the candidate in MAME: is there a blank row before the prompt (basic.trace.003 notes say no; OpenII's simulator prints one, as the reference does)?
-  6. ONERR without the repair routine: the reference fails after a loop of 40 errors ('DONE 41 133 DONE' and the Monitor without a disk), the candidate completes (basic.trace.003 answer 3). How many errors does it take on the reference before it fails, and what do S and $DF hold after each error?
-
-## basic.dos.006
-
-$ED24 prints A*256+X unsigned in decimal through COUT (no leading zeros or spaces) and returns A = the last digit with bit 7 clear, X = 0, Y = the digit count, C and Z set. BASIC.SYSTEM prints a trace's line number with it. Here a stub at $0300 (LDA #$00, LDX #$14, JSR $ED24, then A, X, Y to $0320-$0322) is CALLed from a program.
-
-- Source: LAB: basic.trace.003 answer 1 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `10 FOR I = 0 TO 16: READ B: POKE 768 + I,B: NEXT`
-  - `20 DATA 169,0,162,20,32,36,237,141,32,3,142,33,3,140,34,3,96`
-  - `30 CALL 768: PRINT`
-  - `RUN`
-- Questions:
-  1. A = X = 0 (prints '0'?) and A = X = $FF ('65535'?): output and A, X, Y, P on return.
-  2. Does it apply INVERSE/FLASH and SPEED= as PRINT does, and which zero-page bytes does it write (OpenII: the FAC and the string temporaries, as PRINT of a number)?
+22 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -56,6 +25,21 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
+
+## basic.hires.002
+
+After HPLOT, the position bytes hold the last dot's place as $F411 leaves them: $E5 the byte column, $30 the dot's bit plus bit 7, $1C the colour pattern for that column (OpenII: HCOLOR's byte in even columns; in odd ones a coloured pattern's bits 0-6 inverted, black and white kept).
+
+- Source: LAB: basic.disks.001 answers 2, 4 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `HGR: HCOLOR= 6: HPLOT 7,0: POKE 768, PEEK (28): POKE 769, PEEK (229): POKE 770, PEEK (48): TEXT`
+- Questions:
+  1. After $F411 with $E4 = each HCOLOR byte ($00, $2A, $55, $7F, $80, $AA, $D5, $FF) at an even and an odd byte column (horizontal 0 and 7): what is $1C?
+  2. $F3F6 with $1C = $55: which byte is at $2000 (column 0) and which at $2001? The same for $1C = $D5.
+  3. Does $F457 change anything HPLOT TO uses afterwards (a following HPLOT TO from BASIC: from that dot, in which colour)?
+  4. Does HPLOT x,y from BASIC leave $1C, $E5, $30 as this setup expects (the same as $F411 for that dot)?
+  5. Make402 calls $F88E, then $FE2C, $FC22, $FDF0, $F94A, $E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34 and $DB3A. For each of $E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A: inputs (registers, zero page) and effects as seen from outside, as the calls from Make402 use them. And for $F88E: after the calls, does Make402 read $2E or $2A, or only $2F?
+  6. With the candidate at the commit named in the request: the 46-disk set again. Do Street Scenes, the PRODOS 8 V1.7 menu disk, CtC Boot, Intercept 1.3 and the PRODOS 1.1.1 disk (its hi-res screen too) now match the reference, and does any disk that matched before now differ?
 
 ## id.fe1f.carry.001
 

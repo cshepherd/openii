@@ -465,6 +465,7 @@ class TestStackBalance(unittest.TestCase):
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY
             m.poke(0x9D, [0x81, 0, 0, 0, 0, 0])                       # FAC = 1, for USR_AYINT
             m.poke(0xAC, [0])
+            m.poke(0xE6, 0x20)                                        # hi-res page for BAS_F3F6
             r = m.call(e["name"], a=0x05, sp=0xF0, max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])
@@ -484,6 +485,32 @@ def prodos_signature_sum(data: bytes) -> int:
         v = acc + (b & 0xDF)
         acc = ((v << 1) | (v >> 8)) & 0xFF
     return acc
+
+
+class TestDiskEntries(unittest.TestCase):
+    # basic.disks.001: entries programs on the archive's disks call.
+    def test_setpwrc(self):                                         # answer 1
+        m = text_machine()
+        m.poke(0x03F3, 0xE0)
+        r = m.call("SETPWRC", x=0x12, y=0x34)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, m.peek(0x03F4)[0]), (RETURNED, 0x45, 0x12, 0x34, 0x45))
+        self.assertEqual(r.p & 0x82, 0x00)
+        m.poke(0x03F3, 0xA5)
+        self.assertEqual(m.call("SETPWRC").p & 0x02, 0x02, "Z from A")
+
+    def test_outport(self):                                         # answer 4
+        m = text_machine()
+        r = m.call("OUTPORT", a=0x03, x=0x77, y=0x77)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xC3, 0x36, 0x00))
+        self.assertEqual((m.peek(CSWL, 2), m.peek(0x3E)[0]), (bytes([0x00, 0xC3]), 0x03))
+        r = m.call("OUTPORT", a=0x00)
+        self.assertEqual((r.a, r.y, m.peek(CSWL, 2)), (0xFD, 0xF0, bytes([0xF0, 0xFD])))
+
+    def test_setvid_still_keeps_x_and_y(self):
+        m = text_machine()
+        m.poke(CSWL, [0x00, 0xC3])
+        r = m.call("SETVID", x=0x12, y=0x34)
+        self.assertEqual((r.outcome, r.x, r.y, m.peek(CSWL, 2)), (RETURNED, 0x12, 0x34, bytes([0xF0, 0xFD])))
 
 
 class TestProdosSignature(unittest.TestCase):

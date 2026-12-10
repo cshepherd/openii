@@ -1058,6 +1058,31 @@ class TestDosEntries(unittest.TestCase):
         self.stmt_stub(s, a)
         self.assertEqual(s.out("RUN")[:3], ["#10 #15 #100 ERR133 L20", "#100 #100 #15 #20 X=1", "#30"])
 
+    def test_hires_entries_for_machine_code(self):                 # basic.disks.001 answers 2, 4
+        m = basic()
+        m.poke(0xE6, 0x20)
+        r = m.call("BAS_F6EC", x=6, y=0x34, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, m.peek(0xE4)[0]), (RETURNED, 0xD5, 6, 0x34, 0xD5))
+        self.assertNotEqual(m.call("BAS_F6EC", x=8, trampoline=0x0300, max_cycles=200_000).outcome, RETURNED,
+                            "8 is ?ILLEGAL QUANTITY")
+        m = basic()
+        m.poke(0xE6, 0x20)
+        m.poke(0xE4, 0x7F)
+        r = m.call("BAS_F411", a=80, x=279 & 0xFF, y=1, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a, r.y), (RETURNED, 0x00, 39))
+        self.assertEqual((m.peek(0x26, 2), m.peek(0xE5)[0], m.peek(0x30)[0]),
+                         (bytes([0x28, 0x21]), 39, 0xC0))
+        self.assertEqual((m.peek(0xE0, 3), m.peek(0x1C)[0]), (bytes([0x17, 0x01, 80]), 0x7F))
+        for (h, v), addr, byte in (((5, 10), 0x2880, 0x20), ((256, 0), 0x2024, 0x10)):
+            with self.subTest(h=h, v=v):
+                m.poke(addr, 0)
+                r = m.call("BAS_F457", a=v, x=h & 0xFF, y=h >> 8, trampoline=0x0300)
+                self.assertEqual((r.outcome, m.peek(addr)[0]), (RETURNED, byte))
+        m.poke(0x1C, 0x55)
+        r = m.call("BAS_F3F6", a=0x99, x=0x12, trampoline=0x0300, max_cycles=3_000_000)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x00, 0x12, 0x00))
+        self.assertEqual((m.peek(0x2000, 4), m.peek(0x3FFE, 2)), (bytes([0x55, 0x2A] * 2), bytes([0x55, 0x2A])))
+
     def test_ed24_prints_a_x_in_decimal(self):                     # basic.trace.003 answer 1
         for a, x, text, last in ((0x00, 0x14, "20", 0x30), (0x30, 0x39, "12345", 0x35),
                                  (0x00, 0x00, "0", 0x30), (0xFF, 0xFF, "65535", 0x35)):

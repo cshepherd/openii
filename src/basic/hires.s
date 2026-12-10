@@ -57,18 +57,54 @@ HCXTAB      DA    {HCLRC-$01}
             DA    {HDOTC-$01}
             DA    {HLINC-$01}
             DA    {HSHPC-$01}
+            DA    {HPOSC-$01}
+            DA    {HPLOTC-$01}
+            DA    {HFILLC-$01}
 
 *@unit
 * HCOLOR= 0-7 (AS p.89).  The byte is the pattern for an even byte column:
 * 1 and 5 light odd dots, 2 and 6 even dots (TRM87 p.24); 4-7 set bit 7.
 HCOLS       JSR   GETBYT
-            CPX   #$08
+* HCOLX ($F6EC): HCOLOR= X from machine code: the byte to $E4 and A, X and
+* Y kept; 8 or more is ?ILLEGAL QUANTITY (basic.disks.001 answer 2).
+HCOLX       CPX   #$08
             BCS   :bad
             LDA   HCTAB,X
             STA   HGRHC
             RTS
 :bad        JMP   FCERR
 HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
+
+*@unit
+* Entries programs call directly (basic.disks.001 answers 2, 4), A = the
+* vertical position, X/Y = the horizontal (low/high):
+* HPOSNE ($F411): the pen there; $26-$27 the row's address on page $E6,
+*   $E5 the byte column, $30 the dot's bit plus bit 7, $1C HCOLOR's
+*   pattern for the column.  Returns A = 0, Y = the byte column.
+* HPLOTE ($F457): the same, then the dot in that pattern.
+* HFILLE ($F3F6): page $E6 filled with the pattern in $1C (odd columns
+*   adjusted); A ignored; returns A = 0, Y = 0, X kept.
+HPOSNE      PHA
+            LDA   #$08
+            BRA   HPOSGO
+HPLOTE      PHA
+            LDA   #$0A
+HPOSGO      STX   HGRX
+            STY   {HGRX+$01}
+            TAX
+            PLA
+            STA   HGRY
+            JSR   HCALLX
+            LDA   #$00
+            LDY   HCOLB
+            RTS
+HFILLE      PHX
+            LDX   #$0C
+            JSR   HCALLX
+            PLX
+            LDA   #$00
+            TAY
+            RTS
 
 *@unit
 * ROT= and SCALE=, 0-255 each (AS p.99).
