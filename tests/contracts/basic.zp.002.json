@@ -1,0 +1,22 @@
+{
+ "id": "basic.zp.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.zp.001 (reviewed ticket 2026-12-09)",
+ "description": "BASIC's single-byte zero-page locations within App. L's ranges follow Microsoft's layout; carried over from basic.zp.001 question 1, which the lab will answer in a later ticket.",
+ "setup": {
+  "lines": [
+   "10 REM",
+   "PRINT PEEK(103)+PEEK(104)*256"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "2049",
+   ""
+  ]
+ },
+ "questions": [
+  "Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?"
+ ]
+}

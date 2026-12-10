@@ -1,9 +1,9 @@
 {
  "id": "basic.start.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "Applesoft manual (AS) pp.35, 43, 140; App. L",
- "description": "Cold start (BASIC_COLD, Monitor ctrl-B): the ']' prompt alone, HIMEM: at the top of main RAM ($C000), the program at $0801, USR and & jumps installed.",
+ "description": "Cold start (BASIC_COLD, Monitor ctrl-B): the ']' prompt after one blank row, HIMEM: at the top of main RAM ($C000), the program at $0801, the jumps at $00 (prompt), $03 (string output) and $0A (USR: ILLEGAL QUANTITY); $3F5-$3F7 left alone (reference-measured).",
  "setup": {
   "lines": [
    "PRINT PEEK(115)+PEEK(116)*256;\" \";PEEK(103)+PEEK(104)*256"
@@ -11,12 +11,14 @@
  },
  "assert": {
   "prints": [
-   "49152 2049"
+   "49152 2049",
+   ""
   ],
   "mem": {
+   "0000": "4C",
+   "0003": "4C",
    "000A": "4C",
-   "03F5": "4C",
-   "0800": "00"
+   "0800": "000000"
   }
  },
  "questions": [
@@ -26,6 +28,36 @@
   "What do the jumps at $00-$02 and $03-$05 lead to? OpenII: $00 warm start, $03 Microsoft's message routine.",
   "Is $0A-$0C (USR) set at cold start, and to what? OpenII: JMP to ILLEGAL QUANTITY.",
   "Corpus (2026-12-09): four DOS 3.3 titles (the SNES-adapter disks) jump to $D4F4 after boot, which in OpenII is inside a math constant table. Which BASIC routine does the reference have at $D4F4, and who calls it (DOS 3.3, or the disks' own program)? Fixed internal BASIC addresses that software uses need a verify entry in abi/entries.json.",
-  "Corpus: ProDOS 8 1.0.1's BASIC.SYSTEM now reports 'UNABLE TO EXECUTE BASIC SYSTEM' (before M4 it reached the hand-off). What does it check in the ROM to accept BASIC (bytes at fixed addresses, an ID)?"
- ]
+  "Corpus: ProDOS 8 1.0.1's BASIC.SYSTEM now reports 'UNABLE TO EXECUTE BASIC SYSTEM' (before M4 it reached the hand-off). What does it check in the ROM to accept BASIC (bytes at fixed addresses, an ID)?",
+  "basic.crunch.001 found a CR before every ']' prompt, even at column 0. Does that hold after a numbered program line is typed (a blank row between typed program lines)? OpenII applies it after commands and errors only, not after line entry or an empty line."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "49152 2049",
+    ""
+   ],
+   "mem": {
+    "0000": "4C",
+    "0003": "4C",
+    "000A": "4C",
+    "0800": "000000"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "No banner from BASIC. A cold start (Monitor ctrl-B RETURN, or a call to $E000) prints one CR, then the prompt's own CR and ']', so one blank row appears. The 'Apple //e' on row 0 at power-on comes from the reset, not from BASIC.",
+   "2": "Yes, 49152 ($C000) after a cold start with no DOS. With DOS 3.3 HIMEM reads 38400 ($9600) after boot (MAXFILES 3); MAXFILES 1 gives 39590, MAXFILES 2 gives 38995, and FP gives 38400 again. BASIC's cold start itself still sets $C000; DOS lowers MEMSIZ and FRETOP during the first keyboard request through KSW after the cold start (see basic.dos.001).",
+   "3": "Nothing. Cold start does not write $3F5-$3F7: with $AA stored there before a ctrl-B cold start, all three still read 170 afterwards. At power-on they hold whatever RAM held (MAME's fill pattern here), and & executes that (here it ran into a BRK and the Monitor). DOS 3.3 installs a jump to $FF58 there at boot, so & then does nothing.",
+   "4": "$00-$02 holds a jump to $D43C and $03-$05 a jump to $DB3A. CALL 0 goes to the immediate-mode prompt keeping program and variables (it is the $D43C prompt entry described in basic.dos.001). The routine reached through $03 prints a string: A holds the low byte and Y the high byte of its address; it stops at a zero byte or at a double quote, and a CR in the string is printed as a CR.",
+   "5": "Yes: $0A-$0C holds a jump to $E199, and PRINT USR(1) gives ?ILLEGAL QUANTITY ERROR. A ctrl-B cold start rewrites $00-$05 and $0A-$0C (sentinel values stored before were replaced) but not $06-$09.",
+   "6": "On the reference $D4F4 is not an entry point: it lies inside the first instruction of the $D4F2 after-load routine. No traced path executed code at $D4F4. DOS 3.3 reaches that routine only through its table, at $D4F2 (after LOAD and as part of RUN), and execution continues at $D4F5 when the run-state reset returns. While that reset runs, the stack holds the pushed return value $D4F4, which is resumed one byte later, at $D4F5. A jump to exactly $D4F4 in OpenII most likely comes from that stacked value being used without the +1 (for example a $D665 that rebuilds its own return), not from the disks themselves. Those four disks were not available here to confirm.",
+   "7": "Not measured yet; needs a ProDOS 1.0.1 BASIC.SYSTEM run with memory taps. A later ticket will cover it.",
+   "8": "Yes. Typing a numbered program line prints nothing, yet the next prompt still starts with its CR, so there is a blank row between typed program lines (output stream after typing a line: the RETURN's own CR, then the prompt's CR, then ']'). The same holds for immediate lines that print nothing (X=1). With DOS 3.3 active this is unchanged for BASIC lines, but a DOS command typed at the prompt (UNLOCK, SAVE, LOCK and the like) is followed directly by the next ']' with no blank row."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The contract's mem assertion 03F5 = 4C does not hold on the reference (cold start leaves $3F5-$3F7 alone), so 03F5 is left out of observed. mem $0800-$0802 = 0 is written by the cold start (checked with sentinels). FOR REVIEW: answers 4 and 5 give the ROM entry addresses that the cold start stores in RAM at $00-$05 and $0A-$0C (any PEEK shows them); $D43C is also fixed by DOS 3.3 (basic.dos.001). The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

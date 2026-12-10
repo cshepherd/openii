@@ -1,9 +1,9 @@
 {
  "id": "basic.list.spacing.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS p.48",
- "description": "LIST puts a space before a keyword (unless one is already there) and one after it: '10 C = + 5 / - 6:B = - 5'.",
+ "description": "LIST: a space before and after every keyword, operators included ('C =  + 5'), REM's text verbatim after REM's own space (reference-measured).",
  "setup": {
   "lines": [
    "10 C=+5/-6:B=-5",
@@ -12,7 +12,9 @@
  },
  "assert": {
   "prints": [
-   "10 C = + 5 / - 6:B = - 5"
+   "",
+   " 10 C =  + 5 /  - 6:B =  - 5",
+   ""
   ]
  },
  "questions": [
@@ -20,5 +22,25 @@
   "A trailing space after a line's last keyword (OpenII prints it; a 40-character line then wraps).",
   "REM: OpenII keeps the typed text after REM verbatim (two spaces in LIST for '10 REM X'). The manual says LIST puts one space after REM.",
   "Does LIST start a listed line with a carriage return when the cursor is already at column 0? OpenII: no."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    " 10 C =  + 5 /  - 6:B =  - 5",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "A space follows every keyword, those ending in '(' included: 10 PRINT TAB(5);SPC(2);SCRN(1,2) lists as ' 10  PRINT  TAB( 5); SPC( 2); SCRN( 1,2)'. ATN(1) and ATN (1) both list as ' ATN (1)'. Operators (= + - / and the rest) are keywords too, hence 'C =  + 5'.",
+   "2": "The trailing space is printed (output stream ' 10  PRINT ' then CR). But a listed line does not run to column 40: LIST breaks it itself. After each keyword or character, if the cursor is at column 33 or beyond, LIST sends a CR and moves the cursor to column 5 by setting the cursor position (the five columns of indent never pass through COUT; a printer hook sees no spaces). Keywords are not split; strings and names can be. A line whose last keyword's trailing space ends at column 32 or later is therefore followed by a CR from this rule and then its own CR (a blank row).",
+   "3": "REM keeps the typed text verbatim, and LIST puts one space after REM as after any keyword: 10 REM X lists as ' 10  REM  X' (two spaces), 10 REMX as ' 10  REM X', 10 REM  Y as ' 10  REM   Y'.",
+   "4": "Yes: LIST sends a CR before the first line even at column 0 (blank row after ']LIST'), ends every line with a CR, and the prompt then adds its own CR (blank row after the listing)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The contract's expected row lacks LIST's leading space and has single spaces around operators. The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

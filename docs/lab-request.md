@@ -1,42 +1,18 @@
 # OpenII lab request: reference measurements wanted
 
-36 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+29 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
-## basic.crunch.001
+## basic.dos.002
 
-Entry drops spaces outside strings, REM and DATA, matches keywords across spaces, and splits AT as documented: 'IF BETA THEN 20' lists as 'IF BET AT HEN20'.
+$D665, DOS 3.3's run-state reset, returns A=0 with the variables, strings, DATA pointer and CONT reset and the stack reset under its return address. OpenII leaves S at $FA after the return (Microsoft's stack reset); the reference leaves $F8.
 
-- Source: AS pp.48, 77, 123; App. F
-- Setup: BASIC cold start, then type:
-  - `10 IF BETA THEN 20`
-  - `LIST`
+- Source: LAB: basic.dos.001 (reviewed ticket 2026-12-09)
+- Setup: call `BAS_D665` with {"a": "55", "mem": {"0067": "0108", "0069": "1008", "0073": "0096"}, "sp": "F0", "text_window": true}
 - Questions:
-  1. OpenII: AT directly followed by N or O is not AT (ATN; 'A TO'); with a space between, it is. Is that the reference's whole rule?
-  2. Are spaces inside DATA items kept on entry?
-
-## basic.dos.001
-
-DOS 3.3 uses fixed addresses inside BASIC: an address table in its own RAM ($9D56-$9D6B: $D865, $E000, $D43C, $D4F2, $E836, $E3E3, $E000, $E003) and direct JMP/JSR to $D345, $D7D2, $D665, $D670, $D6A5, $D821, $E105, $E1D0, $F088. OpenII has a stub (BAS_xxxx, verify) at each, so DOS stops with a named report instead of running into unrelated code. This contract stays UNSUPPORTED until the routines are specified.
-
-- Source: CORPUS: DOS 3.3's RAM in a candidate run (2026-12-09); no public document used here describes these routines
-- Setup: call `BAS_D4F2` with {}
-- Questions:
-  1. For each address above: what the reference routine does as DOS uses it (entry registers and zero page read; results; whether it returns), stated as an interface, not as code.
-  2. Which other software (ProDOS BASIC.SYSTEM, common programs) calls fixed BASIC addresses, and which ones?
-  3. By the project owner's decision (2026-12-09) these contracts come from the lab, not from reading DOS's code or third-party books.
-
-## basic.errors.001
-
-Errors: '?XX ERROR' in immediate mode, '?XX ERROR IN n' in a program; the long messages, whose table offsets are the documented codes.
-
-- Source: AS pp.81, 115
-- Setup: BASIC cold start, then type:
-  - `10 GOTO 50`
-  - `RUN`
-- Questions:
-  1. Does the reference start an error message with a carriage return when the cursor is at column 0 (a blank line)? OpenII: only when it is not.
-  2. Does an error ring the bell?
-  3. Unimplemented statements (SHLOAD, STORE, RECALL, cassette LOAD/SAVE) report OpenII's own '?UNSUPPORTED ERROR' (code 240): not a reference behaviour.
+  1. Run basic.dos.001's setup (a program with broken links) through $D4F2 on the reference: the links, PRGEND, ARYTAB, STREND, FRETOP, TXTPTR, DATPTR and OLDTXT's high byte afterwards (basic.dos.001's assert lists OpenII's).
+  2. $D665 here: X, Y, P and S on return. OpenII returns S=$FA (two above the reference's $F8): does anything depend on S or X after the call?
+  3. ProDOS 8 1.0.1's BASIC.SYSTEM reports 'UNABLE TO EXECUTE BASIC SYSTEM' with OpenII (basic.start.001 q7): what does it check, and which fixed BASIC addresses does it call (as interfaces)?
+  4. Corpus, candidate run 2026-12-09 after the DOS entries were implemented: of the five DOS 3.3 SNES-adapter disks, Robotron, Mario Bros and Tetris now run (title text or CATALOG output on screen; four of them used to stop at the $D4F2 stub). SNES_GAMEPORT and SNES_MAX end 25 s after boot at a BASIC prompt: the banner row, ']' at column 0 and another ']' at column 22 of the same row, ']' on the next; RAM then shows MEMSIZ $9600 (DOS lowered it), CSW $FDF0 and KSW $FD1B (DOS no longer hooked), no program loaded, CURLIN $FFFF. What does the reference show on these two disks at 5, 15 and 25 s, and are DOS's hooks still in place?
 
 ## basic.hires.001
 
@@ -62,106 +38,36 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
 
-## basic.list.spacing.001
+## basic.list.wrap.001
 
-LIST puts a space before a keyword (unless one is already there) and one after it: '10 C = + 5 / - 6:B = - 5'.
+LIST breaks a line itself: after a keyword or character that leaves the cursor at column 33 or beyond, a CR and column 5 set directly (basic.list.spacing.001 answer 2).
 
-- Source: AS p.48
+- Source: LAB: basic.list.spacing.001 (reviewed ticket 2026-12-09)
 - Setup: BASIC cold start, then type:
-  - `10 C=+5/-6:B=-5`
+  - `10 PRINT TAB(5);SPC(2);SCRN(1,2)`
   - `LIST`
 - Questions:
-  1. A space after a keyword ending in '(' (TAB(, SPC(, SCRN() and before '(' after ATN etc.: OpenII prints 'ATN (1)'.
-  2. A trailing space after a line's last keyword (OpenII prints it; a 40-character line then wraps).
-  3. REM: OpenII keeps the typed text after REM verbatim (two spaces in LIST for '10 REM X'). The manual says LIST puts one space after REM.
-  4. Does LIST start a listed line with a carriage return when the cursor is already at column 0? OpenII: no.
+  1. basic.list.spacing.001 answer 1 gives this line as ' 10  PRINT  TAB( 5); SPC( 2); SCRN( 1,2)', but SCRN('s trailing space ends at column 36, so answer 2's rule would break it after SCRN(. Which rows does the screen show?
+  2. In 80 columns (PR#3): does LIST break at column 33 too, or nearer the width?
 
-## basic.logic.001
+## basic.start.002
 
-The value of a true comparison, and AND/OR/NOT: Microsoft's (true = -1, AND/OR on 16-bit integers) until measured.
+A cold start entered from a typed CALL 57344 ($E000): the prompt after one blank row (basic.start.001 answer 1: 'one blank row appears').
 
-- Source: AS pp.33, 36, 76 (silent on the value)
+- Source: LAB: basic.start.001 (reviewed ticket 2026-12-09)
 - Setup: BASIC cold start, then type:
-  - `PRINT 3>2;" ";NOT 0;" ";5 AND 3`
+  - `CALL 57344`
 - Questions:
-  1. PRINT 3>2, NOT 0, 5 AND 3, 4 OR 1 on the reference.
-  2. FRE(0) above 32767 is negative (AS p.53): confirm the value with no program.
+  1. basic.start.001 answer 1 says the cold start prints a CR and then the prompt's own CR, and that one blank row appears. Typed at the prompt (cursor at column 0 after RETURN), CALL 57344 would give two blank rows by the first statement and one by the second: how many does the reference show? OpenII: one.
 
-## basic.onerr.001
+## basic.zp.002
 
-ONERR GOTO: the code at 222, the line at 218-219, RESUME retries the statement.
+BASIC's single-byte zero-page locations within App. L's ranges follow Microsoft's layout; carried over from basic.zp.001 question 1, which the lab will answer in a later ticket.
 
-- Source: AS pp.81-82, 135-136
-- Setup: BASIC cold start, then type:
-  - `10 ONERR GOTO 100`
-  - `20 X = 1/Y`
-  - `30 END`
-  - `100 PRINT PEEK(222);" ";PEEK(218)+PEEK(219)*256: Y=4: RESUME`
-  - `RUN`
-- Questions:
-  1. Which bytes of $D8-$DF and $F4-$F8 hold what on the reference? OpenII: $D8 flag, $DA-$DB line, $DC-$DD statement start for RESUME, $DE code, $DF the stack mark the manual's CALL 768 routine reloads, $F4-$F5 the ONERR's GOTO.
-  2. OpenII restores the stack to the erring statement's depth before the handler runs, so repeated errors do not use it up. Measure the reference's stack pointer after each of several ONERR jumps.
-  3. Do RUN, CLEAR or NEW clear the ONERR flag?
-
-## basic.print.comma.001
-
-PRINT's comma: fields at positions 1, 17 and 33; the third only when the cursor is before position 25; past that, a new line.
-
-- Source: AS p.70
-- Setup: BASIC cold start, then type:
-  - `PRINT "A","B","C","D"`
-- Questions:
-  1. The same fields in 80 columns, or more of them?
-  2. Past the last field: a carriage return (OpenII), or the next field on the next line?
-
-## basic.print.number.001
-
-Numbers print with no sign space and no trailing space; E notation as 1E+09.
-
-- Source: AS pp.2, 4, 6, 22, 59
-- Setup: BASIC cold start, then type:
-  - `PRINT 1;2;3;" ";-1;2;-3;" ";1000000000;" ";LEN(STR$(33333.157))`
-- Questions:
-  1. AS p.32 shows PRINT 11.11111145 as 11.1111115 and 11.1111114519 as 11.1111114. OpenII (Microsoft 1.1's FOUT) prints 11.1111114 for both: both inputs give the same stored value (exponent $84, mantissa $31C71CCD), so the reference must differ in input conversion or output rounding. Measure the stored bytes of X=11.11111145 and the printed form of each.
-
-## basic.start.001
-
-Cold start (BASIC_COLD, Monitor ctrl-B): the ']' prompt alone, HIMEM: at the top of main RAM ($C000), the program at $0801, USR and & jumps installed.
-
-- Source: Applesoft manual (AS) pp.35, 43, 140; App. L
-- Setup: BASIC cold start, then type:
-  - `PRINT PEEK(115)+PEEK(116)*256;" ";PEEK(103)+PEEK(104)*256`
-- Questions:
-  1. Does the reference print anything (a banner) at cold start? The manual names none.
-  2. HIMEM: after cold start with no DOS: $C000? And what does DOS 3.3 set it to after its boot enters $E000?
-  3. What does the reference put at $3F5-$3F7 (the & vector) at cold start, if anything? OpenII: JMP to the syntax error.
-  4. What do the jumps at $00-$02 and $03-$05 lead to? OpenII: $00 warm start, $03 Microsoft's message routine.
-  5. Is $0A-$0C (USR) set at cold start, and to what? OpenII: JMP to ILLEGAL QUANTITY.
-  6. Corpus (2026-12-09): four DOS 3.3 titles (the SNES-adapter disks) jump to $D4F4 after boot, which in OpenII is inside a math constant table. Which BASIC routine does the reference have at $D4F4, and who calls it (DOS 3.3, or the disks' own program)? Fixed internal BASIC addresses that software uses need a verify entry in abi/entries.json.
-  7. Corpus: ProDOS 8 1.0.1's BASIC.SYSTEM now reports 'UNABLE TO EXECUTE BASIC SYSTEM' (before M4 it reached the hand-off). What does it check in the ROM to accept BASIC (bytes at fixed addresses, an ID)?
-
-## basic.text.001
-
-TRACE prints '#n ' before each statement; FLASH stores $7F in INVFLG; SPEED=255 is no delay.
-
-- Source: AS pp.40, 50-54
-- Setup: BASIC cold start, then type:
-  - `10 X=1: Y=2`
-  - `20 END`
-  - `TRACE: RUN`
-- Questions:
-  1. TRACE's exact output (the manual gives none).
-  2. FLASH's INVFLG value.
-  3. SPEED='s delay per character for each value, and where SPEED is kept (OpenII: $F1, complemented).
-
-## basic.zp.001
-
-BASIC's zero page: the named pointers at their documented addresses (TXTTAB $67, VARTAB $69, MEMSIZ $73, PRGEND $AF, FAC $9D, CHRGET $B1, TXTPTR $B8, RNDX $C9).
-
-- Source: AS App. L (pp.140-141)
+- Source: LAB: basic.zp.001 (reviewed ticket 2026-12-09)
 - Setup: BASIC cold start, then type:
   - `10 REM`
-  - `PRINT PEEK(175)+PEEK(176)*256-PEEK(105)-PEEK(106)*256`
+  - `PRINT PEEK(103)+PEEK(104)*256`
 - Questions:
   1. Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?
 

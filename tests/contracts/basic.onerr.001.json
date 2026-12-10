@@ -1,9 +1,9 @@
 {
  "id": "basic.onerr.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.81-82, 135-136",
- "description": "ONERR GOTO: the code at 222, the line at 218-219, RESUME retries the statement.",
+ "description": "ONERR GOTO: the code at 222, the line at 218-219, ONERR's own line at $F6-$F7, RESUME retries the statement (reference-measured).",
  "setup": {
   "lines": [
    "10 ONERR GOTO 100",
@@ -15,16 +15,41 @@
  },
  "assert": {
   "prints": [
-   "133 20"
+   "133 20",
+   ""
   ],
   "mem": {
    "00DE": "85",
-   "00DA": "1400"
+   "00DA": "1400",
+   "00F6": "0A00"
   }
  },
  "questions": [
   "Which bytes of $D8-$DF and $F4-$F8 hold what on the reference? OpenII: $D8 flag, $DA-$DB line, $DC-$DD statement start for RESUME, $DE code, $DF the stack mark the manual's CALL 768 routine reloads, $F4-$F5 the ONERR's GOTO.",
   "OpenII restores the stack to the erring statement's depth before the handler runs, so repeated errors do not use it up. Measure the reference's stack pointer after each of several ONERR jumps.",
   "Do RUN, CLEAR or NEW clear the ONERR flag?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "133 20",
+    ""
+   ],
+   "mem": {
+    "00DE": "85",
+    "00DA": "1400",
+    "00F6": "0A00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Observed meanings. $D8: bit 7 set while ONERR is active (ONERR sets it, POKE 216,0 cancels); the other bits of $D8 change with unrelated activity (64 and 16 were read at the prompt), so only bit 7 is meaningful. $D9: not changed. $DA-$DB: number of the line that erred. $DC-$DD: address of the byte just before the erring statement in the program text (the ':' before it, or the previous line's end-of-line zero). $DE: error code. $DF: the stack pointer as it was when the erring statement began (the value the manual's CALL 768 routine reloads). $F4-$F5: address of the first digit of the handler line number written after ONERR GOTO in the program text. $F6-$F7: line number of the ONERR GOTO statement. $F8: changes with every statement and followed the stack level in these runs; not ONERR-specific as far as seen. Also: statements after ONERR GOTO on the same line are not executed (10 ONERR GOTO 100: PRINT \"AFTER\" prints nothing).",
+   "2": "The reference does not restore the stack. The handler starts with the stack pointer 9 below $DF, with any FOR/GOSUB entries active at the error still on the stack. RESUME brings it back (8 error/RESUME cycles all ran at the same level, also with the error inside a GOSUB inside a FOR). Leaving the handler with GOTO leaks: at main level the stack pointer seen by a CALL from the loop fell by 9 per error (246, 237, 228 and so on over 11 errors). With the error inside FOR, GOSUB, FOR and the handler doing GOTO back to the outer loop, 52 bytes per error; after the 4th error the machine crashed into the Monitor (BRK report), with no BASIC error message.",
+   "3": "Inside a program, neither CLEAR nor RUN n clears it (10 ONERR GOTO 100 / 20 CLEAR or 20 RUN 30 / 30 X=1/0: the handler runs). At the prompt: the flag survives the program's END or STOP, but once a line has been typed at the prompt it is off (PEEK(216) typed after the run reads 64; GOTO or CONT into an erring line then gives the plain error message). So RUN, CLEAR and NEW typed at the prompt all start with ONERR off. Forcing it on in immediate mode (POKE 216,128: X=1/0) hung: no message and no prompt within 50 emulated seconds."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "mem: $DE error code 133, $DA-$DB line 20, $F6-$F7 line 10 (the ONERR statement's line), read after the run. The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

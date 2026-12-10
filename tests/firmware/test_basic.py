@@ -56,7 +56,10 @@ class Session:
         flat = "]" + lines[-1]
         n = (len(flat) + 39) // 40
         start = max(i for i in range(cv) if scr[i].startswith("]") and "".join(scr[i:i + n]) == flat)
-        return scr[start + n:cv]
+        rows = scr[start + n:cv]
+        # The CR before every prompt leaves a blank row after output that
+        # ended its own line (reference: basic.crunch.001); tested on its own.
+        return rows[:-1] if rows and rows[-1] == "" else rows
 
 
 class TestStart(unittest.TestCase):
@@ -74,7 +77,26 @@ class TestStart(unittest.TestCase):
         self.assertEqual(m.peek(0x0800, 3), bytes(3))
         self.assertEqual(m.peek(ERRFLG)[0], 0)
         self.assertEqual(m.peek(0x0A)[0], 0x4C)                   # USR's JMP (p.45)
-        self.assertEqual(m.peek(0x03F5)[0], 0x4C)                 # & (p.122)
+        self.assertEqual(m.peek(0x00)[0], 0x4C)                   # the prompt, and
+        self.assertEqual(m.peek(0x03)[0], 0x4C)                   # string output (basic.start.001)
+
+    def test_cold_start_leaves_the_ampersand_jump_alone(self):
+        # basic.start.001 answer 3: $3F5-$3F7 are not written (DOS sets them).
+        s = Session()
+        s.m.poke(0x03F5, [0xAA] * 3)
+        s.m.bus.type_keys(b"CALL 57344\r")
+        s.m.run(5_000_000, stop_when_waiting=True)
+        self.assertEqual(s.m.peek(0x03F5, 3), bytes([0xAA] * 3))
+        self.assertEqual(s.out("PRINT 1"), ["1"])
+
+    def test_cold_start_prints_a_blank_row_before_the_prompt(self):
+        # basic.start.001 answer 1: "one blank row appears" (whether a typed
+        # CALL 57344 gives one or two is asked of the lab).
+        s = Session()
+        s.m.bus.type_keys(b"CALL 57344\r")
+        s.m.run(5_000_000, stop_when_waiting=True)
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 2:cv + 1], ["]CALL 57344", "", "]"])
 
     def test_warm_start_keeps_the_program(self):
         s = Session()
@@ -83,6 +105,33 @@ class TestStart(unittest.TestCase):
         s.m.bus.type_keys(b"\x03\r")                              # ctrl-C: BASIC warm
         s.m.run(5_000_000, stop_when_waiting=True)
         self.assertEqual(s.out("RUN"), ["7"])
+
+
+class TestPrompt(unittest.TestCase):
+    def test_a_cr_comes_before_every_prompt_after_a_command(self):
+        # Reference-measured (basic.crunch.001 notes): even at column 0.
+        s = Session()
+        s.type("PRINT 7")
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 3:cv + 1], ["]PRINT 7", "7", "", "]"])
+        s.type('PRINT "A";')
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 2:cv + 1], [']PRINT "A";', "A", "]"])
+        s.type("FOO")
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 3:cv + 1], ["]FOO", "", "?SYNTAX ERROR", "]"])
+        s.type("10 PRINT 1")                       # answer 8: after line entry too
+        s.type("X=1")
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 4:cv + 1], ["]10 PRINT 1", "", "]X=1", "", "]"])
+
+    def test_list_starts_with_a_cr_and_a_space_before_each_number(self):
+        s = Session()
+        s.type("10 PRINT 1")
+        s.type("20 END")
+        s.type("LIST")
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 5:cv + 1], ["]LIST", "", " 10  PRINT 1", " 20  END", "", "]"])
 
 
 class TestPrintFormat(unittest.TestCase):
@@ -126,8 +175,8 @@ class TestPrintFormat(unittest.TestCase):
 class TestErrors(unittest.TestCase):
     def test_immediate_and_deferred_forms(self):
         s = Session()
-        self.assertEqual(s.out("FOO"), ["?SYNTAX ERROR"])                    # AS p.115
-        self.assertEqual(s.out("10 GOTO 50", "RUN"), ["?UNDEF'D STATEMENT ERROR IN 10"])
+        self.assertEqual(s.out("FOO"), ["", "?SYNTAX ERROR"])                    # AS p.115
+        self.assertEqual(s.out("10 GOTO 50", "RUN"), ["", "?UNDEF'D STATEMENT ERROR IN 10"])
 
     def test_error_codes_are_the_documented_offsets(self):
         s = Session()
@@ -147,7 +196,7 @@ class TestErrors(unittest.TestCase):
     def test_unsupported_statements_say_so(self):
         s = Session()
         for st in ("SHLOAD", "STORE A", "RECALL A", "LOAD", "SAVE"):
-            self.assertEqual(s.out(st), ["?UNSUPPORTED ERROR"], st)
+            self.assertEqual(s.out(st), ["", "?UNSUPPORTED ERROR"], st)
 
     def test_ctrl_c_under_onerr_is_code_255(self):
         s = Session()
@@ -181,7 +230,7 @@ class TestInput(unittest.TestCase):
             s.m.run(10_000_000, stop_when_waiting=True)
         scr = s.screen()
         cv = s.m.peek(CV)[0]
-        self.assertEqual(scr[cv - 5:cv], ["?X", "?REENTER", "?1", "??2", "3"])   # AS pp.66-67
+        self.assertEqual(scr[cv - 6:cv], ["?X", "?REENTER", "?1", "??2", "3", ""])   # AS pp.66-67
 
     def test_extra_ignored(self):
         s = Session()
@@ -196,25 +245,44 @@ class TestProgram(unittest.TestCase):
     def test_list_spacing(self):
         s = Session()
         s.type("10 C=+5/-6:B=-5")
-        self.assertEqual(s.out("LIST"), ["10 C = + 5 / - 6:B = - 5"])          # AS p.48
+        # AS p.48; the leading space and blank row are reference-measured
+        # (basic.crunch.001); spacing between adjacent keywords awaits
+        # basic.list.spacing.001.
+        self.assertEqual(s.out("LIST"), ["", " 10 C =  + 5 /  - 6:B =  - 5"])
 
     def test_list_ranges(self):
         s = Session()
         for n in (10, 20, 30, 40):
             s.type(f"{n} REM")
-        self.assertEqual(s.out("LIST 20,30"), ["20 REM", "30 REM"])
-        self.assertEqual(s.out("LIST 25-"), ["30 REM", "40 REM"])
-        self.assertEqual(s.out("LIST ,10"), ["10 REM"])
+        self.assertEqual(s.out("LIST 20,30"), ["", " 20  REM", " 30  REM"])
+        self.assertEqual(s.out("LIST 25-"), ["", " 30  REM", " 40  REM"])
+        self.assertEqual(s.out("LIST ,10"), ["", " 10  REM"])
 
     def test_spaces_are_dropped_and_at_splits_as_documented(self):
         s = Session()
         s.type("10 G O T O 20")
         s.type("20 PRINT ATN(1)")
         s.type("30 FOR I=A TO 1: NEXT")
-        self.assertEqual(s.out("LIST"), ["10 GOTO 20", "20 PRINT ATN (1)", "30 FOR I = A TO 1: NEXT"])
+        self.assertEqual(s.out("LIST"), ["", " 10  GOTO 20", " 20  PRINT  ATN (1)", " 30  FOR I = A TO 1: NEXT"])
         s.type("NEW")
         s.type("10 IF BETA THEN 20")                                          # AS p.77
-        self.assertEqual(s.out("LIST"), ["10 IF BET AT HEN20"])
+        self.assertEqual(s.out("LIST"), ["", " 10  IF BET AT HEN20"])           # basic.crunch.001
+
+    def test_at_atn_and_to_split_as_the_reference_does(self):
+        # Reference-measured, contract basic.crunch.001 answer 1: keywords
+        # match across spaces; after AT, N gives ATN, O gives A then TO,
+        # anything else (a space too) gives AT.  Spacing compared collapsed.
+        s = Session()
+        for typed, listed in (("A TN(1)", "ATN (1)"), ("DRAW 1A T1,2", "DRAW 1 AT 1,2"),
+                              ("ATO", "A TO"), ("A TO9", "A TO 9"), ("AT N(1)", "AT N(1)"),
+                              ("A T N(1)", "AT N(1)"), ("AT O 9", "AT O9"), ("A T O 9", "AT O9"),
+                              ("BATN", "B ATN"), ("BAT", "B AT"), ("CATON", "CA TO N"),
+                              ("ATAN", "AT AN")):
+            with self.subTest(typed=typed):
+                s.type("NEW")
+                s.type("10 " + typed)
+                got = " ".join(" ".join(s.out("LIST")).split())
+                self.assertEqual(got, "10 " + " ".join(listed.split()))
 
     def test_tokens_are_the_documented_values(self):
         s = Session()
@@ -228,7 +296,7 @@ class TestProgram(unittest.TestCase):
         s.type('200 PRINT "P"')
         self.assertEqual(s.out("RUN"), ["XSP"])                               # AS p.80
         s.type("DEL 100,200")                                                 # AS p.49
-        self.assertEqual(s.out("LIST"), ['10 PRINT "X";: GOSUB 100: END'])
+        self.assertEqual(s.out("LIST"), ["", ' 10  PRINT "X";: GOSUB 100: END'])
         self.assertEqual(word(s.m, PRGEND), word(s.m, VARTAB))
 
     def test_trace(self):
@@ -242,10 +310,10 @@ class TestProgram(unittest.TestCase):
         s = Session()
         s.type("HIMEM: 32768")
         self.assertEqual(word(s.m, MEMSIZ), 32768)                            # AS p.44: 115-116
-        self.assertEqual(s.out("HIMEM: 2048"), ["?OUT OF MEMORY ERROR"])
+        self.assertEqual(s.out("HIMEM: 2048"), ["", "?OUT OF MEMORY ERROR"])
         s.type("LOMEM: 16384")
         self.assertEqual(word(s.m, VARTAB), 16384)                            # p.44: 105-106
-        self.assertEqual(s.out("LOMEM: 8192"), ["?OUT OF MEMORY ERROR"])
+        self.assertEqual(s.out("LOMEM: 8192"), ["", "?OUT OF MEMORY ERROR"])
 
     def test_negative_addresses(self):
         s = Session()
@@ -268,7 +336,7 @@ class TestLoresAndText(unittest.TestCase):
         self.assertEqual(m.peek(row_base(2) + 5)[0] >> 4, 13)               # row 5: line 2, bottom
         self.assertEqual(m.peek(0x22)[0], 20)                                 # four text lines
         self.assertEqual(s.out("PRINT SCRN(5,5);SCRN(20,30);SCRN(1,1)"), ["13130"])
-        self.assertEqual(s.out("PLOT 40,0"), ["?ILLEGAL QUANTITY ERROR"])     # AS p.85
+        self.assertEqual(s.out("PLOT 40,0"), ["", "?ILLEGAL QUANTITY ERROR"])     # AS p.85
         s.type("TEXT")
         self.assertEqual((m.peek(0x22)[0], m.peek(CV)[0]), (0, 23))           # AS p.84
 
@@ -276,7 +344,7 @@ class TestLoresAndText(unittest.TestCase):
         s = Session()
         s.type('HOME: HTAB 10: VTAB 5: PRINT "Z";POS(0)')
         self.assertEqual(s.screen()[4], "         Z10")                       # AS p.50
-        self.assertEqual(s.out("VTAB 25"), ["?ILLEGAL QUANTITY ERROR"])
+        self.assertEqual(s.out("VTAB 25"), ["", "?ILLEGAL QUANTITY ERROR"])
 
     def test_inverse_and_normal(self):
         s = Session()
@@ -395,7 +463,7 @@ class TestHires(unittest.TestCase):
     def test_ranges(self):
         self.s.type("HGR")
         for st in ("HPLOT 280,0", "HPLOT 0,192", "HPLOT -1,0", "HCOLOR=8", "HPLOT 0,0 TO 0,200"):
-            self.assertEqual(self.s.out(st), ["?ILLEGAL QUANTITY ERROR"], st)  # AS pp.89-90
+            self.assertEqual(self.s.out(st), ["", "?ILLEGAL QUANTITY ERROR"], st)  # AS pp.89-90
         self.assertFalse(self.m.bus.sw.intcxrom)
 
     def test_internal_rom_setting_is_kept(self):
@@ -429,7 +497,7 @@ class TestHires(unittest.TestCase):
         self.put_shapes()
         self.s.type("HGR")
         for st in ("DRAW 0 AT 1,1", "DRAW 2 AT 1,1", "XDRAW 1 AT 280,0", "DRAW 1 AT 0,192"):
-            self.assertEqual(self.s.out(st), ["?ILLEGAL QUANTITY ERROR"], st)  # AS p.98
+            self.assertEqual(self.s.out(st), ["", "?ILLEGAL QUANTITY ERROR"], st)  # AS p.98
 
     def test_shapes_off_the_edge_are_clipped(self):
         self.put_shapes()
@@ -462,7 +530,7 @@ class TestSavedProgram(unittest.TestCase):
         end = 0x0801 + len(prog)
         s.m.poke(VARTAB, [end & 0xFF, end >> 8])                     # as a loader leaves them
         s.m.poke(PRGEND, [end & 0xFF, end >> 8])
-        self.assertEqual(s.out("LIST"), ['10 PRINT "HI";', "20 GOTO 40", '30 PRINT "NO"', "40 PRINT 7: END"])
+        self.assertEqual(s.out("LIST"), ["", ' 10  PRINT "HI";', " 20  GOTO 40", ' 30  PRINT "NO"', " 40  PRINT 7: END"])
         self.assertEqual(s.out("RUN"), ["HI7"])
 
     def test_typed_program_is_stored_in_the_same_layout(self):
@@ -484,7 +552,9 @@ class TestManualExamples(unittest.TestCase):
     def check(self, cases):
         for line, want in cases:
             with self.subTest(line=line):
-                self.assertEqual(self.s.out(line), want if isinstance(want, list) else [want])
+                if not isinstance(want, list):     # an error message starts with a CR,
+                    want = ([""] if want.startswith("?") else []) + [want]   # basic.errors.001
+                self.assertEqual(self.s.out(line), want)
 
     def test_arithmetic_and_number_format(self):
         self.check([("PRINT 10-4", "6"),                                       # p.2
@@ -498,13 +568,15 @@ class TestManualExamples(unittest.TestCase):
                     ("PRINT EXP(2)", "7.3890561"),                              # p.152
                     ("PRINT INT(2.389)", "2")])                                 # p.154
 
-    @unittest.expectedFailure
     def test_rounding_of_a_tenth_digit_five(self):
-        # AS p.32 prints 11.1111115.  Microsoft's FOUT (scale by MUL10 seven
-        # times, add 1/2, truncate) gives 11.1111114 for the same stored value
-        # (11.11111145094): rounding drift in the scaling.  Contract
-        # basic.print.number.001 asks the lab how the reference rounds.
-        self.check([("PRINT 11.11111145", "11.1111115")])
+        # AS p.32 prints 11.1111115; the reference prints 11.1111114 and stores
+        # $84 $31 $C7 $1C $CD for both inputs (basic.print.number.001).
+        self.check([("PRINT 11.11111145", "11.1111114"),
+                    ("PRINT 11.1111114519", "11.1111114")])
+        for typed in ("X=11.11111145", "X=11.1111114519"):
+            self.s.type("CLEAR")
+            self.s.type(typed)
+            self.assertEqual(self.s.m.peek(word(self.s.m, VARTAB) + 2, 5), bytes([0x84, 0x31, 0xC7, 0x1C, 0xCD]))
 
     def test_integer_variables(self):
         self.check([("A%=1.7: PRINT A%", "1"), ("A%=.999: PRINT A%", "0"),      # p.18
@@ -557,13 +629,13 @@ class TestManualExamples(unittest.TestCase):
         s.type("100 DEF FN A(W)=2*W+W")
         s.type("110 PRINT FN A(23)")
         self.assertEqual(s.out("RUN"), ["69"])                                  # p.73
-        self.assertEqual(s.out("PRINT FN Q(1)"), ["?UNDEF'D FUNCTION ERROR"])  # p.74
-        self.assertEqual(s.out("NEXT"), ["?NEXT WITHOUT FOR ERROR"])            # p.79
+        self.assertEqual(s.out("PRINT FN Q(1)"), ["", "?UNDEF'D FUNCTION ERROR"])  # p.74
+        self.assertEqual(s.out("NEXT"), ["", "?NEXT WITHOUT FOR ERROR"])            # p.79
         self.assertEqual(s.out("FOR I=1 TO 0: PRINT \"X\";: NEXT: PRINT"), ["X"])  # p.78: once
         self.assertEqual(s.out("FOR I=1 TO 2: FOR J=1 TO 2: PRINT I;J;\" \";: NEXT J,I: PRINT"),
                          ["11 12 21 22"])                                       # p.79
         self.assertEqual(s.out("FOR I=3 TO 1 STEP -1: PRINT I;: NEXT: PRINT"), ["321"])  # p.13
-        self.assertEqual(s.out("RETURN"), ["?RETURN WITHOUT GOSUB ERROR"])     # p.80
+        self.assertEqual(s.out("RETURN"), ["", "?RETURN WITHOUT GOSUB ERROR"])     # p.80
 
     def test_on_goto_falls_through_and_range(self):
         s = Session()
@@ -578,7 +650,7 @@ class TestManualExamples(unittest.TestCase):
         s.type("5 X=2")
         self.assertEqual(s.out("RUN"), ["TWO"])
         s.type("5 X=256")
-        self.assertEqual(s.out("RUN"), ["?ILLEGAL QUANTITY ERROR IN 10"])
+        self.assertEqual(s.out("RUN"), ["", "?ILLEGAL QUANTITY ERROR IN 10"])
 
     def test_rnd(self):
         s = Session()
@@ -588,7 +660,7 @@ class TestManualExamples(unittest.TestCase):
 
     def test_get_and_illegal_direct(self):
         s = Session()
-        self.assertEqual(s.out("GET A$"), ["?ILLEGAL DIRECT ERROR"])             # p.67
+        self.assertEqual(s.out("GET A$"), ["", "?ILLEGAL DIRECT ERROR"])             # p.67
         s.type('10 GET A$: PRINT "[";A$;"]"')
         s.m.bus.type_keys(b"RUN\r")
         s.m.run(5_000_000, stop_when_waiting=True)
@@ -598,4 +670,200 @@ class TestManualExamples(unittest.TestCase):
 
     def test_cant_continue(self):
         s = Session()
-        self.assertEqual(s.out("CONT"), ["?CAN'T CONTINUE ERROR"])              # p.39
+        self.assertEqual(s.out("CONT"), ["", "?CAN'T CONTINUE ERROR"])              # p.39
+
+
+def cout_text(r) -> str:
+    """The characters a run sent through COUT, bit 7 stripped."""
+    return "".join(chr(c.a & 0x7F) for c in r.hook_calls.get(0xFDED, []))
+
+
+class TestReferenceMeasured(unittest.TestCase):
+    """Behaviour measured on the reference (lab tickets, tests/contracts/*:
+    reference), beyond what each contract's own run checks."""
+
+    def setUp(self):
+        self.s = Session()
+
+    def test_relations_and_logic_give_1_for_true(self):           # basic.logic.001
+        for line, want in (("PRINT 3>2;NOT 0;5 AND 3;4 OR 1", "1111"),
+                           ("PRINT 3<2;NOT 5;-1 AND 0;2.5 AND .1", "0001"),
+                           ('PRINT "A"<"B";0 OR 0', "10")):
+            with self.subTest(line=line):
+                self.assertEqual(self.s.out(line), [want])
+
+    def test_fre_is_negative_with_no_program(self):                # basic.logic.001 answer 2
+        self.assertEqual(self.s.out("PRINT FRE(0)"), ["-18435"])   # 49152 - 2051 - 65536
+
+    def test_comma_fields_follow_the_width(self):                  # basic.print.comma.001
+        for htab, want in ((17, 32), (25, 0), (1, 16)):          # HTAB counts from 1
+            with self.subTest(width=40, htab=htab):
+                self.s.type(f"HTAB {htab}: PRINT ,;: P=POS(0): PRINT")
+                self.assertEqual(self.s.out("PRINT P"), [str(want)])
+        self.s.type("PR#3")
+        for htab, want in ((64, 64), (65, 0), (41, 48)):
+            with self.subTest(width=80, htab=htab):
+                self.s.type(f"HTAB {htab}: PRINT ,;: P=POS(0): PRINT")
+                self.s.type("PR#0")
+                self.assertEqual(self.s.out("PRINT P"), [str(want)])
+                self.s.type("PR#3")
+
+    def test_list_spaces_every_keyword(self):                      # basic.list.spacing.001
+        # (answer 1's SCRN( 1,2) example runs past column 33 unbroken, which
+        # answer 2's rule would break: asked of the lab, left out here.)
+        for typed, listed in (("10 PRINT TAB(5);SPC(2)", " 10  PRINT  TAB( 5); SPC( 2)"),
+                              ("10 REM X", " 10  REM  X"), ("10 REMX", " 10  REM X"),
+                              ("10 REM  Y", " 10  REM   Y"),
+                              ("40 DATA  A B ,  C D  ,E", " 40  DATA   A B ,  C D  ,E")):
+            with self.subTest(typed=typed):
+                self.s.type("NEW")
+                self.s.type(typed)
+                self.assertEqual(self.s.out("LIST"), ["", listed])
+
+    def test_data_keeps_inner_and_trailing_spaces(self):           # basic.crunch.001 answer 2
+        self.s.type("40 DATA  A B ,  C D  ,E")
+        self.s.type('50 READ A$,B$: PRINT "[";A$;"][";B$;"]"')
+        self.assertEqual(self.s.out("RUN"), ["[A B ][C D  ]"])
+
+    def test_list_breaks_lines_at_column_33_to_column_5(self):     # basic.list.spacing.001 answer 2
+        self.s.type('10 PRINT "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"')
+        self.assertEqual(self.s.out("LIST"), ["", ' 10  PRINT "ABCDEFGHIJKLMNOPQRSTU', '     VWXYZ0123456789"'])
+
+    def test_error_and_break_ring_the_bell_before_the_line(self):  # basic.errors.001 answer 2
+        self.s.m.hook(0xFDED, lambda m, c: None)
+        self.s.type("10 GOTO 50")
+        self.assertIn("ERROR\x07 IN 10", cout_text(self.s.type("RUN")))
+        self.assertTrue(cout_text(self.s.type("FOO")).endswith("SYNTAX ERROR\x07\r]"))
+        self.s.type("10 STOP")
+        self.assertIn("BREAK\x07 IN 10", cout_text(self.s.type("RUN")))
+
+    def test_flash_inverse_normal_values(self):                    # basic.text.001 answer 2
+        for st, want in (("FLASH", 0x7F), ("INVERSE", 0x3F), ("NORMAL", 0xFF)):
+            self.s.type(st)
+            self.assertEqual(self.s.m.peek(0x32)[0], want, st)
+
+    def test_speed_is_kept_as_256_minus_speed(self):               # basic.text.001 answer 3
+        self.assertEqual(self.s.m.peek(0xF1)[0], 1)                # cold start: SPEED=255
+        for n, want in ((100, 156), (255, 1), (0, 0)):
+            self.s.type(f"SPEED={n}")
+            self.assertEqual(self.s.m.peek(0xF1)[0], want, n)
+
+    def test_speed_delay_matches_the_reference_cycle_counts(self):  # basic.text.001 answer 3
+        # Reference: cycles from one character of a PRINTed string to the
+        # next, less the SPEED=255 gap.
+        ref = {254: 21, 253: 47, 250: 155, 240: 840, 200: 8580, 128: 42672, 64: 94736, 0: 167270}
+        self.s.m.hook(0xFDED, lambda m, c: None)
+
+        def gap(n):
+            r = self.s.type(f'SPEED={n}: PRINT "ABCD": SPEED=255', cycles=60_000_000)
+            calls = r.hook_calls[0xFDED]
+            echo = [c.a for c in calls].index(0x8D)                # after the typed line
+            t = [c.cycle for c in calls[echo:] if c.a in (0xC2, 0xC3)]
+            return t[1] - t[0]
+        base = gap(255)
+        for n, want in ref.items():
+            with self.subTest(speed=n):
+                self.assertAlmostEqual(gap(n) - base, want, delta=max(5, want // 100))
+
+    def test_onerr_records_its_line_and_handler_and_skips_the_rest(self):  # basic.onerr.001
+        s = self.s
+        s.type('10 ONERR GOTO 100: PRINT "AFTER"')
+        s.type("20 X=1/0")
+        s.type("100 PRINT PEEK(222)")
+        self.assertEqual(s.out("RUN"), ["133"])
+        self.assertEqual(word(s.m, 0xF6), 10)                      # the ONERR's line
+        self.assertEqual(s.m.peek(word(s.m, 0xF4), 3), b"100")     # n's digits in the text
+        self.assertEqual(word(s.m, ERRLIN), 20)
+        self.assertEqual(s.out("PRINT PEEK(216) > 127"), ["0"])    # a typed line ends ONERR
+
+    def test_cold_start_jumps_in_page_zero(self):                  # basic.start.001 answers 4-5
+        s = self.s
+        s.type("10 PRINT 5")
+        self.assertEqual(s.out("CALL 0"), [])                      # the prompt, program kept
+        self.assertEqual(s.out("RUN"), ["5"])
+        self.assertEqual(s.out("PRINT USR(1)"), ["", "?ILLEGAL QUANTITY ERROR"])
+
+
+class TestDosEntries(unittest.TestCase):
+    """The BASIC addresses DOS 3.3 uses, as the lab measured them
+    (contract basic.dos.001)."""
+
+    def program(self):
+        s = Session()
+        s.type("10 PRINT 7")
+        s.type("20 PRINT 8")
+        s.type('30 A=1: B$="XY"+"Z": DIM C(3)')
+        s.type("RUN")
+        return s
+
+    def test_d665_resets_the_run_state_and_returns_a_zero(self):
+        s = self.program()
+        m = s.m
+        m.poke(0xD8, 0x80)
+        cur = m.peek(0x75, 2)
+        r = m.call("BAS_D665", a=0x55, sp=0xF0)
+        self.assertEqual((r.outcome, r.a), (RETURNED, 0))
+        vt = word(m, VARTAB)
+        self.assertEqual((word(m, 0x6B), word(m, 0x6D)), (vt, vt))         # ARYTAB, STREND
+        self.assertEqual(word(m, 0x6F), word(m, MEMSIZ))                   # FRETOP
+        self.assertEqual(word(m, 0xB8), word(m, TXTTAB) - 1)               # TXTPTR
+        self.assertEqual(word(m, 0x7D), word(m, TXTTAB) - 1)               # DATPTR
+        self.assertEqual(m.peek(0x7A)[0], 0)                               # no CONT
+        self.assertEqual((m.peek(0x75, 2), m.peek(0xD8)[0]), (cur, 0x80))  # kept
+
+    def run_from(self, s, txtptr=None):
+        m = s.m
+        # JSR $D665: JMP $D7D2, as DOS runs a program; TXTPTR moved between
+        m.poke(0x0300, [0x20, 0x65, 0xD6] +
+               ([0xA9, txtptr & 0xFF, 0x85, 0xB8, 0xA9, txtptr >> 8, 0x85, 0xB9] if txtptr else []) +
+               [0x4C, 0xD2, 0xD7])
+        return s.out("CALL 768")
+
+    def test_d7d2_runs_from_txtptr(self):
+        s = self.program()
+        self.assertEqual(self.run_from(s), ["7", "8"])
+        end10 = word(s.m, TXTTAB) + 6                                      # line 10's final zero
+        self.assertEqual(s.m.peek(end10)[0], 0)
+        self.assertEqual(self.run_from(s, end10), ["8"])
+
+    def test_d865_hands_dos_errors_to_onerr_or_stops(self):
+        s = Session()
+        s.m.poke(0x0300, [0xA2, 0x06, 0xA9, 0x03, 0x4C, 0x65, 0xD8])     # X=6 A=3: JMP $D865
+        s.m.poke(0x0310, [0xA2, 0x06, 0xA9, 0x00, 0x4C, 0x65, 0xD8])     # A=0
+        s.type("10 ONERR GOTO 100")
+        s.type("20 CALL 768")
+        s.type("30 END")
+        s.type("100 PRINT PEEK(222);PEEK(218)")
+        self.assertEqual(s.out("RUN"), ["620"])
+        s.type("10 REM")
+        self.assertEqual(s.out("RUN"), ["BREAK IN 20"])
+        self.assertEqual(s.out("CONT"), [])                                # line 30: END
+        s.type('20 CALL 784: PRINT "BACK"')
+        self.assertEqual(s.out("RUN"), ["BACK"])
+
+    def test_d4f2_relinks_and_reaches_the_prompts_cr_above_dos_stack(self):
+        s = self.program()
+        m = s.m
+        t = word(m, TXTTAB)
+        links = []
+        a = t
+        while word(m, a):
+            links.append(word(m, a))
+            m.poke(a, [0xFF, 0xFF])                                        # break every link
+            a = links[-1]
+        m.poke(PRGEND, [0, 0])
+        m.poke(0x01F1, [0xAB, 0xCD])                                       # DOS's return address
+        m.poke(0x36, [0x00, 0x03])                                         # CSW: a hook at $0300
+        m.hook(0x0300, lambda mm, c: "stop")
+        r = m.call("BAS_D4F2", sp=0xF0)
+        self.assertEqual(r.outcome, "HOOK_STOP")
+        call = r.hook_calls[0x0300][0]
+        self.assertEqual(call.a, 0x8D)                                     # the prompt's CR first
+        self.assertEqual(m.peek(0x01F1, 2), bytes([0xAB, 0xCD]))
+        self.assertGreaterEqual(call.sp, 0xF2)
+        a, got = t, []
+        while word(m, a):
+            got.append(word(m, a))
+            a = got[-1]
+        self.assertEqual(got, links)
+        self.assertEqual(word(m, PRGEND), word(m, VARTAB))

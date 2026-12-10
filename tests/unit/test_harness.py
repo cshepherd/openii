@@ -171,7 +171,7 @@ class TestContractRunner(unittest.TestCase):
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
         c["assert"]["prints"] = ["1 2 3"]
         self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
-        c["assert"]["prints"] = ["123 -12-3 1E+09 9", ""]
+        c["assert"]["prints"] = ["123 -12-3 1E+09 9", "", ""]
         self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
 
     def test_lab_request_names_every_pending_contract_and_nothing_measured(self):
@@ -180,13 +180,13 @@ class TestContractRunner(unittest.TestCase):
         for c in cs:
             pending = c["status"] == "pending_reference_measurement"
             self.assertEqual(f"## {c['id']}\n" in text, pending, c["id"])
-        self.assertIn("basic.dos.001", text)
+        self.assertIn("basic.hires.001", text)
         self.assertEqual((REPO / "docs/lab-request.md").read_text(), text,
                          "docs/lab-request.md is stale: python3 tools/contracts.py --questions docs/lab-request.md")
         self.assertNotIn("measured", "".join(ln for ln in text.splitlines() if ln.startswith("## ")))
 
     TICKET = {"id": "basic.logic.001", "reference": "MAME 0.284 apple2ee, reference CD/EF by CRC32",
-              "observed": {"prints": ["-1 -1 1"]}, "answers": {"1": "true is -1 and the AND of 5 and 3 is 1"},
+              "observed": {"prints": ["1 1 1", ""]}, "answers": {"1": "true is 1 and the AND of 5 and 3 is 1"},
               "reviewer": "owner", "date": "2026-12-10"}
 
     def test_clean_ticket_imports_and_its_reference_is_checked(self):
@@ -198,7 +198,7 @@ class TestContractRunner(unittest.TestCase):
         self.assertEqual(c["status"], "measured")
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
         self.assertTrue(self.contracts.run_one(c)["reference_checked"])
-        c["reference"]["observed"]["prints"] = ["1 1 1"]
+        c["reference"]["observed"]["prints"] = ["-1 -1 1", ""]
         self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
         c["reference"]["observed"] = {"mem": {"0067": "0108"}}
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")

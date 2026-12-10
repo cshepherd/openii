@@ -1,0 +1,25 @@
+{
+ "id": "basic.list.wrap.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.list.spacing.001 (reviewed ticket 2026-12-09)",
+ "description": "LIST breaks a line itself: after a keyword or character that leaves the cursor at column 33 or beyond, a CR and column 5 set directly (basic.list.spacing.001 answer 2).",
+ "setup": {
+  "lines": [
+   "10 PRINT TAB(5);SPC(2);SCRN(1,2)",
+   "LIST"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "",
+   " 10  PRINT  TAB( 5); SPC( 2); SCRN(",
+   "     1,2)",
+   ""
+  ]
+ },
+ "questions": [
+  "basic.list.spacing.001 answer 1 gives this line as ' 10  PRINT  TAB( 5); SPC( 2); SCRN( 1,2)', but SCRN('s trailing space ends at column 36, so answer 2's rule would break it after SCRN(. Which rows does the screen show?",
+  "In 80 columns (PR#3): does LIST break at column 33 too, or nearer the width?"
+ ]
+}

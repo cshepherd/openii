@@ -1,7 +1,7 @@
 {
  "id": "basic.zp.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS App. L (pp.140-141)",
  "description": "BASIC's zero page: the named pointers at their documented addresses (TXTTAB $67, VARTAB $69, MEMSIZ $73, PRGEND $AF, FAC $9D, CHRGET $B1, TXTPTR $B8, RNDX $C9).",
  "setup": {
@@ -12,7 +12,8 @@
  },
  "assert": {
   "prints": [
-   "0"
+   "0",
+   ""
   ],
   "mem": {
    "0067": "0108",
@@ -21,5 +22,25 @@
  },
  "questions": [
   "Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "0",
+    ""
+   ],
+   "mem": {
+    "0067": "0108",
+    "00B1": "E6B8"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Not answered yet: which software reads these bytes needs a corpus run with memory taps, and their meanings need per-byte probes. Will follow in a later ticket."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "mem read after the run: TXTTAB $0801, and the two bytes the contract names at $B1. PRGEND equals VARTAB ($0809) after 10 REM. The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

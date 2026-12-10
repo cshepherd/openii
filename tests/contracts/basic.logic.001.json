@@ -1,9 +1,9 @@
 {
  "id": "basic.logic.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.33, 36, 76 (silent on the value)",
- "description": "The value of a true comparison, and AND/OR/NOT: Microsoft's (true = -1, AND/OR on 16-bit integers) until measured.",
+ "description": "A true comparison is 1; NOT, AND and OR are logical (any non-zero value is true) and give 1 or 0 (reference-measured).",
  "setup": {
   "lines": [
    "PRINT 3>2;\" \";NOT 0;\" \";5 AND 3"
@@ -11,11 +11,29 @@
  },
  "assert": {
   "prints": [
-   "-1 -1 1"
+   "1 1 1",
+   ""
   ]
  },
  "questions": [
   "PRINT 3>2, NOT 0, 5 AND 3, 4 OR 1 on the reference.",
   "FRE(0) above 32767 is negative (AS p.53): confirm the value with no program."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "1 1 1",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "PRINT 3>2 gives 1; NOT 0 gives 1; 5 AND 3 gives 1; 4 OR 1 gives 1. Also measured: 3<2 gives 0, NOT 5 gives 0, -1 AND 0 gives 0, 2.5 AND 0.1 gives 1. AND/OR/NOT are logical (any non-zero operand counts as true) and true is 1, not -1.",
+   "2": "Yes, negative: PRINT FRE(0) right after cold start, no program and no variables, prints -18435 (HIMEM 49152 minus VARTAB 2051, less 65536)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

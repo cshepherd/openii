@@ -1,9 +1,9 @@
 {
  "id": "basic.print.number.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.2, 4, 6, 22, 59",
- "description": "Numbers print with no sign space and no trailing space; E notation as 1E+09.",
+ "description": "Numbers print with no sign space and no trailing space; E notation as 1E+09; 11.11111145 prints 11.1111114 on the reference too (the manual's 11.1111115 is not reproduced).",
  "setup": {
   "lines": [
    "PRINT 1;2;3;\" \";-1;2;-3;\" \";1000000000;\" \";LEN(STR$(33333.157))"
@@ -11,10 +11,27 @@
  },
  "assert": {
   "prints": [
-   "123 -12-3 1E+09 9"
+   "123 -12-3 1E+09 9",
+   ""
   ]
  },
  "questions": [
   "AS p.32 shows PRINT 11.11111145 as 11.1111115 and 11.1111114519 as 11.1111114. OpenII (Microsoft 1.1's FOUT) prints 11.1111114 for both: both inputs give the same stored value (exponent $84, mantissa $31C71CCD), so the reference must differ in input conversion or output rounding. Measure the stored bytes of X=11.11111145 and the printed form of each."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "123 -12-3 1E+09 9",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Same as OpenII. X=11.11111145 stores exponent 132 ($84) and mantissa bytes $31 $C7 $1C $CD (PEEKed from the variable's entry). X=11.1111114519 stores the same five bytes. PRINT 11.11111145, PRINT 11.1111114519 and PRINT X all print 11.1111114. The manual's 11.1111115 is not reproduced on this reference."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

@@ -22,19 +22,14 @@ COLDST      LDX   #$FF
             STA   RDYJSR
             STA   JMPER
             STA   USRPOK            ; $0A: USR (AS p.45)
-            STA   AMPERV            ; $3F5: & (AS p.122)
-            LDA   #<WARMST
-            LDY   #>WARMST
-            STA   {START+$01}
+            LDA   #<DOSPRM          ; $00: the prompt, program kept
+            LDY   #>DOSPRM          ; (basic.start.001 answer 4); $3F5,
+            STA   {START+$01}       ; &'s jump, is left alone (answer 3)
             STY   {START+$02}
             LDA   #<STROUT
             LDY   #>STROUT
             STA   {RDYJSR+$01}
             STY   {RDYJSR+$02}
-            LDA   #<SNERR       ; & with nothing installed: ?SYNTAX ERROR           ; (who sets $3F5 is not documented:
-            LDY   #>SNERR           ; contract basic.start.001)
-            STA   {AMPERV+$01}
-            STY   {AMPERV+$02}
             LDA   #<FCERR           ; no USR routine yet
             LDY   #>FCERR
             STA   {USRPOK+$01}
@@ -50,10 +45,10 @@ COLDST      LDX   #$FF
             STX   {LASTPT+$01}
             STX   ERRFLG            ; no ONERR (AS p.81)
             STX   TRCFLG            ; NOTRACE
-            STX   SPEEDZ            ; SPEED=255
             TXA
             PHA                     ; a zero at the stack's end stops FNDFOR
             INX
+            STX   SPEEDZ            ; SPEED=255: 256-255 (basic.text.001)
             STX   {BUF-$03}         ; non-zero bytes before BUF (MS INIT)
             STX   {BUF-$04}
             LDX   #TEMPST
@@ -70,7 +65,7 @@ COLDST      LDX   #$FF
             STA   TXTTAB
             STY   {TXTTAB+$01}
             JSR   SCRTCH            ; NEW
-            JMP   READY
+            JMP   READY             ; one blank row (basic.start.001 answer 1)
 
 * WARMST: BASIC_WARM ($E003): the program and variables kept.
 WARMST      JSR   STKINI
@@ -146,25 +141,31 @@ ONERRH      STX   ERRNUM
             STX   TEMPPT
             LDA   #$00
             STA   SUBFLG
-            LDA   ONERRP            ; the GOTO after ONERR, run here (not
-            STA   TXTPTR            ; through GONE: TRACE would show the
-            LDA   {ONERRP+$01}      ; erring line again)
+            LDA   ONERRP            ; ONERR's GOTO, run here (not through
+            STA   TXTPTR            ; GONE: TRACE would show the erring
+            LDA   {ONERRP+$01}      ; line again)
             STA   {TXTPTR+$01}
-            JSR   CHRGET            ; the line number
+            JSR   CHRGOT            ; the line number's first digit
             JSR   GOTO
             JMP   NEWSTT
 
-* ONERR GOTO n (AS p.81): remember where its GOTO is, set the flag, and go
-* on with the next statement.
+* ONERR GOTO n (AS p.81): set the flag; $F4-$F5 := the address of n's first
+* digit, $F6-$F7 := ONERR's own line; the rest of the line is not run
+* (reference: basic.onerr.001 answer 1).
 ONERRS      CMP   #GOTOTK
             BNE   SNERRA
-            LDA   TXTPTR            ; at the GOTO token
+            JSR   CHRGET            ; to n
+            LDA   TXTPTR
             STA   ONERRP
             LDA   {TXTPTR+$01}
             STA   {ONERRP+$01}
+            LDA   CURLIN
+            STA   ONERRL
+            LDA   {CURLIN+$01}
+            STA   {ONERRL+$01}
             LDA   #$80
             STA   ERRFLG
-            JMP   DATA              ; skip the GOTO now
+            JMP   REM
 
 * RESUME (AS p.82): the statement that erred, again.
 RESUMS      LDA   ERRLIN
@@ -198,13 +199,14 @@ CRIFNZ      LDA   CH
             JMP   CRDO
 :rts        RTS
 
-* SPDLY: SPEED='s delay before a character (AS p.54: 255 fastest).
-* Preserves A, X, Y.
+* SPDLY: SPEED='s delay after a character (AS p.54: 255 fastest).  $F1
+* holds 256-SPEED (0 for SPEED=0, the slowest), and the delay grows as
+* WAIT's does with it (reference cycle counts: basic.text.001 answer 3).
+* Preserves A, X, Y; the flags as A.
 SPDLY       PHA
             LDA   SPEEDZ
-            BEQ   :fast
             JSR   WAIT
-:fast       PLA
+            PLA
             RTS
 
 * SETPGE: the end of the program ($AF-$B0, App. L) := VARTAB, after the
@@ -215,18 +217,13 @@ SETPGE      LDA   VARTAB
             STA   {PRGEND+$01}
             RTS
 
-* LSTTOK: LIST's keyword for token A, at line offset Y (AS p.48: a space
-* before a keyword unless one is already there, and one after it).  The
-* keyword table is longer than 256 bytes: walked with INDEX.
+* LSTTOK: LIST's keyword for token A, with a space before and after it,
+* operators too: "C =  + 5" (AS p.48; reference: basic.list.spacing.001).
+* The keyword table is longer than 256 bytes: walked with INDEX.
 LSTTOK      PHA
-            CPY   #$04              ; first in the line: after the number's
-            BEQ   :word
-            DEY
-            LDA   (LOWTR),Y
-            BMI   :word             ; after a keyword: its space is there
             LDA   #$20
             JSR   OUTDO
-:word       LDA   #<RESLST
+            LDA   #<RESLST
             STA   INDEX
             LDA   #>RESLST
             STA   {INDEX+$01}
@@ -251,6 +248,17 @@ LSTTOK      PHA
             INC   {INDEX+$01}
 :n1         ORA   #$00
             RTS
+
+* LSTWRP: LIST's own line break: past column 32, a CR and column 5 set
+* directly, the indent never output (basic.list.spacing.001 answer 2).
+* Preserves X, Y.
+LSTWRP      LDA   CH
+            CMP   #33
+            BCC   :rts
+            JSR   CRDO
+            LDA   #$05
+            STA   CH
+:rts        RTS
 
 * NOTIMP: a statement OpenII does not have yet (spec 6.E: say so).
 NOTIMP      LDX   #ERRNS
@@ -303,6 +311,7 @@ VTABS       JSR   GETBYT
 
 * SPEED= 0-255 (AS p.54).
 SPEEDS      JSR   GETBYT
+            DEX                     ; 256-n: NOT (n-1)
             TXA
             EOR   #$FF
             STA   SPEEDZ
@@ -553,3 +562,41 @@ SNERRB      JMP   SNERR
 
 * GETADR's negative range: -65535 to -1 are 1 to 65535 (AS pp.41, 43).
 N65536      DB    $91,$00,$00,$00,$00
+
+*@unit
+* The BASIC entries DOS 3.3 uses (contract basic.dos.001, reference-
+* measured; the addresses are DOS's, abi/entries.json).
+
+* DOSPRM ($D43C): the prompt; program, variables and ONERR kept.
+DOSPRM      JMP   MAIN
+
+* DOSRST ($D665): run state reset: TXTPTR, DATA and CONT reset, variables
+* and strings freed (ARYTAB, STREND := VARTAB; FRETOP := MEMSIZ), the stack
+* reset under the caller's return; returns A = 0, which DOS stores.
+DOSRST      JMP   RUNC
+
+* DOSRUN ($D7D2): run statements from TXTPTR (TXTTAB-1: the whole program).
+DOSRUN      JMP   NEWSTT
+
+* DOSLOD ($D4F2): after DOS loads a program (VARTAB at its end): the reset
+* above, PRGEND := VARTAB, the line links rebuilt, then the prompt.  At most
+* 6 bytes go on the stack between the reset and the prompt's first CR
+* reaching the output hook: DOS's return address lies below.
+DOSLOD      JSR   RUNC
+            JSR   SETPGE
+            JSR   LNKPRG
+            JMP   MAIN
+
+* DOSERR ($D865): DOS's error X.  Under ONERR, BASIC's error X; else with
+* A = 3, a stop like ctrl-C (BREAK); else nothing.
+DOSERR      BIT   ERRFLG
+            BPL   :off
+            JMP   ONERRH
+:off        CMP   #$03
+            BNE   :rts
+            PHA                     ; STOPC drops NEWSTT's return address
+            PHA
+            SEC                     ; print BREAK
+            LDA   #$00              ; Z: no statement text follows
+            JMP   STOPC
+:rts        RTS

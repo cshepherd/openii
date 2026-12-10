@@ -1,9 +1,9 @@
 {
  "id": "basic.crunch.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.48, 77, 123; App. F",
- "description": "Entry drops spaces outside strings, REM and DATA, matches keywords across spaces, and splits AT as documented: 'IF BETA THEN 20' lists as 'IF BET AT HEN20'.",
+ "description": "Entry drops spaces outside strings, REM and DATA, matches keywords across spaces, and splits AT as documented: 'IF BETA THEN 20' lists as ' 10  IF BET AT HEN20' (reference-measured: a space before the line number, one each side of a keyword, a CR before LIST's first line and before the prompt).",
  "setup": {
   "lines": [
    "10 IF BETA THEN 20",
@@ -12,11 +12,31 @@
  },
  "assert": {
   "prints": [
-   "10 IF BET AT HEN20"
+   "",
+   " 10  IF BET AT HEN20",
+   ""
   ]
  },
  "questions": [
   "OpenII: AT directly followed by N or O is not AT (ATN; 'A TO'); with a space between, it is. Is that the reference's whole rule?",
   "Are spaces inside DATA items kept on entry?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    " 10  IF BET AT HEN20",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes, with one addition: keyword letters are matched across spaces, AT and ATN included (A TN(1) lists as ATN (1); A T lists as AT; DRAW 1A T1,2 lists as DRAW 1 AT 1,2). Once AT has matched, only the character right after the T decides: N gives ATN; O gives the name A followed by TO (ATO, A TO and A TO9 all list as A TO); anything else, a space included, gives AT (AT N(1) lists as AT N(1); A T N(1) as AT N(1); AT O 9 and A T O 9 as AT O9). More: BATN lists as B ATN, BAT as B AT, CATON as CA TO N, ATAN as AT AN.",
+   "2": "Yes. 40 DATA  A B ,  C D  ,E keeps its spaces (LIST shows DATA then three spaces: LIST's own plus the two typed, and the inner spaces unchanged). READ A$,B$ then gives 'A B ' and 'C D  ': leading spaces dropped, trailing spaces kept."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "LIST starts each listed line with a space and puts a space on both sides of a keyword, so the line number is followed by two spaces before IF (the contract's expected row has neither). LIST also sends a CR before the first line (blank row after the echo). The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

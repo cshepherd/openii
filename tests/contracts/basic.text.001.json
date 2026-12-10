@@ -1,9 +1,9 @@
 {
  "id": "basic.text.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS pp.40, 50-54",
- "description": "TRACE prints '#n ' before each statement; FLASH stores $7F in INVFLG; SPEED=255 is no delay.",
+ "description": "TRACE prints '#n ' before each statement run; FLASH, INVERSE, NORMAL store $7F, $3F, $FF in INVFLG; SPEED is kept at $F1 as 256-SPEED, with the reference's per-character delays (tests/firmware/test_basic.py) (reference-measured).",
  "setup": {
   "lines": [
    "10 X=1: Y=2",
@@ -20,5 +20,22 @@
   "TRACE's exact output (the manual gives none).",
   "FLASH's INVFLG value.",
   "SPEED='s delay per character for each value, and where SPEED is kept (OpenII: $F1, complemented)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "#10 #10 #20"
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "A '#', the line number and one space before each statement executed, END included: '#10 #10 #20 ' (trailing space), then the prompt's CR. Program output shares the row: with 10 X=1: Y=2: PRINT \"Z\" it prints '#10 #10 #10 Z', and '#20 ' on the next row.",
+   "2": "FLASH sets INVFLG ($32) to $7F (127). For reference INVERSE sets $3F (63) and NORMAL $FF (255).",
+   "3": "Kept at $F1 as 256 minus SPEED, modulo 256: SPEED=100 leaves 156, SPEED=255 leaves 1, SPEED=0 leaves 0. Cycles from one character to the next of a PRINTed string in 40 columns (subtract the 191 of SPEED=255 for the added delay): SPEED 255: 191; 254: 212; 253: 238; 250: 346; 240: 1031; 200: 8771; 150: 29696; 128: 42863; 100: 63121; 64: 94927; 32: 128639; 20: 142601; 10: 154786; 5: 161066; 2: 164894; 1: 166180; 0: 167461 (0 is the slowest). Every gap within one string was identical."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "Cycle counts from MAME's CPU cycle counter, taken at each store into the screen row. SPEED also slows the CR and the prompt, not only the string."
+ }
 }

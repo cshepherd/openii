@@ -864,12 +864,12 @@ ERRNS       EQU   $F0
 * NEEDED FOR MESSAGES IN ALL VERSIONS.
 *@unit
 ERR         DB    $20,$45,$52,$52,$4F,$52 ; " ERROR"
-            DB    $00
+            DB    $07,$00                ; OpenII: bell (basic.errors.001)
 INTXT       DB    $20,$49,$4E,$20        ; " IN "
             DB    $00
 * OpenII: no "OK" (AS p.2: the prompt alone); BREAK on a line of its own.
 BRKTXT      DB    $42,$52,$45,$41,$4B    ; "BREAK"
-            DB    $00
+            DB    $07,$00                ; OpenII: bell (basic.errors.001)
 
 *----------------------------------------------------------------------
 * GENERAL STORAGE MANAGEMENT ROUTINES.
@@ -1016,7 +1016,7 @@ OMERR       LDX   #ERROM
 ERROR       JSR   ONERRT                 ; OpenII: ONERR GOTO active?
             BCC   ERRCRD
             JMP   ONERRH
-ERRCRD      JSR   CRIFNZ                 ; OpenII: CR only if not at column 0
+ERRCRD      JSR   CRDO                   ; OpenII: a CR even at column 0 (basic.errors.001)
             JSR   OUTQST                 ; PRINT A QUESTION MARK
 * OUTPUT IT.
 GETERR      LDA   ERRTAB,X
@@ -1034,11 +1034,16 @@ ERRFIN      JSR   STROUT                 ; OUTPUT IT.
             INY                          ; WAS NUMBER 64000?
             BEQ   READY                  ; YES, DON'T TYPE LINE NUMBER.
             JSR   INPRT
-* OpenII: no "OK"; the prompt is "]" (AS p.35), on a line of its own.
+* OpenII: no "OK"; the prompt is "]" (AS p.35), after a CR even at column 0
+* (basic.start.001 answer 8).  Entered with S at most 6 below where DOS
+* reset it ($D4F2): this CR reaches the output hook after just 6 bytes
+* (basic.dos.001; OUTDO delays after the character, not before).
 READY
-MAIN        JSR   CRIFNZ
+MAIN        JSR   CRDO
             LDA   #$DD                   ; "]"
             JSR   INLINP                 ; GET A LINE FROM TERMINAL.
+            LDA   #$80                   ; OpenII: a typed line ends ONERR
+            TRB   ERRFLG                 ; (basic.onerr.001 answer 3)
             STX   TXTPTR
             STY   {TXTPTR+$01}
             JSR   CHRGET
@@ -1446,7 +1451,6 @@ LIST4       LDY   #$01
             LDA   (LOWTR),Y              ; IS LINK ZERO?
             BEQ   GRODY                  ; YES, GO TO READY.
             JSR   ISCNTC                 ; LISTEN FOR CONT-C.
-            JSR   CRIFNZ                 ; OpenII: CR unless at column 0
             INY
             LDA   (LOWTR),Y
             TAX
@@ -1458,13 +1462,19 @@ LIST4       LDY   #$01
             BEQ   TYPLIN                 ; EQUAL, SO LIST IT.
 TSTDUN      BCS   GRODY                  ; IF LINE IS GR THAN LAST, THEN DUNE.
 TYPLIN      STY   LSTPNT
+            PHA                          ; OpenII: a CR, then a space, before
+            JSR   CRDO                   ; the number (reference:
+            LDA   #$20                   ; basic.crunch.001)
+            JSR   OUTDO
+            PLA
             JSR   LINPRT                 ; PRINT AS INT WITHOUT LEADING SPACE.
             LDA   #$20                   ; ALWAYS PRINT SPACE AFTER NUMBER.
 PRIT4       LDY   LSTPNT                 ; GET POINTER TO LINE BACK.
             AND   #$7F
 PLOOP       JSR   OUTDO                  ; PRINT CHAR.
 * IF QUOTE, COMPLEMENT FLAG.
-PLOOP1      INY
+PLOOP1      JSR   LSTWRP                 ; OpenII: wrap at column 33
+            INY
             BEQ   GRODY                  ; IF WE HAVE PRINTED 256 CHARACTERS
 * THE PROGRAM MUST BE MISFORMATED IN
 * MEMORY DUE TO A BAD LOAD OR BAD
@@ -1479,7 +1489,8 @@ PLOOP1      INY
             STX   LOWTR
             STA   {LOWTR+$01}
             BNE   LIST4                  ; BRANCH IF SOMETHING TO LIST.
-GRODY       JMP   READY
+GRODY       JSR   CRDO                   ; OpenII: the last line ends with a CR
+            JMP   READY
 * IS IT A TOKEN?
 QPLOP       BPL   PLOOP                  ; NO, HEAD FOR PRINTER.
 * OpenII: THE KEYWORD, SPACED (AS p.48); THE TABLE IS OVER 256 BYTES.
@@ -1994,17 +2005,21 @@ CRDO
 CRFIN
             LDA   #$FF
 PRTRTS      RTS
-* OpenII: comma fields at columns 16 and 32 (AS p.70: positions 17 and 33);
-* the second is used only before column 16, the third only before 24.
-COMPRT      LDA   CH
-            LDX   #$10
-            CMP   #$10
-            BCC   COMTAB
-            LDX   #$20
-            CMP   #$18
-            BCC   COMTAB
-            JSR   CRDO
+* OpenII: a comma goes to the next multiple of 16 while the cursor is left
+* of the width less 16, else to a new line (AS p.70: positions 17 and 33;
+* 80 columns measured: basic.print.comma.001).
+COMPRT      LDA   WNDWDTH
+            SEC
+            SBC   #$10
+            CMP   CH
+            BEQ   :cr
+            BCS   :tab
+:cr         JSR   CRDO
             JMP   NOTABR
+:tab        LDA   CH
+            ORA   #$0F
+            TAX
+            INX
 COMTAB      STX   INDEX
             SEC
             LDA   INDEX
@@ -2049,11 +2064,11 @@ OUTSPC
 * COMMODORE'S SKIP CHARACTER.
             DB    $2C                    ; SKIP2: BIT opcode skips
 OUTQST      LDA   #$3F
-OUTDO       JSR   SPDLY
-            ORA   #$80                   ; TURN ON B7 FOR APPLE.
+OUTDO       ORA   #$80                   ; TURN ON B7 FOR APPLE.
 OUTLOC      JSR   OUTCH                  ; OUTPUT THE CHARACTER.
 * GET Y BACK.
             AND   #$7F                   ; GET [A] BACK FROM APPLE.
+            JSR   SPDLY                  ; OpenII: SPEED='s delay, after
 * CALL SIMULATOR OUTPUT ROUTINE
 OUTRTS      AND   #$FF                   ; SET Z=0.
 GETRTS      RTS
@@ -2521,13 +2536,14 @@ EVAL3       CMP   #NOTTK                 ; CHECK FOR "NOT" OPERATOR.
             BNE   EVAL4
             LDY   #{NOTTAB-OPTAB}        ; "NOT" HAS PRECEDENCE 90.
             BNE   GONPRC                 ; GO DO ITS EVALUATION.
-NOTOP       JSR   AYINT                  ; INTEGERIZE.
-            LDA   FACLO                  ; GET THE ARGUMENT.
-            EOR   #$FF
-            TAY
-            LDA   FACMO
-            EOR   #$FF
-            JMP   GIVAYF                 ; FLOAT [Y,A] AS RESULT IN FAC.
+* OpenII: NOT, AND and OR are logical: any non-zero value is true, and
+* true is 1 (reference: basic.logic.001; 2.5 AND .1 is 1).
+NOTOP       LDA   FACEXP                 ; zero has a zero exponent
+            CMP   #$01                   ; C: non-zero
+            LDA   #$00
+            ROL
+            EOR   #$01
+            JMP   FLOAT
 * AND RETURN.
 EVAL4       CMP   #FNTK                  ; USER-DEFINED FUNCTION?
             BNE   JCC6
@@ -2638,29 +2654,17 @@ FINGO       LDA   {{FUNDSP-{$02*ONEFUN}}+$0100},Y ; MODIFY DISPATCH ADDRESS.
 * STRING FUNCTIONS REMOVE THIS RET ADDR.
             JMP   CHKNUM                 ; CHECK IT FOR NUMERICNESS AND RETURN.
 *@unit
-OROP        LDY   #$FF                   ; MUST ALWAYS COMPLEMENT..
-            DB    $2C                    ; SKIP2: BIT opcode skips
-ANDOP       LDY   #$00
-            STY   COUNT                  ; OPERATOR.
-            JSR   AYINT                  ; [FACMO&LO]=INT VALUE AND CHECK SIZE.
-            LDA   FACMO                  ; USE DEMORGAN'S LAW ON HIGH
-            EOR   COUNT
-            STA   INTEGR
-            LDA   FACLO                  ; AND LOW.
-            EOR   COUNT
-            STA   {INTEGR+$01}
-            JSR   MOVFA
-            JSR   AYINT                  ; [FACMO&LO]=INT OF ARG.
-            LDA   FACLO
-            EOR   COUNT
-            AND   {INTEGR+$01}
-            EOR   COUNT                  ; FINISH OUT DEMORGAN.
-            TAY                          ; SAVE HIGH.
-            LDA   FACMO
-            EOR   COUNT
-            AND   INTEGR
-            EOR   COUNT
-            JMP   GIVAYF                 ; FLOAT [A.Y] AND RET TO USER.
+* OpenII: logical, 1 or 0 (basic.logic.001).  The left operand is in ARG.
+OROP        LDA   FACEXP
+            ORA   ARGEXP
+            BRA   LOGRES
+ANDOP       LDA   FACEXP
+            BEQ   LOGRES
+            LDA   ARGEXP
+LOGRES      CMP   #$01                   ; C: true
+            LDA   #$00
+            ROL
+            JMP   FLOAT
 *@unit
 * TIME TO PERFORM A RELATIONAL OPERATOR.
 * [DOMASK] CONTAINS THE BITS AS TO WHICH RELATIONAL
@@ -2718,7 +2722,7 @@ DOCMP       INX                          ; -1 TO 1, 0 TO 2, 1 TO 4.
             ROL
             AND   DOMASK
             BEQ   GOFLOT
-            LDA   #$FF                   ; MAP 0 TO 0. ALL OTHERS TO -1.
+            LDA   #$01                   ; OpenII: true is 1 (basic.logic.001)
 GOFLOT      JMP   FLOAT                  ; FLOAT THE ONE-BYTE RESULT INTO FAC.
 *@unit
 

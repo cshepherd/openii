@@ -12,9 +12,11 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > and ONERR/RESUME written from the public manual. Lo-res and hi-res
 > graphics work, including shape tables (DRAW/XDRAW, ROT=, SCALE=); SHLOAD,
 > STORE/RECALL and cassette I/O report `?UNSUPPORTED ERROR`. The Monitor has
-> the lo-res routines and PREAD. DOS 3.3 reaches undocumented internal BASIC
-> addresses, which stop at named stubs until the lab specifies them, so DOS
-> cannot run BASIC programs yet; ProDOS's BASIC.SYSTEM refuses the ROM. The Monitor handles examine and
+> the lo-res routines and PREAD. BASIC's output details and DOS 3.3's six
+> fixed BASIC addresses follow reference measurements made by a separate lab
+> session (`docs/lab-brief.md`; 11 contracts reference-measured). Running DOS
+> 3.3 programs on the candidate is the next corpus check; ProDOS's
+> BASIC.SYSTEM still refuses the ROM. The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control

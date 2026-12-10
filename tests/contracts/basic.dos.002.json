@@ -1,0 +1,35 @@
+{
+ "id": "basic.dos.002",
+ "entry": "BAS_D665",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.dos.001 (reviewed ticket 2026-12-09)",
+ "description": "$D665, DOS 3.3's run-state reset, returns A=0 with the variables, strings, DATA pointer and CONT reset and the stack reset under its return address. OpenII leaves S at $FA after the return (Microsoft's stack reset); the reference leaves $F8.",
+ "setup": {
+  "text_window": true,
+  "a": "55",
+  "sp": "F0",
+  "mem": {
+   "0067": "0108",
+   "0069": "1008",
+   "0073": "0096"
+  }
+ },
+ "assert": {
+  "returns": true,
+  "a": "00",
+  "mem": {
+   "006B": "1008",
+   "006D": "1008",
+   "006F": "0096",
+   "00B8": "0008",
+   "007D": "0008",
+   "007A": "00"
+  }
+ },
+ "questions": [
+  "Run basic.dos.001's setup (a program with broken links) through $D4F2 on the reference: the links, PRGEND, ARYTAB, STREND, FRETOP, TXTPTR, DATPTR and OLDTXT's high byte afterwards (basic.dos.001's assert lists OpenII's).",
+  "$D665 here: X, Y, P and S on return. OpenII returns S=$FA (two above the reference's $F8): does anything depend on S or X after the call?",
+  "ProDOS 8 1.0.1's BASIC.SYSTEM reports 'UNABLE TO EXECUTE BASIC SYSTEM' with OpenII (basic.start.001 q7): what does it check, and which fixed BASIC addresses does it call (as interfaces)?",
+  "Corpus, candidate run 2026-12-09 after the DOS entries were implemented: of the five DOS 3.3 SNES-adapter disks, Robotron, Mario Bros and Tetris now run (title text or CATALOG output on screen; four of them used to stop at the $D4F2 stub). SNES_GAMEPORT and SNES_MAX end 25 s after boot at a BASIC prompt: the banner row, ']' at column 0 and another ']' at column 22 of the same row, ']' on the next; RAM then shows MEMSIZ $9600 (DOS lowered it), CSW $FDF0 and KSW $FD1B (DOS no longer hooked), no program loaded, CURLIN $FFFF. What does the reference show on these two disks at 5, 15 and 25 s, and are DOS's hooks still in place?"
+ ]
+}

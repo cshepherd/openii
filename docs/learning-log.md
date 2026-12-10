@@ -45,6 +45,46 @@ value, so the reference must convert or round differently from Microsoft
 failure and a lab question, not a guess. One "failure" was the manual's OCR
 (COS(2) is -.416146836, not -.415...).
 
+**Ten more tickets, and DOS 3.3's BASIC addresses.** All passed the
+importer; four contracts then failed against the reference, and the answers
+changed more: true is 1 and NOT/AND/OR are logical (Microsoft's -1 and
+bitwise operators were wrong for this BASIC); an error starts with a CR even
+at column 0 and rings the bell before " IN n"; every prompt starts with a CR;
+LIST spaces every keyword, operators included, and breaks its own lines at
+column 33; the comma rule follows the width; SPEED is 256-n at $F1, and its
+delay now matches the reference's cycle counts within 1% at eight values;
+ONERR keeps its line at $F6 and skips the rest of its line, and a typed line
+ends it; cold start leaves $3F5 alone. The manual's 11.1111115 is not what
+the reference prints either: the expected failure became a passing test.
+
+The DOS ticket settled the 14 stubs: six addresses are real (cold start,
+prompt, after-load fix-up, run-state reset, run from TXTPTR, error hand-off)
+and are now thin jumps into packed code; the rest were byte patterns in DOS's
+text and tables, or Integer BASIC's, and are gone. One interface fact is a
+stack budget: when DOS runs a program, its return address sits at
+$1F1-$1F2, and BASIC may push only 6 bytes between the stack reset and the
+prompt's first CR reaching DOS's hook. OpenII's OUTDO called the SPEED delay
+before the character, 9 bytes deep; it now delays after. A test plants the
+address and checks it survives. Where answers disagreed (LIST's SCRN( example
+against its own wrap rule; "a CR then the prompt's CR" against "one blank
+row"), the observed count won and new pending contracts ask the lab.
+
+Corpus afterwards (candidate only): the four SNES-adapter titles that
+stopped at the $D4F2 stub now run, Robotron to its title text and Tetris
+through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
+hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
+asked of the lab (basic.dos.002) before guessing.
+
+**First lab ticket (basic.crunch.001).** The loop works end to end: the lab
+session measured, the owner reviewed, `--import` vetted it and made the
+contract `measured`, the runner failed OpenII exactly where it differed,
+and the fixes made it pass. The reference starts each LISTed line with a
+space and gives a keyword a space of its own after the number (` 10  IF`),
+sends a CR before LIST's first line, and prints a CR before the `]` prompt
+even at column 0. One bug of ours on the way: LIST's CR came before the
+range check, so `LIST 20,30` ended with two blank rows. The ticket's twelve
+AT/ATN/TO examples are now tests (all passed unchanged).
+
 **Lab request.** `docs/lab-request.md` gathers every pending contract's
 setup and questions (36) for the research role: the held-out validation
 step of M5 starts there.

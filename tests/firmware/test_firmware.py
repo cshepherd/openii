@@ -375,6 +375,8 @@ class TestStackBalance(unittest.TestCase):
         for e in entries:
             if e["kind"] != "call" or e["impl"] not in ("jump", "inline"):
                 continue
+            if e["name"] == "BAS_D665":    # resets the stack by design (basic.dos.001)
+                continue
             m = text_machine()
             m.bus.type_keys("\r")
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY

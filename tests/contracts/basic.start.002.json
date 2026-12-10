@@ -1,0 +1,20 @@
+{
+ "id": "basic.start.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.start.001 (reviewed ticket 2026-12-09)",
+ "description": "A cold start entered from a typed CALL 57344 ($E000): the prompt after one blank row (basic.start.001 answer 1: 'one blank row appears').",
+ "setup": {
+  "lines": [
+   "CALL 57344"
+  ]
+ },
+ "assert": {
+  "prints": [
+   ""
+  ]
+ },
+ "questions": [
+  "basic.start.001 answer 1 says the cold start prints a CR and then the prompt's own CR, and that one blank row appears. Typed at the prompt (cursor at column 0 after RETURN), CALL 57344 would give two blank rows by the first statement and one by the second: how many does the reference show? OpenII: one."
+ ]
+}

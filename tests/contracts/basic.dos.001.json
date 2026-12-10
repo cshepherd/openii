@@ -1,16 +1,52 @@
 {
  "id": "basic.dos.001",
  "entry": "BAS_D4F2",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS: DOS 3.3's RAM in a candidate run (2026-12-09); no public document used here describes these routines",
- "description": "DOS 3.3 uses fixed addresses inside BASIC: an address table in its own RAM ($9D56-$9D6B: $D865, $E000, $D43C, $D4F2, $E836, $E3E3, $E000, $E003) and direct JMP/JSR to $D345, $D7D2, $D665, $D670, $D6A5, $D821, $E105, $E1D0, $F088. OpenII has a stub (BAS_xxxx, verify) at each, so DOS stops with a named report instead of running into unrelated code. This contract stays UNSUPPORTED until the routines are specified.",
- "setup": {},
+ "description": "DOS 3.3's fixed BASIC addresses, as measured (reference ticket): $E000 cold start, $D43C prompt, $D4F2 after-load fix-up, $D665 run-state reset (returns A=0), $D7D2 run from TXTPTR, $D865 error hand-off. The other addresses the corpus scan found are not calls (text, tables, operands) or Integer BASIC's. This run: a two-line program with broken links, as after a LOAD; $D4F2 rebuilds the links, sets PRGEND and the run state, then waits at the prompt. The setup was added after the reference ticket (which reports the prompt for every entry to $D4F2); its memory results are asked again in basic.dos.002.",
+ "setup": {
+  "text_window": true,
+  "mem": {
+   "0067": "0108",
+   "0069": "1008",
+   "0073": "0096",
+   "0801": "FFFF0A00BA3100",
+   "0808": "FFFF14008000",
+   "080E": "0000"
+  }
+ },
  "assert": {
-  "returns": true
+  "outcome": "waits_for_key",
+  "mem": {
+   "0801": "0808",
+   "0808": "0E08",
+   "00AF": "1008",
+   "006B": "1008",
+   "006D": "1008",
+   "006F": "0096",
+   "00B8": "0008",
+   "007D": "0008",
+   "007A": "00"
+  }
  },
  "questions": [
   "For each address above: what the reference routine does as DOS uses it (entry registers and zero page read; results; whether it returns), stated as an interface, not as code.",
   "Which other software (ProDOS BASIC.SYSTEM, common programs) calls fixed BASIC addresses, and which ones?",
   "By the project owner's decision (2026-12-09) these contracts come from the lab, not from reading DOS's code or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in); DOS 3.3 System Master (08/25/80) copy with a one-line HELLO, Disk II in slot 6",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured by tracing DOS 3.3 through boot, SAVE, LOAD, RUN, RUN from a program, BLOAD/BSAVE/BRUN, OPEN/READ/WRITE/APPEND/POSITION, MAXFILES, FP, INT, LOCK/UNLOCK/RENAME/DELETE, CATALOG and errors with and without ONERR. Each entry was then called directly with chosen inputs. WHICH ADDRESSES ARE REAL. DOS keeps an active table of six addresses at $9D56-$9D61 and copies one language image into it. The Applesoft image (at $9D6C-$9D77) holds two DOS-internal run addresses, then $D865, $E000, $D43C, $D4F2. The image at $9D62-$9D6D holds $E836, a DOS address, $E3E3, $E000, $E003: these belong to Integer BASIC in the language card and are used only when DOS has selected Integer BASIC. With BASIC in ROM, DOS never reaches $E836, $E3E3 or $E003 (on this disk $E836 was only ever reached from inside Applesoft's own code). Direct references in DOS: it calls $D665 and then jumps to $D7D2 (its 'run the program in memory' step). The other listed addresses are not references at all: $D345, $D670 (at $A93F), $D6A5, $D821, $F088 and $E1D0 are byte patterns inside DOS's command-name text, its data tables, or the operands of other instructions; none ever executed as a call in any trace. $E105 does not occur in DOS 3.3's RAM. $E000 COLD START (DOS jumps here at boot and for FP; does not return). Clears the program (empty program at TXTTAB $0801, VARTAB/ARYTAB/STREND/PRGEND $0803), sets MEMSIZ and FRETOP to $C000, TXTPTR to TXTTAB-1, installs the $00/$03/$0A jumps, keeps CSW and KSW as they are, prints a CR, then enters the prompt (CR, ']'). Under DOS the cold start's first CR passes through DOS's output hook (which returns normally); DOS then lowers MEMSIZ and FRETOP to its own HIMEM ($9600 with MAXFILES 3) during the first keyboard request through KSW. So the cold start must finish setting MEMSIZ/FRETOP before it first reads a key, and must not reset the hooks. $D43C PROMPT (warm restart; does not return). Prints a CR and the ']' prompt through COUT and reads a new line; program, variables and the ONERR flag are kept. DOS jumps here after an error it has reported in immediate mode, after INT finds no Integer BASIC, and for 3D0G. $D4F2 AFTER-LOAD FIX-UP (does not return). Inputs: TXTTAB, and VARTAB set by DOS to the loaded program's end. Does the $D665 reset (below, including the stack), sets PRGEND to VARTAB, rewrites every line's link pointer from the line contents (stopping at the first line whose link high byte is zero, the end marker), then goes to the prompt as $D43C does. DOS uses it after LOAD and as the load half of RUN. After LOAD the prompt simply continues. During RUN, DOS takes control back when BASIC sends that prompt's first character (the CR) through CSW: DOS restores its own stack pointer there and pops a return address it left at $F1-$F2. On the reference BASIC has pushed exactly 6 bytes ($F8 down to $F3) between resetting the stack to $F8 and that first CR reaching the hook, so $F1-$F2 survive. A deeper path would overwrite DOS's return address. $D665 RUN-STATE RESET (returns). Sets ARYTAB and STREND to VARTAB (variables gone), FRETOP to MEMSIZ (strings gone), DATPTR to TXTTAB-1 (RESTORE), TXTPTR to TXTTAB-1, and makes CONT impossible (OLDTEXT high byte 0). Resets the stack pointer to $F8 and still returns to its caller, so S is $F8 on return. Returns A=0 (X=$F8; Y varies; carry and Z set). Leaves alone: CURLIN, the ONERR flag $D8, TRACE, $D6, the program and its links. DOS relies on A: straight after the call it stores A into $33 and $D8, clearing the ONERR flag, then jumps to $D7D2. $D7D2 EXECUTE FROM TXTPTR (does not return). Saves the stack pointer in $F8, checks the keyboard for ctrl-C, then runs statements from TXTPTR. At a line's end-of-line zero it takes the next line (link, number into CURLIN). It does not need CURLIN to say 'program': with TXTPTR = TXTTAB-1 the whole program runs; with TXTPTR on line 10's end-of-line byte it starts at line 20. At the end of the program it goes to the prompt. $D865 DOS ERROR HAND-OFF. Inputs: X = error code, A = character code. If the ONERR flag ($D8 bit 7) is set it behaves as a BASIC error with code X: $DE = X, $DA-$DB the current line, $DC-$DD the statement pointer, $DF the stack, then the ONERR line runs (whatever A is; does not return). If ONERR is off and A is 3 (ctrl-C), it stops like ctrl-C: 'BREAK IN n' inside a program (CONT state saved: $77-$78 line, $79-$7A pointer) or 'BREAK' in immediate mode, then the prompt. If ONERR is off and A is anything else (0, 1, $FF tried), it returns at once with nothing changed. DOS jumps here with A=3 and X = its error code after printing its own message for an error inside a program; for an immediate-mode error it goes to $D43C instead. ZERO PAGE DOS USES DIRECTLY (memory taps, attributed to DOS code by program counter). Reads and writes CSW/KSW $36-$39 constantly. Reads PROMPT $33 often and writes it when starting a RUN. Reads CURLIN high byte $76 on almost every command (immediate versus program). Reads TXTTAB $67-$68 (SAVE, LOAD, RUN). Writes VARTAB $69-$6A and PRGEND $AF-$B0 after LOAD/RUN. Reads PRGEND on SAVE. Reads MEMSIZ high byte $74 on LOAD/RUN (PROGRAM TOO LARGE check). Writes MEMSIZ $73-$74 and FRETOP $6F-$70 at boot, on MAXFILES and FP. Reads $D6 on SAVE: with bit 7 set DOS refuses the SAVE (it reports PROGRAM TOO LARGE). Reads $D8 when handling an error, writes it when starting a RUN.",
+   "2": "DOS 3.3 is measured above. ProDOS BASIC.SYSTEM and other programs have not been run yet; a later ticket will cover them.",
+   "3": "Understood. Everything above was observed on the reference machine with DOS 3.3 running; the DOS RAM image was inspected only to find where DOS refers to BASIC addresses and which of those references are real."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "observed: entering $D4F2 always ends at the prompt waiting for a key (it does not return), so the contract's 'returns: true' does not hold on the reference. FOR REVIEW, interoperability exceptions: (a) DOS decides which BASIC is present by reading the byte at $E000 in ROM and in language-card RAM: it accepts Applesoft when that byte is $4C and Integer BASIC when it is $20 (FP and boot need $4C; a $20 there would make DOS treat the ROM as Integer BASIC). (b) The entry addresses $D865, $E000, $D43C, $D4F2, $D665, $D7D2 are fixed by DOS's tables and code. (c) The stack margin in the $D4F2 description. (d) $D665 must return A=0. Method: breakpoints at each address with the origin taken from the debugger's history; direct calls from a RAM stub that sets S, P, A, X, Y and zero page, then calls the address and stops at a RAM sentinel. Raw traces stay in the lab."
+ }
 }

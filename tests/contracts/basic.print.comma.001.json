@@ -1,9 +1,9 @@
 {
  "id": "basic.print.comma.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "AS p.70",
- "description": "PRINT's comma: fields at positions 1, 17 and 33; the third only when the cursor is before position 25; past that, a new line.",
+ "description": "PRINT's comma: the next multiple of 16 while the cursor is left of the width less 16 (fields 1, 17, 33 in 40 columns; up to 65 in 80), else a carriage return (reference-measured).",
  "setup": {
   "lines": [
    "PRINT \"A\",\"B\",\"C\",\"D\""
@@ -12,11 +12,30 @@
  "assert": {
   "prints": [
    "A               B               C",
-   "D"
+   "D",
+   ""
   ]
  },
  "questions": [
   "The same fields in 80 columns, or more of them?",
   "Past the last field: a carriage return (OpenII), or the next field on the next line?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "A               B               C",
+    "D",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "More fields in 80 columns. One rule fits both widths: a comma moves to the next column that is a multiple of 16 (strictly after the cursor) while the cursor column is below the width minus 16; otherwise it sends a CR. 40 columns: fields at columns 0, 16, 32, column 32 only from cursor columns 16-23; 24-39 give a CR. 80 columns after PR#3: fields at 0, 16, 32, 48, 64; cursor column 63 still goes to 64; 64 and beyond give a CR.",
+   "2": "A carriage return (seen in the output stream); the next item starts at column 0 of the next row."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

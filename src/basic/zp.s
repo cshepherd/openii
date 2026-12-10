@@ -160,7 +160,8 @@ ERRNUM      EQU   $DE    ; code of the last error (p.136: PEEK(222))  bytes 1
 ERRSTK      EQU   $DF    ; stack pointer when the error happened  bytes 1
 SPEEDZ      EQU   $F1    ; SPEED= value, complemented (App. L $F0-$F3 flags)  bytes 1
 TRCFLG      EQU   $F2    ; bit 7: TRACE on  bytes 1
-ONERRP      EQU   $F4    ; ONERR GOTO's text pointer (App. L $F4-$F8)
+ONERRP      EQU   $F4    ; ONERR GOTO n: n's first digit (App. L $F4-$F8; basic.onerr.001)  bytes 2
+ONERRL      EQU   $F6    ; the ONERR statement's line (basic.onerr.001)  bytes 2
 
 * ---- high-resolution graphics (App. L p.141; single bytes in its "general
 * use" and "flags" ranges: contract basic.hires.001) -------------------------
