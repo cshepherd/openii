@@ -75,6 +75,16 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**The 46-disk set matches (basic.disks.002).** On 2d7835f Street Scenes and
+Make402 end as on the reference, and every other disk in the set gives the
+reference's final text screen and 40/80-column state. The one remaining
+difference is a cursor cell caught mid-blink at the moment of capture.
+The lab's build was checked against ours: HEAD rebuilds to the same CD and
+EF CRCs it reports. The path there, over a day: TRACE under BASIC.SYSTEM
+was a stack layout, and every other failure was a ROM routine a program
+calls by address. None of those routines was in a manual's entry table;
+all were found by running the disks.
+
 **Four disks fixed; Make402 does arithmetic (basic.hires.002).** The rerun
 on adf315e: CtC Boot, Intercept, the ProDOS 1.7 menu disk and the 1.1.1
 disk now match the reference, hi-res pages included, and nothing that

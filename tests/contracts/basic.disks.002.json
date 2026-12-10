@@ -1,7 +1,7 @@
 {
  "id": "basic.disks.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.hires.002 answers 5, 6 (reviewed ticket 2026-12-10)",
  "description": "$DAFB starts a new line through BASIC's output, as PRINT does (here CALLed from a program line between two PRINTs). Street Scenes calls it; Make402 calls $F88E and BASIC's number routines ($E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A), now all entries.",
  "setup": {
@@ -16,7 +16,25 @@
    ""
   ]
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "A",
+    "B",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. On the candidate (dist build CD 0e0305d3 / EF ae3cd878; its manifest names adf315e with uncommitted changes, delivered as the build of 2d7835f), Street Scenes and Make402 both end as on the reference. Their final text screens are identical and so is the 40/80-column state (80 columns on at the end of both).",
+   "2": "No. Every other disk in the 46-disk set gives the same final text screen and 40/80-column state as on adf315e. All of them match the reference except one 1.1.1 disk, which also differed on adf315e. Its date prompt shows the cursor on the first 'D' of 'DD-MMM-YY' at the moment of capture, where the reference shows the letter. The candidate shows this in every run so far, so its cursor phase at that moment is consistent. It is the cursor cell only.",
+   "3": "Yes. On the reference the setup prints 'A', then 'B' on the next row with no blank row between, then a blank row before the prompt. Two runs gave the same result."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Q3 is reference only. Q1-Q2 come from a 46-disk rerun on the candidate the owner approved for this contract, 40 seconds per disk, comparing the final text screen and the 80-column flag."
+ },
  "questions": [
   "With the candidate at the commit named in the request: do Street Scenes and Make402 now end as on the reference (screen, 40/80 columns)? If not, the first ROM entry with no counterpart behaviour, with registers.",
   "The rest of the 46-disk set: does any disk that matched at adf315e now differ?",

@@ -1,18 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-22 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
-
-## basic.disks.002
-
-$DAFB starts a new line through BASIC's output, as PRINT does (here CALLed from a program line between two PRINTs). Street Scenes calls it; Make402 calls $F88E and BASIC's number routines ($E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A), now all entries.
-
-- Source: LAB: basic.hires.002 answers 5, 6 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `PRINT "A";: CALL 56059: PRINT "B"`
-- Questions:
-  1. With the candidate at the commit named in the request: do Street Scenes and Make402 now end as on the reference (screen, 40/80 columns)? If not, the first ROM entry with no counterpart behaviour, with registers.
-  2. The rest of the 46-disk set: does any disk that matched at adf315e now differ?
-  3. The setup on the reference: is the output 'A' then 'B' on the next row (no blank row between)?
+21 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 

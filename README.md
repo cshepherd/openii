@@ -17,7 +17,10 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > measurements made by a separate lab session (`docs/lab-brief.md`). DOS 3.3
 > programs run on the candidate, and ProDOS 8 (every version in the owner's
 > archive, 1.0 to 1.9) starts BASIC.SYSTEM: ProDOS checks $FB09-$FB10, where
-> OpenII holds its own signature (basic.dos.004). The Monitor handles examine and
+> OpenII holds its own signature (basic.dos.004). In the lab's 46-disk ProDOS
+> set every disk now ends on the same text screen and 40/80-column state as
+> the reference, apart from the cursor's blink phase on one (basic.disks.002).
+> The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control
@@ -28,7 +31,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 33 of 55 contracts and 0 corpus images
+> **No compatibility is claimed:** 34 of 55 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build
