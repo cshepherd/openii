@@ -1,0 +1,28 @@
+{
+ "id": "basic.hires.pen.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.hires.001 answer 5 (reference-measured, owner-reviewed 2026-12-10); owner request 2026-12-10",
+ "description": "After DRAW the plotting position is where the shape's last vector left it, while $E0-$E2 keep the AT point (basic.hires.001 answer 5). A following DRAW starts there, and HPLOT TO starts there with the direction and length from $E0-$E2 to its target. OpenII puts the position back at the AT point. This contract asks for enough detail to implement it.",
+ "setup": {
+  "lines": [
+   "10 HGR:HCOLOR=3",
+   "20 FOR I=0 TO 13:READ B:POKE 7676+I,B:NEXT",
+   "30 DATA 1,0,4,0,18,63,32,100,45,21,54,30,7,0",
+   "40 POKE 232,252:POKE 233,29:ROT=0:SCALE=1:DRAW 1 AT 140,100",
+   "50 PRINT PEEK(224);\"/\";PEEK(225);\"/\";PEEK(226);\"/\";PEEK(38)+256*PEEK(39);\"/\";PEEK(229);\"/\";PEEK(48);\"/\";PEEK(28)",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "The setup's printed values ($E0, $E1, $E2, $26-$27, $E5, $30, $1C) after DRAW 1 AT 140,100. Which of them describe the shape's end position, and what is that position (x, y)?",
+  "Is the plotting position kept only in $26-$27, $E5 and $30 (and $1C for the colour), so that a POKE to them moves where the next DRAW or HPLOT TO starts? Does anything else hold the row (y) of the position?",
+  "DRAW 1 (no AT) three times after the setup: where does each one start? Do the offsets accumulate, and do $E0-$E2 change?",
+  "HPLOT TO x,y after a DRAW: give the first and last dot for HPLOT TO 0,0 and HPLOT TO 279,191 after the setup's DRAW, and $E0-$E2 after each. Is every dot of the line offset by the same amount from where the same HPLOT TO would draw without the DRAW?",
+  "Which statements reset the position to $E0-$E2: HPLOT x,y, DRAW n AT x,y, XDRAW n AT x,y, HGR, HGR2, HCOLOR=? Does XDRAW without AT move the position as DRAW does?",
+  "A shape that ends off the screen edge (it wraps, answer 6 of basic.hires.001): is the stored end position the wrapped one?"
+ ]
+}

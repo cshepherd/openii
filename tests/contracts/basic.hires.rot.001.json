@@ -1,0 +1,27 @@
+{
+ "id": "basic.hires.rot.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.hires.001 answer 3 (reference-measured, owner-reviewed 2026-12-10); AS p.99; owner request 2026-12-10",
+ "description": "Shape rotation finer than a quarter turn: at SCALE=2 ROT=8 draws the manual's shape turned 45 degrees (24 dots) and ROT=4, 12, 20 another 36-dot shape (basic.hires.001 answer 3). OpenII turns by quarters only (ROT / 16). This contract asks for the rule that places each dot.",
+ "setup": {
+  "lines": [
+   "10 HGR:HCOLOR=3",
+   "20 FOR I=0 TO 13:READ B:POKE 7676+I,B:NEXT",
+   "30 DATA 1,0,4,0,18,63,32,100,45,21,54,30,7,0",
+   "40 POKE 232,252:POKE 233,29:ROT=8:SCALE=2:DRAW 1 AT 140,100",
+   "50 PRINT PEEK(234)",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "For the setup (ROT=8, SCALE=2, AT 140,100) and for ROT=4, SCALE=2: every lit dot, as (x, y) relative to 140,100, in drawing order if it can be told.",
+  "The same for a one-vector shape (one plotting move up, then end) at SCALE=4 and SCALE=8 for ROT = 0 to 16 in steps of 1 or 2: where each dot of the move lands. Is a move a straight line of SCALE dots in the turned direction, and how are its positions rounded?",
+  "At SCALE=1, which ROT values give which of the four directions: is ROT rounded or truncated to a multiple of 16, and where are the boundaries?",
+  "Does the turn's resolution depend on SCALE (finer at larger SCALE), and how: is ROT used in full at every SCALE, with the rounding hiding the difference at small ones?",
+  "Is the turn clockwise for increasing ROT (AS p.99), and does ROT=64 equal ROT=0?"
+ ]
+}

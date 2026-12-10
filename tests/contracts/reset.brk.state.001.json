@@ -1,0 +1,24 @@
+{
+ "id": "reset.brk.state.001",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "TRM87 Table 6-10; LAB: reset.brk.save.001 answer 3 (reference-measured, owner-reviewed 2026-12-10); owner request 2026-12-10",
+ "description": "The BRK handler's memory-state byte at $44. The reference set bit 0 with INTCXROM on and bit 6 with 80STORE and PAGE2 both on, and $00 in the plain and HIRES states (reset.brk.save.001 answer 3); the other states were not tried. OpenII encodes TRM87 Table 6-10 (bit 7 ALTZP, 6 80STORE and PAGE2, 5 RAMRD, 4 RAMWRT, 3 language-card RAM read, 2 bank 1, 1 bank 2, 0 INTCXROM). Here the program turns RAMWRT on, then BRKs.",
+ "setup": {
+  "text_window": true,
+  "keys": "300:8D 05 C0 00\r300G\r",
+  "mem": {
+   "03F0": "59FA"
+  }
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "$44 after the setup (RAMWRT on at the BRK).",
+  "$44 for each of these states at a BRK, one at a time: RAMRD on (the program and BRK in auxiliary memory too), ALTZP on, language-card RAM read bank 1, bank 1 write-enabled, bank 2 read, bank 2 write-enabled, ROM read with RAM write-enabled, SLOTC3ROM on, 80STORE on with PAGE2 off.",
+  "Combinations: do the bits OR together (e.g. RAMWRT with ALTZP, language-card bank 2 with INTCXROM)?",
+  "Does the handler put these states back before it returns or jumps through $3F0 (as the switches read in the user's BRK routine), and which ones does the Monitor's register display show changed?",
+  "Is $44 written for an IRQ that is not a BRK, and with what?"
+ ]
+}

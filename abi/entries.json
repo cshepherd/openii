@@ -341,6 +341,15 @@
    "target": "HCOLX"
   },
   {
+   "name": "BAS_F6F0",
+   "addr": "F6F0",
+   "kind": "call",
+   "impl": "stub",
+   "source": "owner 2026-12-10 (no public document found: OA2FS, AS and FFIDX checked); contract basic.hires.f6f0.001",
+   "verify": true,
+   "note": "HGR colour without a range check: X = 0-7 -> $E4 and A = that colour's byte, N and Z from it; X, Y kept; nothing else written; 19 cycles with the JSR. A stub until reviewed."
+  },
+  {
    "name": "PLOT",
    "addr": "F800",
    "kind": "call",

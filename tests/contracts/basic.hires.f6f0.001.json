@@ -1,0 +1,43 @@
+{
+ "id": "basic.hires.f6f0.001",
+ "entry": "BAS_F6F0",
+ "status": "pending_reference_measurement",
+ "source": "owner 2026-12-10; AS p.89 (HCOLOR= colours 0-7; not changed by HGR, HGR2 or RUN; indeterminate before the first HCOLOR=), AS App. C p.115 (graphics functions: ILLEGAL QUANTITY for an improper argument), AS App. L ($E4 the hi-res colour byte); LAB: basic.disks.001 answer 2 ($F6EC), basic.hires.001 answer 1 (HCOLOR=5 and 6 give $E4 $AA and $D5). OA2FS and the FFIDX page do not mention $F6F0.",
+ "description": "$F6F0 sets the hi-res colour from X without checking it (owner): X = 0-7 puts that colour's byte in HGR.COLOR ($E4) and returns it in A, with N and Z set from it; X and Y are kept, nothing else is written, and the call takes 19 cycles with its JSR. X of 8 or more gives bytes that are not colours. $F6EC, the checked form OpenII has, gives ?ILLEGAL QUANTITY for X of 8 or more (basic.disks.001 answer 2), as the HCOLOR= statement does (AS p.115). The colour bytes are HCOLOR='s: 0 $00, 1 $2A, 2 $55, 3 $7F, 4 $80, 5 $AA, 6 $D5, 7 $FF (5 and 6 measured, basic.hires.001 answer 1). A stub in OpenII until reviewed.",
+ "setup": {
+  "text_window": true,
+  "a": "00",
+  "x": "05",
+  "y": "5A",
+  "mem": {
+   "00E4": "00"
+  }
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "x",
+   "y"
+  ],
+  "a": "AA",
+  "mem": {
+   "00E4": "AA"
+  },
+  "low_ram_writes_within": [
+   "00E4"
+  ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "questions": [
+  "For X = 0 to 7: A and $E4 on return, P (N and Z from A?), cycles with the JSR, and confirm X, Y kept and no other write.",
+  "For X = 8 or more, do not report the values (they would be ROM bytes read through the routine). Only: does it return normally, keep X and Y, and write only $E4?",
+  "Which software calls $F6F0 (lab corpus, static search), and does any of it call it with X of 8 or more?",
+  "Does the reference's $F6EC, given X = 0-7, leave the same A, P and $E4 as $F6F0, so that $F6EC is the range check followed by $F6F0's work?"
+ ]
+}
