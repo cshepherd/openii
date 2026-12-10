@@ -1,6 +1,6 @@
 {
  "id": "monitor.mode.scratch.001",
- "description": "The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page).",
+ "description": "The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page). Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
  "entry": "MON",
  "status": "pending_reference_measurement",
  "source": "TRM87 ch.3, Table 4-1; OA2FS zero page ($31 MODE)",
@@ -20,6 +20,7 @@
    "0031",
    "0033",
    "0034",
+   "0035",
    "003C",
    "003D",
    "003E",

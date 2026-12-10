@@ -211,33 +211,30 @@ COPYROW     BIT   RD80VID
             BPL   :col
             RTS
 
-* COUT1: the default output hook.  Preserves X, Y; A too, except that a
-* printable character comes back masked by INVFLG, as it went to the screen
-* ($C1 under INVERSE returns $01: basic.dos.005 answer 2).
-COUT1_I     PHA
+* COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
+* Y; A too, except that $A0-$FF come back masked by INVFLG, as they went
+* to the screen ($C1 under INVERSE returns $01).  monitor.cout1.print.001
+* answers 2, 3.
+COUT1_I     STY   YSAV1
+            PHA
             PHX
             PHY
             JSR   PUTCHR
             PLY
             PLX
             PLA
-            PHA
-            AND   #$7F
-            CMP   #$20
-            PLA
+            CMP   #$A0
             BCC   :done
             AND   INVFLG
 :done       RTS
 
 * PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
-* Codes whose low seven bits are below $20 are controls; anything else prints
-* with bit 7 set, masked by INVFLG.
-PUTCHR      PHA
-            AND   #$7F
-            CMP   #$20
-            PLA
+* $80-$9F are controls; $A0-$FF print masked by INVFLG; $00-$7F are stored
+* as they are, screen codes (monitor.cout1.print.001 answers 2, 3).
+PUTCHR      CMP   #$80
+            BCC   PUTRAW
+            CMP   #$A0
             BCC   PUTCTRL
-            ORA   #$80
             AND   INVFLG
 * PUTRAW: screen code A at the cursor, then advance.
 PUTRAW      LDY   CH

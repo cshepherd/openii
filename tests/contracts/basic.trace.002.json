@@ -1,7 +1,7 @@
 {
  "id": "basic.trace.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.trace.001 answers 2, 3 (reviewed ticket 2026-12-10)",
  "description": "BASIC traces before every statement while bit 7 of $F2 is set, and not in direct mode; a POKE mid-line takes effect from the next statement. Measured without a disk, OpenII matches (basic.trace.001 answer 3). Under BASIC.SYSTEM the trace appears or not by BASIC.SYSTEM's output routine, which reads TXTPTR, $F8, $F2 and $36-$39 when the '#' arrives; it hides the trace on the reference and shows it on OpenII, so one of those differs.",
  "setup": {
@@ -17,7 +17,24 @@
    "#20"
   ]
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "A#10 B",
+    "#20"
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Reference, BASIC.SYSTEM 1.5, no TRACE typed. The program prints 'A' then '#20 B'. Three '#' characters are output. (1) Line 10, first statement: it goes to BASIC.SYSTEM's output routine (CSW $B85B), TXTPTR $0804, byte at TXTPTR $00 (the end of the line link and number, before the first statement), $F8 $F8, S $F4, $F2 $A5 (the POKE has not run yet), $36-$39 = $B85B and $B85E (BASIC.SYSTEM's hooks). (2) Line 10, second statement: also to $B85B, TXTPTR $080D, byte $3A (the colon), $F8 $F8, S $F4, $F2 $80, hooks the same. Neither of these, nor the line number after it, appears on screen. (3) Line 20: by then $36-$39 hold $FDF0 and $FD1B (COUT1 and KEYIN: BASIC.SYSTEM has taken its hooks out), so the '#' goes straight to COUT1 and the trace appears; TXTPTR $0817, byte $BA (the PRINT token), $F8 $F8, S $F6, $F2 $A5 ($F2 was changed back to $A5 between the two lines, although the program stored $80). Candidate: not measured yet (needs the owner's approval to run it).",
+   "2": "Reference, after TRACE typed first: the program prints '#10 #10 A', '#20 B'. The '#' for line 10, first statement: CSW $B85B, TXTPTR $0804, byte $00, $F8 $F8, S $F4, $F2 $A5, hooks $B85B/$B85E. Line 10, second statement: the same but TXTPTR $080D, byte $3A, $F2 $80. Line 20: CSW still $B85B (the hooks stay in), TXTPTR $0816, byte $00, $F8 $F8, S $F4, $F2 $A5. All three traces appear. Compared with answer 1, the values at the first two '#' are identical with and without TRACE, yet without TRACE nothing shows, so the difference is held inside BASIC.SYSTEM, not in TXTPTR, $F8, S, $F2 or the hooks. Candidate: not measured yet (needs approval).",
+   "3": "Reference, no disk, RUN of 10 PRINT \"A\" / 20 PRINT \"B\": BASIC stores $F8 into $F8, which is S at that moment (S was $F8 at each store), once before every statement. With RUN typed as the second statement of a direct line (POKE 235,161: RUN), the stores came: before the RUN statement (direct mode, TXTPTR at the colon in the input buffer); once as the program starts (TXTPTR $0800, CURLIN not yet set); before line 20, TXTPTR at the end of line 10; and after line 20, TXTPTR at its end. With 10 PRINT \"A\": PRINT \"C\" there is one more store, at the colon between the two statements. Direct mode stores too, before each statement of the line. No other values were seen. Candidate: not measured yet (needs approval)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Answers 1 and 2 describe BASIC.SYSTEM (ProDOS software) by observation. The candidate parts of the three questions will follow in a replacement ticket if the owner approves running the candidate ROM."
+ },
  "questions": [
   "Under BASIC.SYSTEM 1.5 (KVERSION $23 disk), no TRACE typed: 10 POKE 242,128: PRINT \"A\" / 20 PRINT \"B\" / RUN. Each time a '#' reaches BASIC.SYSTEM's output routine, what are TXTPTR ($B8-$B9), the byte at TXTPTR, $F8, S, $F2 and $36-$39, on the reference and on the candidate?",
   "The same after TRACE typed first, on both machines.",

@@ -827,6 +827,14 @@ class TestReferenceMeasured(unittest.TestCase):
             self.s.type("FOO")                                         # an error
             self.assertEqual(self.s.m.peek(0x17)[0], v)
 
+    def test_f8_holds_s_before_each_statement(self):              # basic.trace.002 answer 3
+        self.s.type("POKE 248,0")
+        self.s.type('10 PRINT "A": POKE 768,PEEK(248)')
+        self.s.type("RUN")
+        self.assertEqual(self.s.m.peek(0x0300)[0], 0xF8)
+        self.s.type("POKE 248,0: POKE 769,PEEK(248)")
+        self.assertEqual(self.s.m.peek(0x0301)[0], 0xF8, "direct mode stores too")
+
     def test_trace_and_notrace_shift_f2(self):                     # basic.dos.004 answer 1
         for start, cmd, want in ((0x80, "NOTRACE", 0x40), (0xA0, "NOTRACE", 0x50),
                                  (0x40, "TRACE", 0xA0), (0xA5, "TRACE", 0xD2)):

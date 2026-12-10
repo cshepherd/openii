@@ -163,6 +163,7 @@ TRCFLG      EQU   $F2    ; bit 7: TRACE on  bytes 1
 FLSHMK      EQU   $F3    ; FLASH's $40, else 0 (basic.dos.003 answer 2)  bytes 1
 ONERRP      EQU   $F4    ; ONERR GOTO n: n's first digit (App. L $F4-$F8; basic.onerr.001)  bytes 2
 ONERRL      EQU   $F6    ; the ONERR statement's line (basic.onerr.001)  bytes 2
+STMSTK      EQU   $F8    ; S before each statement, program or direct (basic.trace.002 answer 3)  bytes 1
 
 * ---- high-resolution graphics (App. L p.141; single bytes in its "general
 * use" and "flags" ranges: contract basic.hires.001) -------------------------

@@ -329,6 +329,8 @@ ESCTAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
 * Returns X = length, INBUF,X = CR.
 GETLN1_I    LDX   #0
 :next       JSR   RDCHAR_I
+            LSR   MSLOT             ; each key shifts $07F8 right one bit
+*                                     (text40.scroll.wide.001 answer 1)
             CMP   #CHR_BS
             BEQ   :back
             CMP   #CHR_CANCEL

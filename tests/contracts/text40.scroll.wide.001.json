@@ -1,9 +1,9 @@
 {
  "id": "text40.scroll.wide.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: text80.holes.002 answer 3 (reviewed ticket 2026-12-10)",
- "description": "A scroll with a 41-column window (WNDWDTH 41, as Spanish Grammar sets) moves column 41 of rows 17-24, the screen holes $0478-$07F8, up a row and blanks $07F8. Known difference: the reference leaves $0478's old value in $07D0 (column 41 of row 16, which is also column 1 of row 24); OpenII scrolls row by row, so its blanking of row 24 comes last and $07D0 ends as a space.",
+ "description": "A scroll with a 41-column window (WNDWDTH 41, as Spanish Grammar sets) moves column 41 of rows 17-24, the screen holes $0478-$07F8, up a row and blanks $07F8: row by row, top to bottom, then the bottom row (text40.scroll.wide.001 answer 2). $07F8's $C8 reads back $00 because each key of the second line's input shifts $07F8 right (answer 1).",
  "setup": {
   "lines": [
    "FOR I = 0 TO 7: POKE 1144 + 128 * I,193 + I: NEXT: POKE 2000,176: POKE 1872,177",
@@ -18,11 +18,34 @@
    "0303": "C5",
    "0304": "C6",
    "0305": "C7",
-   "0306": "C8",
+   "0306": "00",
    "0307": "A0"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "mem": {
+    "0300": "C2",
+    "0301": "C3",
+    "0302": "C4",
+    "0303": "C5",
+    "0304": "C6",
+    "0305": "C7",
+    "0306": "00",
+    "0307": "A0"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$07D0 = $A0 and $0750 = $C1, the same as OpenII. This corrects text80.holes.002 answer 3 (see the replacement ticket): $0478's old value ends in $0750 (column 41 of row 15, which is column 1 of row 23), and $07D0 ends as a space. There is no difference here. The setup does differ in $0306: the reference gives $00, not $C8. The cause is $07F8: while BASIC reads a line from the keyboard (the ']' prompt and INPUT, 40 columns, firmware off) the reference shifts $07F8 right one bit for each key, bit 7 becoming 0. So the $C8 that the first setup line stores there has become $00 by the time the second line, 97 keys long, runs. Measured on its own: 10 POKE 2040,128: INPUT A$: POKE 768,PEEK(2040) gives $40 with just RETURN, $20 after 'A' RETURN, $10 after 'AB', $08 after 'ABC'. Starting from $FF, 'A' RETURN gives $3F. GET does not change it (one key read by GET leaves $80).",
+   "2": "A whole row at a time, top to bottom. Each destination row is written from column 41 down to column 1 (right to left), taking the row below's cell. Then the bottom row is blanked from column 1 up to column 41 (left to right). In the setup, the writes to the three cells came in this order: $0750 = $B0 (row 15's column 41, copied from row 16's column 41, which is $07D0, before $07D0 changed), $07D0 = $C1 (row 16's column 41, from $0478), then $0750 = $C1 again (row 23's column 1, from row 24's column 1, which is $07D0), $07D0 = $A0 (blanking row 24, column 1), and last $07F8 = $A0 (row 24, column 41). 984 screen writes in all (23 rows of 41 copied, plus 41 blanked).",
+   "3": "SCROLL ($FC70) called from a lab stub with the full 40x24 window, 40 columns, firmware off: 18120 cycles (the same in repeated runs). With WNDWDTH 41: 18502. With a 12-row window (WNDBTM 12): 9126."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "observed includes $0306 = $00 although the contract asserts $C8; answer 1 gives the cause (the reference's line input changes $07F8). $0750 and $07D0 (answer 1) were read right after the scroll, on the same line (POKE 776,PEEK(2000): POKE 777,PEEK(1872) appended to the setup's second line); at the following prompt they hold other screen text, so they are not in observed."
+ },
  "questions": [
   "After this setup, what do $07D0 and $0750 hold (both are column 1 of rows 24 and 23 on the screen; the setup puts $B0 and $B1 there)? OpenII leaves $A0 and $C1.",
   "In what order does the reference's scroll write the window: a whole row at a time, top to bottom, or a whole column at a time? (A tap on writes to $0750, $07D0 and $07F8, in order, is enough.)",

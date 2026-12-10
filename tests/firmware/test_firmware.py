@@ -177,7 +177,8 @@ class TestCOUT(unittest.TestCase):
     def test_cout1_returns_a_printable_masked_by_invflg(self):    # basic.dos.005 answer 2
         for inv, a, cell, back in ((0x3F, 0xC1, 0x01, 0x01), (0x7F, 0xC1, 0x41, 0x41),
                                    (0xFF, 0xC1, 0xC1, 0xC1), (0x3F, 0xE1, 0x21, 0x21),
-                                   (0x3F, 0x41, 0x01, 0x01), (0x3F, 0x8D, None, 0x8D)):
+                                   (0x3F, 0x41, 0x41, 0x41), (0xFF, 0x41, 0x41, 0x41),
+                                   (0x3F, 0x8D, None, 0x8D)):   # monitor.cout1.print.001 answer 3
             with self.subTest(inv=inv, a=a):
                 m = text_machine()
                 m.poke(INVFLG, inv)
@@ -185,6 +186,19 @@ class TestCOUT(unittest.TestCase):
                 self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, back, 0x12, 0x34))
                 if cell is not None:
                     self.assertEqual(m.peek(row_base(0))[0], cell)
+
+    def test_cout1_stores_00_7f_as_screen_codes_and_saves_y(self):  # monitor.cout1.print.001 answer 2
+        for a in (0x41, 0x61, 0x20, 0x7F, 0x01, 0x07, 0x08, 0x0A, 0x0D, 0x1F):
+            with self.subTest(a=a):
+                m = text_machine(ch=5, cv=0)
+                r = m.call("COUT1", a=a, x=0x5A, y=0xA5)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, a, 0x5A, 0xA5))
+                self.assertEqual((m.peek(row_base(0) + 5)[0], m.peek(CH)[0], m.peek(0x35)[0]), (a, 6, 0xA5))
+        for a in (0x81, 0x9F):
+            with self.subTest(a=a):
+                m = text_machine(ch=5, cv=0, fill=0xAE)
+                r = m.call("COUT1", a=a, y=0x77)
+                self.assertEqual((m.peek(row_base(0) + 5)[0], m.peek(CH)[0], m.peek(0x35)[0]), (0xAE, 5, 0x77))
 
     def test_cout1_every_cell_of_the_screen(self):
         m = text_machine()
@@ -377,6 +391,16 @@ class TestKeyboard(unittest.TestCase):
                 r = m.call("KEYIN", a=a, x=0x77, y=0x34)
                 self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x77, 7))
                 self.assertEqual(m.peek(row_base(2) + 7)[0], a)
+
+    def test_getln_shifts_07f8_once_per_key(self):                 # text40.scroll.wide.001 answer 1
+        for keys, start, want in ((b"\r", 0x80, 0x40), (b"A\r", 0x80, 0x20), (b"AB\r", 0x80, 0x10),
+                                  (b"ABC\r", 0x80, 0x08), (b"A\r", 0xFF, 0x3F)):
+            with self.subTest(keys=keys, start=start):
+                m = text_machine()
+                m.poke(0x07F8, start)
+                m.bus.type_keys(keys)
+                r = m.call("GETLN1", max_cycles=5_000_000)
+                self.assertEqual((r.outcome, m.peek(0x07F8)[0]), (RETURNED, want))
 
     def test_keyin_stirs_the_random_seed_while_waiting(self):
         m = text_machine()

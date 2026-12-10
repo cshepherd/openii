@@ -1,6 +1,6 @@
 {
  "id": "monitor.prntax.hex.001",
- "description": "PRNTAX prints A then X as four hex digits.",
+ "description": "PRNTAX prints A then X as four hex digits. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).",
  "entry": "PRNTAX",
  "status": "pending_reference_measurement",
  "source": "TRM87 p.68,224",
@@ -21,7 +21,8 @@
    "0024": "04"
   },
   "low_ram_writes_within": [
-   "0024"
+   "0024",
+   "0035"
   ]
  },
  "measure": [

@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+21 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -25,20 +25,6 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
-
-## basic.trace.002
-
-BASIC traces before every statement while bit 7 of $F2 is set, and not in direct mode; a POKE mid-line takes effect from the next statement. Measured without a disk, OpenII matches (basic.trace.001 answer 3). Under BASIC.SYSTEM the trace appears or not by BASIC.SYSTEM's output routine, which reads TXTPTR, $F8, $F2 and $36-$39 when the '#' arrives; it hides the trace on the reference and shows it on OpenII, so one of those differs.
-
-- Source: LAB: basic.trace.001 answers 2, 3 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `10 PRINT "A";: POKE 242,128: PRINT "B"`
-  - `20 POKE 242,0`
-  - `RUN`
-- Questions:
-  1. Under BASIC.SYSTEM 1.5 (KVERSION $23 disk), no TRACE typed: 10 POKE 242,128: PRINT "A" / 20 PRINT "B" / RUN. Each time a '#' reaches BASIC.SYSTEM's output routine, what are TXTPTR ($B8-$B9), the byte at TXTPTR, $F8, S, $F2 and $36-$39, on the reference and on the candidate?
-  2. The same after TRACE typed first, on both machines.
-  3. Without a disk, a write tap on $F8 during RUN of 10 PRINT "A" / 20 PRINT "B": which values does BASIC store there, and when (before each statement, each line, at RUN)? Reference and candidate.
 
 ## id.fe1f.carry.001
 
@@ -69,17 +55,6 @@ COUT hands A to the routine CSW points at, once, and returns. The spec's example
 - Setup: call `COUT` with {"a": "C1", "mem": {"0036": "0009"}, "text_window": true, "x": "5A", "y": "A5"}
 - Questions:
   1. Which registers and flags does COUT itself change before dispatching?
-
-## monitor.cout1.print.001
-
-COUT1 puts a printable character at the cursor, advances CH, and keeps X and Y; A comes back as given under NORMAL (masked by INVFLG otherwise, basic.dos.005 answer 2).
-
-- Source: public-doc
-- Setup: call `COUT1` with {"a": "C1", "text_window": true, "x": "5A", "y": "A5"}
-- Questions:
-  1. Does BASL include WNDLFT (text40.bascalc.wndlft)?
-  2. Are characters below $A0 printed or treated as controls?
-  3. Called directly with INVFLG $3F and A = $C1, and with INVFLG $7F: A on return ($01 and $41 expected from basic.dos.005)? And with A = $41 (bit 7 clear) and INVFLG $FF: $41 or $C1?
 
 ## monitor.home.window.001
 
@@ -114,7 +89,7 @@ Low-resolution routines: COLOR ($30) holds the colour in both nibbles; PLOT writ
 
 ## monitor.mode.scratch.001
 
-The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page).
+The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page). Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).
 
 - Source: TRM87 ch.3, Table 4-1; OA2FS zero page ($31 MODE)
 - Setup: call `MON` with {"keys": "300.307\r", "text_window": true}
@@ -133,7 +108,7 @@ PRBL2 with X=0 prints 256 blanks (X counts down through zero).
 
 ## monitor.prbyte.hex.001
 
-PRBYTE prints A as two hex digits through COUT.
+PRBYTE prints A as two hex digits through COUT. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).
 
 - Source: spec-seed
 - Setup: call `PRBYTE` with {"a": "3C", "text_window": true, "x": "11", "y": "22"}
@@ -142,7 +117,7 @@ PRBYTE prints A as two hex digits through COUT.
 
 ## monitor.prntax.hex.001
 
-PRNTAX prints A then X as four hex digits.
+PRNTAX prints A then X as four hex digits. Printing through COUT1 saves Y in $35 (monitor.cout1.print.001 answer 2).
 
 - Source: TRM87 p.68,224
 - Setup: call `PRNTAX` with {"a": "12", "text_window": true, "x": "AB", "y": "5A"}
@@ -206,19 +181,6 @@ Cold reset jumps to the ROM of the highest slot that carries the boot signature.
 - Questions:
   1. Exact signature bytes the reference checks
   2. Registers and ZP state on entry to $Cn00 (the Disk II ROM depends on some)
-
-## text40.scroll.wide.001
-
-A scroll with a 41-column window (WNDWDTH 41, as Spanish Grammar sets) moves column 41 of rows 17-24, the screen holes $0478-$07F8, up a row and blanks $07F8. Known difference: the reference leaves $0478's old value in $07D0 (column 41 of row 16, which is also column 1 of row 24); OpenII scrolls row by row, so its blanking of row 24 comes last and $07D0 ends as a space.
-
-- Source: LAB: text80.holes.002 answer 3 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `FOR I = 0 TO 7: POKE 1144 + 128 * I,193 + I: NEXT: POKE 2000,176: POKE 1872,177`
-  - `VTAB 24: POKE 33,41: PRINT: POKE 33,40: FOR I = 0 TO 7: POKE 768 + I, PEEK (1144 + 128 * I): NEXT`
-- Questions:
-  1. After this setup, what do $07D0 and $0750 hold (both are column 1 of rows 24 and 23 on the screen; the setup puts $B0 and $B1 there)? OpenII leaves $A0 and $C1.
-  2. In what order does the reference's scroll write the window: a whole row at a time, top to bottom, or a whole column at a time? (A tap on writes to $0750, $07D0 and $07F8, in order, is enough.)
-  3. Cycles for one scroll of the full 40x24 window (for OpenII's speed).
 
 ## text80.activate.001
 

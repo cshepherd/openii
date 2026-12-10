@@ -1,41 +1,64 @@
 {
-  "id": "monitor.cout1.print.001",
-  "description": "COUT1 puts a printable character at the cursor, advances CH, and keeps X and Y; A comes back as given under NORMAL (masked by INVFLG otherwise, basic.dos.005 answer 2).",
-  "entry": "COUT1",
-  "status": "pending_reference_measurement",
-  "source": "public-doc",
-  "setup": {
-    "text_window": true,
-    "a": "C1",
-    "x": "5A",
-    "y": "A5"
-  },
-  "assert": {
-    "returns": true,
-    "stack_balanced": true,
-    "preserves": [
-      "a",
-      "x",
-      "y"
-    ],
-    "mem": {
-      "0400": "C1",
-      "0024": "01"
-    },
-    "low_ram_writes_within": [
-      "0024"
-    ]
-  },
-  "measure": [
-    "registers",
-    "flags",
-    "stack_delta",
-    "writes"
+ "id": "monitor.cout1.print.001",
+ "description": "COUT1 puts a printable character at the cursor, advances CH, saves Y in $35 and keeps A, X and Y ($A0-$FF come back masked by INVFLG; $00-$7F are stored as screen codes; $80-$9F are controls).",
+ "entry": "COUT1",
+ "status": "measured",
+ "source": "public-doc",
+ "setup": {
+  "text_window": true,
+  "a": "C1",
+  "x": "5A",
+  "y": "A5"
+ },
+ "assert": {
+  "returns": true,
+  "stack_balanced": true,
+  "preserves": [
+   "a",
+   "x",
+   "y"
   ],
-  "reference": null,
-  "questions": [
-    "Does BASL include WNDLFT (text40.bascalc.wndlft)?",
-    "Are characters below $A0 printed or treated as controls?",
-    "Called directly with INVFLG $3F and A = $C1, and with INVFLG $7F: A on return ($01 and $41 expected from basic.dos.005)? And with A = $41 (bit 7 clear) and INVFLG $FF: $41 or $C1?"
+  "mem": {
+   "0400": "C1",
+   "0024": "01"
+  },
+  "low_ram_writes_within": [
+   "0024",
+   "0035"
   ]
+ },
+ "measure": [
+  "registers",
+  "flags",
+  "stack_delta",
+  "writes"
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C1",
+   "x": "5A",
+   "y": "A5",
+   "mem": {
+    "0400": "C1",
+    "0024": "01",
+    "0035": "A5"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. BASL includes WNDLFT whenever the Monitor sets it. With WNDLFT 5 and WNDWDTH 35, a carriage return ($8D) from row 1 sets CH to 0, CV to 1 and BASL/BASH to $0485, and a line feed ($8A) sets the same BASL. VTAB with CV = 2 sets $0505, and HOME sets $0405 and blanks from $0405 on. COUT1 itself stores at BASL + CH without adding WNDLFT: with BASL set by hand to $0400 and WNDLFT 5, $C1 went to $0400. A CR then 'A' put the 'A' at $0485.",
+   "2": "Only $80-$9F are treated as controls. Characters $00-$7F are stored as they are, as screen codes, and CH advances: $41, $61, $20, $7F, $01, $07, $08, $0A, $0D and $1F each went into the cell unchanged, with CH 5 to 6. The controls: $87 rings the bell (116055 cycles), $88 moves back one column (CH 5 to 4), $8A moves down a row (CV and BASL change, CH stays), and $8D does a carriage return. $81 and $9F do nothing except store Y in $35. $A0-$FF are printed. A, X and Y come back unchanged in every case. C comes back set for $87, $88 and $9F and clear for the others tried (P $B5 and $B4, entry P $24). Every call stores Y in $35 (YSAV1), so the low-RAM writes are $24 and $35 (plus $25 and $28-$29 for $8A and $8D), not $24 alone.",
+   "3": "INVFLG $3F, A = $C1: the cell gets $01 and A comes back $01. INVFLG $7F, A = $C1: $41 and A $41. INVFLG $FF, A = $41: $41 is stored and A comes back $41, not $C1. The mask is applied only to characters with bit 7 set: INVFLG $3F with A = $41 also stores $41 and returns $41. Lower case: INVFLG $7F, A = $E1 gives $61; $3F, A = $E1 gives $21."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Setup as I's text_window (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), entry P $24. 107 cycles for the setup's call. The stack bytes just below S are written too (return address and saved registers). mem 0035 is included because the contract limits low-RAM writes to $0024 (answer 2)."
+ },
+ "questions": [
+  "Does BASL include WNDLFT (text40.bascalc.wndlft)?",
+  "Are characters below $A0 printed or treated as controls?",
+  "Called directly with INVFLG $3F and A = $C1, and with INVFLG $7F: A on return ($01 and $41 expected from basic.dos.005)? And with A = $41 (bit 7 clear) and INVFLG $FF: $41 or $C1?"
+ ]
 }

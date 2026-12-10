@@ -84,6 +84,7 @@ STMHK       TSX
             INX
             INX
             STX   ERRSTK            ; S in GONE, before this JSR
+            STX   STMSTK            ;   also in $F8 (basic.trace.002 answer 3)
             BIT   TRCFLG
             BPL   :done
             LDX   {CURLIN+$01}

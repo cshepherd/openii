@@ -75,6 +75,25 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**COUT1's own rules; a byte that line input shifts.** COUT1 measured
+directly: only $80-$9F are controls, $00-$7F go to the screen as they are
+(a $0D without bit 7 is a screen code, not a return), only $A0-$FF are
+masked by INVFLG, and Y is saved in $35 on every call. OpenII had treated
+any code with low bits below $20 as a control. Separately, the reference's
+line input shifts $07F8 right one bit for every key (the ']' prompt and
+INPUT; GET does not). Odd, but measured, and $07F8 is the byte cards read
+to learn who owns $C800, so OpenII does the same. BASIC stores S in $F8
+before every statement, which BASIC.SYSTEM reads when a trace's '#'
+arrives; OpenII now does too.
+
+The trace answer went further than the question: the values BASIC.SYSTEM
+reads are identical whether or not TRACE was typed, so the decision lives
+inside BASIC.SYSTEM. Without a TRACE it takes its hooks out after the
+first untraced line. Whether $F8 was what OpenII got wrong needs a run of
+the candidate. The 41-column scroll matched after all (the lab had misread
+a row); the reference's scroll takes 18,120 cycles for the full window,
+OpenII's 20,858.
+
 **Who decides a trace; what the holes hold (four tickets).** BASIC itself
 was never the TRACE problem: without a disk the reference traces whenever
 bit 7 of $F2 is set, before every statement, exactly as OpenII does. Under
