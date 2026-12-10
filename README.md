@@ -15,8 +15,9 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > the lo-res routines and PREAD. BASIC's output details and the fixed BASIC
 > addresses DOS 3.3 and ProDOS's BASIC.SYSTEM call follow reference
 > measurements made by a separate lab session (`docs/lab-brief.md`). DOS 3.3
-> programs run on the candidate; whether BASIC.SYSTEM now accepts the ROM
-> is asked of the lab (basic.dos.003). The Monitor handles examine and
+> programs run on the candidate. ProDOS 1.1.1's BASIC.SYSTEM still refuses
+> it: the lab traced that to the bytes at $FB09-$FB10, which no public
+> document gives (basic.dos.003; an owner decision). The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control
@@ -27,7 +28,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 20 of 44 contracts and 0 corpus images
+> **No compatibility is claimed:** 21 of 44 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build

@@ -175,7 +175,8 @@ class TestControls(unittest.TestCase):
     def test_monitor_routines_work_in_80_columns(self):
         m = activated()
         out(m, "x" * 160)
-        m.poke(CH, [70, 0])
+        m.poke(CH, [0, 0])
+        m.poke(0x057B, 70)                                  # the column (text80.cursor.002)
         m.call("VTAB")
         m.call("CLREOL")
         self.assertEqual(screen80(m)[0], "A" + "x" * 69)
@@ -183,6 +184,19 @@ class TestControls(unittest.TestCase):
         self.assertTrue(all(ln == "" for ln in screen80(m)))
         m.call("COUT1", a=0xD8)
         self.assertEqual(screen80(m)[0], "X", "COUT1 prints every column in 80")
+
+    def test_rdkey_on_the_80_column_display(self):                 # text80.cursor.002 answer 2
+        # No cursor drawn; A = the main-memory byte at (BASL),CH (column 1
+        # here), Y = CH = 0, X kept.
+        m = activated()
+        out(m, "ABCDEFG")
+        before = screen80(m)[0]
+        seen = {}
+        m.poke(KSW, [0x00, 0x09])
+        m.hook(0x0900, lambda mm, c: seen.update(a=c.a, x=c.x, y=c.y, row=screen80(mm)[0]) or "rts")
+        r = m.call("RDKEY", x=0x55, y=0x22)
+        self.assertEqual(r.outcome, RETURNED)
+        self.assertEqual(seen, {"a": ord(before[1]) | 0x80, "x": 0x55, "y": 0x00, "row": before})
 
     def test_80_column_scroll_moves_both_halves(self):
         m = activated()

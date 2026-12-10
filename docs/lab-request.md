@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+23 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -213,20 +213,6 @@ An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to
 - Questions:
   1. Does the first call clear the screen before printing (OpenII: yes)?
   2. Cursor position after activation: top left of the cleared window (OpenII) or kept?
-
-## text80.cursor.002
-
-With the 80-column firmware on, a POKE 1403 moves the next character (CH is unchanged, so $057B holds): X printed at column 60 leaves $057B at 61. The questions are the cases text80.cursor.001 did not cover.
-
-- Source: LAB: text80.cursor.001 answers 1, 5 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `PR#3`
-  - `PRINT "ABC";: POKE 1403,60: PRINT "X";: POKE 768,PEEK(1403): POKE 769,PEEK(36)`
-- Questions:
-  1. Monitor routines called directly with 80 columns on, after PRINT "ABCDEFG";: CALL -868 (CLREOL), CALL -958 (CLREOP), CALL -936 (HOME): from which column do they clear, and what are PEEK(36) and PEEK(1403) afterwards? OpenII: CLREOL and CLREOP clear from CH (0), HOME also sets $057B to 0.
-  2. RDKEY ($FD0C) with the 80-column firmware on (KSW = $C305): A and Y when the KSW routine is entered, and is the cell under the cursor changed before it is entered? OpenII: A = the cell at CH, Y = CH, the cell not changed.
-  3. A comma or TAB( straight after HTAB in 80 columns, before any character: HTAB 64: PRINT ,;"X" and HTAB 20: PRINT TAB(30);"X": at which columns does X land? OpenII reads $057B, so the HTAB is not seen yet.
-  4. POKE 1403 to a column at or beyond the window's width (POKE 1403,90 then PRINT "X"): where does X go?
 
 ## text80.esc.end.001
 

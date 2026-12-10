@@ -207,20 +207,20 @@ VERIFY_I    LDA   (A1L)
             RTS
 
 *@unit
-* RDKEY: one key through the input hook, entered with A = the character
-* under the cursor and Y = CH.  In 40 columns RDKEY shows the cursor first,
-* the cell in its flashing form, and putting it back is the hook's job
-* (monitor.rdkey.dispatch.001).  On the 80-column display the firmware's
-* input routine draws its own cursor (not measured).  $FD10 (RDKEYH) is the
-* hook alone, A, X and Y as given.
+* RDKEY: one key through the input hook, entered with A = the main-memory
+* byte at (BASL),CH and Y = CH.  In 40 columns that byte is the cell under
+* the cursor, and RDKEY shows the cursor first, the cell in its flashing
+* form; putting it back is the hook's job (monitor.rdkey.dispatch.001).  On
+* the 80-column display it draws nothing (text80.cursor.002 answer 2).
+* $FD10 (RDKEYH) is the hook alone, A, X and Y as given.
 RDKEY_I     LDY   CH
-            JSR   LOADCELL
+            LDA   (BASL),Y
             BIT   RD80VID
             BMI   RDKEYH
             PHA
             AND   #$3F
             ORA   #$40
-            JSR   STORECELL
+            STA   (BASL),Y
             PLA
 RDKEYH      JMP   (KSWL)
 

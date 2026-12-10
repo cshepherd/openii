@@ -1,7 +1,7 @@
 {
  "id": "text80.cursor.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: text80.cursor.001 answers 1, 5 (reviewed ticket 2026-12-10)",
  "description": "With the 80-column firmware on, a POKE 1403 moves the next character (CH is unchanged, so $057B holds): X printed at column 60 leaves $057B at 61. The questions are the cases text80.cursor.001 did not cover.",
  "setup": {
@@ -15,7 +15,24 @@
    "0300": "3D00"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "mem": {
+    "0300": "3D00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "They work from the 80-column cursor column, $057B, not from CH. Row 5 was first filled with 30 Z's and row 6 with 20 Y's, then VTAB 5: PRINT \"ABCDEFG\"; and the call. CALL -868: the row reads ABCDEFG and the Z's from column 7 on are cleared; row 6 untouched. CALL -958: same, and every row below is cleared too. Afterwards PEEK(36) 0, PEEK(1403) 7, PEEK(37) 4 for both, and the next PRINT (after VTAB 20) started at column 7. CALL -936: screen cleared; PEEK(36) 0, PEEK(1403) 0, PEEK(37) 0, and the next PRINT after VTAB 20 started at column 0.",
+   "2": "After VTAB 5: PRINT \"ABCDEFG\"; on a row that held Z's from column 7 on, then CALL 64780: when the KSW routine ($C305) is entered, A = $C2 ('B', the character at 80-column screen column 1, which is the main-memory byte at offset CH = 0 in the row), Y = $00 (CH), X unchanged from the caller. $057B is 7 and the cell there still holds the normal 'Z' ($DA). No screen cell was changed before entry: columns 0, 1 and 7 hold their normal characters. So in 80 columns RDKEY draws no cursor; A is taken from the 40-column position CH, not from the cursor cell.",
+   "3": "HTAB 64: PRINT ,;\"X\" (after VTAB 10, line starting at column 0): X at column 79. HTAB 20: PRINT TAB(30);\"X\": X at column 48. Both match this reading: the comma and TAB( take the column from $057B (still 0, the HTAB not yet seen) and print 16 and 29 spaces; the first of those spaces is printed at the HTAB column (63 and 19) because CH differs from $047B, and X follows the spaces.",
+   "4": "VTAB 10: PRINT \"ABC\";: POKE 1403,90: PRINT \"X\"; put X at column 0 of the same row (over the A: the row reads XBC). Afterwards PEEK(1403) 1, PEEK(37) 9 (no line feed), PEEK(36) 0."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Values in answers are decimal unless written with $."
+ },
  "questions": [
   "Monitor routines called directly with 80 columns on, after PRINT \"ABCDEFG\";: CALL -868 (CLREOL), CALL -958 (CLREOP), CALL -936 (HOME): from which column do they clear, and what are PEEK(36) and PEEK(1403) afterwards? OpenII: CLREOL and CLREOP clear from CH (0), HOME also sets $057B to 0.",
   "RDKEY ($FD0C) with the 80-column firmware on (KSW = $C305): A and Y when the KSW routine is entered, and is the cell under the cursor changed before it is entered? OpenII: A = the cell at CH, Y = CH, the cell not changed.",

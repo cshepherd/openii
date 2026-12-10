@@ -51,14 +51,19 @@ WRAP80      PHA                     ; the function code
 * in CV with a copy in ROW80; on the 80-column display CH is left 0.  A CH
 * that differs from CHSEEN, the value the firmware last left there (HTAB,
 * POKE 36), moves the cursor to it; otherwise COL80 holds (text80.cursor.001
-* answer 5).  Inside the call CH is the column.  Preserve A, X, Y (and P).
+* answer 5).  A column at or past the window's width is column 0 of the
+* same row (text80.cursor.002 answer 4).  Inside the call CH is the column.
+* Preserve A, X, Y (and P).
 SYNCIN      PHA
             LDA   CH
             CMP   CHSEEN
             BNE   :move
             LDA   COL80
-            STA   CH
-:move       PLA
+:move       CMP   WNDWDTH
+            BCC   :set
+            LDA   #$00
+:set        STA   CH
+            PLA
             RTS
 
 SYNCOUT     PHP

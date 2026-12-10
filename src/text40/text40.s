@@ -112,7 +112,8 @@ LOADCELL    BIT   RD80VID
 * Preserves X.
 CLREOP_I    LDA   CV
             PHA
-            LDY   CH
+            JSR   CURCOL            ; COL80 on the 80-column display
+            TAY                     ;   (text80.cursor.002 answer 1)
             JSR   CLEOLZ_I
 :row        INC   CV
             LDA   CV

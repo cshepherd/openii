@@ -705,6 +705,29 @@ class TestReferenceMeasured(unittest.TestCase):
                 self.s.type(f'PRINT "{"X" * n}",;: POKE 768,PEEK(1403): PRINT')
                 self.assertEqual(self.s.m.peek(0x0300)[0], want)
 
+    def test_80_column_edge_cases(self):                           # text80.cursor.002
+        self.s.type("PR#3")
+        m = self.s.m
+        row = lambda r: m.bus.text_lines(cols80=True)[r].rstrip()
+        # CLREOL / CLREOP / HOME called directly clear from $057B (answer 1)
+        for call, rest in (("-868", ""), ("-958", "")):
+            self.s.type("HOME: VTAB 5: PRINT \"" + "Z" * 30 + "\": PRINT \"" + "Y" * 20 + "\"")
+            self.s.type(f'VTAB 5: PRINT "ABCDEFG";: CALL {call}: POKE 768,PEEK(36): POKE 769,PEEK(1403): POKE 770,PEEK(37)')
+            self.assertEqual(tuple(m.peek(0x0300, 3)), (0, 7, 4), call)
+            self.assertEqual(row(4), "ABCDEFG", call)
+            self.assertEqual(row(5)[2:], "Y" * 18 if call == "-868" else "", call)  # (the prompt is at its left)
+        self.s.type('PRINT "ABC";: CALL -936: POKE 768,PEEK(36): POKE 769,PEEK(1403): POKE 770,PEEK(37)')
+        self.assertEqual(tuple(m.peek(0x0300, 3)), (0, 0, 0))
+        # a comma or TAB( straight after HTAB starts from $057B (answer 3)
+        self.s.type('HOME: VTAB 10: HTAB 64: PRINT ,;"X";')
+        self.assertEqual(row(9), " " * 79 + "X")                       # X at column 79
+        self.s.type('HOME: VTAB 10: HTAB 20: PRINT TAB(30);"X";: POKE 768,PEEK(1403)')
+        self.assertEqual(m.peek(0x0300)[0], 49)                       # X at column 48
+        # POKE 1403 past the width: column 0 of the same row (answer 4)
+        self.s.type('HOME: VTAB 10: PRINT "ABC";: POKE 1403,90: PRINT "X";: POKE 768,PEEK(1403): POKE 769,PEEK(37)')
+        self.assertEqual(tuple(m.peek(0x0300, 2)), (1, 9))
+        self.assertEqual(row(9), "XBC")
+
     def test_80_column_line_input_edits_at_1403(self):             # text80.cursor.001 answer 2
         self.s.type("PR#3")
         self.s.m.bus.type_keys(b'A$="ABCDEFGH' + b"\x08" * 3 + b"\x15" * 2 + b'"\r')

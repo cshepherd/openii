@@ -438,13 +438,13 @@
    "impl": "inline",
    "source": "REF82 p.217; TRM87",
    "verify": false,
-   "falls_into": "CLEOLZ"
+   "note": "Branches to CLR80 in CLEOLZ's inline tail: the column from CURCOL (text80.cursor.002)."
   },
   {
    "name": "CLEOLZ",
    "addr": "FC9E",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "REF82 p.217; TRM87",
    "verify": true,
    "note": "TRM87 OCR reads $FC9OE"

@@ -75,6 +75,27 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**ProDOS and the edge cases (basic.dos.003 again, text80.cursor.002).**
+The lab ran the candidate image (the owner allowed it) with ProDOS 1.1.1
+and BASIC.SYSTEM: OpenII's banner, ProDOS's, then UNABLE TO EXECUTE BASIC
+SYSTEM, with MACHID $02 where the reference gives $B2. Comparing the two,
+the ProDOS loader reads $FB09-$FB10 (all but $FB0E) together, and changing
+$FB09 or $FB10 alone on the reference reproduces OpenII's failure exactly.
+Our $FBB3, $FBC0 and $E000 were already right. The bytes needed are not in
+TN-MISC-07 (checked: its table covers $FBB3, $FB1E, $FBC0, $FBDD, $FBBE and
+$FBBF only), and the ticket rightly does not give them: how OpenII gets them
+is the owner's decision.
+
+The 80-column edge cases mostly confirmed the rework. Two fixes: CLREOL
+and CLREOP called directly clear from $057B, not CH (CLREOL has two bytes
+before CLEOLZ, so it now branches to a six-byte continuation placed in
+CLEOLZ's inline entry, after its JMP); and a POKE 1403 past the window's
+width puts the next character at column 0 of the same row, where OpenII
+wrote outside the row. RDKEY on the 80-column display draws nothing and
+hands the hook the main-memory byte at (BASL),CH, whatever column that is.
+A comma or TAB( straight after HTAB already matched: both start from
+$057B, and the first space lands at the HTAB column.
+
 **The 80-column cursor (text80.cursor.001).** The answers gave the whole
 model, so the rework took one pass. The firmware's column lives in $057B,
 its row in CV with a copy in $05FB, and on the 80-column display CH is left
