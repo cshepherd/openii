@@ -111,24 +111,22 @@ KEYIN returns the pressed key with bit 7 set and clears the keyboard strobe.
 
 ## monitor.lores.001
 
-Low-resolution routines: COLOR ($30) holds the colour in both nibbles; PLOT writes one nibble and keeps the other; BAS2L/BAS2H is the work pointer.
+Low-resolution routines: COLOR ($30) holds the colour in both nibbles; PLOT writes one nibble and keeps the other; GBASL/GBASH ($26-$27, OA2FS zero page) is the row pointer.
 
-- Source: TRM87 pp.21-22, 65-68
+- Source: TRM87 pp.21-22, 65-68; OA2FS zero page ($26-$27 GBASL/GBASH, $30 COLOR)
 - Setup: call `PLOT` with {"a": "0A", "mem": {"0030": "DD", "0680": "0000000000F0"}, "text_window": true, "x": "5A", "y": "05"}
 - Questions:
-  1. Where does the reference keep the lo-res base pointer (GBASL/GBASH are not documented)? OpenII uses $2A-$2B.
-  2. Does SETCOL leave the colour in both nibbles of $30?
-  3. PREAD's count rate (OpenII: 11 cycles a count).
+  1. Does SETCOL leave the colour in both nibbles of $30?
+  2. PREAD's count rate (OpenII: 11 cycles a count).
 
 ## monitor.mode.scratch.001
 
-The Monitor's parser keeps its state between commands in documented locations only. OpenII uses $34 (input index, documented), A1-A4 and $2E (documented CHKSUM, reused as the parse mode).
+The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page).
 
-- Source: TRM87 ch.3, Table 4-1
+- Source: TRM87 ch.3, Table 4-1; OA2FS zero page ($31 MODE)
 - Setup: call `MON` with {"keys": "300.307\r", "text_window": true}
 - Questions:
-  1. Which zero-page bytes does the Monitor write while parsing a line? Is $2E among them?
-  2. Does any documented program rely on $2E surviving a Monitor command line?
+  1. Which zero-page bytes does the Monitor write while parsing a line? (OpenII: MODE at $31, as OA2FS documents.)
 
 ## monitor.prbl2.zero.001
 

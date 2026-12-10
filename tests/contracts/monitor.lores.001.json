@@ -2,8 +2,8 @@
  "id": "monitor.lores.001",
  "entry": "PLOT",
  "status": "pending_reference_measurement",
- "source": "TRM87 pp.21-22, 65-68",
- "description": "Low-resolution routines: COLOR ($30) holds the colour in both nibbles; PLOT writes one nibble and keeps the other; BAS2L/BAS2H is the work pointer.",
+ "source": "TRM87 pp.21-22, 65-68; OA2FS zero page ($26-$27 GBASL/GBASH, $30 COLOR)",
+ "description": "Low-resolution routines: COLOR ($30) holds the colour in both nibbles; PLOT writes one nibble and keeps the other; GBASL/GBASH ($26-$27, OA2FS zero page) is the row pointer.",
  "setup": {
   "text_window": true,
   "a": "0A",
@@ -24,12 +24,11 @@
    "0685": "FD"
   },
   "low_ram_writes_within": [
-   "002A",
-   "002B"
+   "0026",
+   "0027"
   ]
  },
  "questions": [
-  "Where does the reference keep the lo-res base pointer (GBASL/GBASH are not documented)? OpenII uses $2A-$2B.",
   "Does SETCOL leave the colour in both nibbles of $30?",
   "PREAD's count rate (OpenII: 11 cycles a count)."
  ]

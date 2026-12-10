@@ -307,10 +307,10 @@
    "addr": "FB09",
    "kind": "data",
    "impl": "data",
-   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02 and BASIC.SYSTEM refuses); owner-supplied acceptance rule",
+   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule)",
    "verify": true,
    "bytes": "CFF0E5EEC9C9FADF",
-   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rotate-left sum of the bytes with bit 5 masked ((acc + (b & $DF)) rotated left through 9 bits, 8 kept) is $75, the value the owner gives as ProDOS 1.1.1's test. Original text, not the reference's bytes. verify: the rule awaits the lab's confirmation (basic.dos.004).",
+   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rule given in AF-A2FS post #29 holds: each byte with bit 5 masked added to an 8-bit sum that is rotated left through 9 bits, and (sum XOR $80) + 11 = 0, i.e. a sum of $75. Original text, not the reference's bytes. verify: the thread itself disagrees (sum or string compare), so basic.dos.004 asks the lab to test the rule on the reference.",
    "approved": {
     "by": "project owner",
     "date": "2026-12-10",

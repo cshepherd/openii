@@ -7,13 +7,13 @@
 * blocks, the low nibble on top (TRM87 pp.21-22).
 *
 * COLOR ($30) holds the colour in both nibbles, so a block is written by
-* masking.  BAS2L/BAS2H is the work pointer (the text routines use it only
-* while scrolling).  Whether software relies on either detail: contract
+* masking.  GBASL/GBASH ($26-$27, OA2FS) is the row pointer PLOT works
+* through.  Whether software relies on the colour detail: contract
 * monitor.lores.001.
 *==============================================================================
 
 *@unit
-* GBCALC: A = block row 0-47 -> BAS2L/BAS2H = the base of its text line, no
+* GBCALC: A = block row 0-47 -> GBASL/GBASH = the base of its text line, no
 * window offset.  Returns A unchanged; preserves X, Y.
 GBCALC      PHA
             LSR                     ; the text line L
@@ -21,21 +21,21 @@ GBCALC      PHA
             LSR
             AND   #$03
             ORA   #$04
-            STA   BAS2H             ; $04 + (L>>1)&3
+            STA   GBASH             ; $04 + (L>>1)&3
             PLA
             PHA
             AND   #$18
-            STA   BAS2L
+            STA   GBASL
             ASL
             ASL
-            ADC   BAS2L             ; (L&$18)*5, carry clear
-            STA   BAS2L
+            ADC   GBASL             ; (L&$18)*5, carry clear
+            STA   GBASL
             PLA
             LSR                     ; L odd: +$80
             LDA   #$00
             ROR
-            ORA   BAS2L
-            STA   BAS2L
+            ORA   GBASL
+            STA   GBASL
             PLA
             RTS
 
@@ -43,14 +43,14 @@ GBCALC      PHA
 * PLOT: a block at column Y, row A, in COLOR.  Clobbers A; preserves X, Y.
 PLOT_I      JSR   GBCALC
             LSR
-            LDA   (BAS2L),Y
+            LDA   (GBASL),Y
             EOR   COLOR
             BCS   :bottom
             AND   #$0F
             BRA   :put
 :bottom     AND   #$F0
-:put        EOR   (BAS2L),Y         ; old ^ ((old ^ colour) & mask)
-            STA   (BAS2L),Y
+:put        EOR   (GBASL),Y         ; old ^ ((old ^ colour) & mask)
+            STA   (GBASL),Y
             RTS
 
 *@unit
@@ -86,7 +86,7 @@ CLRROWS     JSR   GBCALC            ; rows A and A+1 share a byte
             LDY   #39
             PHA
             LDA   #$00
-:col        STA   (BAS2L),Y
+:col        STA   (GBASL),Y
             DEY
             BPL   :col
             PLA
@@ -114,7 +114,7 @@ SETCOL_I    AND   #$0F
 * SCRN: the colour (0-15) at column Y, row A, in A.  Preserves X, Y.
 SCRN_I      JSR   GBCALC
             LSR
-            LDA   (BAS2L),Y
+            LDA   (GBASL),Y
             BCC   :top
             LSR
             LSR

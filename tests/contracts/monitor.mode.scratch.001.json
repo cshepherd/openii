@@ -1,9 +1,9 @@
 {
  "id": "monitor.mode.scratch.001",
- "description": "The Monitor's parser keeps its state between commands in documented locations only. OpenII uses $34 (input index, documented), A1-A4 and $2E (documented CHKSUM, reused as the parse mode).",
+ "description": "The Monitor's parser keeps its state between commands in documented locations only: $34 (input index), A1-A4, and MODE at $31 (OA2FS zero page).",
  "entry": "MON",
  "status": "pending_reference_measurement",
- "source": "TRM87 ch.3, Table 4-1",
+ "source": "TRM87 ch.3, Table 4-1; OA2FS zero page ($31 MODE)",
  "setup": {
   "text_window": true,
   "keys": "300.307\r"
@@ -17,7 +17,7 @@
    "0029",
    "002A",
    "002B",
-   "002E",
+   "0031",
    "0033",
    "0034",
    "003C",
@@ -40,7 +40,6 @@
  ],
  "reference": null,
  "questions": [
-  "Which zero-page bytes does the Monitor write while parsing a line? Is $2E among them?",
-  "Does any documented program rely on $2E surviving a Monitor command line?"
+  "Which zero-page bytes does the Monitor write while parsing a line? (OpenII: MODE at $31, as OA2FS documents.)"
  ]
 }

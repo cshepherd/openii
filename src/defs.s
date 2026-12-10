@@ -14,9 +14,12 @@ WNDTOP      EQU   $22
 WNDBTM      EQU   $23
 CH          EQU   $24
 CV          EQU   $25
+GBASL       EQU   $26               ; lo-res row base, PLOT's input (OA2FS zero page)
+GBASH       EQU   $27
 BASL        EQU   $28
 BASH        EQU   $29
 COLOR       EQU   $30
+MODE        EQU   $31               ; the Monitor's parse mode (OA2FS zero page)
 INVFLG      EQU   $32
 PROMPT      EQU   $33
 CSWL        EQU   $36
@@ -61,11 +64,6 @@ BAS2L       EQU   $2A
 BAS2H       EQU   $2B
 H2          EQU   $2C               ; HLINE's rightmost column (TRM87 p.66)
 V2          EQU   $2D               ; VLINE's bottom row (TRM87 p.67)
-* $2E: the Monitor's parse mode between commands on a line.  $2E is
-* documented as the Monitor's cassette checksum byte (CHKSUM, used by READ),
-* so it is Monitor workspace already; the two uses never overlap.  Contract
-* monitor.mode.scratch is pending.
-MODE        EQU   $2E
 
 * ---- soft switches, writes (spec 4) ----------------------------------------
 CLR80STORE  EQU   $C000

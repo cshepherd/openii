@@ -75,11 +75,26 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**The Open A2 ROM Specification (OA2FS).** The owner approved it as a
+source (MIT, prose and tables; the owner checked it holds no ROM code). Run
+against the 54 open contract questions it answered 15, partly answered 14
+and was silent on 25. Two answers moved OpenII to documented locations:
+the lo-res row pointer is GBASL/GBASH at $26-$27 (PLOT's input there; we had
+thought it undocumented and used the scroll pointer at $2A-$2B), and the
+Monitor's parse mode is MODE at $31 (we had reused the cassette checksum
+byte at $2E). Where it disagrees with the 1980s manuals or looks doubtful
+(SETINV/SETNORM leave Y alone, PRBL2 keeps X, the language card after
+reset, COLOR's nibbles), the manuals stay and the lab decides. It does not
+cover $FB09-$FB10.
+
 **An original ProDOS signature.** The owner's decision for $FB09-$FB10:
 not the reference's bytes but OpenII's own, 'OpenIIz_' in high-bit ASCII,
-chosen so that the acceptance rule the owner gives for ProDOS 1.1.1's read
-(each byte with bit 5 masked, added, rotated left through nine bits; $75 at
-the end) holds. A sum would explain the lab's finding that one changed byte
+chosen so that the acceptance rule for ProDOS 1.1.1's read holds (each byte
+with bit 5 masked, added, rotated left through nine bits; $75 at the end).
+The rule is a C model posted on the Applefritter thread about the Open A2
+spec (AF-A2FS; read for the algorithm only, the thread's images show raw
+ROM bytes and were not opened). The same thread recalls a string compare
+instead, which is why the entry stays marked verify. A sum would explain the lab's finding that one changed byte
 is enough to fail. The bytes are a data entry with the owner's approval, as
 the identification bytes are, still marked verify: basic.dos.004 asks the
 lab to boot ProDOS on the candidate and to test the rule on the reference by
