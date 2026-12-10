@@ -1,0 +1,16 @@
+{
+ "id": "basic.dos.001",
+ "entry": "BAS_D4F2",
+ "status": "pending_reference_measurement",
+ "source": "CORPUS: DOS 3.3's RAM in a candidate run (2026-12-09); no public document used here describes these routines",
+ "description": "DOS 3.3 uses fixed addresses inside BASIC: an address table in its own RAM ($9D56-$9D6B: $D865, $E000, $D43C, $D4F2, $E836, $E3E3, $E000, $E003) and direct JMP/JSR to $D345, $D7D2, $D665, $D670, $D6A5, $D821, $E105, $E1D0, $F088. OpenII has a stub (BAS_xxxx, verify) at each, so DOS stops with a named report instead of running into unrelated code. This contract stays UNSUPPORTED until the routines are specified.",
+ "setup": {},
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "For each address above: what the reference routine does as DOS uses it (entry registers and zero page read; results; whether it returns), stated as an interface, not as code.",
+  "Which other software (ProDOS BASIC.SYSTEM, common programs) calls fixed BASIC addresses, and which ones?",
+  "By the project owner's decision (2026-12-09) these contracts come from the lab, not from reading DOS's code or third-party books."
+ ]
+}

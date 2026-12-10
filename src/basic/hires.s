@@ -1,0 +1,201 @@
+* hires.s -- BASIC's high-resolution graphics statements: HGR, HGR2,
+* HCOLOR=, HPLOT, DRAW, XDRAW, ROT=, SCALE=.  The drawing itself is in
+* hgrcore.s, in the internal $C400-$C7FF ROM, reached through HCALLX.  Original OpenII code (MIT),
+* written from the Applesoft manual (AS pp.87-99, App. L) and the IIe
+* Technical Reference Manual (TRM87 pp.23-37: the display map and dot bits).
+*
+* The screen: 192 rows of 40 bytes; row Y starts at
+*   page + $400*(Y mod 8) + $80*((Y div 8) mod 8) + $28*(Y div 64)
+* (TRM87 pp.31-32, Figure 2-9).  Bits 0-6 are seven dots, bit 0 leftmost;
+* bit 7 picks the colour group (TRM87 pp.23-24).
+*
+* Choices the manuals leave open (contract basic.hires.001): which of HCOLOR
+* 5 and 6 is which group; quarter turns only for ROT=; dots off the screen
+* are skipped; the collision counter counts dots a shape lands on that were
+* already lit; after DRAW the pen is back where the shape started.
+
+*@unit
+* HGR2: full screen, page 2.  HGR: four text lines, page 1 (AS pp.87-88).
+* Clear first, then switch the display, so the old picture never shows.
+HGR2S       LDA   #$40
+            JSR   HCLEAR
+            LDA   MIXCLR
+            LDA   HISCR
+            JMP   HSHOW
+HGRS        LDA   #$20
+            JSR   HCLEAR
+            LDA   MIXSET
+            LDA   LOWSCR
+HSHOW       LDA   HIRES
+            LDA   TXTCLR
+            RTS
+
+*@unit
+* HCLEAR: A = the page's high byte; it becomes the drawing page, blacked.
+HCLEAR      STA   HPAG
+            LDX   #$00
+            JMP   HCALLX
+
+*@unit
+* HCALLX: call hgrcore.s routine X (0, 2, 4, 6) with the internal $C100-$CFFF
+* ROM switched in, then put INTCXROM back as the caller had it (TRM87
+* Table 4-7: RDCXROM bit 7, SETINTCX, SETSLOTCX).
+HCALLX      LDA   RDCXROM
+            PHA
+            STA   SETINTCX
+            JSR   :go
+            PLA
+            BMI   :keep
+            STA   SETSLOTCX
+:keep       RTS
+:go         LDA   {HCXTAB+$01},X
+            PHA
+            LDA   HCXTAB,X
+            PHA
+            RTS
+HCXTAB      DA    {HCLRC-$01}
+            DA    {HDOTC-$01}
+            DA    {HLINC-$01}
+            DA    {HSHPC-$01}
+
+*@unit
+* HCOLOR= 0-7 (AS p.89).  The byte is the pattern for an even byte column:
+* 1 and 5 light odd dots, 2 and 6 even dots (TRM87 p.24); 4-7 set bit 7.
+HCOLS       JSR   GETBYT
+            CPX   #$08
+            BCS   :bad
+            LDA   HCTAB,X
+            STA   HGRHC
+            RTS
+:bad        JMP   FCERR
+HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
+
+*@unit
+* ROT= and SCALE=, 0-255 each (AS p.99).
+ROTS        JSR   GETBYT
+            STX   HROT
+            RTS
+
+*@unit
+SCALES      JSR   GETBYT
+            STX   HSCALE
+            RTS
+
+*@unit
+* HPLOT x,y [TO x,y ...] and HPLOT TO x,y [TO ...] (AS pp.89-90).
+HPLOTS      CMP   #TOTK
+            BEQ   :to
+            JSR   HGETXY
+            JSR   HMOVE
+            LDA   HGRHC
+            JSR   HDOT
+:more       JSR   CHRGOT
+            CMP   #TOTK
+            BNE   :done
+:to         JSR   CHRGET
+            JSR   HGETXY
+            JSR   HLINTO
+            JMP   :more
+:done       RTS
+
+*@unit
+* HGETXY: parse "x,y" into LINNUM (x) and X (y); x 0-279, y 0-191 (AS p.90).
+HGETXY      JSR   GETNUM
+            LDA   {LINNUM+$01}
+            BEQ   :xok
+            CMP   #$01
+            BNE   :bad
+            LDA   LINNUM
+            CMP   #$18              ; 280 = $118
+            BCS   :bad
+:xok        CPX   #192
+            BCS   :bad
+            RTS
+:bad        JMP   FCERR
+
+*@unit
+* HMOVE: the pen to (LINNUM, X).
+HMOVE       LDA   LINNUM
+            STA   HGRX
+            LDA   {LINNUM+$01}
+            STA   {HGRX+$01}
+            STX   HGRY
+            RTS
+
+*@unit
+* HDOT: plot the pen's dot in colour byte A; it becomes the last dot.
+HDOT        STA   HLASTC
+            LDA   #$80
+            STA   HPLOTD
+            LDX   #$02
+            JMP   HCALLX
+
+*@unit
+* HLINTO: from the pen to (LINNUM, X) in the last dot's colour, both ends
+* drawn, the pen ending there.  With no dot plotted yet, only the pen moves
+* (AS p.89: no line is drawn).
+HLINTO      STX   LY2
+            LDA   LINNUM
+            STA   LX2
+            LDA   {LINNUM+$01}
+            STA   {LX2+$01}
+            BIT   HPLOTD
+            BMI   :draw
+            JMP   HMOVE
+:draw       LDX   #$04
+            JMP   HCALLX
+
+*@unit
+* DRAW n [AT x,y] and XDRAW n [AT x,y] (AS pp.92-99).  n is 1 to the table's
+* count (its first byte); shape n's offset from the table is at table+2n.
+DRAWS       LDA   #$00
+            BEQ   HDRAWM
+XDRAWS      LDA   #$80
+HDRAWM      PHA
+            JSR   GETBYT
+            TXA
+            PHA
+            JSR   CHRGOT
+            CMP   #ATTK
+            BNE   :here
+            JSR   CHRGET
+            JSR   HGETXY
+            JSR   HMOVE
+:here       PLA
+            TAX                     ; n
+            PLA
+            STA   DMODE
+            TXA
+            BEQ   :bad
+            LDY   #$00
+            CMP   (HSHAPE),Y
+            BEQ   :ok
+            BCS   :bad
+:ok         ASL                     ; table + 2n, 16-bit
+            STA   SPTR
+            LDA   #$00
+            ROL
+            STA   {SPTR+$01}
+            CLC
+            LDA   SPTR
+            ADC   HSHAPE
+            STA   SPTR
+            LDA   {SPTR+$01}
+            ADC   {HSHAPE+$01}
+            STA   {SPTR+$01}
+            LDA   (SPTR),Y          ; the offset, low then high
+            TAX
+            INY
+            LDA   (SPTR),Y
+            TAY
+            CLC
+            TXA
+            ADC   HSHAPE
+            STA   SPTR
+            TYA
+            ADC   {HSHAPE+$01}
+            STA   {SPTR+$01}
+            LDX   #$06
+            JMP   HCALLX
+:bad        JMP   FCERR
+

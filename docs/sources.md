@@ -9,12 +9,13 @@ in `abi/entries.json` `source` fields and in source comments.
 |--------|----------|----------|
 | SPEC   | `OpenII-spec.md` section 5 (`spec-seed`) | the seeded entry list |
 | REF82  | *Apple IIe Reference Manual* (1982), archive.org scan, OCR text | Monitor routine table (App. D), Monitor commands (ch. 5), GETLN editing |
-| TRM87  | *Apple IIe Technical Reference Manual* (1987), archive.org scan, OCR text (prose and tables only) | Monitor routine table (App. C), zero page (Table 4-1), page 3 vectors (Table 4-11), BRK handling (ch. 4), Monitor commands (ch. 3), identification bytes; M3: 80-column firmware (ch. 3: activation, Tables 3-3b, 3-6, 3-9, 3-10), AUXMOVE/XFER (Tables 4-8 to 4-10), reset (p.93), slot-3 screen holes (Table 6-3), MSLOT (p.134), the interrupt handler and memory-state byte (Tables 6-8 to 6-10, pp.147-156), Pascal 1.1 protocol bytes (Tables 6-6, 6-7) |
+| TRM87  | *Apple IIe Technical Reference Manual* (1987), archive.org scan, OCR text (prose and tables only) | Monitor routine table (App. C), zero page (Table 4-1), page 3 vectors (Table 4-11), BRK handling (ch. 4), Monitor commands (ch. 3), identification bytes; M3: 80-column firmware (ch. 3: activation, Tables 3-3b, 3-6, 3-9, 3-10), AUXMOVE/XFER (Tables 4-8 to 4-10), reset (p.93), slot-3 screen holes (Table 6-3), MSLOT (p.134), the interrupt handler and memory-state byte (Tables 6-8 to 6-10, pp.147-156), Pascal 1.1 protocol bytes (Tables 6-6, 6-7); M5: the hi-res display map and dot bits (pp.23-37, Figure 2-9), display and INTCXROM switches (Tables 2-9, 4-7) |
 | TN-MISC-07 | Apple II Miscellaneous Technical Note #7, *Apple II Family Identification* (rev. May 1991), read at prodos8.com/docs/technote/misc/07 | identification bytes per model; $FE1F returns with RTS on 8-bit ROMs |
 | TN-MISC-02 | Apple II Miscellaneous Technical Note #2, *Apple II Family Identification Routines 2.2* (rev. May 1991), prodos8.com/docs/technote/misc/02 | the identification procedure (ROM switched in, table match, $FE1F call) |
 | PD8TRM | *ProDOS 8 Technical Reference Manual* (prose and tables only; its listings were not used), prodos8.com/docs/techref | MACHID's existence and meaning, 64K requirement, BASIC.SYSTEM needs Applesoft in ROM |
 | FFIDX  | fileformats.org Apple II ROM entry index (public web page) | INIT, SETTXT, CR, LF, PRNTYX names |
-| AS     | *Applesoft BASIC Programming Reference Manual* (Apple), archive.org OCR text (`Applesoft_BASIC_Programming_Reference_Manual_Apple_Computer`); page numbers are the printed ones | M4 BASIC: statements and their ranges, output formats (number printing, comma fields, TAB/POS, LIST spacing), error messages and codes (App. A, p.81), ONERR/RESUME and the error locations (pp.81-82, 135-136), tokens (App. F), zero page (App. L), USR/& linkage (pp.45, 122), HIMEM:/LOMEM: (pp.43-44), entry crunching and AT (pp.48, 77, 123) |
+| AS     | *Applesoft BASIC Programming Reference Manual* (Apple), archive.org OCR text (`Applesoft_BASIC_Programming_Reference_Manual_Apple_Computer`); page numbers are the printed ones | M4 BASIC: statements and their ranges, output formats (number printing, comma fields, TAB/POS, LIST spacing), error messages and codes (App. A, p.81), ONERR/RESUME and the error locations (pp.81-82, 135-136), tokens (App. F), zero page (App. L), USR/& linkage (pp.45, 122), HIMEM:/LOMEM: (pp.43-44), entry crunching and AT (pp.48, 77, 123); M5: hi-res graphics and shape tables (pp.87-99, App. L p.141) |
+| CORPUS | the user's own disk images, run with the candidate (`tools/corpus.py`); RAM only, never ROM | addresses third-party software calls (DOS 3.3's fixed BASIC addresses, M5), recorded as `verify` stubs with contract questions; what the routines must do comes from the lab only (owner's decision, 2026-12-09) |
 | MSB    | Microsoft BASIC for 6502 1.1, github.com/microsoft/BASIC-M6502 (MIT) | the interpreter core, ported (`third_party/BASIC-M6502/PROVENANCE.md`) |
 
 Not used, by rule: any ROM image, listing or disassembly, including the
@@ -98,3 +99,12 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     handler runs. Contract `basic.onerr.001`.
   - The lo-res routines use $2A-$2B (BAS2L/H) as the row pointer and keep
     COLOR in both nibbles of $30. Contract `monitor.lores.001`.
+- **Hi-res (M5).** HCOLOR 5/6 assignment, where ROT/SCALE/page live, quarter
+  turns only for ROT=, clipping at the edges, the collision counter's
+  meaning, the pen after DRAW, and XDRAW leaving bit 7 alone. Contract
+  `basic.hires.001`. The drawing core runs from the internal $C400-$C7FF ROM
+  (INTCXROM switched in and restored around each call), because $D000-$FFFF
+  is full.
+- **DOS 3.3's BASIC addresses (M5).** 14 addresses DOS 3.3 calls inside
+  BASIC are stubs (`BAS_xxxx`, verify) until the lab says what they do.
+  Contract `basic.dos.001`.

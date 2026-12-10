@@ -568,16 +568,16 @@ STMDSP      DA    {END-$01}
             DA    {PLOTS-$01}
             DA    {HLINS-$01}
             DA    {VLINS-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
+            DA    {HGR2S-$01}
+            DA    {HGRS-$01}
+            DA    {HCOLS-$01}
+            DA    {HPLOTS-$01}
+            DA    {DRAWS-$01}
+            DA    {XDRAWS-$01}
             DA    {HTABS-$01}
             DA    {HOMES-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
+            DA    {ROTS-$01}
+            DA    {SCALES-$01}
             DA    {NOTIMP-$01}
             DA    {TRACES-$01}
             DA    {NOTRCS-$01}
@@ -979,7 +979,6 @@ GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
             CPX   INDEX                  ; COMPARE.
             BCC   OMERR                  ; IF STACK.LE.INDEX1, OM.
             RTS
-*@unit
 * [Y,A] IS A CERTAIN ADDRESS. "REASON" MAKES SURE
 * IT IS LESS THAN [FRETOP].
 REASON      CPY   {FRETOP+$01}
@@ -1009,7 +1008,6 @@ REASTO      PLA
             CMP   FRETOP                 ; AND THE LOWS.
             BCS   OMERR
 REARTS      RTS
-*@unit
 
 *----------------------------------------------------------------------
 * ERROR HANDLER, READY, TERMINAL INPUT, COMPACTIFY, NEW, REINIT.
@@ -1018,7 +1016,6 @@ OMERR       LDX   #ERROM
 ERROR       JSR   ONERRT                 ; OpenII: ONERR GOTO active?
             BCC   ERRCRD
             JMP   ONERRH
-*@unit
 ERRCRD      JSR   CRIFNZ                 ; OpenII: CR only if not at column 0
             JSR   OUTQST                 ; PRINT A QUESTION MARK
 * OUTPUT IT.
@@ -1053,7 +1050,6 @@ MAIN        JSR   CRIFNZ
             BCC   MAIN1                  ; IS A LINE NUMBER. NOT DIRECT.
             JSR   CRUNCH                 ; COMPACTIFY.
             JMP   GONE                   ; EXECUTE IT.
-*@unit
 MAIN1       JSR   LINGET                 ; READ LINE NUMBER INTO "LINNUM".
             JSR   CRUNCH
             STY   COUNT                  ; RETAIN CHARACTER COUNT.
@@ -1177,7 +1173,6 @@ LNKRTS      RTS
 INLINP      STA   CQPRMP
             JSR   GETLN                  ; GET A LINE ONTO PAGE 2 (OpenII: no CR first)
             BRA   INLEND
-*@unit
 INLIN       JSR   GETLN1
 INLEND      CPX   #$EF
             BCC   GDBUFS                 ; NOT TOO MANY CHARACTERS (OpenII: upstream BCS)
@@ -1485,7 +1480,6 @@ PLOOP1      INY
             STA   {LOWTR+$01}
             BNE   LIST4                  ; BRANCH IF SOMETHING TO LIST.
 GRODY       JMP   READY
-*@unit
 * IS IT A TOKEN?
 QPLOP       BPL   PLOOP                  ; NO, HEAD FOR PRINTER.
 * OpenII: THE KEYWORD, SPACED (AS p.48); THE TABLE IS OVER 256 BYTES.
@@ -1594,7 +1588,6 @@ DIRCON
             CLC                          ; CLEAR CARRY FOR ENDCON AND MATH THAT FOLLOWS
             BNE   JCC1                   ; YES - RAN OFF THE END.
             JMP   ENDCON
-*@unit
 JCC1
             INY                          ; PUT LINE NUMBER IN CURLIN.
             LDA   (TXTPTR),Y
@@ -1611,7 +1604,6 @@ GONE        JSR   STMHK                  ; OpenII: TRACE, ONERR's stack mark
             JSR   CHRGET                 ; GET THE STATEMENT TYPE.
             JSR   GONE3
             JMP   NEWSTT
-*@unit
 GONE3       BEQ   ISCRTS                 ; IF TERMINATOR, TRY AGAIN.
 * NO NEED TO SET UP CARRY SINCE IT WILL
 * BE ON IF NON-NUMERIC AND NUMERICS
@@ -1628,13 +1620,10 @@ GONE2       SBC   #ENDTK                 ; " ON ... GOTO AND GOSUB" COME HERE.
             LDA   STMDSP,Y
             PHA                          ; PUT DISP ADDR ONTO STACK.
             JMP   CHRGET
-*@unit
 GLET        JMP   LET                    ; MUST BE A LET
-*@unit
 MORSTS      CMP   #$3A
             BEQ   GONE                   ; IF A ":" CONTINUE STATEMENT
 SNERR1      JMP   SNERR                  ; NEITHER 0 OR ":" SO SYNTAX ERROR
-*@unit
 
 *----------------------------------------------------------------------
 * RESTORE,STOP,END,CONTINUE,NULL,CLEAR.
@@ -1654,7 +1643,6 @@ ISCNTC      LDA   $C000                  ; CHECK THE CHARACTER
             CMP   #$83
             BEQ   ISCCAP
             RTS
-*@unit
 ISCCAP      JSR   CTRLC                  ; OpenII: ONERR takes ctrl-C as code 255
             JSR   INCHR
             CMP   #$03                   ; OpenII: upstream CMP #$83 never matched
@@ -1681,9 +1669,7 @@ ENDCON      BCC   GORDY                  ; CARRY CLEAR SO DON'T PRINT "BREAK".
             LDA   #<BRKTXT
             LDY   #>BRKTXT
             JMP   ERRFIN
-*@unit
 GORDY       JMP   READY                  ; TYPE "READY".
-*@unit
 CONT        BNE   CONTRT                 ; MAKE SURE THERE IS A TERMINATOR.
             LDX   #ERRCN                 ; CONTINUE ERROR.
             LDY   {OLDTXT+$01}           ; A STORED TXTPTR OF ZERO IS SETUP
@@ -1691,7 +1677,6 @@ CONT        BNE   CONTRT                 ; MAKE SURE THERE IS A TERMINATOR.
 * NOTHING TO CONTINUE.
             BNE   JCC2                   ; "STOP", "END", TYPING CRLF TO
             JMP   ERROR
-*@unit
 JCC2
 * "INPUT" AND  ^C SETUP OLDTXT.
             LDA   OLDTXT
@@ -1713,7 +1698,6 @@ CONTRT      RTS                          ; RETURN TO CALLER.
 *----------------------------------------------------------------------
 RUN         BNE   JCC3                   ; IF NO LINE # ARGUMENT.
             JMP   RUNC
-*@unit
 JCC3
             JSR   CLEARC                 ; CLEAN UP -- RESET THE STACK.
             JMP   RUNC2                  ; MUST REPLACE RTS ADDR.
@@ -1764,7 +1748,6 @@ QFOUND      BCC   USERR                  ; GOTO LINE IS NONEXISTANT.
             SBC   #$00
             STA   {TXTPTR+$01}
 GORTS       RTS                          ; PROCESS THE STATEMENT.
-*@unit
 * "RETURN" RESTORES THE LINE NUMBER AND TEXT PNTR FROM THE STACK
 * AND ELIMINATES ALL THE "FOR" ENTRIES IN FRONT OF THE "GOSUB" ENTRY.
 RETURN      BNE   GORTS                  ; NO TERMINATOR=BLOW HIM UP.
@@ -1779,9 +1762,7 @@ RETURN      BNE   GORTS                  ; NO TERMINATOR=BLOW HIM UP.
             DB    $2C                    ; SKIP2: BIT opcode skips
 USERR       LDX   #ERRUS                 ; NO MATCH SO "US" ERROR.
             JMP   ERROR                  ; YES.
-*@unit
 SNERR2      JMP   SNERR
-*@unit
 RETU1       PLA                          ; REMOVE GOSUTK.
             PLA                          ; GET LINE NUMBER "GOSUB" WAS FROM.
             STA   CURLIN
@@ -1802,7 +1783,6 @@ ADDON       TYA
             BCC   REMRTS
             INC   {TXTPTR+$01}
 REMRTS      RTS                          ; "NEWSTT" RTS ADDR IS STILL THERE.
-*@unit
 DATAN       LDX   #$3A                   ; "DATA" TERMINATES ON ":" AND NULL.
             DB    $2C                    ; SKIP2: BIT opcode skips
 REMN        LDX   #$00                   ; THE ONLY TERMINATOR IS NULL.
@@ -1838,9 +1818,7 @@ REM         JSR   REMN                   ; SKIP REST OF STATEMENT.
 DOCOND      JSR   CHRGOT                 ; TEST CURRENT CHARACTER.
             BCS   DOCO                   ; IF A NUMBER, GOTO IT.
             JMP   GOTO
-*@unit
 DOCO        JMP   GONE3                  ; INTERPRET NEW STATEMENT.
-*@unit
 
 *----------------------------------------------------------------------
 * "ON ... GO TO ..." CODE.
@@ -1855,14 +1833,12 @@ ONGLOP      DEC   FACLO
             BNE   ONGLP1                 ; SKIP ANOTHER LINE NUMBER.
             PLA                          ; GET DISPATCH CHARACTER.
             JMP   GONE2
-*@unit
 ONGLP1      JSR   CHRGET                 ; ADVANCE AND SET CODES.
             JSR   LINGET
             CMP   #$2C                   ; IS IT A COMMA?
             BEQ   ONGLOP
             PLA                          ; REMOVE STACK ENTRY (TOKEN).
 ONGRTS      RTS                          ; EITHER END-OF-LINE OR SYNTAX ERROR.
-*@unit
 
 *----------------------------------------------------------------------
 * LINGET -- READ A LINE NUMBER INTO LINNUM
@@ -1935,9 +1911,7 @@ QINTGR      BPL   COPFLT                 ; STORE A FLTING NUMBER.
             LDA   FACLO                  ; GET LOW.
             STA   (FORPNT),Y
             RTS
-*@unit
 COPFLT      JMP   MOVVF                  ; PUT NUMBER @FORPNT.
-*@unit
 COPSTR
             PLA                          ; IF STRING, NO INTFLG.
 INPCOM
@@ -1961,7 +1935,6 @@ QVARIA      LDY   FACLO
 DNTCPY      LDA   FACMO
             LDY   {FACMO+$01}
             JMP   COPYZC
-*@unit
 COPY        LDY   #$00
             LDA   (FACMO),Y
             JSR   STRINI                 ; GET ROOM TO COPY STRING INTO.
@@ -2013,7 +1986,6 @@ PRINTC      BEQ   PRTRTS                 ; HERE AFTER SEEING TAB(X) OR , OR ;
             JSR   STRLIT                 ; BUILD DESCRIPTOR.
 LINCHK      JSR   STRPRT                 ; PRINT THE NUMBER.
             JMP   NEWCHR                 ; OpenII: no space after (AS p.2)
-*@unit
 * OpenII: a carriage return alone; the Monitor keeps the cursor.
 CRDO
             LDA   #$0D
@@ -2022,7 +1994,6 @@ CRDO
 CRFIN
             LDA   #$FF
 PRTRTS      RTS
-*@unit
 * OpenII: comma fields at columns 16 and 32 (AS p.70: positions 17 and 33);
 * the second is used only before column 16, the third only before 24.
 COMPRT      LDA   CH
@@ -2034,7 +2005,6 @@ COMPRT      LDA   CH
             BCC   COMTAB
             JSR   CRDO
             JMP   NOTABR
-*@unit
 COMTAB      STX   INDEX
             SEC
             LDA   INDEX
@@ -2056,7 +2026,6 @@ XSPAC2      DEX                          ; DECREMENT THE COUNT.
             BNE   XSPAC1
 NOTABR      JSR   CHRGET                 ; REGET LAST CHARACTER.
             JMP   PRINTC                 ; DON'T CALL CRDO.
-*@unit
 XSPAC1      JSR   OUTSPC
             BNE   XSPAC2
 * PRINT THE STRING POINTED TO BY [Y,A] WHICH ENDS WITH A ZERO.
@@ -2088,7 +2057,6 @@ OUTLOC      JSR   OUTCH                  ; OUTPUT THE CHARACTER.
 * CALL SIMULATOR OUTPUT ROUTINE
 OUTRTS      AND   #$FF                   ; SET Z=0.
 GETRTS      RTS
-*@unit
 
 *----------------------------------------------------------------------
 * INPUT AND READ CODE.
@@ -2107,9 +2075,7 @@ GETDTL
 STCURL      STA   CURLIN                 ; MAKE IT CURRENT LINE.
             STY   {CURLIN+$01}
 SNERR4      JMP   SNERR
-*@unit
 TRMNO1
-*@unit
 DOAGIN      LDX   #$FE                   ; OpenII: ONERR code 254 (AS p.81)
             JSR   ONERRQ
             LDA   #<TRYAGN
@@ -2144,7 +2110,6 @@ INPUT
             JSR   INPSET
             JSR   INLIN                  ; NO "?"
             BRA   INPGOT
-*@unit
 NOTQTI      JSR   INPSET
 GETAGN      JSR   QINLIN                 ; TYPE "?" AND INPUT A LINE OF TEXT.
 INPGOT      LDA   BUF
@@ -2153,15 +2118,12 @@ INPGOT      LDA   BUF
             JSR   CTRLC                  ; ONERR: CODE 255
             SEC                          ; PRINT BREAK
             JMP   STPEND
-*@unit
 INPSET      JSR   ERRDIR                 ; USE COMMON ROUTINE SINCE DEF DIRECT
             LDA   #$2C                   ; GET COMMA.
             STA   {BUF-$01}
             RTS
-*@unit
 QINLIN      LDA   #$BF                   ; "?"
             JMP   INLINP
-*@unit
 READST      LDX   DATPTR                 ; GET LAST DATA LOCATION.
             LDY   {DATPTR+$01}
             DB    $A9                    ; LDAI TYA TO MAKE IT NONZERO.
@@ -2233,7 +2195,6 @@ NOWGE1      JSR   STRLT2                 ; MAKE A STRING DESCRIPTOR FOR THE VALU
             JSR   ST2TXT                 ; SET TEXT POINTER.
             JSR   INPCOM                 ; DO ASSIGNMENT.
             JMP   STRDN2
-*@unit
 NUMINS      JSR   EMPTYN                 ; OpenII: RETURN alone is not a number
             JSR   FIN
             LDA   INTFLG                 ; SET CODES ON FLAG.
@@ -2243,9 +2204,7 @@ STRDN2      JSR   CHRGOT                 ; READ LAST CHARACTER.
             CMP   #$2C                   ; A COMMA?
             BEQ   JCC4
             JMP   TRMNOK
-*@unit
 JCC4
-*@unit
 TRMOK       LDA   TXTPTR
             LDY   {TXTPTR+$01}
             STA   INPPTR                 ; SAVE FOR MORE READS.
@@ -2258,7 +2217,6 @@ TRMOK       LDA   TXTPTR
             BEQ   VAREND                 ; THAT'S THE END OF THE LIST.
             JSR   CHKCOM                 ; NOT END. CHECK FOR COMMA.
             JMP   INLOOP
-*@unit
 * SUBROUTINE TO FIND DATA
 * THE SEARCH IS MADE BY USING THE EXECUTION CODE FOR DATA TO
 * SKIP OVER STATEMENTS. THE START WORD OF EACH STATEMENT
@@ -2287,13 +2245,11 @@ NOWLIN      LDA   (TXTPTR),Y             ; HOW IS IT?
             CPX   #DATATK                ; IS IT A "DATA" STATEMENT.
             BNE   DATLOP                 ; NOT QUITE RIGHT. KEEP LOOKING.
             JMP   DATBK1                 ; THIS IS THE ONE !
-*@unit
 VAREND      LDA   INPPTR                 ; PUT AWAY A NEW DATA PNTR MAYBE.
             LDY   {INPPTR+$01}
             LDX   INPFLG
             BPL   VARY0
             JMP   RESFIN
-*@unit
 VARY0       LDY   #$00
             LDA   (INPPTR),Y             ; LAST DATA CHR COULD HAVE BEEN
 * COMMA OR COLON BUT SHOULD BE NULL.
@@ -2301,9 +2257,7 @@ VARY0       LDY   #$00
             LDA   #<EXIGNT
             LDY   #>EXIGNT
             JMP   STROUT                 ; TYPE "?EXTRA IGNORED"
-*@unit
 INPRTS      RTS                          ; DO NEXT STATEMENT.
-*@unit
 EXIGNT      DB    $3F,$45,$58,$54,$52,$41,$20,$49 ; "?EXTRA IGNORED"
             DB    $47,$4E,$4F,$52,$45,$44
             DB    $0D
@@ -2370,7 +2324,6 @@ HAVFOR      TXS                          ; SETUP STACK. CHOP FIRST.
             LDA   {{{$02*ADDPRC}+$0E}+$0101},X
             STA   {TXTPTR+$01}
 NEWSGO      JMP   NEWSTT                 ; PROCESS NEXT STATEMENT.
-*@unit
 LOOPDN      TXA
             ADC   #{{$02*ADDPRC}+$0F}    ; ADDS 16 WITH CARRY.
             TAX
@@ -2397,7 +2350,6 @@ CHKVAL      BIT   VALTYP                 ; WILL NOT F UP "VALTYP".
             BMI   DOCSTR
             BCS   CHKERR
 CHKOK       RTS
-*@unit
 DOCSTR      BCS   CHKOK
 CHKERR      LDX   #ERRTM
 ERRGO4      JMP   ERROR
@@ -2444,7 +2396,6 @@ LOPREL      SEC                          ; PREP TO SUBTRACT.
             STA   OPMASK                 ; SAVE MASK.
             JSR   CHRGET
             JMP   LOPREL                 ; GET THE NEXT CANDIDATE.
-*@unit
 ENDREL      LDX   OPMASK                 ; WERE THERE ANY?
             BNE   FINREL                 ; YES, HANDLE AS SPECIAL OP.
             BCS   QOP                    ; NOT AN OPERATOR.
@@ -2453,7 +2404,6 @@ ENDREL      LDX   OPMASK                 ; WERE THERE ANY?
             ADC   VALTYP                 ; [C]=1.
             BNE   JCC5                   ; ONLY IF [A]=0 AND [VALTYP]=-1 (A STR).
             JMP   CAT
-*@unit
 JCC5
             ADC   #$FF                   ; GET BACK ORIGINAL [A].
             STA   INDEX1
@@ -2493,9 +2443,7 @@ DOPRE1      LDA   {OPTAB+$02},Y
             JSR   PUSHF1                 ; SAVE FAC ON STACK UNPACKED.
             LDA   OPMASK                 ; [ACCA] MAY BE MASK FOR REL.
             JMP   LPOPER
-*@unit
 SNERR5      JMP   SNERR                  ; GO TO AN ERROR.
-*@unit
 PUSHF1      LDA   FACSGN
             LDX   OPTAB,Y                ; GET HIGH PRECEDENCE.
 PUSHF       TAY                          ; GET POINTER INTO STACK.
@@ -2519,7 +2467,6 @@ FORPSH      JSR   ROUND                  ; PUT ROUNDED FAC ON STACK.
             LDA   FACEXP
             PHA
             JMP   (INDEX1)               ; RETURN.
-*@unit
 QOP         LDY   #$FF
             PLA                          ; GET HIGH PRECEDENCE OF LAST OP.
 QOPGO       BEQ   QOPRTS                 ; DONE !
@@ -2553,7 +2500,6 @@ EVAL        LDA   #$00                   ; ASSUME VALUE WILL BE NUMERIC.
 EVAL0       JSR   CHRGET                 ; GET A CHARACTER.
             BCS   EVAL2
 EVAL1       JMP   FIN                    ; IT IS A NUMBER.
-*@unit
 EVAL2       JSR   ISLETC                 ; VARIABLE NAME?
             BCS   ISVAR                  ; YES.
 QDOT        CMP   #$2E                   ; LEADING CHARACTER OF CONSTANT?
@@ -2571,7 +2517,6 @@ STRTXT      LDA   TXTPTR
             INY
 STRTX2      JSR   STRLIT                 ; YES. GO PROCESS IT.
             JMP   ST2TXT
-*@unit
 EVAL3       CMP   #NOTTK                 ; CHECK FOR "NOT" OPERATOR.
             BNE   EVAL4
             LDY   #{NOTTAB-OPTAB}        ; "NOT" HAS PRECEDENCE 90.
@@ -2583,17 +2528,14 @@ NOTOP       JSR   AYINT                  ; INTEGERIZE.
             LDA   FACMO
             EOR   #$FF
             JMP   GIVAYF                 ; FLOAT [Y,A] AS RESULT IN FAC.
-*@unit
 * AND RETURN.
 EVAL4       CMP   #FNTK                  ; USER-DEFINED FUNCTION?
             BNE   JCC6
             JMP   FNDOER
-*@unit
 JCC6
             CMP   #ONEFUN                ; A FUNCTION NAME?
             BCC   PARCHK                 ; FUNCTIONS ARE THE HIGHEST NUMBERED
             JMP   ISFUN                  ; CHARACTERS SO NO NEED TO CHECK
-*@unit
 * AN UPPER-BOUND.
 PARCHK      JSR   CHKOPN                 ; ONLY POSSIBILITY LEFT IS
             JSR   FRMEVL                 ; A FORMULA IN PARENTHESIS.
@@ -2612,15 +2554,12 @@ SYNCHR      LDY   #$00
             CMP   (TXTPTR),Y             ; CHARACTERS EQUAL?
             BNE   SNERR
 CHRGO5      JMP   CHRGET
-*@unit
 SNERR       LDX   #ERRSN                 ; "SYNTAX ERROR"
             JMP   ERROR
-*@unit
 DOMIN       LDY   #{NEGTAB-OPTAB}        ; A PRECEDENCE BELOW "^".
 GONPRC      PLA                          ; GET RID OF RTS ADDR.
             PLA
             JMP   NEGPRC                 ; EVALUTE FOR NEGATION.
-*@unit
 ISVAR       JSR   PTRGET                 ; GET A PNTR TO VARIABLE.
 ISVRET      STA   FACMO
             STY   {FACMO+$01}
@@ -2630,7 +2569,6 @@ ISVRET      STA   FACMO
             LDX   #$00
             STX   FACOV
 STRRTS      RTS
-*@unit
 GOOO
             LDX   INTFLG
             BPL   GOOOOO
@@ -2642,9 +2580,7 @@ GOOO
             TAY                          ; PUT LOW IN Y.
             TXA                          ; GET HIGH IN A.
             JMP   GIVAYF                 ; FLOAT AND RETURN.
-*@unit
 GOOOOO
-*@unit
 QSTATV
             JMP   MOVFM                  ; MOVE ACTUAL VALUE IN.
 *@unit
@@ -2652,7 +2588,6 @@ QSTATV
 ISFUN       CMP   #SCRNTK                ; OpenII: SCRN( HAS ITS OWN "("
             BNE   ISFUN1
             JMP   SCRNF
-*@unit
 ISFUN1      ASL                          ; MULTIPLY BY TWO.
             PHA
             TAX
@@ -2692,7 +2627,6 @@ ISFUN1      ASL                          ; MULTIPLY BY TWO.
             TXA
             PHA
             JMP   FINGO                  ; DISPATCH TO FUNCTION.
-*@unit
 OKNORM      JSR   PARCHK                 ; READ A FORMULA SURROUNDED BY PARENS.
             PLA                          ; GET DISPATCH FUNCTION.
             TAY
@@ -2742,7 +2676,6 @@ DOREL       JSR   CHKVAL                 ; CHECK FOR MATCH.
             JSR   FCOMP
             TAX
             JMP   QCOMP
-*@unit
 STRCMP      LDA   #$00                   ; RESULT WILL BE NUMERIC.
             STA   VALTYP
             DEC   OPMASK                 ; TURN OFF VALTYP WHICH WAS STRING.
@@ -2824,7 +2757,6 @@ PTRGT2      STA   VARNAM
             JSR   ISLETC                 ; CHECK FOR LETTER.
             BCS   PTRGT3                 ; MUST HAVE A LETTER.
 INTERR      JMP   SNERR
-*@unit
 PTRGT3      LDX   #$00                   ; ASSUME NO SECOND CHARACTER.
             STX   VALTYP                 ; DEFAULT IS NUMERIC.
             STX   INTFLG                 ; ASSUME FLOATING.
@@ -2860,7 +2792,6 @@ STRNAM      STX   {VARNAM+$01}           ; STORE AWAY SECOND CHARACTER.
             SBC   #$28                   ; (CHECK FOR "(") WON'T MATCH IF SUBFLG SET.
             BNE   JCC7                   ; IT IS!
             JMP   ISARY
-*@unit
 JCC7
             LDA   #$00                   ; ALLOW SUBSCRIPTS AGAIN.
             STA   SUBFLG
@@ -2895,7 +2826,6 @@ ISLETC      CMP   #$41
             SEC
             SBC   #$A5                   ; RESET CARRY IF [A] .GT. "Z".
 ISLRTS      RTS                          ; RETURN TO CALLER.
-*@unit
 NOTFNS      PLA                          ; CHECK WHO'S CALLING.
             PHA                          ; RESTORE IT.
             CMP   #{{ISVRET-$01}-{{{ISVRET-$01}/$0100}*$0100}} ; IS EVAL CALLING?
@@ -2907,12 +2837,9 @@ NOTFNS      PLA                          ; CHECK WHO'S CALLING.
 LDZR        LDA   #<ZERO                 ; SET UP PNTR TO SIMULATED ZERO.
             LDY   #>ZERO
             RTS                          ; FOR STRINGS OR NUMERIC.
-*@unit
 * AND FOR INTEGERS TOO.
 NOTEVL
-*@unit
 QSTAVR
-*@unit
 VAROK       LDA   ARYTAB
             LDY   {ARYTAB+$01}
             STA   LOWTR                  ; LOWEST THING TO MOVE.
@@ -2994,7 +2921,6 @@ AYINT       LDA   FACEXP
             JSR   FCOMP                  ; SEE IF FAC=[[Y,A]].
 NONONO      BNE   FCERR                  ; NO, FAC IS TOO BIG.
 QINTGO      JMP   QINT                   ; GO TO QINT AND SHOVE IT.
-*@unit
 * FORMAT OF ARRAYS IN CORE.
 * DESCRIPTOR:
 * LOWBYTE = FIRST CHARACTER.
@@ -3073,7 +2999,6 @@ BSERR       LDX   #ERRBS                 ; GET BAD SUB ERROR NUMBER.
             DB    $2C                    ; SKIP2: BIT opcode skips
 FCERR       LDX   #ERRFC                 ; TOO BIG. "FUNCTION CALL" ERROR.
 ERRGO3      JMP   ERROR
-*@unit
 GOTARY      LDX   #ERRDD                 ; PERHAPS A "RE-DIMENSION" ERROR
             LDA   DIMFLG                 ; TEST THE DIMFLG
             BNE   ERRGO3
@@ -3083,7 +3008,6 @@ GOTARY      LDX   #ERRDD                 ; PERHAPS A "RE-DIMENSION" ERROR
             CMP   (LOWTR),Y              ; # OF DIMS THE SAME?
             BNE   BSERR                  ; SAME SO GO GET DEFINITION.
             JMP   GETDEF
-*@unit
 * HERE WHEN VARIABLE IS NOT FOUND IN THE ARRAY TABLE.
 * BUILDING AN ENTRY.
 * PUT DOWN THE DESCRIPTOR.
@@ -3213,9 +3137,7 @@ INLPNM      STA   {CURTOL+$01}
             CMP   (LOWTR),Y
             BCC   INLPN1
 BSERR7      JMP   BSERR
-*@unit
 OMERR1      JMP   OMERR
-*@unit
 INLPN2      INY
 INLPN1      LDA   {CURTOL+$01}           ; DON'T MULTIPLY IF CURTOL=0.
             ORA   CURTOL
@@ -3252,7 +3174,6 @@ STOML1      STX   ADDEND
             TAY
             LDA   VARPNT
 DIMRTS      RTS                          ; RETURN TO CALLER.
-*@unit
 
 *----------------------------------------------------------------------
 * INTEGER ARITHMETIC ROUTINES.
@@ -3291,7 +3212,6 @@ UMULTC      TXA
 UMLCNT      DEC   DECCNT                 ; DONE?
             BNE   UMULTC                 ; KEEP IT UP.
 UMLRTS      RTS                          ; YES, ALL DONE.
-*@unit
 
 *----------------------------------------------------------------------
 * FRE FUNCTION AND INTEGER TO FLOATING ROUTINES.
@@ -3312,7 +3232,6 @@ GIVAYF      LDX   #$00
             STY   {FACHO+$01}
             LDX   #$90                   ; SET EXPONENT TO 2^16.
             JMP   FLOATS                 ; TURN IT TO A FLOATING PNT #.
-*@unit
 POS         LDY   CH                     ; GET POSITION.  (OpenII: the Monitor's)
 SNGFLT      LDA   #$00
             BEQ   GIVAYF                 ; FLOAT IT.
@@ -3339,7 +3258,6 @@ ERRDIR      LDX   {CURLIN+$01}           ; DIR MODE HAS [CURLIN]=0,255
             DB    $2C                    ; SKIP2: BIT opcode skips
 ERRGUF      LDX   #ERRUF                 ; USER DEFINED FUNCTION NEVER DEFINED
 ERRGO1      JMP   ERROR
-*@unit
 DEF         JSR   GETFNM                 ; GET A PNTR TO THE FUNCTION.
             JSR   ERRDIR
             JSR   CHKOPN                 ; MUST HAVE "(".
@@ -3361,7 +3279,6 @@ DEF         JSR   GETFNM                 ; GET A PNTR TO THE FUNCTION.
             PHA
             JSR   DATA
             JMP   DEFFIN
-*@unit
 * SUBROUTINE TO GET A PNTR TO A FUNCTION NAME.
 GETFNM      LDA   #FNTK                  ; MUST START WITH FN.
             JSR   SYNCHR
@@ -3371,7 +3288,6 @@ GETFNM      LDA   #FNTK                  ; MUST START WITH FN.
             STA   DEFPNT
             STY   {DEFPNT+$01}
             JMP   CHKNUM                 ; MAKE SURE IT'S NOT A STRING AND RETURN.
-*@unit
 FNDOER      JSR   GETFNM                 ; GET THE FUNCTION'S NAME.
             LDA   {DEFPNT+$01}
             PHA
@@ -3419,7 +3335,6 @@ DEFSTF      LDA   (VARPNT),Y
             JSR   CHRGOT
             BEQ   JCC8                   ; IT DIDN'T TERMINATE. HUH?
             JMP   SNERR
-*@unit
 JCC8
             PLA                          ; RESTORE TEXT PNTR.
             STA   TXTPTR
@@ -3473,7 +3388,6 @@ STRSPA      JSR   GETSPA                 ; GET STRING SPACE.
             STY   {{DSCTMP+$01}+$01}
             STA   DSCTMP                 ; SAVE LENGTH.
             RTS                          ; ALL DONE.
-*@unit
 * "STRLT2" TAKES THE STRING LITERAL WHOSE FIRST CHARACTER
 * IS POINTED TO BY [Y,A] AND BUILDS A DESCRIPTOR FOR IT.
 * THE DESCRIPTOR IS INITIALLY BUILT IN "DSCTMP", BUT "PUTNEW"
@@ -3530,7 +3444,6 @@ PUTNEW      LDX   TEMPPT                 ; POINTER TO FIRST FREE TEMP.
             BNE   PUTNW1
             LDX   #ERRST                 ; STRING TEMPORARY ERROR.
 ERRGO2      JMP   ERROR                  ; GO TELL HIM.
-*@unit
 PUTNW1      LDA   DSCTMP
             STA   $00,X
             LDA   {DSCTMP+$01}
@@ -3549,7 +3462,6 @@ PUTNW1      LDA   DSCTMP
             INX                          ; POINT FURTHER.
             STX   TEMPPT                 ; SAVE POINTER TO NEXT TEMP IF ANY.
             RTS                          ; ALL DONE.
-*@unit
 * GETSPA - GET SPACE FOR CHARACTER STRING.
 * MAY FORCE GARBAGE COLLECTION.
 * # OF CHARACTERS (BYTES) IN ACCA.
@@ -3576,7 +3488,6 @@ STRFRE      STA   FRETOP                 ; SAVE NEW [FRETOP].
             TAX                          ; PRESERVE A IN X.
             PLA                          ; GET COUNT BACK IN ACCA.
             RTS                          ; ALL DONE.
-*@unit
 GARBAG      LDX   #ERROM                 ; "OUT OF STRING SPACE"
             LDA   GARBFL
             BMI   ERRGO2
@@ -3628,9 +3539,7 @@ ARYVA3      CPX   {STREND+$01}           ; DONE WITH ARRAYS?
             CMP   STREND
             BNE   JCC9                   ; YES, GO FINISH UP.
             JMP   GRBPAS
-*@unit
 JCC9
-*@unit
 ARYVGO      STA   INDEX1
             STX   {INDEX1+$01}
             LDY   #{$01-ADDPRC}
@@ -3709,7 +3618,6 @@ DVARTS      LDA   FOUR6
 GRBRTS      LDX   {INDEX1+$01}
             LDY   #$00
             RTS                          ; DONE.
-*@unit
 * HERE WHEN MADE ONE COMPLETE PASS THROUGH STRING VARIABLES.
 GRBPAS      LDA   {GRBPNT+$01}           ; VARIABLE POINTER.
             ORA   GRBPNT
@@ -3764,7 +3672,6 @@ CAT         LDA   FACLO                  ; PSH HIGH ORDER ONTO STACK.
             BCC   SIZEOK                 ; RESULT IS LESS THAN 256.
             LDX   #ERRLS                 ; ERROR "LONG STRING".
             JMP   ERROR
-*@unit
 SIZEOK      JSR   STRINI                 ; INITIALIZE STRING.
             JSR   MOVINS                 ; MOVE IT.
             LDA   DSCPNT                 ; GET POINTER TO SECOND.
@@ -3902,13 +3809,11 @@ RLEFT3      PHA                          ; SAVE LENGTH.
 PULMOR      TYA
             JSR   MOVDO                  ; GO MOVE IT.
             JMP   PUTNEW
-*@unit
 RIGHT       JSR   PREAM
             CLC                          ; [LENGTH DES'D]-[LENGTH]-1.
             SBC   (DSCPNT),Y
             EOR   #$FF                   ; NEGATE.
             JMP   RLEFT
-*@unit
 * MID ($,#) RETURNS STRING WITH CHARS FROM # POSITION
 * ONWARD. IF # .GT. LEN ($) THEN RETURN NULL STRING.
 * MID ($,#,#) RETURNS STRING WITH CHARACTERS FROM
@@ -3956,18 +3861,15 @@ PREAM       JSR   CHKCLS                 ; PARAM LIST SHOULD END.
             LDY   #$00
             TXA
             RTS
-*@unit
 * THE FUNCTION LEN($) RETURNS THE LENGTH OF THE STRING
 * PASSED AS AN ARGUMENT.
 LEN         JSR   LEN1
             JMP   SNGFLT
-*@unit
 LEN1        JSR   FRESTR                 ; FREE UP STRING.
             LDX   #$00
             STX   VALTYP                 ; FORCE NUMERIC.
             TAY                          ; SET CODES ON LENGTH.
             RTS                          ; DONE.
-*@unit
 * THE FOLLOWING IS THE ASC($) FUNCTION. IT RETURNS
 * AN INTEGER WHICH IS THE DECIMAL ASCII EQUIVALENT.
 ASC         JSR   LEN1
@@ -3976,9 +3878,7 @@ ASC         JSR   LEN1
             LDA   (INDEX1),Y             ; GET CHARACTER.
             TAY
             JMP   SNGFLT
-*@unit
 GOFUC       JMP   FCERR                  ; YES.
-*@unit
 GTBYTC      JSR   CHRGET
 GETBYT      JSR   FRMNUM                 ; READ FORMULA INTO FAC.
 CONINT      JSR   POSINT                 ; CONVERT THE FAC TO A SINGLE BYTE INT.
@@ -3986,7 +3886,6 @@ CONINT      JSR   POSINT                 ; CONVERT THE FAC TO A SINGLE BYTE INT.
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
-*@unit
 * THE "VAL" FUNCTION TAKES A STRING AND TURNS IT INTO
 * A NUMBER BY INTERPRETING THE ASCII DIGITS ETCQ
 * EXCEPT FOR THE PROBLEM THAT A TERMINATOR MUST BE SUPPLIED
@@ -3995,7 +3894,6 @@ CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
 VAL         JSR   LEN1                   ; DO SETUP. SET RESULT=NUMERIC.
             BNE   JCC10                  ; ZERO THE FAC ON A NULL STRING
             JMP   ZEROFC
-*@unit
 JCC10
             LDX   TXTPTR
             LDY   {TXTPTR+$01}
@@ -4026,7 +3924,6 @@ ST2TXT      LDX   STRNG2
             STX   TXTPTR
             STY   {TXTPTR+$01}
 VALRTS      RTS                          ; ALL DONE WITH STRINGS.
-*@unit
 
 *----------------------------------------------------------------------
 * PEEK, POKE, AND FNWAIT.
@@ -4035,7 +3932,6 @@ GETNUM      JSR   FRMNUM                 ; GET ADDRESS.
             JSR   GETADR                 ; GET THAT LOCATION.
 COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.
             JMP   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
-*@unit
 GETADR      LDA   FACSGN                 ; EXAMINE SIGN.
             BPL   GETAD1
             LDA   #<N65536               ; OpenII: -65535..-1 MEAN 1..65535

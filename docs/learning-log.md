@@ -4,6 +4,41 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-09 — M5 (in progress): corpus, hi-res, packing
+
+**Scope.** The spec's M5 is corpus fixes, held-out validation and physical
+hardware. Only the first can happen in this workspace: held-out validation
+needs the lab's reference runs, and hardware is the owner's.
+
+**Corpus.** Reading DOS 3.3's RAM in a candidate run (RAM only) showed why
+four titles stop at $D4F2: DOS keeps a table of BASIC addresses
+($9D56-$9D6B) and calls nine more directly, 14 undocumented internal BASIC
+addresses in all. The owner chose the strict route: each is a `verify` stub
+(`BAS_xxxx`) with contract `basic.dos.001`, and what each must do comes only
+from the lab, not from reading DOS's code or third-party books. The titles
+now stop with a named report instead of running into a math table.
+
+**Placement.** The 14 fixed stubs fragmented BASIC's span until source-order
+packing failed, so BASIC now packs largest first, best fit, over three spans
+(E000-F7FF, D000-DFFF, and the Monitor's leftovers in F800-FFF9). Changing the
+order exposed three bare labels at unit ends that had silently relied on
+source order (one sent INPUT's numeric path into ATNCON); the build now
+refuses them. With hi-res added the ROM was 95 bytes short across 46 gaps:
+the drawing core moved to the internal $C400-$C7FF ROM, called with
+INTCXROM switched in and restored (`HCALLX`), and BASIC's spans keep the
+parsing and error paths. Image 13,696 bytes used.
+
+**Hi-res.** HGR, HGR2, HCOLOR=, HPLOT (with TO chains), DRAW, XDRAW, ROT=,
+SCALE=, written from AS pp.87-99 and TRM87's display map. Tests compare the
+screen with an independent Python model of the manual's rules, including
+the manual's example shape table at four rotations and three scales; a smoke
+scenario checks the same on MAME. 11 of the 12 hi-res tests passed on the
+first run; the twelfth found that TEXT did not return from page 2.
+
+**Saved programs.** Spec 6.E asks for tokenized programs as well as typed
+source: a test builds a program image from AS App. F token values and
+Microsoft's line layout, as a loader would, and checks LIST and RUN.
+
 ## 2026-12-09 — M4 BASIC and low-resolution graphics
 
 **State.** BASIC is Microsoft BASIC for 6502 1.1 (MIT), translated by

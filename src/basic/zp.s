@@ -161,3 +161,40 @@ ERRSTK      EQU   $DF    ; stack pointer when the error happened  bytes 1
 SPEEDZ      EQU   $F1    ; SPEED= value, complemented (App. L $F0-$F3 flags)  bytes 1
 TRCFLG      EQU   $F2    ; bit 7: TRACE on  bytes 1
 ONERRP      EQU   $F4    ; ONERR GOTO's text pointer (App. L $F4-$F8)
+
+* ---- high-resolution graphics (App. L p.141; single bytes in its "general
+* use" and "flags" ranges: contract basic.hires.001) -------------------------
+HBASL       EQU   $D0    ; row base pointer (App. L $D0-$D5: hi-res scratch)  bytes 2
+HBASH       EQU   $D1
+HMASK       EQU   $D2    ; the dot's bit within its byte  bytes 1
+HCOLB       EQU   $D3    ; the dot's byte column, 0-39  bytes 1
+HREPL       EQU   $D4    ; bits a plot replaces  bytes 1
+HTMP        EQU   $D5    ; pattern adjusted for the column  bytes 1
+HGRX        EQU   $E0    ; pen X, 0-279 (App. L $E0-$E2)  bytes 2
+HGRY        EQU   $E2    ; pen Y, 0-191  bytes 1
+HGRHC       EQU   $E4    ; HCOLOR='s colour byte (App. L $E4)  bytes 1
+HLASTC      EQU   $E5    ; colour byte of the last dot plotted (HPLOT TO, AS p.89)  bytes 1
+HPAG        EQU   $E6    ; page being drawn: $20 (HGR) or $40 (HGR2)  bytes 1
+HSCALE      EQU   $E7    ; SCALE=  bytes 1
+HSHAPE      EQU   $E8    ; shape table address (AS p.96)  bytes 2
+HCOLL       EQU   $EA    ; collision counter (App. L $EA)  bytes 1
+HROT        EQU   $F0    ; ROT=  bytes 1
+HPLOTD      EQU   $F3    ; bit 7: a dot has been plotted (HPLOT TO, AS p.89)  bytes 1
+* Statement-time working storage: FAC and ARG are free once a statement's
+* numbers are parsed.
+LSX         EQU   FAC    ; line: X step ($FF = left)
+LSY         EQU   {FAC+$01}  ; line: Y step ($FF = up)
+LERR        EQU   {FAC+$02}  ; line: error term, 16-bit signed
+LCNT        EQU   {FAC+$04}  ; line: steps left, 16-bit
+LX2         EQU   ARGEXP ; line: end X, 16-bit
+LY2         EQU   {ARGEXP+$02}  ; line: end Y
+LABX        EQU   {ARGEXP+$03}  ; line: |dX|, 16-bit
+LABY        EQU   {ARGEXP+$05}  ; line: |dY|
+SPTR        EQU   ARGEXP ; shape: pointer to the current byte, 16-bit
+SBYTE       EQU   {ARGEXP+$02}  ; shape: what is left of the current byte
+DSEC        EQU   {ARGEXP+$03}  ; shape: the current section
+DCNT        EQU   {ARGEXP+$04}  ; shape: SCALE repeats left
+DQ          EQU   {ARGEXP+$05}  ; shape: quarter turns (ROT / 16)
+DMODE       EQU   {FAC+$02}  ; shape: bit 7 = XDRAW (LSX/LSY are shared)
+DSAVX       EQU   {FAC+$03}  ; shape: pen at the start, 16-bit
+DSAVY       EQU   {FAC+$05}

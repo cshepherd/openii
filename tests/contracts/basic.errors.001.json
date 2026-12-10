@@ -18,6 +18,6 @@
  "questions": [
   "Does the reference start an error message with a carriage return when the cursor is at column 0 (a blank line)? OpenII: only when it is not.",
   "Does an error ring the bell?",
-  "Unimplemented statements (HGR, HPLOT, DRAW, SHLOAD, STORE, RECALL, cassette LOAD/SAVE) report OpenII's own '?UNSUPPORTED ERROR' (code 240): not a reference behaviour."
+  "Unimplemented statements (SHLOAD, STORE, RECALL, cassette LOAD/SAVE) report OpenII's own '?UNSUPPORTED ERROR' (code 240): not a reference behaviour."
  ]
 }

@@ -44,6 +44,15 @@
         "src/text80/text80.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
+    },
+    {
+      "name": "cx",
+      "start": "C400",
+      "end": "C7FF",
+      "modules": [
+        "src/basic/hgrcore.s"
+      ],
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s)"
     }
   ],
   "vectors": {
@@ -98,8 +107,8 @@
       ]
     },
     {
-      "_doc": "BASIC, in source order from $E000 (after the cold and warm jumps), stepping over the fixed entries, then on into what $D000-$DFFF has left.",
-      "order": "source",
+      "_doc": "BASIC, largest unit first, into the gaps $E000-$F7FF and then $D000-$DFFF leave around the fixed entries (the corpus put 14 fixed DOS-used addresses inside BASIC's span, which source order could no longer fit); then whatever the Monitor's pack left in $F800-$FFF9.",
+      "order": "size",
       "spans": [
         {
           "start": "E000",
@@ -108,12 +117,17 @@
         {
           "start": "D000",
           "end": "DFFF"
+        },
+        {
+          "start": "F800",
+          "end": "FFF9"
         }
       ],
       "modules": [
         "src/basic/basic.s",
         "src/basic/math.s",
-        "src/basic/apple.s"
+        "src/basic/apple.s",
+        "src/basic/hires.s"
       ]
     }
   ],

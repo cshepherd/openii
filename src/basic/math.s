@@ -73,15 +73,15 @@ FADD5       JSR   SHIFTR                 ; DO A LONG SHIFT.
 FADD        JSR   CONUPK
 FADDT       BNE   JCC11                  ; IF FAC=0, RESULT IS IN ARG.
             JMP   MOVFA
-*@unit
 JCC11
             LDX   FACOV
             STX   OLDOV
             LDX   #ARGEXP                ; DEFAULT IS SHIFT ARGUMENT.
             LDA   ARGEXP                 ; IF ARG=0, FAC IS RESULT.
 FADDC       TAY                          ; ALSO COPY ACCA INTO ACCY.
-            BEQ   ZERRTS                 ; RETURN.
-            SEC
+            BNE   FADDNZ                 ; OpenII: ZERRTS is in another unit
+            RTS                          ; RETURN.
+FADDNZ      SEC
             SBC   FACEXP
             BEQ   FADD4                  ; NO SHIFTING.
             BCC   FADDA                  ; BR IF ARGEXP.LT.FACEXP.
@@ -152,7 +152,6 @@ ZEROFC      LDA   #$00                   ; NOT NEED BY NORMAL BUT BY OTHERS.
 ZEROF1      STA   FACEXP                 ; NUMBER MUST BE ZERO.
 ZEROML      STA   FACSGN                 ; MAKE SIGN POSITIVE.
             RTS                          ; ALL DONE.
-*@unit
 FADD2       ADC   OLDOV
             STA   FACOV
             LDA   FACLO
@@ -168,7 +167,6 @@ FADD2       ADC   OLDOV
             ADC   ARGHO
             STA   FACHO
             JMP   SQUEEZ                 ; GO ROUND IF SIGNS SAME.
-*@unit
 NORM2       ADC   #$01                   ; DECREMENT SHIFT COUNT.
             ASL   FACOV                  ; SHIFT ALL LEFT ONE BIT.
             ROL   FACLO
@@ -191,7 +189,6 @@ RNDSHF      INC   FACEXP
             ROR   FACLO
             ROR   FACOV
 RNDRTS      RTS                          ; ALL DONE ADDING.
-*@unit
 NEGFAC      LDA   FACSGN                 ; COMPLEMENT FAC	 ENTIRELY.
             EOR   #$FF
             STA   FACSGN
@@ -220,7 +217,6 @@ INCFAC      INC   FACLO
             BNE   INCFRT
             INC   FACHO                  ; CARRY INCREMENT.
 INCFRT      RTS
-*@unit
 OVERR       LDX   #ERROV
             JMP   ERROR                  ; TELL USER.
 *@unit
@@ -317,7 +313,6 @@ LOG         JSR   SIGN                   ; IS IT POSITIVE?
             BEQ   LOGERR
             BPL   LOG1
 LOGERR      JMP   FCERR                  ; CAN'T TOLERATE NEG OR ZERO.
-*@unit
 LOG1        LDA   FACEXP                 ; GET EXPONENT INTO ACCA.
             SBC   #$7F                   ; REMOVE BIAS. (CARRY IS OFF)
             PHA                          ; SAVE AWHILE.
@@ -352,7 +347,6 @@ MULLN2      LDA   #<LOG2                 ; MULTIPLY RESULT BY LOG(2.0).
 FMULT       JSR   CONUPK                 ; UNPACK THE CONSTANT INTO ARG FOR USE.
 FMULTT      BNE   JCC12                  ; IF FAC=0, RETURN. FAC IS SET.
             JMP   MULTRT
-*@unit
 JCC12
             JSR   MULDIV                 ; FIX UP THE EXPONENTS.
             LDA   #$00                   ; TO CLEAR RESULT.
@@ -375,9 +369,7 @@ JCC12
 * NORMALIZE RESULT, AND RETURN.
 MLTPLY      BNE   JCC13                  ; SHIFT RESULT RIGHT 1 BYTE.
             JMP   MULSHF
-*@unit
 JCC13
-*@unit
 MLTPL1      LSR
             ORA   #$80
 MLTPL2      TAY
@@ -445,21 +437,17 @@ TRYOFF      BPL   ZEREMV                 ; UNDERFLOW.
             STA   FACEXP
             BNE   JCC14                  ; ZERO THE REST OF IT.
             JMP   ZEROML
-*@unit
 JCC14
             LDA   ARISGN
             STA   FACSGN                 ; ARISGN IS RESULT'S SIGN.
             RTS                          ; DONE.
-*@unit
 MLDVEX      LDA   FACSGN                 ; GET SIGN.
             EOR   #$FF                   ; COMPLEMENT IT.
             BMI   GOOVER
 ZEREMV      PLA                          ; GET ADDR OFF STACK.
             PLA
             JMP   ZEROFC                 ; UNDERFLOW.
-*@unit
 GOOVER      JMP   OVERR                  ; OVERFLOW.
-*@unit
 * MULTIPLY FAC BY 10.
 MUL10       JSR   MOVAF                  ; COPY FAC INTO ARG.
             TAX
@@ -473,7 +461,6 @@ FINML6      LDX   #$00
             INC   FACEXP                 ; MULTIPLY BY TWO.
             BEQ   GOOVER                 ; OVERFLOW.
 MUL10R      RTS
-*@unit
 * DIVIDE FAC BY 10.
 TENZC       DB    $84
             DB    $20
@@ -487,7 +474,6 @@ DIV10       JSR   MOVAF                  ; MOVE FAC TO ARG.
 FDIVF       STX   ARISGN
             JSR   MOVFM                  ; PUT IT INTO FAC.
             JMP   FDIVT                  ; SKIP OVER NEXT TWO BYTES.
-*@unit
 FDIV        JSR   CONUPK                 ; UNPACK CONSTANT.
 FDIVT       BEQ   DV0ERR                 ; CAN'T DIVIDE BY ZERO !
 * (NOT ENOUGH ROOM TO STORE RESULT.)
@@ -546,7 +532,6 @@ DIVSUB      TAY                          ; NOTICE C MUST BE ON HERE.
             STA   ARGHO
             TYA
             JMP   SHFARG
-*@unit
 LD100       LDA   #$40                   ; ONLY WANT TWO MORE BITS.
             BNE   QSHFT                  ; ALWAYS BRANCHES.
 DIVNRM      ASL                          ; GET LAST TWO BITS INTO MSB AND B6.
@@ -558,7 +543,6 @@ DIVNRM      ASL                          ; GET LAST TWO BITS INTO MSB AND B6.
             STA   FACOV
             PLP                          ; TO GET GARBAGE OFF STACK.
             JMP   MOVFR                  ; MOVE RESULT INTO FAC, THEN
-*@unit
 * NORMALIZE RESULT AND RETURN.
 DV0ERR      LDX   #ERRDV0
             JMP   ERROR
@@ -652,7 +636,6 @@ MOVAFL      LDA   {FACEXP-$01},X
             BNE   MOVAFL
             STX   FACOV                  ; ZERO IT SINCE ROUNDED.
 MOVRTS      RTS
-*@unit
 ROUND       LDA   FACEXP                 ; ZERO?
             BEQ   MOVRTS                 ; YES. DONE ROUNDING.
             ASL   FACOV                  ; ROUND?
@@ -675,7 +658,6 @@ FCOMPS      ROL
             BCS   SIGNRT
             LDA   #$01                   ; GET +1.
 SIGNRT      RTS
-*@unit
 * SGN FUNCTION.
 SGN         JSR   SIGN
 * FLOAT THE SIGNED INTEGER IN ACCA.
@@ -694,11 +676,9 @@ FLOATB      STX   FACEXP
             STA   FACOV
             STA   FACSGN
             JMP   FADFLT
-*@unit
 * ABSOLUTE VALUE OF FAC.
 ABS         LSR   FACSGN
             RTS
-*@unit
 
 *----------------------------------------------------------------------
 * COMPARE TWO NUMBERS.
@@ -741,7 +721,6 @@ FCOMPC      LDA   FACSGN
             BCC   FCOMPD
             EOR   #$FF
 FCOMPD      JMP   FCOMPS                 ; A PART OF SIGN SETS ACCA UP.
-*@unit
 
 *----------------------------------------------------------------------
 * GREATEST INTEGER FUNCTION.
@@ -767,7 +746,6 @@ QISHFT      LDX   #FAC
             JSR   SHIFTR                 ; START SHIFTING BYTES, THEN BITS.
             STY   BITS                   ; ZERO BITS SINCE ADDER WANTS ZERO.
 QINTRT      RTS
-*@unit
 QINT1       TAY                          ; PUT COUNT IN COUNTER.
             LDA   FACSGN
             AND   #$80                   ; GET SIGN BIT.
@@ -777,7 +755,6 @@ QINT1       TAY                          ; PUT COUNT IN COUNTER.
             JSR   ROLSHF                 ; SHIFT THE REST.
             STY   BITS                   ; ZERO [BITS].
             RTS
-*@unit
 * GREATEST INTEGER FUNCTION.
 INT         LDA   FACEXP
             CMP   #{{$08*ADDPRC}+$98}
@@ -793,7 +770,6 @@ INT         LDA   FACEXP
             LDA   FACLO
             STA   INTEGR
             JMP   FADFLT
-*@unit
 CLRFAC      STA   FACHO                  ; MAKE IT REALLY ZERO.
             STA   FACMOH
             STA   FACMO
@@ -854,7 +830,6 @@ FINEC2      BIT   EXPSGN
             SEC
             SBC   TENEXP
             JMP   FINE1
-*@unit
 FINDP       ROR   DPTFLG
             BIT   DPTFLG
             BVC   FINC
@@ -874,9 +849,7 @@ FINMUL      JSR   MUL10
 FINQNG      LDA   SGNFLG
             BMI   NEGXQS                 ; IF POSITIVE, RETURN.
             RTS
-*@unit
 NEGXQS      JMP   NEGOP                  ; OTHERWISE, NEGATE AND RETURN.
-*@unit
 FINDIG      PHA
             BIT   DPTFLG
             BPL   FINDG1
@@ -887,7 +860,6 @@ FINDG1      JSR   MUL10
             SBC   #$30
             JSR   FINLOG                 ; ADD IT IN.
             JMP   FINC
-*@unit
 FINLOG      PHA
             JSR   MOVAF                  ; SAVE FAC FOR LATER.
             PLA
@@ -897,7 +869,6 @@ FINLOG      PHA
             STA   ARISGN                 ; RESULTANT SIGN.
             LDX   FACEXP                 ; SET SIGNS ON THING TO ADD.
             JMP   FADDT                  ; ADD TOGETHER AND RETURN.
-*@unit
 * HERE PACK IN THE NEXT DIGIT OF THE EXPONENT.
 * MULTIPLY THE OLD EXP BY 10 AND ADD IN THE NEXT
 * DIGIT. NOTE: EXP OVERFLOW IS NOT CHECKED FOR.
@@ -908,7 +879,6 @@ FINEDG      LDA   TENEXP                 ; GET EXP SO FAR.
             BIT   EXPSGN
             BMI   MLEXMI                 ; IF NEG EXP, NO CHK FOR OVERR.
             JMP   OVERR
-*@unit
 MLEX10      ASL                          ; MULT BY 2 TWICE
             ASL
             CLC                          ; POSSIBLE SHIFT OUT OF HIGH.
@@ -968,7 +938,6 @@ FOUT1       STA   {FBUFFR-$01},Y         ; STORE THE CHARACTER.
             LDX   FACEXP
             BNE   JCC15
             JMP   FOUT19
-*@unit
 JCC15
             LDA   #$00
             CPX   #$80                   ; IS NUMBER .LT. 1.0 ?
@@ -1122,7 +1091,6 @@ FOUT20      LDY   #$01
             BEQ   FOUTNG
             TYA
             RTS
-*@unit
 FOUTNG      LDA   #$00
 FPWRRT      RTS                          ; ALL DONE.
 *@unit
@@ -1194,7 +1162,6 @@ FPWRT       BEQ   EXP                    ; IF FAC=0, JUST EXPONENTIATE THAT.
             LDA   ARGEXP                 ; IS X=0?
             BNE   FPWRT1
             JMP   ZEROF1                 ; ZERO FAC.
-*@unit
 FPWRT1      LDX   #<TEMPF3               ; SAVE FOR LATER IN A TEMP.
             LDY   #>TEMPF3
             JSR   MOVMF
@@ -1227,7 +1194,6 @@ NEGOP       LDA   FACEXP
             EOR   #$FF
             STA   FACSGN
 NEGRTS      RTS
-*@unit
 
 *----------------------------------------------------------------------
 * EXPONENTIATION FUNCTION.
@@ -1380,7 +1346,6 @@ POLY4       STA   POLYPT
             DEC   DEGREE                 ; DONE?
             BNE   POLY2
 RANDRT      RTS                          ; YES.
-*@unit
 * PSUEDO-RANDOM NUMBER GENERATOR.
 * IF ARG=0, THE LAST RANDOM NUMBER GENERATED IS RETURNED.
 * IF ARG .LT. 0, A NEW SEQUENCE OF RANDOM NUMBERS IS
@@ -1593,7 +1558,6 @@ ATN2        LDA   #<ATNCON               ; PNTR TO ARCTAN CONSTANTS.
 ATN3        PLA                          ; WAS ORIGINAL ARGUMENT POSITIVE?
             BPL   ATN4                   ; YES.
             JMP   NEGOP                  ; IF NEGATIVE, NEGATE RESULT.
-*@unit
 ATN4        RTS                          ; ALL DONE.
 *@unit
 ATNCON      DB    $0B                    ; DEGREE-1.

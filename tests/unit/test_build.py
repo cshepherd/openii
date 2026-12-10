@@ -68,6 +68,13 @@ class TestBuildChecksFail(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "global label"):
             self.assemble()
 
+    def test_packed_unit_ending_in_a_bare_label_is_refused(self):
+        # M5: GOOOOO, a label after a unit's last JMP, named the next unit in
+        # source order and a math table once BASIC packed by size.
+        self.edit("src/basic/basic.s", "SNERR4      JMP   SNERR\nTRMNO1\n", "SNERR4      JMP   SNERR\nTRMNO1\n*@unit\n")
+        with self.assertRaisesRegex(build.BuildError, "bare label 'TRMNO1'"):
+            self.assemble()
+
     def test_packed_unit_too_big_for_every_gap_is_refused(self):
         self.edit("src/reset/reset.s", "*@unit\n* BRKRPT:", "*@unit\nBIGUNIT     DS    600\n            RTS\n*@unit\n* BRKRPT:")
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):
@@ -117,9 +124,9 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $E0\n            PHA")
+        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $EB\n            PHA")
         errs = self.assemble()
-        self.assertTrue(any("$00E0" in e and "does not declare" in e for e in errs), errs)
+        self.assertTrue(any("$00EB" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
         self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $0300\n            PHA")

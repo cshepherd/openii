@@ -146,7 +146,7 @@ class TestErrors(unittest.TestCase):
 
     def test_unsupported_statements_say_so(self):
         s = Session()
-        for st in ("HGR", "HGR2", "HPLOT 1,1", "DRAW 1", "SHLOAD", "STORE A", "RECALL A", "LOAD", "SAVE"):
+        for st in ("SHLOAD", "STORE A", "RECALL A", "LOAD", "SAVE"):
             self.assertEqual(s.out(st), ["?UNSUPPORTED ERROR"], st)
 
     def test_ctrl_c_under_onerr_is_code_255(self):
@@ -286,3 +286,189 @@ class TestLoresAndText(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- high-resolution graphics (AS pp.87-99; TRM87 pp.23-37) ----------------
+
+def hrow(y: int, page: int = 0x20) -> int:
+    """TRM87 pp.31-32 / Figure 2-9: the address of row y's first byte."""
+    return (page << 8) + 0x400 * (y % 8) + 0x80 * ((y // 8) % 8) + 0x28 * (y // 64)
+
+
+def lit(m: Machine, page: int = 0x20) -> set:
+    """Every lit dot (bits 0-6, bit 0 leftmost: TRM87 p.23)."""
+    out = set()
+    for y in range(192):
+        row = m.peek(hrow(y, page), 40)
+        for c, b in enumerate(row):
+            for bit in range(7):
+                if b >> bit & 1:
+                    out.add((c * 7 + bit, y))
+    return out
+
+
+# AS p.96, Figure 5: a table of one shape at $1DFC.
+SHAPE_TABLE = bytes.fromhex("01 00 04 00 12 3F 20 64 2D 15 36 1E 07 00")
+
+
+def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set:
+    """The shape's dots by AS p.92's rules, quarter turns only."""
+    dots, q = set(), (rot >> 4) & 3
+    step = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}
+    for b in code:
+        if b == 0:
+            break
+        secs = [(b & 7, True), (b >> 3 & 7, True), (b >> 6 & 3, False)]
+        for i, (s, has_p) in enumerate(secs):
+            if b >> (3 * i) == 0:
+                break                       # this and every later section zero
+            for _ in range(scale or 256):
+                if has_p and s & 4 and 0 <= x < 280 and 0 <= y < 192:
+                    dots.add((x, y))
+                dx, dy = step[(s + q) & 3]
+                x, y = x + dx, y + dy
+    return dots
+
+
+class TestHires(unittest.TestCase):
+    def setUp(self):
+        self.s = Session()
+        self.m = self.s.m
+
+    def test_hgr_shows_page_1_mixed_and_clears_it(self):
+        self.m.poke(0x2000, [0x55] * 0x2000)
+        self.m.poke(0x4000, [0x55] * 16)
+        self.s.type("HGR")
+        sw = self.m.bus.sw
+        self.assertEqual((sw.text, sw.mixed, sw.hires, sw.page2), (False, True, True, False))  # AS p.87
+        self.assertEqual(self.m.peek(0x2000, 0x2000), bytes(0x2000))
+        self.assertEqual(self.m.peek(0x4000, 16), bytes([0x55] * 16))
+        self.assertFalse(sw.intcxrom)                                        # put back
+
+    def test_hgr2_is_page_2_full_screen_and_text_returns(self):
+        self.m.poke(0x4000, [0x55] * 0x2000)
+        self.m.poke(0x2000, [0x55] * 16)
+        self.s.type("HGR2")
+        sw = self.m.bus.sw
+        self.assertEqual((sw.text, sw.mixed, sw.hires, sw.page2), (False, False, True, True))  # AS p.88
+        self.assertEqual(self.m.peek(0x4000, 0x2000), bytes(0x2000))
+        self.assertEqual(self.m.peek(0x2000, 16), bytes([0x55] * 16))
+        self.s.type("TEXT")
+        self.assertEqual((sw.text, sw.page2), (True, False))
+
+    def test_hplot_corners_follow_the_display_map(self):
+        self.s.type("HGR: HCOLOR=3: HPLOT 0,0: HPLOT 279,191: HPLOT 8,65")
+        self.assertEqual(lit(self.m), {(0, 0), (279, 191), (8, 65)})
+        self.assertEqual(self.m.peek(0x3FF7)[0], 0x40)                       # row 191 at $3FD0
+        self.s.type("HGR2: HPLOT 1,1")
+        self.assertEqual(lit(self.m, 0x40), {(1, 1)})
+
+    def test_colours_pick_even_or_odd_dots_and_bit_7(self):
+        # TRM87 p.24: odd dots green/orange, even dots purple/blue; bit 7 the group.
+        self.s.type("HGR: HCOLOR=1: HPLOT 0,0 TO 13,0")
+        self.assertEqual(lit(self.m), {(x, 0) for x in range(1, 14, 2)})
+        self.assertEqual(self.m.peek(0x2000, 2), bytes([0x2A, 0x55]))
+        self.s.type("HGR: HCOLOR=6: HPLOT 0,0 TO 13,0")
+        self.assertEqual(lit(self.m), {(x, 0) for x in range(0, 14, 2)})
+        self.assertEqual(self.m.peek(0x2000, 2), bytes([0xD5, 0xAA]))
+        self.s.type("HGR: HCOLOR=3: HPLOT 0,0 TO 279,0: HCOLOR=0: HPLOT 7,0")
+        self.assertEqual(self.m.peek(0x2000, 2), bytes([0x7F, 0x7E]))
+
+    def test_lines(self):
+        self.s.type("HGR: HCOLOR=3: HPLOT 0,10 TO 279,10")
+        self.assertEqual(self.m.peek(hrow(10), 40), bytes([0x7F] * 40))
+        self.s.type("HGR: HPLOT 5,191 TO 5,0")
+        self.assertEqual(lit(self.m), {(5, y) for y in range(192)})
+        self.s.type("HGR: HPLOT 0,0 TO 191,191")
+        self.assertEqual(lit(self.m), {(i, i) for i in range(192)})
+        self.s.type("HGR: HPLOT 279,0 TO 0,191")
+        dots = lit(self.m)
+        self.assertEqual(len(dots), 280)                                     # one per column
+        self.assertTrue({(279, 0), (0, 191)} <= dots)
+        ys = [y for x, y in sorted(dots, reverse=True)]
+        self.assertEqual(ys, sorted(ys))                                     # monotone
+
+    def test_hplot_to_continues_in_the_last_dots_colour(self):
+        self.s.type("HGR: HCOLOR=3: HPLOT 0,0: HCOLOR=0: HPLOT TO 10,0 TO 10,5")
+        self.assertEqual(lit(self.m), {(x, 0) for x in range(11)} | {(10, y) for y in range(6)})  # AS p.89
+
+    def test_ranges(self):
+        self.s.type("HGR")
+        for st in ("HPLOT 280,0", "HPLOT 0,192", "HPLOT -1,0", "HCOLOR=8", "HPLOT 0,0 TO 0,200"):
+            self.assertEqual(self.s.out(st), ["?ILLEGAL QUANTITY ERROR"], st)  # AS pp.89-90
+        self.assertFalse(self.m.bus.sw.intcxrom)
+
+    def test_internal_rom_setting_is_kept(self):
+        self.s.type("HGR: POKE -16377,0: HPLOT 3,3")                         # $C007: INTCXROM on
+        self.assertTrue(self.m.bus.sw.intcxrom)
+        self.s.type("POKE -16378,0")
+        self.assertEqual(lit(self.m), {(3, 3)})
+
+    def put_shapes(self):
+        self.m.poke(0x1DFC, SHAPE_TABLE)
+        self.s.type("POKE 232,252: POKE 233,29")                             # AS p.96
+
+    def test_draw_follows_the_manuals_shape_rules(self):
+        self.put_shapes()
+        code = SHAPE_TABLE[4:]
+        for rot, scale in ((0, 1), (16, 1), (32, 2), (48, 3), (20, 1)):
+            self.s.type(f"HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT 140,80")
+            self.assertEqual(lit(self.m), shape_dots(code, 140, 80, rot, scale), (rot, scale))
+
+    def test_draw_without_at_uses_the_pen_and_xdraw_erases(self):
+        self.put_shapes()
+        self.s.type("HGR: HCOLOR=3: ROT=0: SCALE=1: HPLOT 100,100: DRAW 1")
+        self.assertEqual(lit(self.m), shape_dots(SHAPE_TABLE[4:], 100, 100) | {(100, 100)})
+        self.s.type("HGR: DRAW 1 AT 50,50: DRAW 1")                          # pen back at the start
+        self.s.type("XDRAW 1 AT 50,50")
+        self.assertEqual(lit(self.m), set())                                 # AS p.98
+        self.s.type("DRAW 1 AT 50,50")
+        self.assertEqual(self.s.out("DRAW 1 AT 50,50: PRINT PEEK(234)"), [str(len(shape_dots(SHAPE_TABLE[4:], 50, 50)))])
+
+    def test_shape_number_and_position_ranges(self):
+        self.put_shapes()
+        self.s.type("HGR")
+        for st in ("DRAW 0 AT 1,1", "DRAW 2 AT 1,1", "XDRAW 1 AT 280,0", "DRAW 1 AT 0,192"):
+            self.assertEqual(self.s.out(st), ["?ILLEGAL QUANTITY ERROR"], st)  # AS p.98
+
+    def test_shapes_off_the_edge_are_clipped(self):
+        self.put_shapes()
+        self.s.type("HGR: HCOLOR=3: ROT=0: SCALE=9: DRAW 1 AT 1,1")
+        self.assertEqual(lit(self.m), shape_dots(SHAPE_TABLE[4:], 1, 1, 0, 9))
+
+
+class TestSavedProgram(unittest.TestCase):
+    """A program as stored (spec 6.E): lines of link, number, tokens, 0 at
+    $0801 (Microsoft's layout, which the port keeps), ending in a zero link;
+    tokens from AS App. F.  Built here, not by OpenII's own tokenizer."""
+
+    PRINT, GOTO, END = 0xBA, 0xAB, 0x80
+
+    def image(self, lines, base=0x0801):
+        out, addr = bytearray(), base
+        for num, body in lines:
+            nxt = addr + 4 + len(body) + 1
+            out += bytes([nxt & 0xFF, nxt >> 8, num & 0xFF, num >> 8]) + body + b"\0"
+            addr = nxt
+        return bytes(out + b"\0\0")
+
+    def test_loaded_program_lists_and_runs(self):
+        s = Session()
+        prog = self.image([(10, bytes([self.PRINT]) + b'"HI";'),
+                           (20, bytes([self.GOTO]) + b"40"),
+                           (30, bytes([self.PRINT]) + b'"NO"'),
+                           (40, bytes([self.PRINT]) + b"7:" + bytes([self.END]))])
+        s.m.poke(0x0801, prog)
+        end = 0x0801 + len(prog)
+        s.m.poke(VARTAB, [end & 0xFF, end >> 8])                     # as a loader leaves them
+        s.m.poke(PRGEND, [end & 0xFF, end >> 8])
+        self.assertEqual(s.out("LIST"), ['10 PRINT "HI";', "20 GOTO 40", '30 PRINT "NO"', "40 PRINT 7: END"])
+        self.assertEqual(s.out("RUN"), ["HI7"])
+
+    def test_typed_program_is_stored_in_the_same_layout(self):
+        s = Session()
+        s.type('10 PRINT "HI";')
+        s.type("20 GOTO 40")
+        want = self.image([(10, bytes([self.PRINT]) + b'"HI";'), (20, bytes([self.GOTO]) + b"40")])
+        self.assertEqual(s.m.peek(0x0801, len(want)), want)
+        self.assertEqual(word(s.m, VARTAB), 0x0801 + len(want))

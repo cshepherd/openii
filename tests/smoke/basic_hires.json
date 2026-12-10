@@ -1,0 +1,108 @@
+{
+  "name": "basic_hires",
+  "description": "BASIC hi-res on the emulated machine: HGR, HPLOT lines and a DRAW of the manual's example shape, read back with PEEK. Catches a broken hi-res display map, colour bytes, or the INTCXROM switch around the internal-ROM drawing core (a card's ROM would run instead).",
+  "mame_args": [
+    "-sl1",
+    "",
+    "-sl2",
+    "",
+    "-sl3",
+    "",
+    "-sl4",
+    "",
+    "-sl5",
+    "",
+    "-sl6",
+    "",
+    "-sl7",
+    "",
+    "-aux",
+    "ext80"
+  ],
+  "max_frames": 9000,
+  "steps": [
+    {
+      "op": "wait_text",
+      "text": "OPENII ROM",
+      "timeout_frames": 300
+    },
+    {
+      "op": "type",
+      "text": "E000G\n"
+    },
+    {
+      "op": "wait_text",
+      "text": "]",
+      "timeout_frames": 300
+    },
+    {
+      "op": "type",
+      "text": "10 HGR:HCOLOR=3:HPLOT 0,0 TO 279,191:HPLOT 0,10 TO 279,10\n"
+    },
+    {
+      "op": "wait_frames",
+      "n": 348
+    },
+    {
+      "op": "type",
+      "text": "20 FOR I=0 TO 13:READ B:POKE 7676+I,B:NEXT\n"
+    },
+    {
+      "op": "wait_frames",
+      "n": 258
+    },
+    {
+      "op": "type",
+      "text": "30 DATA 1,0,4,0,18,63,32,100,45,21,54,30,7,0\n"
+    },
+    {
+      "op": "wait_frames",
+      "n": 270
+    },
+    {
+      "op": "type",
+      "text": "40 POKE 232,252:POKE 233,29:ROT=0:SCALE=1:DRAW 1 AT 140,100:DRAW 1 AT 140,100\n"
+    },
+    {
+      "op": "wait_frames",
+      "n": 468
+    },
+    {
+      "op": "type",
+      "text": "50 TEXT:HOME:PRINT \"Q\";PEEK(8192);\"/\";PEEK(16375);\"/\";PEEK(10368);\"/\";PEEK(234)\n"
+    },
+    {
+      "op": "wait_frames",
+      "n": 480
+    },
+    {
+      "op": "type",
+      "text": "RUN\n"
+    },
+    {
+      "op": "wait_text",
+      "text": "Q1/",
+      "timeout_frames": 3000
+    },
+    {
+      "op": "wait_frames",
+      "n": 10
+    },
+    {
+      "op": "snapshot",
+      "label": "after"
+    }
+  ],
+  "expect": [
+    {
+      "snapshot": "after",
+      "screen_contains": [
+        "Q1/64/127/12"
+      ],
+      "screen_lacks": [
+        "ERROR",
+        "UNSUPPORTED"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,341 @@
+*==============================================================================
+* hgrcore.s -- the hi-res drawing core, in the motherboard's internal
+* $C400-$C7FF ROM.  Original OpenII code (MIT); the statements that use it,
+* and the sources, are in hires.s.
+*
+* Reached only through HCALLX (hires.s), which switches the internal ROM in
+* (INTCXROM, TRM87 Table 4-7) for the call and restores the caller's setting.
+* So nothing here may do I/O (a card's firmware is out of sight) or raise a
+* BASIC error (it would leave the internal ROM in).  BASIC's $D000-$FFFF
+* ROM stays visible throughout.
+*==============================================================================
+
+* HCLRC: black the page HPAG (its high byte).
+HCLRC       LDA   HPAG
+            STA   HBASH
+            LDY   #$00
+            STY   HBASL
+            TYA
+            LDX   #$20              ; 8 KiB
+:page       STA   (HBASL),Y
+            INY
+            BNE   :page
+            INC   HBASH
+            DEX
+            BNE   :page
+            RTS
+
+* HDOTC: the pen's dot in colour byte HLASTC.
+HDOTC       JSR   HPOSN
+            JMP   HPUT
+
+* HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG.
+HPOSN       LDA   HGRY
+            AND   #$C0              ; 64 * (Y div 64)
+            LSR                     ; 32 *, carry clear
+            STA   HBASL
+            LSR
+            LSR                     ; 8 *
+            ADC   HBASL             ; 40 * (Y div 64), below $80
+            STA   HBASL
+            LDA   HGRY
+            AND   #$08              ; (Y div 8) odd: + $80
+            BEQ   :even
+            LDA   #$80
+            ORA   HBASL
+            STA   HBASL
+:even       LDA   HGRY
+            AND   #$07
+            ASL
+            ASL                     ; 4 * (Y mod 8): $400 steps
+            STA   HBASH
+            LDA   HGRY
+            LSR
+            LSR
+            LSR
+            LSR
+            AND   #$03              ; ((Y div 8) mod 8) div 2: $100 steps
+            ORA   HBASH
+            ORA   HPAG
+            STA   HBASH
+            LDY   #$00              ; column = X div 7, dot = X mod 7
+            LDA   HGRX
+            LDX   {HGRX+$01}
+            BEQ   :div
+            LDY   #36               ; 256 = 36 * 7 + 4
+            CLC
+            ADC   #$04
+:div        CMP   #$07
+            BCC   :got
+            SBC   #$07
+            INY
+            BNE   :div
+:got        STY   HCOLB
+            TAX
+            LDA   HMTAB,X
+            STA   HMASK
+            RTS
+HMTAB       DB    $01,$02,$04,$08,$10,$20,$40
+
+* HPUT: write the dot at HPOSN's place in colour byte HLASTC.  The colour
+* byte is for even byte columns; in odd ones a coloured pattern's dots swap
+* (an odd column's bit 0 is an odd dot).  Bit 7 comes from the colour.
+HPUT        LDA   HLASTC
+            STA   HTMP
+            LDA   HCOLB
+            LSR
+            BCC   :put
+            LDA   HTMP
+            AND   #$7F
+            BEQ   :put              ; black
+            CMP   #$7F
+            BEQ   :put              ; white
+            LDA   HTMP
+            EOR   #$7F
+            STA   HTMP
+:put        LDY   HCOLB
+            LDA   HMASK
+            ORA   #$80
+            STA   HREPL
+            LDA   (HBASL),Y
+            EOR   HTMP
+            AND   HREPL
+            EOR   (HBASL),Y         ; old with the replaced bits from HTMP
+            STA   (HBASL),Y
+            RTS
+
+* HLINC: a line from the pen to (LX2, LY2) in colour byte HLASTC, both ends
+* drawn, the pen ending there.
+HLINC       LDA   #$00
+            STA   LSX
+            STA   LSY
+            SEC                     ; |dX| and the X step
+            LDA   LX2
+            SBC   HGRX
+            STA   LABX
+            LDA   {LX2+$01}
+            SBC   {HGRX+$01}
+            STA   {LABX+$01}
+            BCS   :xpos
+            DEC   LSX
+            SEC
+            LDA   #$00
+            SBC   LABX
+            STA   LABX
+            LDA   #$00
+            SBC   {LABX+$01}
+            STA   {LABX+$01}
+:xpos       SEC                     ; |dY| and the Y step
+            LDA   LY2
+            SBC   HGRY
+            BCS   :ypos
+            DEC   LSY
+            EOR   #$FF
+            ADC   #$01              ; carry was clear
+:ypos       STA   LABY
+            LDA   {LABX+$01}
+            BNE   :xmaj
+            LDA   LABX
+            CMP   LABY
+            BCS   :xmaj
+            JMP   HLINTY
+:xmaj       LDA   LABX              ; X is the long axis: |dX| steps
+            STA   LCNT
+            LDA   {LABX+$01}
+            STA   {LCNT+$01}
+            LSR
+            STA   {LERR+$01}
+            LDA   LABX
+            ROR
+            STA   LERR              ; error = |dX| / 2
+:xl         LDA   LCNT
+            ORA   {LCNT+$01}
+            BEQ   :end
+            JSR   HSTEPX
+            SEC
+            LDA   LERR
+            SBC   LABY
+            STA   LERR
+            LDA   {LERR+$01}
+            SBC   #$00
+            STA   {LERR+$01}
+            BPL   :xp
+            CLC
+            LDA   LERR
+            ADC   LABX
+            STA   LERR
+            LDA   {LERR+$01}
+            ADC   {LABX+$01}
+            STA   {LERR+$01}
+            JSR   HSTEPY
+:xp         JSR   HPOSN
+            JSR   HPUT
+            LDA   LCNT
+            BNE   :dec
+            DEC   {LCNT+$01}
+:dec        DEC   LCNT
+            JMP   :xl
+:end        RTS
+
+* HLINTY: Y is the long axis (|dY| > |dX|, so |dX| < 256).
+HLINTY      LDA   LABY
+            STA   LCNT
+            LSR
+            STA   LERR              ; error = |dY| / 2, 16-bit
+            LDA   #$00
+            STA   {LERR+$01}
+:yl         LDA   LCNT
+            BEQ   :end
+            JSR   HSTEPY
+            SEC
+            LDA   LERR
+            SBC   LABX
+            STA   LERR
+            LDA   {LERR+$01}
+            SBC   #$00
+            STA   {LERR+$01}
+            BPL   :yp
+            CLC
+            LDA   LERR
+            ADC   LABY
+            STA   LERR
+            LDA   {LERR+$01}
+            ADC   #$00
+            STA   {LERR+$01}
+            JSR   HSTEPX
+:yp         JSR   HPOSN
+            JSR   HPUT
+            DEC   LCNT
+            JMP   :yl
+:end        RTS
+
+* HSTEPX / HSTEPY: the pen one dot along LSX / LSY.
+HSTEPX      BIT   LSX
+            BMI   :left
+            INC   HGRX
+            BNE   :done
+            INC   {HGRX+$01}
+:done       RTS
+:left       LDA   HGRX
+            BNE   :low
+            DEC   {HGRX+$01}
+:low        DEC   HGRX
+            RTS
+
+HSTEPY      BIT   LSY
+            BMI   :up
+            INC   HGRY
+            RTS
+:up         DEC   HGRY
+            RTS
+
+* HSHPC: draw the shape at SPTR from the pen.  Each byte holds sections
+* A (bits 0-2), B (bits 3-5), C (bits 6-7), done in that order; a section
+* is skipped when it and every later one in the byte are zero; a zero byte
+* ends the shape (AS p.92).  In A and B, bit 2 means plot before moving;
+* C only moves.  Directions: 0 up, 1 right, 2 down, 3 left.
+HSHPC       LDA   HGRX
+            STA   DSAVX
+            LDA   {HGRX+$01}
+            STA   {DSAVX+$01}
+            LDA   HGRY
+            STA   DSAVY
+            LDA   HGRHC
+            STA   HLASTC
+            LDA   #$00
+            STA   HCOLL
+            LDA   HROT              ; quarter turns, clockwise (AS p.99)
+            LSR
+            LSR
+            LSR
+            LSR
+            AND   #$03
+            STA   DQ
+:byte       LDY   #$00
+            LDA   (SPTR),Y
+            BEQ   :end
+            STA   SBYTE
+            AND   #$07
+            JSR   HVEC
+            LDA   SBYTE
+            LSR
+            LSR
+            LSR
+            STA   SBYTE
+            BEQ   :next
+            AND   #$07
+            JSR   HVEC
+            LDA   SBYTE
+            LSR
+            LSR
+            LSR
+            BEQ   :next
+            JSR   HVEC              ; C: 1-3, no plot bit
+:next       INC   SPTR
+            BNE   :byte
+            INC   {SPTR+$01}
+            JMP   :byte
+:end        LDA   DSAVX             ; the pen back at the start
+            STA   HGRX
+            LDA   {DSAVX+$01}
+            STA   {HGRX+$01}
+            LDA   DSAVY
+            STA   HGRY
+            RTS
+
+* HVEC: one section (A = 0-7), SCALE times (0 means 256): plot if bit 2,
+* then move one dot in the rotated direction.
+HVEC        STA   DSEC
+            LDA   HSCALE
+            STA   DCNT
+:rep        LDA   DSEC
+            AND   #$04
+            BEQ   :move
+            JSR   HSDOT
+:move       LDA   #$00
+            STA   LSX
+            STA   LSY
+            LDA   DSEC
+            CLC
+            ADC   DQ
+            AND   #$03
+            BEQ   :up
+            CMP   #$02
+            BEQ   :down
+            BCC   :right
+            DEC   LSX               ; left
+:right      JSR   HSTEPX
+            JMP   :again
+:up         DEC   LSY
+:down       JSR   HSTEPY
+:again      DEC   DCNT
+            BNE   :rep
+            RTS
+
+* HSDOT: a shape's dot at the pen, if it is on the screen.  Counts a dot
+* already lit (HCOLL); XDRAW inverts the dot, DRAW plots in HCOLOR.
+HSDOT       LDA   {HGRX+$01}
+            BEQ   :xok
+            CMP   #$01
+            BNE   :off
+            LDA   HGRX
+            CMP   #$18
+            BCS   :off
+:xok        LDA   HGRY
+            CMP   #192
+            BCS   :off
+            LDA   #$80
+            STA   HPLOTD
+            JSR   HPOSN
+            LDY   HCOLB
+            LDA   (HBASL),Y
+            AND   HMASK
+            BEQ   :clear
+            INC   HCOLL
+:clear      BIT   DMODE
+            BMI   :xor
+            JMP   HPUT
+:xor        LDA   (HBASL),Y
+            EOR   HMASK
+            STA   (HBASL),Y
+:off        RTS

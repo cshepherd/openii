@@ -73,6 +73,87 @@
    "verify": false
   },
   {
+   "name": "BAS_D345",
+   "addr": "D345",
+   "kind": "nonreturning",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JMP $D345. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D43C",
+   "addr": "D43C",
+   "kind": "nonreturning",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS's address table, $9D5E; reached by JMP ($9D5E). Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D4F2",
+   "addr": "D4F2",
+   "kind": "nonreturning",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS's address table, $9D60; reached by JMP ($9D60) when DOS runs a BASIC program: the first trap of 4 corpus titles. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D665",
+   "addr": "D665",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $D665. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D670",
+   "addr": "D670",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $D670. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D6A5",
+   "addr": "D6A5",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $D6A5. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D7D2",
+   "addr": "D7D2",
+   "kind": "nonreturning",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JMP $D7D2. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D821",
+   "addr": "D821",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $D821. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_D865",
+   "addr": "D865",
+   "kind": "nonreturning",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS's address table, $9D5A; reached by JMP ($9D5A). Kind unconfirmed."
+  },
+  {
    "name": "BASIC_COLD",
    "addr": "E000",
    "kind": "nonreturning",
@@ -93,6 +174,15 @@
    "note": "Applesoft warm start (Monitor ctrl-C)"
   },
   {
+   "name": "BAS_E105",
+   "addr": "E105",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $E105 (twice). Kind unconfirmed."
+  },
+  {
    "name": "USR_AYINT",
    "addr": "E10C",
    "kind": "call",
@@ -103,6 +193,15 @@
    "note": "FAC to a signed 16-bit integer at $A0 (high), $A1 (low), for USR routines"
   },
   {
+   "name": "BAS_E1D0",
+   "addr": "E1D0",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $E1D0. Kind unconfirmed."
+  },
+  {
    "name": "USR_GIVAYF",
    "addr": "E2F2",
    "kind": "call",
@@ -111,6 +210,33 @@
    "source": "Applesoft manual p.45",
    "verify": false,
    "note": "A (high), Y (low) as a signed integer into the FAC, for USR routines"
+  },
+  {
+   "name": "BAS_E3E3",
+   "addr": "E3E3",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS's address table, $9D66; how DOS reaches it not yet seen. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_E836",
+   "addr": "E836",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS's address table, $9D62; how DOS reaches it not yet seen. Kind unconfirmed."
+  },
+  {
+   "name": "BAS_F088",
+   "addr": "F088",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: DOS 3.3 RAM, candidate run 2026-12-09 (docs/learning-log.md M5)",
+   "verify": true,
+   "note": "A BASIC address DOS 3.3 uses; what it must do is undocumented here: question for the lab (basic.dos.001). DOS: JSR $F088. Kind unconfirmed."
   },
   {
    "name": "PLOT",

@@ -72,6 +72,9 @@ the same as one that stopped looking.
   drops them) and an 80-column scenario (`cols80`) without `-aux ext80`.
 - The probe's 80-column reader asserts it reads only the text page,
   $0400-$07FF, of the RAM devices.
+- The build refuses a packed unit that ends in a bare label (it would name
+  whatever the packer puts next: M5 found three, one of which sent INPUT into
+  a math table once BASIC packed by size).
 - The build refuses a missing `NOTICE` or one without Microsoft's or
   OpenII's copyright line. The contract runner's `basic` mode refuses a
   contract with no `setup.lines`, and its `prints` check fails on extra or

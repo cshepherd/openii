@@ -258,7 +258,8 @@ NOTIMP      LDX   #ERRNS
 
 *@unit
 * Text statements (AS pp.50-53, 84).
-TEXTS       JSR   SETTXT            ; text, full window (AS p.84)
+TEXTS       LDA   LOWSCR            ; page 1 (after HGR2)
+            JSR   SETTXT            ; text, full window (AS p.84)
             LDA   #23
             JMP   TABV              ; and the cursor on the last line
 

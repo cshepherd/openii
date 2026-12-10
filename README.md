@@ -4,24 +4,28 @@ Independently written, freely redistributable motherboard firmware for the
 **enhanced Apple IIe** (65C02, NTSC, 128 KiB), assembled with Merlin32. The
 specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 
-> **Status: M4 BASIC and low-resolution graphics.** The image builds
+> **Status: M5 in progress (corpus fixes); M4 BASIC and graphics done.** The image builds
 > reproducibly, resets, and boots slot cards. Under MAME an unchanged Disk II
 > card boots DOS 3.3 and ProDOS 8 (1.0.1, Users Disk) through their
 > initialisation. BASIC is a port of Microsoft's MIT-licensed BASIC for 6502
 > with the Applesoft-compatible statements, tokens, zero page, output formats
-> and ONERR/RESUME written from the public manual. Hi-res graphics, shapes
-> and cassette I/O report `?UNSUPPORTED ERROR`. The Monitor has the lo-res
-> routines and PREAD. The Monitor handles examine and
+> and ONERR/RESUME written from the public manual. Lo-res and hi-res
+> graphics work, including shape tables (DRAW/XDRAW, ROT=, SCALE=); SHLOAD,
+> STORE/RECALL and cassette I/O report `?UNSUPPORTED ERROR`. The Monitor has
+> the lo-res routines and PREAD. DOS 3.3 reaches undocumented internal BASIC
+> addresses, which stop at named stubs until the lab specifies them, so DOS
+> cannot run BASIC programs yet; ProDOS's BASIC.SYSTEM refuses the ROM. The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control
 > characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
 > columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
 > memory configuration (auxiliary memory, language card) are in place.
-> 63 of 68 ABI entries are implemented, 3 are stubs that report themselves
-> when called (SETGR, WRITE, READ), and the enhanced-IIe identification bytes
-> are in place. There is no disassembler, mini-assembler or hi-res yet.
-> **No compatibility is claimed:** 0 of 34 contracts and 0 corpus images have
+> 63 of 82 ABI entries are implemented; 17 are stubs that report themselves
+> when called (SETGR, WRITE, READ, and 14 DOS-used BASIC addresses), and the
+> enhanced-IIe identification bytes are in place. There is no disassembler
+> or mini-assembler yet.
+> **No compatibility is claimed:** 0 of 36 contracts and 0 corpus images have
 > reference measurements.
 
 ## Build

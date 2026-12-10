@@ -1,0 +1,37 @@
+{
+ "id": "basic.hires.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "AS pp.87-99, App. L p.141; TRM87 pp.23-37",
+ "description": "Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPLOT lines, DRAW/XDRAW of the manual's example shape (AS p.96), the collision counter at 234.",
+ "setup": {
+  "lines": [
+   "10 HGR:HCOLOR=3:HPLOT 0,0 TO 279,191:HPLOT 0,10 TO 279,10",
+   "20 FOR I=0 TO 13:READ B:POKE 7676+I,B:NEXT",
+   "30 DATA 1,0,4,0,18,63,32,100,45,21,54,30,7,0",
+   "40 POKE 232,252:POKE 233,29:ROT=0:SCALE=1:DRAW 1 AT 140,100:DRAW 1 AT 140,100",
+   "50 PRINT PEEK(8192);\"/\";PEEK(16375);\"/\";PEEK(10368);\"/\";PEEK(234)",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "1/64/127/12"
+  ],
+  "mem": {
+   "00E8": "FC1D"
+  }
+ },
+ "questions": [
+  "HCOLOR 5 and 6: which is orange (odd dots, bit 7) and which blue (even dots, bit 7)? OpenII: 5 = $AA pattern (odd), 6 = $D5 (even).",
+  "Where are ROT and SCALE kept, and the drawing page? OpenII: ROT $F0, SCALE $E7, page $E6, last dot's colour $E5, 'a dot was plotted' $F3.",
+  "ROT values that are not multiples of 16, at SCALE 2 and more (AS p.99: eight orientations at SCALE=2): OpenII draws quarter turns only (ROT 20 draws as 16). Measure ROT=8 at SCALE=2.",
+  "The collision counter (234): OpenII counts the dots a DRAW/XDRAW lands on that were already lit, from 0 at each DRAW. Measure it for a shape drawn twice (OpenII: 12 for the manual's shape).",
+  "After DRAW n AT x,y, where is the pen for a following 'DRAW n' or 'HPLOT TO'? OpenII: back at x,y.",
+  "A shape running off the screen: OpenII skips the dots outside it (Y wraps at 256). Measure DRAW near an edge.",
+  "XDRAW: OpenII inverts the dot's bit and leaves bit 7 alone. Does the reference change bit 7?",
+  "HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.",
+  "HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?",
+  "Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?"
+ ]
+}
