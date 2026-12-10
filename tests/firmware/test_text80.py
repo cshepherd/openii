@@ -239,7 +239,7 @@ class TestInput(unittest.TestCase):
         m.bus.type_keys(b"\x1b\x11q")
         r = m.call("BASICIN", max_cycles=2_000_000)
         self.assertEqual(r.a, 0xF1, "after ESC ctrl-Q the key comes through KEYIN")
-        self.assertEqual(m.peek(M80)[0], 0xF7)                 # as ctrl-U (ESC ctrl-Q unmeasured)
+        self.assertEqual(m.peek(M80)[0], 0xFF)                 # text80.holes.002 answer 2
 
     def test_escape_ctrl_d_disables_controls(self):
         m = activated()
@@ -253,6 +253,45 @@ class TestInput(unittest.TestCase):
         m.call("BASICIN", max_cycles=2_000_000)
         out(m, b"\x0c")
         self.assertTrue(all(ln == "" for ln in screen80(m)))
+
+
+class TestHoles(unittest.TestCase):
+    # text80.holes.002: what the firmware leaves in the holes software reads.
+    HOLES = (0x047B, 0x067B, 0x06FB, 0x077B, 0x07FB)
+
+    def test_basic_calls(self):
+        m = activated()
+        for h in self.HOLES[1:]:
+            m.poke(h, 0xFF)
+        out(m, "ABC")
+        self.assertEqual([m.peek(h)[0] for h in self.HOLES[1:]], [0xC3, 0xFF, 0xFF, 0xFF],
+                         "$067B the last character; $06FB, $077B, $07FB untouched")
+        out(m, "\r")
+        self.assertEqual(m.peek(0x077B)[0], 0x0D, "a return marks $077B")
+        self.assertEqual(m.peek(0x067B)[0], 0x8D)
+
+    def test_04fb_is_09_while_waiting_for_a_key(self):
+        m = activated()
+        r = m.call("BASICIN", a=0xA0, max_cycles=200_000)
+        self.assertNotEqual(r.outcome, RETURNED)
+        self.assertEqual(m.peek(M80)[0], 0x09)
+        self.assertEqual(m.peek(0x067B)[0], 0xA0, "the caller's A, at entry")
+        m.bus.type_keys(b"q")
+        r = m.call("BASICIN", a=0xA0, max_cycles=2_000_000)
+        self.assertEqual((r.outcome, m.peek(M80)[0]), (RETURNED, 0x01))
+
+    def test_pascal_init_and_write(self):
+        m = text_machine()
+        for h in self.HOLES:
+            m.poke(h, 0xFF)
+        r = m.call("PINIT3", x=0xC3, y=0x30, max_cycles=2_000_000)
+        self.assertEqual(r.outcome, RETURNED)
+        want = {0x047B: 0xFF, 0x04FB: 0x81, 0x057B: 0x00, 0x05FB: 0x00, 0x067B: 0xFF,
+                0x06FB: 0xFF, 0x077B: 0x00, 0x07FB: 0x04, 0x07F8: 0xC3}
+        self.assertEqual({h: m.peek(h)[0] for h in want}, want)
+        m.call("PWRITE3", a=0xC1, x=0xC3, y=0x30, max_cycles=2_000_000)
+        self.assertEqual({h: m.peek(h)[0] for h in want}, {**want, 0x057B: 0x01},
+                         "PWRITE changes only the column")
 
 
 class TestPascal(unittest.TestCase):
@@ -285,6 +324,21 @@ class TestPascal(unittest.TestCase):
         for _ in range(81):
             self.pcall(m, "PWRITE3", a=ord("w"))
         self.assertEqual(cursor80(m), bytes([1, 0]))
+
+    def test_cursor_toggle_undoes_itself(self):
+        # The Pascal cursor flips the cell between normal and inverse forms;
+        # hiding it must give back exactly the byte that was there.
+        for cell in (0xA0, 0xC1, 0xE1, 0x01, 0x21, 0x41, 0x61, 0x81):
+            with self.subTest(cell=cell):
+                m = text_machine()
+                self.pcall(m, "PINIT3")
+                self.pcall(m, "PWRITE3", a=0x06)                 # ctrl-F: cursor off
+                self.assertEqual(m.bus.aux[row_base(0)], 0xA0)
+                m.bus.aux[row_base(0)] = cell                    # column 0
+                self.pcall(m, "PWRITE3", a=0x05)                 # ctrl-E: shown on it
+                self.assertNotEqual(m.bus.aux[row_base(0)], cell)
+                self.pcall(m, "PWRITE3", a=0x06)
+                self.assertEqual(m.bus.aux[row_base(0)], cell)
 
     def test_cursor_shown_between_writes(self):
         m = text_machine()

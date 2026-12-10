@@ -75,6 +75,27 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Who decides a trace; what the holes hold (four tickets).** BASIC itself
+was never the TRACE problem: without a disk the reference traces whenever
+bit 7 of $F2 is set, before every statement, exactly as OpenII does. Under
+BASIC.SYSTEM the '#' reaches BASIC.SYSTEM's output routine on both
+machines, and that routine decides whether it shows, from TXTPTR, $F8, $F2
+and the hooks. So OpenII differs in some byte BASIC.SYSTEM reads, not in
+its trace code; basic.trace.002 asks the lab to compare those bytes on the
+two machines rather than us guessing which.
+
+The holes software reads now hold what the reference leaves there: $067B
+the A of the last BASIC call, $077B $0D after a return, $04FB $09 while
+waiting for a key, $81 after PINIT and $FF after ESC ctrl-Q; $06FB is never
+written. That took OpenII's own uses out of them: the call results now go
+back on the stack, and the Pascal cursor flips the cell between normal and
+inverse forms instead of saving it, so it needs no storage.
+
+KEYIN now draws its own cursor, $FF alternating with the character about
+four times a second, as measured; it explains the plain space the lab saw
+at the reference's prompt. COUT1 returns a printable character masked by
+INVFLG, which is how $DB5C came back $01 for an inverse A.
+
 **ProDOS boots (basic.dos.004, text80.holes.001 replaced).** The lab ran
 the candidate against the reference on one disk per distinct PRODOS file in
 the archive (44, from 1.0 to 1.9): the same MACHID everywhere. The rule

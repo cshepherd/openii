@@ -174,6 +174,18 @@ class TestCOUT(unittest.TestCase):
         self.assertEqual(calls[0].a, 0xC1)
         self.assertEqual(r.sp, 0xFF)
 
+    def test_cout1_returns_a_printable_masked_by_invflg(self):    # basic.dos.005 answer 2
+        for inv, a, cell, back in ((0x3F, 0xC1, 0x01, 0x01), (0x7F, 0xC1, 0x41, 0x41),
+                                   (0xFF, 0xC1, 0xC1, 0xC1), (0x3F, 0xE1, 0x21, 0x21),
+                                   (0x3F, 0x41, 0x01, 0x01), (0x3F, 0x8D, None, 0x8D)):
+            with self.subTest(inv=inv, a=a):
+                m = text_machine()
+                m.poke(INVFLG, inv)
+                r = m.call("COUT1", a=a, x=0x12, y=0x34)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, back, 0x12, 0x34))
+                if cell is not None:
+                    self.assertEqual(m.peek(row_base(0))[0], cell)
+
     def test_cout1_every_cell_of_the_screen(self):
         m = text_machine()
         m.bus.writes = {}
@@ -345,6 +357,26 @@ class TestKeyboard(unittest.TestCase):
         self.assertEqual(seen, {"a": 0x12, "y": 0x22})
         self.assertEqual((r.outcome, r.x, r.y), (RETURNED, 0x77, 0x22))
         self.assertEqual(m.peek(row_base(2) + 7)[0], 0xDA)               # no cursor
+
+    def test_keyin_cursor_alternates_ff_and_a(self):               # monitor.keyin.key.001 answers 2, 3
+        # $FF at once, A after about a quarter second (the reference: 14-15
+        # frames, ~250,000 cycles), $FF again after another.
+        for cycles, want in ((100_000, 0xFF), (350_000, 0x41), (600_000, 0xFF)):
+            with self.subTest(cycles=cycles):
+                m = text_machine(ch=5, cv=2, fill=0xDA)
+                m.poke(RNDL, [0, 0])
+                r = m.call("KEYIN", a=0x41, max_cycles=cycles)
+                self.assertNotEqual(r.outcome, RETURNED)
+                self.assertEqual(m.peek(row_base(2) + 5)[0], want)
+
+    def test_keyin_leaves_a_in_the_cell_and_returns_y_ch(self):   # monitor.keyin.key.001 answers 1, 2
+        for a in (0x41, 0x00, 0xDA):
+            with self.subTest(a=a):
+                m = text_machine(ch=7, cv=2, fill=0xDA)
+                m.bus.type_keys("Q")
+                r = m.call("KEYIN", a=a, x=0x77, y=0x34)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x77, 7))
+                self.assertEqual(m.peek(row_base(2) + 7)[0], a)
 
     def test_keyin_stirs_the_random_seed_while_waiting(self):
         m = text_machine()

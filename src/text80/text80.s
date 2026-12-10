@@ -67,9 +67,12 @@ SETWIN      STA   WNDWDTH
             JMP   HOME_I
 
 * QUIT80: firmware off: 40 columns, primary character set, hooks to COUT1
-* and KEYIN (ctrl-U, ESC ctrl-Q).
-QUIT80      LDA   #$F7              ; $F7 after ctrl-U (text80.holes.001
-            STA   M80               ;   answer 1); bit 7 set: inactive
+* and KEYIN.  $04FB: $F7 after ctrl-U, $FF after ESC ctrl-Q
+* (text80.holes.001 answer 1, text80.holes.002 answer 2).
+ESCQ80      LDA   #$FF
+            BRA   QUITM
+QUIT80      LDA   #$F7
+QUITM       STA   M80
             STA   CLR80COL
             STA   CLRALTCHAR
             STA   CLR80STORE
@@ -139,7 +142,9 @@ C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
 
 * CR80: return; a ctrl-S waiting at the keyboard stops output until the next
 * key (Table 3-3b).  A ctrl-C that ends the stop stays for the program.
-CR80        LDA   KBD
+CR80        LDA   #$0D              ; marks a return (text80.holes.002
+            STA   CRMARK            ;   answer 1)
+            LDA   KBD
             CMP   #$93
             BNE   :cr
             BIT   KBDSTRB
@@ -195,9 +200,10 @@ IN80K       LDA   #$20              ; inverse space
             JSR   UPCASE
             JSR   ESC80
             BCS   :esc
-            BIT   M80               ; ESC ctrl-Q turned the firmware off:
-            BPL   IN80K             ;   the next key comes through RDKEY's
-            JMP   RDKEY_I           ;   cursor and the hook, now KEYIN
+            LDA   M80               ; ESC ctrl-Q turned the firmware off
+            INC                     ;   ($FF): the next key comes through
+            BNE   IN80K             ;   RDKEY's cursor and the hook, now
+            JMP   RDKEY_I           ;   KEYIN
 :done       RTS
 
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
@@ -207,11 +213,17 @@ GETKEY80    TAX                     ; the cursor code
             PHA                     ; the cell
             TXA
             JSR   STORECELL
+            LDA   M80               ; b3 while waiting ($09 at a prompt,
+            ORA   #$08              ;   text80.holes.002 answer 2)
+            STA   M80
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
 :poll       LDA   KBD
             BPL   :wait
+            LDA   M80
+            AND   #$F7
+            STA   M80
             PLA
             LDY   CH
             JSR   STORECELL
@@ -246,7 +258,7 @@ E80CHARS    ASC   "@ABCDEF"
 E80COUNT    EQU   20
 E80STAY     EQU   12
 E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
-            DA    SET40,SET80,QUIT80,CTLOFF80,CTLON80
+            DA    SET40,SET80,ESCQ80,CTLOFF80,CTLON80
             DA    UPLINE,BACKSP,ADVANCE,LINEFEED
             DA    UPLINE,BACKSP,ADVANCE,LINEFEED
 
@@ -263,8 +275,12 @@ CTLON80     LDA   M80
 * In: A.  Out: A, X = error code (0), C for PSTATUS.
 
 * PINIT: firmware on (hooks untouched), 80x24, cleared, cursor shown.
-PINIT80     LDA   #$01
-            STA   M80
+* Leaves $04FB $81, $077B $00, $07FB $04 (text80.holes.002 answer 1).
+PINIT80     LDA   #$A1              ; Pascal, cursor not yet shown: PCURON
+            STA   M80               ;   below draws it and leaves $81
+            STZ   CRMARK
+            LDA   #$04
+            STA   GOTOX
             JSR   SET80
             JSR   PCURON
             LDX   #0
@@ -378,33 +394,35 @@ PCURHIDE    LDA   M80
             STA   M80
             RTS
 
-* PCURON / PCUROFF: the Pascal cursor, an inverse copy of the cell, shown
-* between writes unless ctrl-F turned it off.
+* PCURON / PCUROFF: the Pascal cursor, shown between writes unless ctrl-F
+* turned it off: the cell toggled between normal and inverse (PCTOG), so
+* nothing needs saving.  b5 of $04FB is set while it is not on the screen.
 PCURON      LDA   M80
-            AND   #$04
-            BNE   :done
-            LDY   CH
-            JSR   LOADCELL
-            STA   PCSAV
-            AND   #$7F
-            CMP   #$40
-            BCC   :inv
-            CMP   #$60
-            BCS   :inv
-            AND   #$3F
-:inv        JSR   STORECELL
+            AND   #$24
+            CMP   #$20
+            BNE   :done             ; off (b2), or already shown (b5 clear)
+            JSR   PCTOG
             LDA   M80
-            ORA   #$20
+            AND   #$DF
             STA   M80
 :done       RTS
 
 PCUROFF     LDA   M80
             AND   #$20
-            BEQ   :done
-            LDA   PCSAV
-            LDY   CH
-            JSR   STORECELL
+            BNE   :done
+            JSR   PCTOG
             LDA   M80
-            AND   #$DF
+            ORA   #$20
             STA   M80
 :done       RTS
+
+* PCTOG: the cell at CH between its normal and inverse forms, an exchange
+* that undoes itself: $20-$3F/$A0-$BF and $60-$7F/$E0-$FF by bit 7,
+* $00-$1F/$C0-$DF and $40-$5F/$80-$9F by bits 7 and 6.
+PCTOG       LDY   CH
+            JSR   LOADCELL
+            BIT   #$20
+            BNE   :b7
+            EOR   #$40
+:b7         EOR   #$80
+            JMP   STORECELL

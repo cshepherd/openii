@@ -30,7 +30,7 @@ def type_line(m: Machine, text: str | bytes, cycles: int = 3_000_000, **kw):
 
 
 def lines(m: Machine) -> list[str]:
-    return [ln.rstrip() for ln in m.screen()]
+    return [ln.rstrip() for ln in m.screen(hide_cursor=True)]
 
 
 def after(m: Machine, command: str) -> list[str]:

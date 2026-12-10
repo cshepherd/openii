@@ -11,7 +11,9 @@
 * WRAP80: run 80-column firmware function A (F_* in text80.s) with the ROM
 * readable.  The caller's A is on the stack.  BASIC functions return A and
 * keep X and Y; Pascal functions (bit 7 of the code) return A, X and C.
-* The column is synced around the call (SYNCIN, SYNCOUT).
+* The column is synced around the call (SYNCIN, SYNCOUT; Pascal calls leave
+* $047B alone).  A BASIC call's A goes to $067B; no call writes $06FB
+* (text80.holes.002 answer 1).  The results travel back on the stack.
 WRAP80      PHA                     ; the function code
             PHX
             PHY
@@ -23,27 +25,40 @@ WRAP80      PHA                     ; the function code
             PHA                     ; stack: A, code, X, Y, language-card code
             PHX
             TSX
+            LDA   $0105,X           ; the function code
+            ASL                     ; C: Pascal
             LDA   $0106,X           ; the caller's A
             PLX
-            JSR   SYNCIN
-            JSR   :call
-            JSR   SYNCOUT
+            BCS   :pin
             STA   R80A
-            STX   R80X
+            JSR   SYNCIN
+            BRA   :go
+:pin        JSR   PSYNCIN
+:go         JSR   :call
+            PHP                     ; stack: X', A', P', language-card code,
+            PHA                     ;   Y, X, code, A
+            PHX
+            TSX
+            LDA   $0107,X
+            BMI   :pout
+            JSR   SYNCOUT
+            BRA   :back
+:pout       JSR   PSYNCOUT
+            LDA   $0101,X           ; Pascal: X' replaces the caller's X
+            STA   $0106,X
+:back       LDA   $0102,X           ; A' replaces the caller's A
+            STA   $0108,X
+            PLX
+            PLA
+            PLP                     ; the call's C
             PLA                     ; the language-card code (keeps C)
             PHP
             JSR   ROMOUT
             PLP
             PLY
             PLX
-            PLA                     ; the function code (N: Pascal; C kept)
-            BPL   :basic
-            PLA                     ; the caller's A
-            LDX   R80X
-            LDA   R80A
-            RTS
-:basic      PLA
-            LDA   R80A
+            PLA                     ; the function code
+            PLA                     ; A'
             RTS
 :call       JMP   (F80TAB,X)
 
@@ -57,25 +72,32 @@ WRAP80      PHA                     ; the function code
 SYNCIN      PHA
             LDA   CH
             CMP   CHSEEN
-            BNE   :move
-            LDA   COL80
-:move       CMP   WNDWDTH
+            BNE   SYNCSET
+            BRA   SYNCCOL
+PSYNCIN     PHA                     ; Pascal: the column is COL80's
+SYNCCOL     LDA   COL80
+SYNCSET     CMP   WNDWDTH
             BCC   :set
             LDA   #$00
 :set        STA   CH
             PLA
             RTS
 
-SYNCOUT     PHP
+SYNCOUT     JSR   PSYNCOUT
+            PHA
+            LDA   CH
+            STA   CHSEEN
+            PLA
+            RTS
+
+PSYNCOUT    PHP
             PHA
             LDA   CH
             STA   COL80
             BIT   RD80VID
             BPL   :keep             ; 40 columns: CH keeps the column
             STZ   CH
-:keep       LDA   CH
-            STA   CHSEEN
-            LDA   CV
+:keep       LDA   CV
             STA   ROW80
             PLA
             PLP

@@ -43,7 +43,7 @@ class Session:
         return r
 
     def screen(self) -> list[str]:
-        return [ln.rstrip() for ln in self.m.screen()]
+        return [ln.rstrip() for ln in self.m.screen(hide_cursor=True)]
 
     def out(self, *lines: str) -> list[str]:
         """Type the lines; return what the last one printed, up to the prompt."""
@@ -66,7 +66,7 @@ class TestStart(unittest.TestCase):
     def test_cold_start_shows_the_prompt_alone(self):
         m = basic()
         cv = m.peek(CV)[0]
-        self.assertEqual(m.screen()[cv].rstrip(), "]")            # AS p.35: "]"
+        self.assertEqual(m.screen(hide_cursor=True)[cv].rstrip(), "]")   # AS p.35: "]"
 
     def test_cold_start_memory(self):
         m = basic()

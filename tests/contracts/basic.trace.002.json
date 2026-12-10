@@ -1,0 +1,26 @@
+{
+ "id": "basic.trace.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.trace.001 answers 2, 3 (reviewed ticket 2026-12-10)",
+ "description": "BASIC traces before every statement while bit 7 of $F2 is set, and not in direct mode; a POKE mid-line takes effect from the next statement. Measured without a disk, OpenII matches (basic.trace.001 answer 3). Under BASIC.SYSTEM the trace appears or not by BASIC.SYSTEM's output routine, which reads TXTPTR, $F8, $F2 and $36-$39 when the '#' arrives; it hides the trace on the reference and shows it on OpenII, so one of those differs.",
+ "setup": {
+  "lines": [
+   "10 PRINT \"A\";: POKE 242,128: PRINT \"B\"",
+   "20 POKE 242,0",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "A#10 B",
+   "#20"
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "Under BASIC.SYSTEM 1.5 (KVERSION $23 disk), no TRACE typed: 10 POKE 242,128: PRINT \"A\" / 20 PRINT \"B\" / RUN. Each time a '#' reaches BASIC.SYSTEM's output routine, what are TXTPTR ($B8-$B9), the byte at TXTPTR, $F8, S, $F2 and $36-$39, on the reference and on the candidate?",
+  "The same after TRACE typed first, on both machines.",
+  "Without a disk, a write tap on $F8 during RUN of 10 PRINT \"A\" / 20 PRINT \"B\": which values does BASIC store there, and when (before each statement, each line, at RUN)? Reference and candidate."
+ ]
+}

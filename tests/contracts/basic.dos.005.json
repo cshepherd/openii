@@ -1,7 +1,7 @@
 {
  "id": "basic.dos.005",
  "entry": "BAS_DB5C",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)",
  "description": "$DB5C prints A through BASIC's output (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged (Street Scenes and the Mathe disks call it).",
  "setup": {
@@ -19,7 +19,26 @@
    "y"
   ]
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "41",
+   "x": "12",
+   "y": "34",
+   "p": "35"
+  },
+  "masks": {
+   "p": "C3"
+  },
+  "answers": {
+   "1": "Yes. C was set on return for every A tried ($00, $01, $20, $41, $61, $7F, $80, $8D, $0D, $A0, $C1, $E1, $FF) and for every P on entry ($20, $21, $24, $25, $26, $2C, $60, $A4, $E7). N and V are always clear. Z is set when the returned A is $00 (A = $00 or $80 on entry: P $37). I and D are as on entry (P $31 when entered with I clear, $3D when entered with D set). A always returns with bit 7 clear ($8D gives $0D, $FF gives $7F, $80 gives $00). The mask on p compares N, V, Z and C only, since I and D follow the entry P.",
+   "2": "INVERSE and FLASH: yes, when the character reaches the screen through the standard output routine. INVFLG $3F with A = $C1 or $41: the screen cell gets $01 (inverse A) and A comes back $01. INVFLG $7F: the cell gets $41 (flashing A) and A comes back $41. INVFLG $FF: $C1, A $41. Lower case $E1 gives $21 with $3F and $61 with $7F. SPEED=: yes. A printable character took 175 cycles with $F1 = $01 (SPEED=255), 11263 with $F1 = $40 and 167445 with $F1 = $00. A carriage return took 325 cycles and a control character ($00, $01) 170, at $F1 = $01. CSW: yes. With $36-$37 pointing to a lab routine, that routine was called once per call, with A = the character with bit 7 set ($C1 for A = $C1 and for $41; $8D for $8D), and nothing reached the screen. INVFLG was not applied to what the routine received ($C1 with INVFLG $3F and $7F), so INVERSE and FLASH are applied after CSW, by the standard output routine. The SPEED delay is applied with the lab routine in CSW too (92 cycles at $F1 = $01, 11180 at $40). What comes back depends on the CSW routine: one that returned A = $D5 and X = Y = $EE made $DB5C return A = $55, X = $EE, Y = $EE (P $35). So X and Y come back unchanged only because the standard output routine preserves them."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry P was $24 for observed (the lab's default); observed p is $35."
+ },
  "questions": [
   "The reference returned P = $35 (C set): is C always set, whatever A?",
   "Does $DB5C apply INVERSE/FLASH (INVFLG) and SPEED= as PRINT does, and does it go through CSW (a hook at $36-$37)?"

@@ -105,8 +105,15 @@ class Machine:
     def peek(self, addr: int, n: int = 1) -> bytes:
         return bytes(self.bus.main[addr:addr + n])
 
-    def screen(self) -> list[str]:
-        return self.bus.text_lines()
+    def screen(self, hide_cursor: bool = False) -> list[str]:
+        """The 40-column text rows.  hide_cursor: KEYIN's cursor ($FF in the
+        cell at CV, CH while it waits) reads as a space."""
+        lines = self.bus.text_lines()
+        if hide_cursor:
+            cv, ch = self.bus.main[0x25], self.bus.main[0x24]
+            if cv < len(lines) and ch < len(lines[cv]) and lines[cv][ch] == "\x7f":
+                lines[cv] = lines[cv][:ch] + " " + lines[cv][ch + 1:]
+        return lines
 
     def hook(self, addr: int, fn: Callable[["Machine", HookCall], str | None]) -> None:
         """fn returns "rts" to return from the hooked routine, "stop" to end the

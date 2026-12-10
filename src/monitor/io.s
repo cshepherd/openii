@@ -229,17 +229,36 @@ RDKEYH      JMP   (KSWL)
 * and A = the character under it; stirs RNDL/RNDH while it waits, puts A
 * back at CH, clears the strobe, returns the key in A with bit 7 set.
 * Preserves X.  Clobbers Y.
-KEYIN_I     PHA
-:wait       INC   RNDL
-            BNE   :poll
-            INC   RNDH
-:poll       LDA   KBD
-            BPL   :wait
+KEYIN_I     PHA                     ; the cell's character
+:on         LDA   #$FF              ; the cursor: the cell alternates between
+            JSR   KEYWAIT           ;   $FF and A, about four times a second
+            BCS   :key              ;   (monitor.keyin.key.001 answers 2, 3)
             PLA
+            PHA
+            JSR   KEYWAIT
+            BCC   :on
+:key        PLA                     ; A stays in the cell; Y = CH
             LDY   CH
             JSR   STORECELL
             LDA   KBD
             BIT   KBDSTRB
+            RTS
+
+* KEYWAIT: A into the cell at CH, then wait for a key (C=1) or for 64
+* carries out of RNDL, about a quarter of a second (C=0).  Stirs RNDL/RNDH.
+KEYWAIT     LDY   CH
+            JSR   STORECELL
+            LDY   #64
+:wait       INC   RNDL
+            BNE   :poll
+            INC   RNDH
+            DEY
+            BEQ   :half
+:poll       LDA   KBD
+            BPL   :wait
+            SEC
+            RTS
+:half       CLC
             RTS
 
 *@unit

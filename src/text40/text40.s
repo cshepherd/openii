@@ -211,7 +211,9 @@ COPYROW     BIT   RD80VID
             BPL   :col
             RTS
 
-* COUT1: the default output hook.  Preserves A, X, Y.
+* COUT1: the default output hook.  Preserves X, Y; A too, except that a
+* printable character comes back masked by INVFLG, as it went to the screen
+* ($C1 under INVERSE returns $01: basic.dos.005 answer 2).
 COUT1_I     PHA
             PHX
             PHY
@@ -219,7 +221,13 @@ COUT1_I     PHA
             PLY
             PLX
             PLA
-            RTS
+            PHA
+            AND   #$7F
+            CMP   #$20
+            PLA
+            BCC   :done
+            AND   INVFLG
+:done       RTS
 
 * PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
 * Codes whose low seven bits are below $20 are controls; anything else prints

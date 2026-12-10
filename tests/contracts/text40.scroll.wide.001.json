@@ -1,0 +1,31 @@
+{
+ "id": "text40.scroll.wide.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: text80.holes.002 answer 3 (reviewed ticket 2026-12-10)",
+ "description": "A scroll with a 41-column window (WNDWDTH 41, as Spanish Grammar sets) moves column 41 of rows 17-24, the screen holes $0478-$07F8, up a row and blanks $07F8. Known difference: the reference leaves $0478's old value in $07D0 (column 41 of row 16, which is also column 1 of row 24); OpenII scrolls row by row, so its blanking of row 24 comes last and $07D0 ends as a space.",
+ "setup": {
+  "lines": [
+   "FOR I = 0 TO 7: POKE 1144 + 128 * I,193 + I: NEXT: POKE 2000,176: POKE 1872,177",
+   "VTAB 24: POKE 33,41: PRINT: POKE 33,40: FOR I = 0 TO 7: POKE 768 + I, PEEK (1144 + 128 * I): NEXT"
+  ]
+ },
+ "assert": {
+  "mem": {
+   "0300": "C2",
+   "0301": "C3",
+   "0302": "C4",
+   "0303": "C5",
+   "0304": "C6",
+   "0305": "C7",
+   "0306": "C8",
+   "0307": "A0"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "After this setup, what do $07D0 and $0750 hold (both are column 1 of rows 24 and 23 on the screen; the setup puts $B0 and $B1 there)? OpenII leaves $A0 and $C1.",
+  "In what order does the reference's scroll write the window: a whole row at a time, top to bottom, or a whole column at a time? (A tap on writes to $0750, $07D0 and $07F8, in order, is enough.)",
+  "Cycles for one scroll of the full 40x24 window (for OpenII's speed)."
+ ]
+}

@@ -127,20 +127,22 @@ LCRAMWBK1   EQU   $C08B
 CLRROM      EQU   $CFFF             ; releases every card's $C800 space
 
 * ---- slot 3's screen holes (TRM87 Table 6-3: slot 3 / auxiliary-slot card
-* RAM).  The column, row and CH-seen bytes are the reference's (contracts
-* text80.holes.001, text80.cursor.001); the rest is OpenII's own use.
-CHSEEN      EQU   $047B             ; CH as the firmware last left it
-M80         EQU   $04FB             ; 80-col firmware mode; reset sets $FF (TRM87 p.136)
-*                                     $FF inactive; else b0 MouseText off, b1 controls
-*                                     off, b2 Pascal cursor off, b3/b4 GOTOXY x/y
-*                                     pending, b5 Pascal cursor shown
+* RAM).  What the firmware leaves in each is the reference's, because
+* software reads them (text80.holes.001, text80.holes.002,
+* text80.cursor.001).  $06FB is never written.
+CHSEEN      EQU   $047B             ; CH as the firmware last left it (BASIC calls)
+M80         EQU   $04FB             ; 80-col firmware mode; reset and ESC ctrl-Q $FF,
+*                                     ctrl-U $F7, BASIC $01 ($09 while waiting for a
+*                                     key), Pascal $81.  Active: b0 MouseText off,
+*                                     b1 controls off, b3 waiting (BASIC); Pascal:
+*                                     b2 cursor off, b3/b4 GOTOXY x/y pending, b5
+*                                     cursor not on the screen, b7 Pascal
 COL80       EQU   $057B             ; the cursor's column while the firmware is on
 ROW80       EQU   $05FB             ; its row (a copy of CV)
-R80A        EQU   $067B             ; firmware call results: A
-R80X        EQU   $06FB             ;   X
-PCSAV       EQU   $077B             ; the cell under the Pascal cursor
+R80A        EQU   $067B             ; the A of the last BASIC call (the character)
+CRMARK      EQU   $077B             ; $0D after a return through BASIC output; PINIT $00
 MSLOT       EQU   $07F8             ; owner of $C800-$CFFF (TRM87 p.134)
-GOTOX       EQU   $07FB             ; Pascal GOTOXY column, between its bytes
+GOTOX       EQU   $07FB             ; Pascal GOTOXY column, between its bytes; PINIT $04
 
 * ---- character codes ---------------------------------------------------------
 CHR_BELL    EQU   $87

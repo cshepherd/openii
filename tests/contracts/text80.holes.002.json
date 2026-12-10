@@ -1,7 +1,7 @@
 {
  "id": "text80.holes.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: text80.holes.001 answer 1 (reviewed ticket 2026-12-10, replacement)",
  "description": "Screen holes software reads as the 80-column firmware leaves them. OpenII: $04FB is $01 while active, $F7 after ctrl-U (and ESC ctrl-Q), $FF at reset; $057B/$05FB/$047B are the column, row and last CH; $067B the last call's A, $06FB its X; $077B the Pascal cursor's saved cell and $07FB Pascal's GOTOXY column (both written only by Pascal calls).",
  "setup": {
@@ -15,7 +15,23 @@
    "0300": "01"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "mem": {
+    "0300": "01"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "After PR#3, read by PEEK on the next line or at the following ']' prompt: $077B = $0D, $07FB = $FF, $067B = $A0, $06FB = $FF. Read on the same line as PR#3 (PR#3: POKE ...), nothing is written yet; the holes still hold the cold-start values ($FF in all four), because the firmware takes over at the next character. After PRINT \"ABC\"; in 80 columns, read on the same line: $077B $0D, $07FB $FF, $067B $C3 (the last character printed, bit 7 set), $06FB $FF. At the prompt after PRINT \"ABC\": the same as after PR#3. The firmware writes $0D to $077B when a carriage return passes through the 80-column output (entering $C300 with A = $8D), and leaves it alone for other characters (A = $A0 or $C1). GET and INPUT do not change it. Neither PR#3 nor PRINT wrote $06FB or $07FB. Pascal 1.1: PINIT and then PWRITE through the entry offsets in the slot 3 firmware, X = $C3, Y = $30, with the holes copied right after each call. After PINIT: $047B $FF, $04FB $81, $057B $00, $05FB $00, $067B $FF, $06FB $FF, $077B $00, $07FB $04, $07F8 $C3. After PWRITE of $C1: the same except $057B $01. After a second PWRITE ($C2): $057B $02. So PINIT writes $077B ($00) and $07FB ($04) and sets $04FB to $81; PWRITE changes only $057B among the holes.",
+   "2": "ESC ctrl-Q: $04FB = $FF (ctrl-U gives $F7). Both leave a 40-column window (WNDWDTH 40) with the 80-column display off. PR#3 carries nothing over. With $04FB = $FF, $F7, $00, $09, $81 or $08 set by POKE beforehand, or after ctrl-U, after ESC ctrl-Q, or after ESC 4 then ctrl-U, PR#3 gives the same result: $04FB $01 (read by PEEK), an 80-column window, the 80-column display on, and INVFLG $FF. Also seen: while the firmware waits for a key at a ']' prompt in 80 columns, $04FB holds $09 (after PR#3 and after PRINT); read from BASIC with PEEK it is $01.",
+   "3": "The firmware's scroll reads them, because Spanish Grammar sets a window 41 columns wide (WNDWDTH = 41, WNDLFT 0). Column 41 of screen rows 17-24 is $0478, $04F8, $0578, $05F8, $0678, $06F8, $0778 and $07F8, so a scroll with that window reads them. On the reference, during the program's reads: WNDWDTH 41, 80-column display off, reads of columns 1-41 of every row, with all eight of those holes among them. Column 41 of rows 1-16 is ordinary screen memory (column 1 of rows 9-24). The values are not interpreted, only moved as screen characters. Tested without a disk: holes of rows 17-24 set to $C1-$C8, POKE 33,41, one scroll from row 24, then POKE 33,40. Each hole took the value of the one a row below ($0478 got $04F8's value, and so on up to $0778), $07F8 got a space ($A0), and $0478's old value went to $07D0 (column 41 of row 16, which is column 1 of row 24 on the screen). With the 41-wide window, HOME and CALL -958 write $A0 to all eight, and CALL -868 writes $A0 to the current row's one. With WNDWDTH 40 the same scroll leaves them alone. Nothing depends on the values beyond that copying. (On Spanish Grammar the values come from its DOS code.)"
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": ""
+ },
  "questions": [
   "What does the firmware leave in $077B, $07FB, $067B and $06FB after PR#3 and after PRINT \"ABC\" in 80 columns (Crime and Punishment, Graphics Magician IIe, FrEdSender and MouseDesk FR read $077B; FrEdSender $07FB; Graphics Magician $067B)? And after a Pascal 1.1 PINIT and PWRITE?",
   "$04FB after ESC ctrl-Q (ctrl-U gives $F7), and what PR#3 does when $04FB holds $F7 or $FF beforehand: is any setting carried over?",

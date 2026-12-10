@@ -1,16 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-26 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
-
-## basic.dos.005
-
-$DB5C prints A through BASIC's output (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged (Street Scenes and the Mathe disks call it).
-
-- Source: LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)
-- Setup: call `BAS_DB5C` with {"a": "C1", "text_window": true, "x": "12", "y": "34"}
-- Questions:
-  1. The reference returned P = $35 (C set): is C always set, whatever A?
-  2. Does $DB5C apply INVERSE/FLASH (INVFLG) and SPEED= as PRINT does, and does it go through CSW (a hook at $36-$37)?
+24 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -36,17 +26,19 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
 
-## basic.trace.001
+## basic.trace.002
 
-TRACE and NOTRACE shift $F2 right one bit, TRACE then setting bit 7 ($A5 -> $D2); statements are traced while bit 7 is set. Under BASIC.SYSTEM OpenII traces every program, because BASIC.SYSTEM leaves $F2 = $A5, while the reference does not: the questions ask what else the reference's decision depends on.
+BASIC traces before every statement while bit 7 of $F2 is set, and not in direct mode; a POKE mid-line takes effect from the next statement. Measured without a disk, OpenII matches (basic.trace.001 answer 3). Under BASIC.SYSTEM the trace appears or not by BASIC.SYSTEM's output routine, which reads TXTPTR, $F8, $F2 and $36-$39 when the '#' arrives; it hides the trace on the reference and shows it on OpenII, so one of those differs.
 
-- Source: LAB: basic.dos.004 answer 1 (reviewed ticket 2026-12-10)
+- Source: LAB: basic.trace.001 answers 2, 3 (reviewed ticket 2026-12-10)
 - Setup: BASIC cold start, then type:
-  - `POKE 242,165: TRACE: PRINT PEEK(242)`
+  - `10 PRINT "A";: POKE 242,128: PRINT "B"`
+  - `20 POKE 242,0`
+  - `RUN`
 - Questions:
-  1. Under BASIC.SYSTEM (18-JUN-84 and 1.5), right after boot: 10 PRINT PEEK(242) / 20 PRINT "B" / RUN. What is printed, and is anything traced? The same with 5 POKE 242,165 added; with the program started by -file instead of RUN; and after TRACE then NOTRACE typed first.
-  2. While such a program runs under BASIC.SYSTEM, which BASIC entry starts each statement ($D7D2, $D820, or BASIC's own loop), and which zero-page bytes are read at the moment the reference decides whether to print '#n '?
-  3. Without a disk, is there any value of $F2 with bit 7 set that does not trace (try $A5 set by a POKE inside the program, and after RUN, CLEAR, NEW)?
+  1. Under BASIC.SYSTEM 1.5 (KVERSION $23 disk), no TRACE typed: 10 POKE 242,128: PRINT "A" / 20 PRINT "B" / RUN. Each time a '#' reaches BASIC.SYSTEM's output routine, what are TXTPTR ($B8-$B9), the byte at TXTPTR, $F8, S, $F2 and $36-$39, on the reference and on the candidate?
+  2. The same after TRACE typed first, on both machines.
+  3. Without a disk, a write tap on $F8 during RUN of 10 PRINT "A" / 20 PRINT "B": which values does BASIC store there, and when (before each statement, each line, at RUN)? Reference and candidate.
 
 ## id.fe1f.carry.001
 
@@ -80,13 +72,14 @@ COUT hands A to the routine CSW points at, once, and returns. The spec's example
 
 ## monitor.cout1.print.001
 
-COUT1 puts a printable character at the cursor, advances CH, and keeps A, X and Y.
+COUT1 puts a printable character at the cursor, advances CH, and keeps X and Y; A comes back as given under NORMAL (masked by INVFLG otherwise, basic.dos.005 answer 2).
 
 - Source: public-doc
 - Setup: call `COUT1` with {"a": "C1", "text_window": true, "x": "5A", "y": "A5"}
 - Questions:
   1. Does BASL include WNDLFT (text40.bascalc.wndlft)?
   2. Are characters below $A0 printed or treated as controls?
+  3. Called directly with INVFLG $3F and A = $C1, and with INVFLG $7F: A on return ($01 and $41 expected from basic.dos.005)? And with A = $41 (bit 7 clear) and INVFLG $FF: $41 or $C1?
 
 ## monitor.home.window.001
 
@@ -108,17 +101,6 @@ IOSAVE stores A X Y P S at $45-$49 and returns with A X Y unchanged.
   1. Which S is saved: the caller's (after the RTS), or IOSAVE's own?
   2. Is D cleared on return?
   3. P as saved: are B and bit 5 set?
-
-## monitor.keyin.key.001
-
-KEYIN returns the pressed key with bit 7 set and clears the keyboard strobe.
-
-- Source: public-doc
-- Setup: call `KEYIN` with {"keys": "Q", "text_window": true, "x": "77"}
-- Questions:
-  1. Is Y preserved?
-  2. Does the enhanced IIe's KEYIN change the screen cell under the cursor permanently?
-  3. basic.dos.004 answer 1: at a ']' prompt the reference's screen held a plain space in the cursor cell at the moment it was read, where OpenII holds the flashing form ($60). While KEYIN waits (40 columns, firmware off), what does the cell hold over time (sample every few frames for 2 s): is it rewritten in turns, and with which values?
 
 ## monitor.lores.001
 
@@ -225,6 +207,19 @@ Cold reset jumps to the ROM of the highest slot that carries the boot signature.
   1. Exact signature bytes the reference checks
   2. Registers and ZP state on entry to $Cn00 (the Disk II ROM depends on some)
 
+## text40.scroll.wide.001
+
+A scroll with a 41-column window (WNDWDTH 41, as Spanish Grammar sets) moves column 41 of rows 17-24, the screen holes $0478-$07F8, up a row and blanks $07F8. Known difference: the reference leaves $0478's old value in $07D0 (column 41 of row 16, which is also column 1 of row 24); OpenII scrolls row by row, so its blanking of row 24 comes last and $07D0 ends as a space.
+
+- Source: LAB: text80.holes.002 answer 3 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `FOR I = 0 TO 7: POKE 1144 + 128 * I,193 + I: NEXT: POKE 2000,176: POKE 1872,177`
+  - `VTAB 24: POKE 33,41: PRINT: POKE 33,40: FOR I = 0 TO 7: POKE 768 + I, PEEK (1144 + 128 * I): NEXT`
+- Questions:
+  1. After this setup, what do $07D0 and $0750 hold (both are column 1 of rows 24 and 23 on the screen; the setup puts $B0 and $B1 there)? OpenII leaves $A0 and $C1.
+  2. In what order does the reference's scroll write the window: a whole row at a time, top to bottom, or a whole column at a time? (A tap on writes to $0750, $07D0 and $07F8, in order, is enough.)
+  3. Cycles for one scroll of the full 40x24 window (for OpenII's speed).
+
 ## text80.activate.001
 
 An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to $C307/$C305, sets 80STORE, 80COL and ALTCHAR, a full 80x24 window, and prints A.
@@ -243,19 +238,6 @@ Escape mode: arrows/IJKM move and stay in it; any other key ends it and is consu
 - Setup: call `C305` with {"keys": "\u001bIZk", "text_window": true}
 - Questions:
   1. Is the key that ends escape mode consumed (OpenII) or returned to the caller?
-
-## text80.holes.002
-
-Screen holes software reads as the 80-column firmware leaves them. OpenII: $04FB is $01 while active, $F7 after ctrl-U (and ESC ctrl-Q), $FF at reset; $057B/$05FB/$047B are the column, row and last CH; $067B the last call's A, $06FB its X; $077B the Pascal cursor's saved cell and $07FB Pascal's GOTOXY column (both written only by Pascal calls).
-
-- Source: LAB: text80.holes.001 answer 1 (reviewed ticket 2026-12-10, replacement)
-- Setup: BASIC cold start, then type:
-  - `PR#3`
-  - `POKE 768,PEEK(1275)`
-- Questions:
-  1. What does the firmware leave in $077B, $07FB, $067B and $06FB after PR#3 and after PRINT "ABC" in 80 columns (Crime and Punishment, Graphics Magician IIe, FrEdSender and MouseDesk FR read $077B; FrEdSender $07FB; Graphics Magician $067B)? And after a Pascal 1.1 PINIT and PWRITE?
-  2. $04FB after ESC ctrl-Q (ctrl-U gives $F7), and what PR#3 does when $04FB holds $F7 or $FF beforehand: is any setting carried over?
-  3. Spanish Grammar writes the slot-0 holes $0478, $04F8, $0578, $05F8, $06F8 and the firmware reads them: which routine reads them, and does its behaviour depend on the values?
 
 ## text80.lcstate.001
 
