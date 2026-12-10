@@ -1,0 +1,25 @@
+{
+ "id": "text80.cursor.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: text80.cursor.001 answers 1, 5 (reviewed ticket 2026-12-10)",
+ "description": "With the 80-column firmware on, a POKE 1403 moves the next character (CH is unchanged, so $057B holds): X printed at column 60 leaves $057B at 61. The questions are the cases text80.cursor.001 did not cover.",
+ "setup": {
+  "lines": [
+   "PR#3",
+   "PRINT \"ABC\";: POKE 1403,60: PRINT \"X\";: POKE 768,PEEK(1403): POKE 769,PEEK(36)"
+  ]
+ },
+ "assert": {
+  "mem": {
+   "0300": "3D00"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "Monitor routines called directly with 80 columns on, after PRINT \"ABCDEFG\";: CALL -868 (CLREOL), CALL -958 (CLREOP), CALL -936 (HOME): from which column do they clear, and what are PEEK(36) and PEEK(1403) afterwards? OpenII: CLREOL and CLREOP clear from CH (0), HOME also sets $057B to 0.",
+  "RDKEY ($FD0C) with the 80-column firmware on (KSW = $C305): A and Y when the KSW routine is entered, and is the cell under the cursor changed before it is entered? OpenII: A = the cell at CH, Y = CH, the cell not changed.",
+  "A comma or TAB( straight after HTAB in 80 columns, before any character: HTAB 64: PRINT ,;\"X\" and HTAB 20: PRINT TAB(30);\"X\": at which columns does X land? OpenII reads $057B, so the HTAB is not seen yet.",
+  "POKE 1403 to a column at or beyond the window's width (POKE 1403,90 then PRINT \"X\"): where does X go?"
+ ]
+}

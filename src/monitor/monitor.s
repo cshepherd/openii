@@ -148,7 +148,7 @@ DUMPTO      LDA   A1L
             INC   A1L
             BNE   :line
             INC   A1H
-:line       LDA   CH
+:line       JSR   CURCOL
             BEQ   :addr
             LDA   A1L
             AND   #$07

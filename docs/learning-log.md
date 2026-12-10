@@ -75,6 +75,34 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**The 80-column cursor (text80.cursor.001).** The answers gave the whole
+model, so the rework took one pass. The firmware's column lives in $057B,
+its row in CV with a copy in $05FB, and on the 80-column display CH is left
+0 after every call; $047B remembers the CH the firmware left, and a CH that
+differs from it (HTAB, POKE 36) moves the next character there. That last
+rule explains two oddities at once: POKE 1403 works because CH still equals
+$047B, and HTAB 1 does nothing in 80 columns because it stores the 0 that
+is already there.
+
+OpenII's code kept using CH as the column internally: WRAP80, the single
+way into the firmware, now syncs on the way in (CH, or $057B if CH is
+unchanged) and on the way out ($057B, CH 0, $047B, $05FB). Outside the
+firmware, the readers that need the real column (the comma, TAB(, LIST's
+break, GETLN's right arrow, the Monitor's line-start checks) go through a
+new CURCOL, which reads $057B with the 80-column display on, as the
+reference's TAB( and comma do. POS(0) still reads CH and so gives 0, as on
+the reference. HOME clears $057B too, since CH alone no longer moves the
+cursor. The old occupants of $057B and $05FB moved: GETKEY80's saved cell
+to the stack, the Pascal cursor's to $077B (WRAP80's function code went to
+the stack to free it) and the GOTOXY column to $07FB, written only by
+Pascal's GOTOXY.
+
+Tests that read CH for the 80-column cursor now read $057B and require
+CH 0; the comma test had used HTAB and POS(0), neither of which works that
+way on the reference, so it prints n characters and reads $057B instead.
+What is left (Monitor routines called directly, RDKEY with the firmware on,
+a comma straight after HTAB) is asked in text80.cursor.002.
+
 **Fourth ticket round (basic.dos.003, basic.zp.002 again,
 monitor.fd10.dispatch.001, monitor.rdkey.dispatch.001, text80.holes.001).**
 Only one contract failed on import ($04FB reads $01 when the firmware is

@@ -116,6 +116,15 @@ class TestMameIdentity(unittest.TestCase):
         self.assertEqual(r.status, "HARNESS_ERROR")
         self.assertIn("does not contain the candidate", r.detail)
 
+    def test_interactive_session_guard_accepts_the_build_and_refuses_another(self):
+        from tools import play
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        self.assertEqual(play.session(rom, {}, [], check=True)[1], "CANDIDATE")
+        other = bytearray(rom)
+        other[0x3000] ^= 0xFF
+        verdict = play.session(rom, {}, [], check=True, expect_rom=bytes(other))[1]
+        self.assertIn("REFUSED", verdict)
+
 
 if __name__ == "__main__":
     unittest.main()

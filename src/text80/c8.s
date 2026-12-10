@@ -11,7 +11,8 @@
 * WRAP80: run 80-column firmware function A (F_* in text80.s) with the ROM
 * readable.  The caller's A is on the stack.  BASIC functions return A and
 * keep X and Y; Pascal functions (bit 7 of the code) return A, X and C.
-WRAP80      STA   R80F
+* The column is synced around the call (SYNCIN, SYNCOUT).
+WRAP80      PHA                     ; the function code
             PHX
             PHY
             ASL
@@ -19,12 +20,14 @@ WRAP80      STA   R80F
             LDA   #$C3              ; this space's owner, for interrupts and
             STA   MSLOT             ;   for cards (TRM87 p.134)
             JSR   ROMIN
-            PHA                     ; stack: A, X, Y, language-card code
+            PHA                     ; stack: A, code, X, Y, language-card code
             PHX
             TSX
-            LDA   $0105,X           ; the caller's A
+            LDA   $0106,X           ; the caller's A
             PLX
+            JSR   SYNCIN
             JSR   :call
+            JSR   SYNCOUT
             STA   R80A
             STX   R80X
             PLA                     ; the language-card code (keeps C)
@@ -33,13 +36,45 @@ WRAP80      STA   R80F
             PLP
             PLY
             PLX
-            PLA
-            BIT   R80F
+            PLA                     ; the function code (N: Pascal; C kept)
             BPL   :basic
+            PLA                     ; the caller's A
             LDX   R80X
-:basic      LDA   R80A
+            LDA   R80A
+            RTS
+:basic      PLA
+            LDA   R80A
             RTS
 :call       JMP   (F80TAB,X)
+
+* SYNCIN / SYNCOUT: the firmware's column lives in COL80 ($057B), the row
+* in CV with a copy in ROW80; on the 80-column display CH is left 0.  A CH
+* that differs from CHSEEN, the value the firmware last left there (HTAB,
+* POKE 36), moves the cursor to it; otherwise COL80 holds (text80.cursor.001
+* answer 5).  Inside the call CH is the column.  Preserve A, X, Y (and P).
+SYNCIN      PHA
+            LDA   CH
+            CMP   CHSEEN
+            BNE   :move
+            LDA   COL80
+            STA   CH
+:move       PLA
+            RTS
+
+SYNCOUT     PHP
+            PHA
+            LDA   CH
+            STA   COL80
+            BIT   RD80VID
+            BPL   :keep             ; 40 columns: CH keeps the column
+            STZ   CH
+:keep       LDA   CH
+            STA   CHSEEN
+            LDA   CV
+            STA   ROW80
+            PLA
+            PLP
+            RTS
 
 * ROMIN: if language-card RAM is being read, read the ROM instead (same
 * bank).  Returns A = 0 nothing changed, 1 bank 1 RAM was read, 2 bank 2.

@@ -139,7 +139,10 @@ HOME_I      LDA   WNDTOP
             LDA   WNDTOP
             STA   CV
             STZ   CH
-            JMP   VTAB_I
+            BIT   RD80VID           ; the 80-column display: its column too
+            BPL   :vt               ;   (CH alone would not move it)
+            STZ   COL80
+:vt         JMP   VTAB_I
 
 * SCROLL: move window rows up one and blank the bottom row.
 * Clobbers A, X, Y; leaves BASL at the bottom row.

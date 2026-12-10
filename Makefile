@@ -2,10 +2,16 @@
 # ROM set for the MAME tier.  See docs/testing.md.
 PY ?= python3
 
-.PHONY: build verify test-unit test-contracts test-smoke test-smoke-sim test-cpu test-corpus report gate clean
+.PHONY: build play verify test-unit test-contracts test-smoke test-smoke-sim test-cpu test-corpus report gate clean
 
 build:
 	$(PY) tools/build.py
+
+# an interactive MAME window on the latest build (tools/play.py; MAME and your
+# ROM set as for the MAME tier).  make play DISK=game.dsk [DISK2=...]
+# [MAMEARGS="-speed 2"]: disks are mounted as private copies.
+play: build
+	$(PY) tools/play.py $(if $(DISK),--disk "$(DISK)") $(if $(DISK2),--disk2 "$(DISK2)") $(if $(MAMEARGS),-- $(MAMEARGS))
 
 # build checks + reproducibility + fault-injection self-tests
 verify: build

@@ -196,7 +196,7 @@ EMPTYN      LDA   INPFLG
 
 * CRIFNZ: a carriage return unless the cursor is at column 0.  Preserves
 * X, Y.
-CRIFNZ      LDA   CH
+CRIFNZ      JSR   CURCOL
             BEQ   :rts
             JMP   CRDO
 :rts        RTS
@@ -252,17 +252,17 @@ LSTTOK      PHA
             RTS
 
 * LSTWRP: LIST's own line break: past column 32 (72 with the 80-column
-* display on), a CR and column 5 set directly, the indent never output
-* (basic.list.spacing.001 answer 2, basic.list.wrap.001 answer 2).  The
-* window's width does not move it.  Preserves X, Y.
-LSTWRP      LDA   #33
+* display on, from COL80), a CR and column 5 set directly through CH, the
+* indent never output (basic.list.spacing.001 answer 2, basic.list.wrap.001
+* answer 2).  The window's width does not move it.  Preserves X, Y.
+LSTWRP      JSR   CURCOL
             BIT   RD80VID
-            BPL   :cmp
-            LDA   #73
-:cmp        CMP   CH                ; C and not Z: short of the break
-            BEQ   :brk
-            BCS   :rts
-:brk        JSR   CRDO
+            BMI   :wide
+            CMP   #33
+            BRA   :test
+:wide       CMP   #73
+:test       BCC   :rts
+            JSR   CRDO
             LDA   #$05
             STA   CH
 :rts        RTS

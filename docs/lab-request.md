@@ -214,21 +214,19 @@ An output call to $C300 (PR#3) turns the 80-column firmware on, links CSW/KSW to
   1. Does the first call clear the screen before printing (OpenII: yes)?
   2. Cursor position after activation: top left of the cleared window (OpenII) or kept?
 
-## text80.cursor.001
+## text80.cursor.002
 
-The 80-column cursor's column. The reference keeps it in $057B (row in $05FB) and sets CH to 0 after every character; a nonzero CH or a POKE 1403 moves the cursor, and 41 archive programs POKE 1403 (text80.holes.001). OpenII keeps the column in CH and $057B is its own saved cell: a known difference, to be reworked once the questions below are measured. Checked here: PR#3 gives an 80-column window.
+With the 80-column firmware on, a POKE 1403 moves the next character (CH is unchanged, so $057B holds): X printed at column 60 leaves $057B at 61. The questions are the cases text80.cursor.001 did not cover.
 
-- Source: LAB: text80.holes.001 answer 3 (reviewed ticket 2026-12-10)
+- Source: LAB: text80.cursor.001 answers 1, 5 (reviewed ticket 2026-12-10)
 - Setup: BASIC cold start, then type:
   - `PR#3`
-  - `PRINT PEEK(33)`
+  - `PRINT "ABC";: POKE 1403,60: PRINT "X";: POKE 768,PEEK(1403): POKE 769,PEEK(36)`
 - Questions:
-  1. In 80 columns, how do POS(0), HTAB, TAB(, SPC( and the comma fields find the column while CH reads 0? Measure PEEK(36), PEEK(1403) and POS(0) after HTAB 30, after PRINT TAB(40);, after PRINT SPC(10);, and after PRINT "A","B";.
-  2. GETLN in 80 columns (the ']' prompt and the Monitor's '*'): which location holds the column while a line is typed, and do the left arrow, the right arrow (picking up screen characters) and ctrl-X move it through CH or $057B?
-  3. The row in $05FB: is CV ($25) also kept, and does a POKE 1531,n or POKE 37,n then PRINT move the cursor to row n?
-  4. Escape moves in 80 columns (ESC I J K M and the arrow keys) and ctrl-L/ctrl-Y/ctrl-] style controls: which of $24, $25, $057B, $05FB change?
-  5. $047B is written 0 per character and $067B holds the character printed: do they mean anything else, and is anything ever read back from them?
-  6. With the firmware active and the display at 40 columns (ESC 4), which location holds the column?
+  1. Monitor routines called directly with 80 columns on, after PRINT "ABCDEFG";: CALL -868 (CLREOL), CALL -958 (CLREOP), CALL -936 (HOME): from which column do they clear, and what are PEEK(36) and PEEK(1403) afterwards? OpenII: CLREOL and CLREOP clear from CH (0), HOME also sets $057B to 0.
+  2. RDKEY ($FD0C) with the 80-column firmware on (KSW = $C305): A and Y when the KSW routine is entered, and is the cell under the cursor changed before it is entered? OpenII: A = the cell at CH, Y = CH, the cell not changed.
+  3. A comma or TAB( straight after HTAB in 80 columns, before any character: HTAB 64: PRINT ,;"X" and HTAB 20: PRINT TAB(30);"X": at which columns does X land? OpenII reads $057B, so the HTAB is not seen yet.
+  4. POKE 1403 to a column at or beyond the window's width (POKE 1403,90 then PRINT "X"): where does X go?
 
 ## text80.esc.end.001
 

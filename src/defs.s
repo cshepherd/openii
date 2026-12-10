@@ -129,17 +129,20 @@ LCRAMWBK1   EQU   $C08B
 CLRROM      EQU   $CFFF             ; releases every card's $C800 space
 
 * ---- slot 3's screen holes (TRM87 Table 6-3: slot 3 / auxiliary-slot card
-* RAM).  OpenII's use of each is its own: contract text80.holes pending.
+* RAM).  The column, row and CH-seen bytes are the reference's (contracts
+* text80.holes.001, text80.cursor.001); the rest is OpenII's own use.
+CHSEEN      EQU   $047B             ; CH as the firmware last left it
 M80         EQU   $04FB             ; 80-col firmware mode; reset sets $FF (TRM87 p.136)
 *                                     $FF inactive; else b0 MouseText off, b1 controls
 *                                     off, b2 Pascal cursor off, b3/b4 GOTOXY x/y
 *                                     pending, b5 Pascal cursor shown
-CURSAV      EQU   $057B             ; the character under the input cursor
-GOTOX       EQU   $05FB             ; Pascal GOTOXY column
+COL80       EQU   $057B             ; the cursor's column while the firmware is on
+ROW80       EQU   $05FB             ; its row (a copy of CV)
 R80A        EQU   $067B             ; firmware call results: A
 R80X        EQU   $06FB             ;   X
-R80F        EQU   $077B             ;   the function called
+PCSAV       EQU   $077B             ; the cell under the Pascal cursor
 MSLOT       EQU   $07F8             ; owner of $C800-$CFFF (TRM87 p.134)
+GOTOX       EQU   $07FB             ; Pascal GOTOXY column, between its bytes
 
 * ---- character codes ---------------------------------------------------------
 CHR_BELL    EQU   $87

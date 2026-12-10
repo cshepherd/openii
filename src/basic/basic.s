@@ -2008,22 +2008,24 @@ PRTRTS      RTS
 * OpenII: a comma goes to the next multiple of 16 while the cursor is left
 * of the width less 16, else to a new line (AS p.70: positions 17 and 33;
 * 80 columns measured: basic.print.comma.001).
+* The column is COL80's on the 80-column display (text80.cursor.001 answer 1).
 COMPRT      LDA   WNDWDTH
             SEC
             SBC   #$10
-            CMP   CH
-            BEQ   :cr
-            BCS   :tab
-:cr         JSR   CRDO
+            STA   INDEX
+            JSR   CURCOL
+            CMP   INDEX
+            BCC   :tab
+            JSR   CRDO
             JMP   NOTABR
-:tab        LDA   CH
-            ORA   #$0F
+:tab        ORA   #$0F
             TAX
             INX
 COMTAB      STX   INDEX
+            JSR   CURCOL
+            EOR   #$FF
             SEC
-            LDA   INDEX
-            SBC   CH
+            ADC   INDEX                  ; INDEX - COLUMN
             BNE   ASPAC                  ; PRINT [A] SPACES.
 TABER       PHP                          ; REMEMBER IF SPC OR TAB FUNCTION.
             JSR   GTBYTC                 ; GET VALUE INTO ACCX.
@@ -2031,9 +2033,11 @@ TABER       PHP                          ; REMEMBER IF SPC OR TAB FUNCTION.
             BNE   SNERR4
             PLP
             BCC   XSPAC                  ; PRINT [X] SPACES.
-            TXA                          ; OpenII: TAB(n) goes to column n-1
-            CLC                          ; (AS p.51: TAB(23);POS(0) prints 22)
-            SBC   CH
+            JSR   CURCOL                 ; OpenII: TAB(n) goes to column n-1
+            STA   INDEX                  ; (AS p.51: TAB(23);POS(0) prints 22;
+            TXA                          ; COL80 on the 80-column display,
+            CLC                          ; text80.cursor.001 answer 1)
+            SBC   INDEX
             BCC   NOTABR                 ; NEGATIVE, DON'T PRINT ANY.
 ASPAC       TAX
 XSPAC       INX

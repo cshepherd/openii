@@ -13,6 +13,13 @@ M80, MSLOT = 0x04FB, 0x07F8
 CSW, KSW = 0x36, 0x38
 
 
+def cursor80(m) -> bytes:
+    """Column and row on the 80-column display: COL80 ($057B) and CV, with CH
+    left 0 (text80.cursor.001)."""
+    assert m.peek(CH)[0] == 0, f"CH {m.peek(CH)[0]} on the 80-column display"
+    return bytes([m.peek(0x057B)[0], m.peek(CV)[0]])
+
+
 def rom_word(m, name):
     return m.syms[name]
 
@@ -90,7 +97,7 @@ class TestActivation(unittest.TestCase):
         s = screen80(m)
         self.assertEqual(len(s[0]), 80)
         self.assertEqual(s[1], "yz")
-        self.assertEqual(m.peek(CH, 2), bytes([2, 1]))
+        self.assertEqual(cursor80(m), bytes([2, 1]))
 
     def test_input_call_to_c300(self):
         m = text_machine()
@@ -133,7 +140,7 @@ class TestControls(unittest.TestCase):
         out(m, b"\x0c" + b"one\rtwo")
         out(m, b"\x16")                         # ctrl-V: scroll down
         self.assertEqual(screen80(m)[:3], ["", "one", "two"])
-        self.assertEqual(m.peek(CH, 2), bytes([3, 1]))
+        self.assertEqual(cursor80(m), bytes([3, 1]))
         out(m, b"\x17")                         # ctrl-W: scroll up
         self.assertEqual(screen80(m)[:2], ["one", "two"])
 
@@ -205,7 +212,7 @@ class TestInput(unittest.TestCase):
         m.bus.type_keys(b"\x1bIJJ\x0b\x15Mzk")
         r = m.call("BASICIN", max_cycles=2_000_000)
         self.assertEqual(r.a, 0xEB, "the key after escape mode")
-        self.assertEqual(m.peek(CH, 2), bytes([9, 2]))
+        self.assertEqual(cursor80(m), bytes([9, 2]))
 
     def test_escape_4_8_and_quit(self):
         m = activated()
@@ -263,7 +270,7 @@ class TestPascal(unittest.TestCase):
         self.pcall(m, "PWRITE3", a=0x06)
         for _ in range(81):
             self.pcall(m, "PWRITE3", a=ord("w"))
-        self.assertEqual(m.peek(CH, 2), bytes([1, 0]))
+        self.assertEqual(cursor80(m), bytes([1, 0]))
 
     def test_cursor_shown_between_writes(self):
         m = text_machine()

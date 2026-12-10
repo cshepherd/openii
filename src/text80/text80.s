@@ -201,18 +201,18 @@ IN80K       LDA   #$20              ; inverse space
 :done       RTS
 
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
-GETKEY80    PHA
+GETKEY80    TAX                     ; the cursor code
             LDY   CH
             JSR   LOADCELL
-            STA   CURSAV
-            PLA
+            PHA                     ; the cell
+            TXA
             JSR   STORECELL
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
 :poll       LDA   KBD
             BPL   :wait
-            LDA   CURSAV
+            PLA
             LDY   CH
             JSR   STORECELL
             LDA   KBD
@@ -385,7 +385,7 @@ PCURON      LDA   M80
             BNE   :done
             LDY   CH
             JSR   LOADCELL
-            STA   CURSAV
+            STA   PCSAV
             AND   #$7F
             CMP   #$40
             BCC   :inv
@@ -401,7 +401,7 @@ PCURON      LDA   M80
 PCUROFF     LDA   M80
             AND   #$20
             BEQ   :done
-            LDA   CURSAV
+            LDA   PCSAV
             LDY   CH
             JSR   STORECELL
             LDA   M80

@@ -699,13 +699,35 @@ class TestReferenceMeasured(unittest.TestCase):
             with self.subTest(width=40, htab=htab):
                 self.s.type(f"HTAB {htab}: PRINT ,;: P=POS(0): PRINT")
                 self.assertEqual(self.s.out("PRINT P"), [str(want)])
+        self.s.type("PR#3")                                         # column from $057B
+        for n, want in ((63, 64), (64, 0), (41, 48)):
+            with self.subTest(width=80, column=n):
+                self.s.type(f'PRINT "{"X" * n}",;: POKE 768,PEEK(1403): PRINT')
+                self.assertEqual(self.s.m.peek(0x0300)[0], want)
+
+    def test_80_column_line_input_edits_at_1403(self):             # text80.cursor.001 answer 2
         self.s.type("PR#3")
-        for htab, want in ((64, 64), (65, 0), (41, 48)):
-            with self.subTest(width=80, htab=htab):
-                self.s.type(f"HTAB {htab}: PRINT ,;: P=POS(0): PRINT")
-                self.s.type("PR#0")
-                self.assertEqual(self.s.out("PRINT P"), [str(want)])
-                self.s.type("PR#3")
+        self.s.m.bus.type_keys(b'A$="ABCDEFGH' + b"\x08" * 3 + b"\x15" * 2 + b'"\r')
+        self.s.m.run(30_000_000, stop_when_waiting=True)
+        self.s.type('POKE 768,LEN(A$): POKE 769,ASC(RIGHT$(A$,1)): POKE 770,PEEK(36)')
+        self.assertEqual(tuple(self.s.m.peek(0x0300, 3)), (7, ord("G"), 0))
+
+    def test_80_column_cursor_lives_in_1403(self):                 # text80.cursor.001
+        self.s.type("PR#3")
+        for line, want in (('PRINT "ABC";: POKE 768,POS(0): POKE 769,PEEK(36)', (0, 0)),
+                           ('PRINT "ABCDEFG";: POKE 36,20: PRINT "X";: POKE 768,PEEK(1403)', (21,)),
+                           ('PRINT "ABCDEFG";: POKE 36,20: POKE 1147,20: PRINT "X";: POKE 768,PEEK(1403)', (8,)),
+                           ('PRINT "ABCDEFG";: POKE 1147,5: PRINT "X";: POKE 768,PEEK(1403)', (1,)),
+                           ('PRINT "ABCDEFG";: HTAB 1: PRINT "X";: POKE 768,PEEK(1403)', (8,)),
+                           ('PRINT "ABCDEFG";: HTAB 3: PRINT "X";: POKE 768,PEEK(1403)', (3,)),
+                           ('HTAB 30: POKE 768,PEEK(36): POKE 769,PEEK(1403): POKE 770,POS(0)', (29, 0, 29)),
+                           ('POKE 1403,60: PRINT "X";: POKE 768,PEEK(1403)', (61,)),
+                           ('PRINT "ABCDEFGHIJ";TAB(40);"X";: POKE 768,PEEK(1403)', (40,)),
+                           ('PRINT SPC(10);: POKE 768,PEEK(1403): POKE 769,PEEK(36)', (10, 0)),
+                           ('VTAB 5: PRINT "S";: POKE 768,PEEK(37): POKE 769,PEEK(1531)', (4, 4))):
+            with self.subTest(line=line):
+                self.s.type(line)
+                self.assertEqual(tuple(self.s.m.peek(0x0300, len(want))), want)
 
     def test_list_spaces_every_keyword(self):                      # basic.list.spacing.001
         # (answer 1's SCRN( 1,2) example runs past column 33 unbroken, which

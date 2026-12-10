@@ -34,8 +34,18 @@ CROUT_I     LDA   #CHR_CR
             JMP   COUT
 
 *@unit
+* CURCOL: the cursor's column: COL80 on the 80-column display, where CH is
+* left 0 (text80.cursor.001), else CH.  Flags from A.  Preserves X, Y.
+CURCOL      BIT   RD80VID
+            BMI   :wide
+            LDA   CH
+            RTS
+:wide       LDA   COL80
+            RTS
+
+*@unit
 * NEWOUT: start a fresh output line unless the cursor is already at the left.
-NEWOUT      LDA   CH
+NEWOUT      JSR   CURCOL
             BEQ   :done
             JMP   CROUT_I
 :done       RTS
@@ -306,7 +316,8 @@ GETLN1_I    LDX   #0
             BEQ   :cancel
             CMP   #CHR_FWD
             BNE   :store
-            LDY   CH
+            JSR   CURCOL            ; the 80-column display: COL80
+            TAY
             JSR   LOADCELL
             JSR   SCR2ASC
 :store      STA   INBUF,X

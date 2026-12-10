@@ -27,7 +27,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 19 of 43 contracts and 0 corpus images
+> **No compatibility is claimed:** 20 of 44 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build
@@ -51,6 +51,7 @@ make test-contracts  # spec-section-8 contracts: PASS / FAIL / UNSUPPORTED, with
 make test-smoke      # scenarios on the simulator AND MAME; the two tiers must agree
 make test-cpu        # Klaus Dormann's 6502/65C02 suites against the simulator's CPU (~40 s)
 make gate            # everything; writes the local receipt .gate/<sha>.json
+make play            # the latest build in a MAME window (DISK=image.dsk to boot a disk; a private copy)
 ```
 
 The MAME tier needs MAME (`$OPENII_MAME`, `mame` on `PATH`, or Ample) and
