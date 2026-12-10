@@ -89,14 +89,13 @@ class TestStart(unittest.TestCase):
         self.assertEqual(s.m.peek(0x03F5, 3), bytes([0xAA] * 3))
         self.assertEqual(s.out("PRINT 1"), ["1"])
 
-    def test_cold_start_prints_a_blank_row_before_the_prompt(self):
-        # basic.start.001 answer 1: "one blank row appears" (whether a typed
-        # CALL 57344 gives one or two is asked of the lab).
+    def test_cold_start_sends_a_cr_before_the_prompts_own(self):
+        # basic.start.002: typed at column 0, CALL 57344 gives two blank rows.
         s = Session()
         s.m.bus.type_keys(b"CALL 57344\r")
         s.m.run(5_000_000, stop_when_waiting=True)
         cv = s.m.peek(CV)[0]
-        self.assertEqual(s.screen()[cv - 2:cv + 1], ["]CALL 57344", "", "]"])
+        self.assertEqual(s.screen()[cv - 3:cv + 1], ["]CALL 57344", "", "", "]"])
 
     def test_warm_start_keeps_the_program(self):
         s = Session()
@@ -729,6 +728,17 @@ class TestReferenceMeasured(unittest.TestCase):
         self.s.type('10 PRINT "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"')
         self.assertEqual(self.s.out("LIST"), ["", ' 10  PRINT "ABCDEFGHIJKLMNOPQRSTU', '     VWXYZ0123456789"'])
 
+    def test_list_breaks_at_column_73_in_80_columns(self):         # basic.list.wrap.001 answer 2
+        text = "".join(chr(65 + i % 26) for i in range(70))
+        self.s.type(f'10 PRINT "{text}"')
+        self.s.type("PR#3")
+        self.s.m.hook(0xFDED, lambda m, c: None)
+        out = cout_text(self.s.type("LIST"))
+        self.assertIn(f' 10  PRINT "{text[:61]}\r{text[61:]}"\r', out)
+        self.s.type("POKE 33,60")                                      # the window does not move it
+        out = cout_text(self.s.type("LIST"))
+        self.assertIn(f' 10  PRINT "{text}"\r', out)
+
     def test_error_and_break_ring_the_bell_before_the_line(self):  # basic.errors.001 answer 2
         self.s.m.hook(0xFDED, lambda m, c: None)
         self.s.type("10 GOTO 50")
@@ -803,6 +813,7 @@ class TestDosEntries(unittest.TestCase):
         cur = m.peek(0x75, 2)
         r = m.call("BAS_D665", a=0x55, sp=0xF0)
         self.assertEqual((r.outcome, r.a), (RETURNED, 0))
+        self.assertEqual((r.x, r.sp), (0xF8, 0xF8))                        # basic.dos.002
         vt = word(m, VARTAB)
         self.assertEqual((word(m, 0x6B), word(m, 0x6D)), (vt, vt))         # ARYTAB, STREND
         self.assertEqual(word(m, 0x6F), word(m, MEMSIZ))                   # FRETOP
@@ -867,3 +878,55 @@ class TestDosEntries(unittest.TestCase):
             a = got[-1]
         self.assertEqual(got, links)
         self.assertEqual(word(m, PRGEND), word(m, VARTAB))
+
+    def test_d43f_is_the_prompt_without_its_cr(self):              # basic.dos.002 answer 3
+        s = Session()
+        s.m.poke(0x0300, [0x4C, 0x3F, 0xD4])
+        s.m.poke(0x0310, [0x4C, 0x3C, 0xD4])
+        s.type("10 A=7")
+        s.type('PRINT "ABC";: CALL 768')
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv], "ABC]")
+        s.type('PRINT "ABC";: CALL 784')
+        cv = s.m.peek(CV)[0]
+        self.assertEqual(s.screen()[cv - 1:cv + 1], ["ABC", "]"])
+        self.assertEqual(s.out("LIST"), ["", " 10 A = 7"])            # program kept
+
+    def stmt_stub(self, s, line_addr, z=False):
+        # TXTPTR on line 20's first statement, CURLIN 20, A = its first byte
+        # with C set and Z clear (or set): JMP $D820.
+        m = s.m
+        tp = line_addr + 4
+        tok = m.peek(tp)[0]
+        m.poke(0x0300, [0xA9, tp & 0xFF, 0x85, 0xB8, 0xA9, tp >> 8, 0x85, 0xB9,
+                        0xA9, 20, 0x85, 0x75, 0xA9, 0, 0x85, 0x76,
+                        0xA9, tok, 0x38] + ([0xA2, 0x00] if z else []) + [0x4C, 0x20, 0xD8])
+
+    def test_d820_runs_one_statement_and_carries_on(self):        # basic.dos.002 answer 3
+        s = Session()
+        s.type('10 PRINT "A"')
+        s.type('20 PRINT "B": PRINT "C"')
+        s.type('30 PRINT "D": END')
+        s.type('40 PRINT "E"')
+        line20 = word(s.m, word(s.m, TXTTAB))                            # line 10's link
+        self.stmt_stub(s, line20)
+        self.assertEqual(s.out("CALL 768"), ["B", "C", "D"])
+        self.stmt_stub(s, line20, z=True)
+        self.assertEqual(s.out("CALL 768"), ["", "?SYNTAX ERROR IN 20"])
+
+    def test_f273_sets_normal_text(self):                          # basic.dos.002 answer 3
+        m = basic()
+        m.poke(0x32, [0x3F])
+        m.poke(0xF3, [0x80])
+        zp = bytearray(m.peek(0, 256))
+        r = m.call("BAS_F273", a=0x12, x=0x55, y=0x33, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xFF, 0x00, 0x33))
+        zp[0x32], zp[0xF3] = 0xFF, 0x00
+        self.assertEqual(m.peek(0, 256), bytes(zp))                    # nothing else in zero page
+
+    def test_fd10_reads_through_ksw_keeping_x_and_y(self):         # basic.dos.002 answer 3
+        m = basic()
+        m.poke(0x0310, [0xA9, 0xD1, 0x60])                             # KSW: LDA #'Q'; RTS
+        m.poke(0x38, [0x10, 0x03])
+        r = m.call("MON_FD10", x=0x12, y=0x34, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x12, 0x34))

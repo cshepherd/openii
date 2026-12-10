@@ -12,23 +12,23 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > and ONERR/RESUME written from the public manual. Lo-res and hi-res
 > graphics work, including shape tables (DRAW/XDRAW, ROT=, SCALE=); SHLOAD,
 > STORE/RECALL and cassette I/O report `?UNSUPPORTED ERROR`. The Monitor has
-> the lo-res routines and PREAD. BASIC's output details and DOS 3.3's six
-> fixed BASIC addresses follow reference measurements made by a separate lab
-> session (`docs/lab-brief.md`; 11 contracts reference-measured). Running DOS
-> 3.3 programs on the candidate is the next corpus check; ProDOS's
-> BASIC.SYSTEM still refuses the ROM. The Monitor handles examine and
+> the lo-res routines and PREAD. BASIC's output details and the fixed BASIC
+> addresses DOS 3.3 and ProDOS's BASIC.SYSTEM call follow reference
+> measurements made by a separate lab session (`docs/lab-brief.md`). DOS 3.3
+> programs run on the candidate; whether BASIC.SYSTEM now accepts the ROM
+> is asked of the lab (basic.dos.003). The Monitor handles examine and
 > dump, deposit, move, verify, G, I/N, hex `+`/`-`, register display, slot
 > redirection, Ctrl-Y, line editing with escape sequences, and BRK reporting.
 > The built-in 80-column firmware ($C300) has the documented control
 > characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
 > columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
 > memory configuration (auxiliary memory, language card) are in place.
-> 63 of 82 ABI entries are implemented; 17 are stubs that report themselves
-> when called (SETGR, WRITE, READ, and 14 DOS-used BASIC addresses), and the
+> 72 of 77 ABI entries are implemented; 3 are stubs that report themselves
+> when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. There is no disassembler
 > or mini-assembler yet.
-> **No compatibility is claimed:** 0 of 36 contracts and 0 corpus images have
-> reference measurements.
+> **No compatibility is claimed:** 15 of 42 contracts and 0 corpus images
+> have reference measurements.
 
 ## Build
 

@@ -83,6 +83,16 @@
    "note": "Fixed by DOS 3.3's table or code: the prompt; program, variables and ONERR kept."
   },
   {
+   "name": "BAS_D43F",
+   "addr": "D43F",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "MAINNC",
+   "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
+   "verify": false,
+   "note": "Fixed by BASIC.SYSTEM's calls: the prompt without the CR before it; ']' at the cursor, program and variables kept."
+  },
+  {
    "name": "BAS_D4F2",
    "addr": "D4F2",
    "kind": "nonreturning",
@@ -111,6 +121,16 @@
    "source": "LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by DOS 3.3's table or code: run statements from TXTPTR."
+  },
+  {
+   "name": "BAS_D820",
+   "addr": "D820",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "DOSSTM",
+   "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
+   "verify": false,
+   "note": "Fixed by BASIC.SYSTEM's calls: one statement from TXTPTR (A = its first byte, flags as CHRGET leaves them), then on through the program."
   },
   {
    "name": "BAS_D865",
@@ -161,6 +181,16 @@
    "source": "Applesoft manual p.45",
    "verify": false,
    "note": "A (high), Y (low) as a signed integer into the FAC, for USR routines"
+  },
+  {
+   "name": "BAS_F273",
+   "addr": "F273",
+   "kind": "call",
+   "impl": "jump",
+   "target": "DOSNRM",
+   "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
+   "verify": false,
+   "note": "Fixed by BASIC.SYSTEM's calls: normal text (INVFLG $FF, $F3 zero); returns A=$FF, X=0, Y kept."
   },
   {
    "name": "PLOT",
@@ -432,9 +462,18 @@
    "addr": "FD0C",
    "kind": "call",
    "impl": "jump",
-   "source": "spec-seed; TRM87 p.59,224",
-   "verify": true,
-   "note": "OCR cannot tell O from 0 in both manuals"
+   "source": "spec-seed; TRM87 p.59,224; LAB: contract basic.dos.002 answer 3 (reads one character through KSW)",
+   "verify": false
+  },
+  {
+   "name": "MON_FD10",
+   "addr": "FD10",
+   "kind": "call",
+   "impl": "jump",
+   "target": "RDKEY_I",
+   "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
+   "verify": false,
+   "note": "Fixed by BASIC.SYSTEM's calls: one character through KSW, X and Y unchanged."
   },
   {
    "name": "KEYIN",

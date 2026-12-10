@@ -1,0 +1,39 @@
+{
+  "id": "monitor.fd10.dispatch.001",
+  "description": "$FD10 reads one character through the KSW hook and returns it with X and Y unchanged (BASIC.SYSTEM's start-up uses it).",
+  "entry": "MON_FD10",
+  "status": "pending_reference_measurement",
+  "source": "LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)",
+  "setup": {
+    "text_window": true,
+    "x": "77",
+    "y": "66",
+    "mem": {
+      "0038": "0009"
+    }
+  },
+  "hooks": {
+    "0900": "record_rts"
+  },
+  "assert": {
+    "returns": true,
+    "hook_calls": {
+      "0900": 1
+    },
+    "stack_balanced": true,
+    "preserves": [
+      "x",
+      "y"
+    ]
+  },
+  "measure": [
+    "registers",
+    "flags",
+    "stack_delta",
+    "writes"
+  ],
+  "reference": null,
+  "questions": [
+    "Anything $FD10 writes besides what the KSW routine does (zero page, screen holes)?"
+  ]
+}

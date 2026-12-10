@@ -1,9 +1,9 @@
 {
  "id": "basic.start.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.start.001 (reviewed ticket 2026-12-09)",
- "description": "A cold start entered from a typed CALL 57344 ($E000): the prompt after one blank row (basic.start.001 answer 1: 'one blank row appears').",
+ "description": "A cold start entered from a typed CALL 57344 ($E000): a CR, then the prompt's own CR, so two blank rows from column 0 (reference-measured).",
  "setup": {
   "lines": [
    "CALL 57344"
@@ -11,10 +11,27 @@
  },
  "assert": {
   "prints": [
+   "",
    ""
   ]
  },
  "questions": [
   "basic.start.001 answer 1 says the cold start prints a CR and then the prompt's own CR, and that one blank row appears. Typed at the prompt (cursor at column 0 after RETURN), CALL 57344 would give two blank rows by the first statement and one by the second: how many does the reference show? OpenII: one."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Two blank rows. After the RETURN that ends the typed CALL 57344 the cursor is at column 0 of the next row. The cold start then sends a CR and the prompt sends its own CR before ']', so the screen shows the echo row, two blank rows, then ']' (rows 1, 2, 3, 4 after a HOME). The output stream after the echo is the RETURN's CR, then CR, CR, ']'. That is the first reading in the question; OpenII's single blank row is one CR short."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

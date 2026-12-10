@@ -28,6 +28,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROBE = HERE / "lua" / "probe.lua"
+# Runs are headless: -video none alone still lets SDL register MAME as a
+# foreground app on macOS (Dock icon, keyboard focus taken from the terminal).
+# The dummy drivers keep SDL off the window server; the hint covers SDL
+# builds that reach it anyway.
+HEADLESS_ENV = {"SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy",
+                "SDL_MAC_BACKGROUND_APP": "1"}
 AMPLE_MAME = Path("/Applications/Ample.app/Contents/MacOS/mame64")
 AMPLE_ROMS = Path.home() / "Library/Application Support/Ample/roms"
 
@@ -65,7 +71,8 @@ def availability() -> tuple[bool, str]:
 
 def mame_version(mame: str) -> str:
     try:
-        return subprocess.run([mame, "-version"], capture_output=True, text=True, timeout=30).stdout.strip()
+        return subprocess.run([mame, "-version"], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, **HEADLESS_ENV)).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
 
@@ -174,7 +181,7 @@ def run(scenario: dict, rom: bytes, target: dict, mame: str, roms: Path,
         args += scenario.get("mame_args", [])
         media_args, digests = stage_media(media or {}, work)
         args += media_args
-        env = dict(os.environ, OPENII_PLAN=str(work / "plan.lua"))
+        env = dict(os.environ, OPENII_PLAN=str(work / "plan.lua"), **HEADLESS_ENV)
         t0 = time.time()
         try:
             proc = subprocess.run(args, capture_output=True, text=True, timeout=wall_timeout_s, env=env)

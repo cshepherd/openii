@@ -1040,7 +1040,7 @@ ERRFIN      JSR   STROUT                 ; OUTPUT IT.
 * (basic.dos.001; OUTDO delays after the character, not before).
 READY
 MAIN        JSR   CRDO
-            LDA   #$DD                   ; "]"
+MAINNC      LDA   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             JSR   INLINP                 ; GET A LINE FROM TERMINAL.
             LDA   #$80                   ; OpenII: a typed line ends ONERR
             TRB   ERRFLG                 ; (basic.onerr.001 answer 3)
@@ -1401,7 +1401,7 @@ STKINI      LDX   #TEMPST                ; INITIALIZE STRING TEMPORARIES.
             PLA                          ; SETUP RETURN ADDRESS.
             TAY
             PLA
-            LDX   #$FA
+            LDX   #$F8                   ; OpenII: $F8, the reference's (basic.dos.002)
             TXS
             PHA
             TYA

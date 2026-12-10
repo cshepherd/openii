@@ -75,6 +75,42 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Third ticket round (basic.dos.002, basic.list.wrap.001, basic.start.002,
+basic.zp.002).** These came straight back from the questions the second
+round raised; the owner confirmed the review before import, since the lab
+had placed them in `ready/` itself. Two contracts failed on import, both
+small: $D665 leaves X and S at $F8 (Microsoft's stack reset used $FA; the
+lab found nothing that depends on it, but matching costs nothing, and every
+RUN now resets to $F8), and a typed CALL 57344 shows two blank rows, so the
+cold start's own CR is back. The disagreements of the last round went the
+other way each time: the SCRN( example was the mistake, not the wrap rule,
+and "one blank row" was the power-on case (OpenII's power-on checks still
+pass with the CR restored).
+
+LIST in 80 columns breaks at column 73, and the window width does not move
+the break; OpenII keeps the 80-column cursor in CH, so LSTWRP only picks the
+threshold by RD80VID. (The reference's CH reads 0 mid-line in 80 columns:
+asked in text80.holes.001.)
+
+The real news was answer 3: ProDOS's BASIC.SYSTEM checks for $4C at $E000
+and MACHID bit 5, then calls $D665, $D7D2, three more BASIC addresses and
+one more Monitor address. They are now entries, all thin jumps: $D43F
+(the prompt without its CR, the second instruction of MAIN), $D820 (one
+statement, then NEWSTT; Z set is a syntax error, and ONERR's stack mark is
+taken as GONE takes it), $F273 (normal text: INVFLG $FF, $F3 zero) and
+$FD10 (RDKEY without its cursor role: JMP (KSW)). $F3 is OpenII's HPLOT
+flag, so $F273 clears it; what else the reference keeps there is asked.
+Contract asserts now cover X, Y and S as well as A, with a self-test that
+each fails on a wrong value. The SNES disks are not in the lab; the owner
+would need to supply them.
+
+**MAME runs stay headless.** `-video none` was not enough on macOS: SDL
+still registered MAME as a foreground app (Dock icon, keyboard focus taken
+from the terminal), which `lsappinfo` showed. The harness now sets SDL's
+dummy video and audio drivers and SDL_MAC_BACKGROUND_APP for every MAME
+launch; the same smoke run showed no app registration and all 8 scenarios
+still pass on the MAME tier.
+
 **First lab ticket (basic.crunch.001).** The loop works end to end: the lab
 session measured, the owner reviewed, `--import` vetted it and made the
 contract `measured`, the runner failed OpenII exactly where it differed,

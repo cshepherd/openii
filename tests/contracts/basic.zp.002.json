@@ -1,7 +1,7 @@
 {
  "id": "basic.zp.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.zp.001 (reviewed ticket 2026-12-09)",
  "description": "BASIC's single-byte zero-page locations within App. L's ranges follow Microsoft's layout; carried over from basic.zp.001 question 1, which the lab will answer in a later ticket.",
  "setup": {
@@ -18,5 +18,21 @@
  },
  "questions": [
   "Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "2049",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Partly answered; the rest needs a corpus scan and will come in a later ticket. Found so far: neither DOS 3.3 (System Master) nor ProDOS BASIC.SYSTEM (the 18-JUN-84 and 6-DEC-91 versions) reads or writes any byte in $0D-$17, $50-$61, $85-$9C, $A4 or $AC-$AE. This was measured with zero-page read and write taps limited to code running inside DOS or BASIC.SYSTEM, over a workload of SAVE, LOAD, RUN (typed and from a program), BSAVE/BLOAD, LOCK/UNLOCK, OPEN/WRITE/READ/CLOSE, CATALOG, and errors with and without ONERR; under DOS 3.3 also MAXFILES, FP and INT; under BASIC.SYSTEM also CHAIN, -file, PREFIX, STORE/RESTORE and FRE (the command, and FRE(0) after string churn). For reference, BASIC.SYSTEM's direct zero-page use in that workload: $24-$25, $28-$29, $33, $36-$3F, $67-$70, $73-$74, $AF-$B0, $B8-$B9, $D8, $DE, $F2, $F8. So neither operating system constrains the single bytes in those ranges. Which other software reads them, and whether the reference's own use of them matches Microsoft's layout, is not measured yet."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "The reference prints a CR before every ']' prompt, even when the cursor is already at column 0, so output that ends with a CR is followed by a blank row. 'prints' follows I's runner rule (rows after the last line's echo, up to the prompt row) and so includes that blank row. BASIC entered by power-on with no boot device; Monitor ctrl-B RETURN gives the same cold start (see basic.start.001)."
+ }
 }

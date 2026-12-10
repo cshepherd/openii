@@ -156,6 +156,17 @@ class TestContractRunner(unittest.TestCase):
         c["reference"] = {"observed": {"x": wrong}, "masks": {"x": "FE"}}
         self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
 
+    def test_register_asserts_fail_on_a_wrong_value(self):
+        c = copy.deepcopy(self.base)
+        got = self.contracts.run_one(c)["measured"]
+        for reg in ("a", "x", "y", "sp"):
+            with self.subTest(reg=reg):
+                c["assert"][reg] = got[reg]
+                self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+                c["assert"][reg] = f"{int(got[reg], 16) ^ 0x01:02X}"
+                self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+                c["assert"][reg] = got[reg]
+
     def test_malformed_contract_is_an_error(self):
         for mutate in (lambda c: c.update(status="done"),
                        lambda c: c["assert"].update(retruns=True),

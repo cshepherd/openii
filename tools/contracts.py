@@ -48,7 +48,7 @@ KNOWN = {"id", "entry", "mode", "status", "source", "description", "setup", "hoo
          "assert", "measure", "reference", "questions"}
 KNOWN_SETUP = {"text_window", "a", "x", "y", "p", "sp", "mem", "keys", "slot_rom", "buttons", "lines"}
 KNOWN_ASSERT = {"returns", "outcome", "hook_calls", "hook_a", "stack_balanced", "preserves",
-                "a", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
+                "a", "x", "y", "sp", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
                 "softev_valid", "switches", "prints"}
 OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP,
             "stopped_at": STOPPED_AT, "returned": RETURNED}
@@ -184,8 +184,9 @@ def run_one(c: dict) -> dict:
     for reg in a.get("preserves", []):
         if getattr(r, reg) != hx(s.get(reg, 0)):
             fails.append(f"{reg.upper()} not preserved: {getattr(r, reg):02X}")
-    if "a" in a and r.a != hx(a["a"]):
-        fails.append(f"A={r.a:02X}, want {hx(a['a']):02X}")
+    for reg in ("a", "x", "y", "sp"):
+        if reg in a and getattr(r, reg) != hx(a[reg]):
+            fails.append(f"{reg.upper()}={getattr(r, reg):02X}, want {hx(a[reg]):02X}")
     for addr, data in a.get("mem", {}).items():
         got = m.peek(hx(addr), len(bytes.fromhex(data)))
         if got != bytes.fromhex(data):

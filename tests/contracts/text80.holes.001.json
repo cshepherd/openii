@@ -18,6 +18,7 @@
  "reference": null,
  "questions": [
   "OpenII's meaning for each slot-3 hole ($04FB mode bits, $057B saved cell, $05FB GOTOXY x, $067B/$06FB/$077B call results) is its own: do programs read any of them?",
-  "Value of $04FB while active in the reference (OpenII: $00 plus mode bits)."
+  "Value of $04FB while active in the reference (OpenII: $00 plus mode bits).",
+  "basic.list.wrap.001 answer 2 saw PEEK(36) read 0 in the middle of a printed line in 80 columns. Where does the 80-column firmware keep the cursor's column, and what does CH ($24) read during and after a PRINT? OpenII keeps the column in CH (0-79)."
  ]
 }

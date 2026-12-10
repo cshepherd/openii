@@ -65,7 +65,8 @@ COLDST      LDX   #$FF
             STA   TXTTAB
             STY   {TXTTAB+$01}
             JSR   SCRTCH            ; NEW
-            JMP   READY             ; one blank row (basic.start.001 answer 1)
+            JSR   CRDO              ; a CR, then the prompt's own CR: two
+            JMP   READY             ; blank rows from column 0 (basic.start.002)
 
 * WARMST: BASIC_WARM ($E003): the program and variables kept.
 WARMST      JSR   STKINI
@@ -249,13 +250,18 @@ LSTTOK      PHA
 :n1         ORA   #$00
             RTS
 
-* LSTWRP: LIST's own line break: past column 32, a CR and column 5 set
-* directly, the indent never output (basic.list.spacing.001 answer 2).
-* Preserves X, Y.
-LSTWRP      LDA   CH
-            CMP   #33
-            BCC   :rts
-            JSR   CRDO
+* LSTWRP: LIST's own line break: past column 32 (72 with the 80-column
+* display on), a CR and column 5 set directly, the indent never output
+* (basic.list.spacing.001 answer 2, basic.list.wrap.001 answer 2).  The
+* window's width does not move it.  Preserves X, Y.
+LSTWRP      LDA   #33
+            BIT   RD80VID
+            BPL   :cmp
+            LDA   #73
+:cmp        CMP   CH                ; C and not Z: short of the break
+            BEQ   :brk
+            BCS   :rts
+:brk        JSR   CRDO
             LDA   #$05
             STA   CH
 :rts        RTS
@@ -600,3 +606,32 @@ DOSERR      BIT   ERRFLG
             LDA   #$00              ; Z: no statement text follows
             JMP   STOPC
 :rts        RTS
+
+* The BASIC entries BASIC.SYSTEM uses besides those (contract basic.dos.002
+* answer 3, reference-measured; MAINNC, $D43F, is the prompt without its CR).
+
+* DOSSTM ($D820): one statement, then on through the program as NEWSTT
+* goes.  Entered as CHRGET leaves the statement's first byte: TXTPTR on it,
+* A = the byte, C set, Z clear; Z set is a syntax error.  ONERR's stack mark
+* is taken as GONE takes it; no TRACE output (not measured: basic.dos.003).
+DOSSTM      PHP
+            PHA
+            TSX
+            INX
+            INX
+            STX   ERRSTK            ; S on entry, as STMHK leaves it in GONE
+            PLA
+            PLP
+            BEQ   :syn
+            JSR   GONE2
+            JMP   NEWSTT
+:syn        JMP   SNERR
+
+* DOSNRM ($F273): normal text: INVFLG $FF and $F3 zero; returns A = $FF,
+* X = 0, Y kept.  $F3 is OpenII's HPLOTD, so HPLOT TO afterwards starts as
+* if nothing had been plotted.
+DOSNRM      LDX   #$00
+            STX   HPLOTD
+            LDA   #$FF
+            STA   INVFLG
+            RTS

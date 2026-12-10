@@ -1,18 +1,18 @@
 # OpenII lab request: reference measurements wanted
 
-29 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+27 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
-## basic.dos.002
+## basic.dos.003
 
-$D665, DOS 3.3's run-state reset, returns A=0 with the variables, strings, DATA pointer and CONT reset and the stack reset under its return address. OpenII leaves S at $FA after the return (Microsoft's stack reset); the reference leaves $F8.
+The other fixed BASIC addresses BASIC.SYSTEM uses: $F273 sets normal text (INVFLG $FF, $F3 zero) and returns A=$FF, X=0, Y kept, nothing else in zero page changed. $D43F (the prompt without its CR) and $D820 (one statement, then on through the program) are checked in tests/firmware/test_basic.py (TestDosEntries).
 
-- Source: LAB: basic.dos.001 (reviewed ticket 2026-12-09)
-- Setup: call `BAS_D665` with {"a": "55", "mem": {"0067": "0108", "0069": "1008", "0073": "0096"}, "sp": "F0", "text_window": true}
+- Source: LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)
+- Setup: call `BAS_F273` with {"a": "12", "mem": {"0032": "3F", "00F3": "80"}, "text_window": true, "x": "55", "y": "33"}
 - Questions:
-  1. Run basic.dos.001's setup (a program with broken links) through $D4F2 on the reference: the links, PRGEND, ARYTAB, STREND, FRETOP, TXTPTR, DATPTR and OLDTXT's high byte afterwards (basic.dos.001's assert lists OpenII's).
-  2. $D665 here: X, Y, P and S on return. OpenII returns S=$FA (two above the reference's $F8): does anything depend on S or X after the call?
-  3. ProDOS 8 1.0.1's BASIC.SYSTEM reports 'UNABLE TO EXECUTE BASIC SYSTEM' with OpenII (basic.start.001 q7): what does it check, and which fixed BASIC addresses does it call (as interfaces)?
-  4. Corpus, candidate run 2026-12-09 after the DOS entries were implemented: of the five DOS 3.3 SNES-adapter disks, Robotron, Mario Bros and Tetris now run (title text or CATALOG output on screen; four of them used to stop at the $D4F2 stub). SNES_GAMEPORT and SNES_MAX end 25 s after boot at a BASIC prompt: the banner row, ']' at column 0 and another ']' at column 22 of the same row, ']' on the next; RAM then shows MEMSIZ $9600 (DOS lowered it), CSW $FDF0 and KSW $FD1B (DOS no longer hooked), no program loaded, CURLIN $FFFF. What does the reference show on these two disks at 5, 15 and 25 s, and are DOS's hooks still in place?
+  1. $D820 with TRACE on: is '#n ' printed for the statement it runs? And under ONERR, an error in that statement (for example a division by zero): does RESUME retry that statement as it would one reached normally?
+  2. $F3 on the reference: what else writes it (statements, entries) and with which values? OpenII keeps HPLOT's 'a dot has been plotted' flag there, so $F273 (and nothing else) clears it.
+  3. ProDOS reads $D000 and $E000 with the ROM selected during start-up (basic.dos.002 answer 3): change those two ROM bytes on the reference (one at a time) and report whether MACHID bit 5 or BASIC.SYSTEM's start-up changes.
+  4. ProDOS 8 with OpenII: run a ProDOS 1.1.1 + BASIC.SYSTEM (18-JUN-84) disk with the candidate image (dist/openii-iie-enhanced.rom) and report MACHID ($BF98) and the screen; OpenII has $4C at $E000.
 
 ## basic.hires.001
 
@@ -37,39 +37,6 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
-
-## basic.list.wrap.001
-
-LIST breaks a line itself: after a keyword or character that leaves the cursor at column 33 or beyond, a CR and column 5 set directly (basic.list.spacing.001 answer 2).
-
-- Source: LAB: basic.list.spacing.001 (reviewed ticket 2026-12-09)
-- Setup: BASIC cold start, then type:
-  - `10 PRINT TAB(5);SPC(2);SCRN(1,2)`
-  - `LIST`
-- Questions:
-  1. basic.list.spacing.001 answer 1 gives this line as ' 10  PRINT  TAB( 5); SPC( 2); SCRN( 1,2)', but SCRN('s trailing space ends at column 36, so answer 2's rule would break it after SCRN(. Which rows does the screen show?
-  2. In 80 columns (PR#3): does LIST break at column 33 too, or nearer the width?
-
-## basic.start.002
-
-A cold start entered from a typed CALL 57344 ($E000): the prompt after one blank row (basic.start.001 answer 1: 'one blank row appears').
-
-- Source: LAB: basic.start.001 (reviewed ticket 2026-12-09)
-- Setup: BASIC cold start, then type:
-  - `CALL 57344`
-- Questions:
-  1. basic.start.001 answer 1 says the cold start prints a CR and then the prompt's own CR, and that one blank row appears. Typed at the prompt (cursor at column 0 after RETURN), CALL 57344 would give two blank rows by the first statement and one by the second: how many does the reference show? OpenII: one.
-
-## basic.zp.002
-
-BASIC's single-byte zero-page locations within App. L's ranges follow Microsoft's layout; carried over from basic.zp.001 question 1, which the lab will answer in a later ticket.
-
-- Source: LAB: basic.zp.001 (reviewed ticket 2026-12-09)
-- Setup: BASIC cold start, then type:
-  - `10 REM`
-  - `PRINT PEEK(103)+PEEK(104)*256`
-- Questions:
-  1. Within App. L's ranges ($0D-$17, $50-$61, $85-$9C, $A4, $AC-$AE) the single bytes are Microsoft's layout less its three terminal bytes: which software reads them, and do they match?
 
 ## id.fe1f.carry.001
 
@@ -110,6 +77,15 @@ COUT1 puts a printable character at the cursor, advances CH, and keeps A, X and 
 - Questions:
   1. Does BASL include WNDLFT (text40.bascalc.wndlft)?
   2. Are characters below $A0 printed or treated as controls?
+
+## monitor.fd10.dispatch.001
+
+$FD10 reads one character through the KSW hook and returns it with X and Y unchanged (BASIC.SYSTEM's start-up uses it).
+
+- Source: LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)
+- Setup: call `MON_FD10` with {"mem": {"0038": "0009"}, "text_window": true, "x": "77", "y": "66"}
+- Questions:
+  1. Anything $FD10 writes besides what the KSW routine does (zero page, screen holes)?
 
 ## monitor.home.window.001
 
@@ -199,6 +175,7 @@ RDKEY reads a key through the KSW hook.
 - Setup: call `RDKEY` with {"mem": {"0038": "0009"}, "text_window": true, "x": "77"}
 - Questions:
   1. Does RDKEY on the enhanced IIe draw a cursor itself before dispatching, or is the cursor KEYIN's job?
+  2. basic.dos.002 answer 3: with a KSW stub returning 'Q', RDKEY returned Y=0 where $FD10 kept Y. Is Y set from CH (try CH=7) or always 0, and what are A and Y when the KSW routine is entered? OpenII's RDKEY jumps through KSW with A, X and Y as given.
 
 ## monitor.setinv.flag.001
 
@@ -286,6 +263,7 @@ The firmware's slot-3 screen-hole use: $04FB mode byte $00 when active, MSLOT ($
 - Questions:
   1. OpenII's meaning for each slot-3 hole ($04FB mode bits, $057B saved cell, $05FB GOTOXY x, $067B/$06FB/$077B call results) is its own: do programs read any of them?
   2. Value of $04FB while active in the reference (OpenII: $00 plus mode bits).
+  3. basic.list.wrap.001 answer 2 saw PEEK(36) read 0 in the middle of a printed line in 80 columns. Where does the 80-column firmware keep the cursor's column, and what does CH ($24) read during and after a PRINT? OpenII keeps the column in CH (0-79).
 
 ## text80.lcstate.001
 

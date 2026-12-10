@@ -4,10 +4,35 @@
   "entry": "RDKEY",
   "status": "pending_reference_measurement",
   "source": "spec-seed",
-  "setup": {"text_window": true, "x": "77", "mem": {"0038": "0009"}},
-  "hooks": {"0900": "record_rts"},
-  "assert": {"returns": true, "hook_calls": {"0900": 1}, "stack_balanced": true, "preserves": ["x"]},
-  "measure": ["registers", "flags", "stack_delta", "writes"],
+  "setup": {
+    "text_window": true,
+    "x": "77",
+    "mem": {
+      "0038": "0009"
+    }
+  },
+  "hooks": {
+    "0900": "record_rts"
+  },
+  "assert": {
+    "returns": true,
+    "hook_calls": {
+      "0900": 1
+    },
+    "stack_balanced": true,
+    "preserves": [
+      "x"
+    ]
+  },
+  "measure": [
+    "registers",
+    "flags",
+    "stack_delta",
+    "writes"
+  ],
   "reference": null,
-  "questions": ["Does RDKEY on the enhanced IIe draw a cursor itself before dispatching, or is the cursor KEYIN's job?"]
+  "questions": [
+    "Does RDKEY on the enhanced IIe draw a cursor itself before dispatching, or is the cursor KEYIN's job?",
+    "basic.dos.002 answer 3: with a KSW stub returning 'Q', RDKEY returned Y=0 where $FD10 kept Y. Is Y set from CH (try CH=7) or always 0, and what are A and Y when the KSW routine is entered? OpenII's RDKEY jumps through KSW with A, X and Y as given."
+  ]
 }

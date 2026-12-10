@@ -1,9 +1,9 @@
 {
  "id": "basic.dos.002",
  "entry": "BAS_D665",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.dos.001 (reviewed ticket 2026-12-09)",
- "description": "$D665, DOS 3.3's run-state reset, returns A=0 with the variables, strings, DATA pointer and CONT reset and the stack reset under its return address. OpenII leaves S at $FA after the return (Microsoft's stack reset); the reference leaves $F8.",
+ "description": "$D665, the run-state reset DOS 3.3 and BASIC.SYSTEM call, returns A=0 (both store it into $D8) with the variables, strings, DATA pointer and CONT reset and the stack reset under its return address, leaving X=$F8 and S=$F8 as the reference does (reference-measured).",
  "setup": {
   "text_window": true,
   "a": "55",
@@ -17,6 +17,8 @@
  "assert": {
   "returns": true,
   "a": "00",
+  "x": "F8",
+  "sp": "F8",
   "mem": {
    "006B": "1008",
    "006D": "1008",
@@ -31,5 +33,35 @@
   "$D665 here: X, Y, P and S on return. OpenII returns S=$FA (two above the reference's $F8): does anything depend on S or X after the call?",
   "ProDOS 8 1.0.1's BASIC.SYSTEM reports 'UNABLE TO EXECUTE BASIC SYSTEM' with OpenII (basic.start.001 q7): what does it check, and which fixed BASIC addresses does it call (as interfaces)?",
   "Corpus, candidate run 2026-12-09 after the DOS entries were implemented: of the five DOS 3.3 SNES-adapter disks, Robotron, Mario Bros and Tetris now run (title text or CATALOG output on screen; four of them used to stop at the $D4F2 stub). SNES_GAMEPORT and SNES_MAX end 25 s after boot at a BASIC prompt: the banner row, ']' at column 0 and another ']' at column 22 of the same row, ']' on the next; RAM then shows MEMSIZ $9600 (DOS lowered it), CSW $FDF0 and KSW $FD1B (DOS no longer hooked), no program loaded, CURLIN $FFFF. What does the reference show on these two disks at 5, 15 and 25 s, and are DOS's hooks still in place?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in); questions 2-3 also with the DOS 3.3 System Master copy (Disk II, slot 6) and two ProDOS disks: ProDOS 1.1.1 (18-SEP-84) with BASIC.SYSTEM dated 18-JUN-84, and ProDOS with KVERSION $23 with BASIC.SYSTEM dated 6-DEC-91",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "x": "F8",
+   "p": "37",
+   "sp": "F8",
+   "mem": {
+    "006B": "1008",
+    "006D": "1008",
+    "006F": "0096",
+    "00B8": "0008",
+    "007D": "0008",
+    "007A": "00"
+   }
+  },
+  "masks": {
+   "p": "C3"
+  },
+  "answers": {
+   "1": "Measured with the same setup, plus DATPTR, OLDTXT and PRGEND first set to junk ($1234, $5678, $9999) to show which ones $D4F2 writes. Afterwards: line 10's link is $0808 and line 20's is $080E (the end marker at $080E stays zero); PRGEND $0810; ARYTAB $0810; STREND $0810; FRETOP $9600; TXTPTR $0800; DATPTR $0800; OLDTXT's high byte $00, its low byte untouched. Then the prompt ']' and a wait for a key. Every value equals basic.dos.001's assert for OpenII.",
+   "2": "On return from $D665, in four runs with different inputs (S on entry $F0 or $C0; X on entry $00 or $11; P on entry $24 or $E7): A=$00, X=$F8, S=$F8 every time. Y differed between runs ($27, $3F, $0F), so it is left out. P came back $37 each time: N, V and D clear, Z and C set, I set (it was set on entry in all runs, so whether $D665 changes I is not known). The mask keeps N, V, Z and C. Dependence: none found. Experiment: S was forced to $FA (OpenII's value) right after every return from $D665 to a DOS 3.3 or BASIC.SYSTEM caller; in a second run X was forced to $00 instead. The workload: boot (BASIC.SYSTEM runs STARTUP), a program with FOR/NEXT, GOSUB/RETURN and an ONERR-caught division by zero, RUN, SAVE, LOAD, RUN T1 typed and from a program, GOTO, FP (DOS 3.3) and -T1 (BASIC.SYSTEM). It gave the same screens as the unforced reference after every line, on both systems (4 forced returns under DOS 3.3, 6 under BASIC.SYSTEM). What the callers do rely on is A=0: DOS 3.3 and BASIC.SYSTEM (on its RUN path) both store the returned A into the ONERR flag $D8 straight after the call.",
+   "3": "No ProDOS 8 1.0.1 image is available here. Measured instead: BASIC.SYSTEM dated 18-JUN-84 (under ProDOS 1.1.1), and for the check also the 6-DEC-91 version. WHAT IT CHECKS. When BASIC.SYSTEM starts, it refuses with '***  UNABLE TO EXECUTE BASIC SYSTEM  ***' (screen row 12) unless both hold: (a) the byte at $E000, read with the ROM selected, is $4C, the value Applesoft's cold-start entry has there (DOS 3.3 tests the same byte, basic.dos.001); (b) ProDOS's MACHID ($BF98) has bit 5 set, meaning ProDOS found 64K or more (the reference gives MACHID $B2). Both were confirmed on the reference: making the start-up code's reads of $E000 return $20 gives the message with both BASIC.SYSTEM versions, and so does clearing MACHID bit 5 just before the check (18-JUN-84 version). No other ROM byte was read by BASIC.SYSTEM in the start-up trace. Separately, ProDOS itself (its page at $BF00-$BFFF, not BASIC.SYSTEM) reads the bytes at $D000 and $E000 with the ROM selected, repeatedly (15 times during start-up), probably to tell which memory was switched in. Whether OpenII's values there matter was not tested. HOW BASIC GETS BACK TO BASIC.SYSTEM. Only through the output and input hooks, CSW ($36) and KSW ($38); no other BASIC vector was entered. FIXED ADDRESSES IT CALLS (18-JUN-84 version, traced over start-up and the workload in answer 2, then each one called directly with chosen inputs): $D665 (called, returns): the run-state reset described in basic.dos.001; used at start-up and before RUN; on the RUN path the returned A is stored into $D8. $F273 (called, returns): sets normal text output, INVFLG $32 to $FF and $F3 to 0; returns A=$FF and X=0, Y unchanged; nothing else in zero page changes. Used just before starting a program, and once more in its command handling. $D7D2 (entered, does not return): execute from TXTPTR as in basic.dos.001; entered after $D665 and $F273 to RUN a program, with S=$F8. $D43F (entered, does not return): BASIC's prompt without the leading CR. It prints ']' at the cursor and reads a line; program and variables are kept. Called after PRINT \"ABC\"; it gives 'ABC]' on one row, where $D43C (which sends a CR first) gives 'ABC' and ']' on the next row; with the cursor at column 0, $D43F puts ']' on that same row. Used after start-up, after LOAD, and after an error message in immediate mode. $D820 (entered, does not return): execute one statement and carry on with the program. Entry: TXTPTR points at the statement's first byte, A holds that byte (a keyword token, or the first letter of an implied LET), and the flags are as BASIC's CHRGET would leave them for that byte. BASIC.SYSTEM always enters with C set, Z clear and N equal to A's top bit. Measured: A = PRINT's token with TXTPTR on it in line 20 of a program (CURLIN 20) prints that line's text, runs the rest of the program, and ends at the prompt; in immediate mode A = 'X' on X=5:PRINT X prints 5; the same as the first case but with Z set gives ?SYNTAX ERROR IN 20. BASIC.SYSTEM enters it a few hundred times in the workload, including during an ordinary RUN of a one-line program (a PRINT and an assignment): it resumes the running program through it after taking control in its hooks. Also from the Monitor: COUT ($FDED), CLREOL ($FC9C), HOME, INIT, SETNORM, and $FD10. $FD10 reads one character through KSW and returns it in A with X and Y unchanged; unlike RDKEY ($FD0C) it does not take Y for the cursor (measured with KSW pointed at a stub returning 'Q': $FD10 returned A=$D1 with Y kept, $FD0C returned A=$D1 with Y=0). BASIC.SYSTEM uses $FD10 at start-up to read the character its loader feeds in through KSW.",
+   "4": "Not measured: the SNES_GAMEPORT and SNES_MAX disks are not in the lab. They are not on this machine or in the owner's Apple II archive under those names; MAME 0.284 does have a 'snesmax' slot card. If the owner provides the two images, a later ticket can report the screens at 5, 15 and 25 s and CSW/KSW. For comparison only: in every DOS 3.3 run on the reference so far, DOS's hooks were still in place at the prompt after boot."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-09",
+  "notes": "Answer 3 FOR REVIEW: it gives the value at $E000 ($4C) that BASIC.SYSTEM requires there, an interoperability requirement (DOS 3.3 tests the same byte), and mentions ProDOS reading $D000 and $E000. The entry addresses named are fixed by BASIC.SYSTEM's own calls. observed x and sp: the reference always returns X=$F8 and S=$F8, but answer 2 found nothing that depends on either; the owner may mask them (masks 'x'/'sp' = '00') if OpenII keeps S=$FA."
+ }
 }

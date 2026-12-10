@@ -1,0 +1,34 @@
+{
+ "id": "basic.dos.003",
+ "entry": "BAS_F273",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.dos.002 answer 3 (reviewed ticket 2026-12-09)",
+ "description": "The other fixed BASIC addresses BASIC.SYSTEM uses: $F273 sets normal text (INVFLG $FF, $F3 zero) and returns A=$FF, X=0, Y kept, nothing else in zero page changed. $D43F (the prompt without its CR) and $D820 (one statement, then on through the program) are checked in tests/firmware/test_basic.py (TestDosEntries).",
+ "setup": {
+  "text_window": true,
+  "a": "12",
+  "x": "55",
+  "y": "33",
+  "mem": {
+   "0032": "3F",
+   "00F3": "80"
+  }
+ },
+ "assert": {
+  "returns": true,
+  "a": "FF",
+  "x": "00",
+  "y": "33",
+  "mem": {
+   "0032": "FF",
+   "00F3": "00"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "$D820 with TRACE on: is '#n ' printed for the statement it runs? And under ONERR, an error in that statement (for example a division by zero): does RESUME retry that statement as it would one reached normally?",
+  "$F3 on the reference: what else writes it (statements, entries) and with which values? OpenII keeps HPLOT's 'a dot has been plotted' flag there, so $F273 (and nothing else) clears it.",
+  "ProDOS reads $D000 and $E000 with the ROM selected during start-up (basic.dos.002 answer 3): change those two ROM bytes on the reference (one at a time) and report whether MACHID bit 5 or BASIC.SYSTEM's start-up changes.",
+  "ProDOS 8 with OpenII: run a ProDOS 1.1.1 + BASIC.SYSTEM (18-JUN-84) disk with the candidate image (dist/openii-iie-enhanced.rom) and report MACHID ($BF98) and the screen; OpenII has $4C at $E000."
+ ]
+}
