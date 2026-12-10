@@ -152,6 +152,26 @@
    "note": "Fixed by DOS 3.3's table or code: DOS's error X: ONERR, or a BREAK stop if A=3, else returns."
   },
   {
+   "name": "BAS_DAFB",
+   "addr": "DAFB",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CRDO",
+   "source": "LAB: contract basic.hires.002 answer 6, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Street Scenes calls it: a carriage return through BASIC's output (OUTDO, CSW); returns A = $F2, X and Y kept."
+  },
+  {
+   "name": "BAS_DB3A",
+   "addr": "DB3A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STROUT",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count."
+  },
+  {
    "name": "BAS_DB5C",
    "addr": "DB5C",
    "kind": "call",
@@ -196,9 +216,59 @@
    "kind": "call",
    "impl": "jump",
    "target": "GIVAYF",
-   "source": "Applesoft manual p.45",
+   "source": "Applesoft manual p.45; LAB: basic.hires.002 answer 5 (Make402 calls it; sets $11 to 0)",
    "verify": false,
    "note": "A (high), Y (low) as a signed integer into the FAC, for USR routines"
+  },
+  {
+   "name": "BAS_E301",
+   "addr": "E301",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SNGFLT",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Y (0-255) into the FAC as a number."
+  },
+  {
+   "name": "BAS_E6FB",
+   "addr": "E6FB",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CONINT",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "The FAC's integer part (0-255) into X; ?ILLEGAL QUANTITY above 255."
+  },
+  {
+   "name": "BAS_EA39",
+   "addr": "EA39",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MUL10",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "FAC := FAC * 10 (ARG gets the old value)."
+  },
+  {
+   "name": "BAS_EA69",
+   "addr": "EA69",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FDIVT",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Entered with A = the FAC's exponent (flags from it): FAC := ARG / FAC; the sign comparison byte $AB as on entry."
+  },
+  {
+   "name": "BAS_EB63",
+   "addr": "EB63",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVAF",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "The FAC, rounded, into ARG; returns A = the exponent, X = 0."
   },
   {
    "name": "BAS_ED24",
@@ -209,6 +279,16 @@
    "source": "LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "Called by BASIC.SYSTEM to print a trace's line number: prints A*256+X unsigned in decimal through COUT, no leading zeros or spaces; returns A = last digit with bit 7 clear, X = 0, Y = digit count, C and Z set."
+  },
+  {
+   "name": "BAS_ED34",
+   "addr": "ED34",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FOUT",
+   "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "The FAC as decimal text in page 1, ended by $00; returns A (low) and Y (high) pointing at it. OpenII's text starts at $0101 for a positive number (the reference's at $0100); the pointer says where."
   },
   {
    "name": "BAS_F273",
@@ -323,6 +403,16 @@
    "impl": "jump",
    "source": "spec-seed; TRM87; TRM87 pp.65-68, App. B",
    "verify": false
+  },
+  {
+   "name": "MON_F88E",
+   "addr": "F88E",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INSLEN_I",
+   "source": "LAB: contract basic.disks.001 answer 4 and basic.hires.002 answer 5, reference-measured, owner-reviewed tickets 2026-12-10",
+   "verify": false,
+   "note": "An opcode in A: $2F := its length less one. Make402 reads only $2F (basic.hires.002 answer 5); the reference also writes $2E and $2A, which OpenII leaves alone."
   },
   {
    "name": "PRNTYX",

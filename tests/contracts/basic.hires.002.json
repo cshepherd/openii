@@ -1,7 +1,7 @@
 {
  "id": "basic.hires.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.disks.001 answers 2, 4 (reviewed ticket 2026-12-10)",
  "description": "After HPLOT, the position bytes hold the last dot's place as $F411 leaves them: $E5 the byte column, $30 the dot's bit plus bit 7, $1C the colour pattern for that column (OpenII: HCOLOR's byte in even columns; in odd ones a coloured pattern's bits 0-6 inverted, black and white kept).",
  "setup": {
@@ -16,7 +16,28 @@
    "0302": "81"
   }
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "mem": {
+    "0300": "AA",
+    "0301": "01",
+    "0302": "81"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$1C after $F411 at vertical 0, for each $E4 (even column = horizontal 0, odd column = horizontal 7): $00: $00 / $00. $2A: $2A / $55. $55: $55 / $2A. $7F: $7F / $7F. $80: $80 / $80. $AA: $AA / $D5. $D5: $D5 / $AA. $FF: $FF / $FF. This is the same as OpenII's description: HCOLOR's byte in even columns; in odd columns bits 0-6 inverted for the coloured bytes, with black and white kept.",
+   "2": "$1C = $55: $55 at $2000 and $2A at $2001. $1C = $D5: $D5 at $2000 and $AA at $2001.",
+   "3": "Yes. After HGR : HCOLOR= 3 : HPLOT 0,0 then $F457 at (10,20), HPLOT TO 30,20 draws from (10,20). Row 20 gets $78 $7F $7F $07 in byte columns 1-4. Without the $F457 call, HPLOT 0,0 TO 30,20 leaves only $04 in column 4. The line is drawn in the colour in $E4 at the time, not the last HCOLOR=. With POKE 228,42 before the $F457 call, the same HPLOT TO gave $50 $2A $55 $02 in columns 1-4. After $F457, $E4 is unchanged and $1C holds the colour pattern for the dot's column ($55 for $2A at horizontal 10; $7F for $7F).",
+   "4": "Yes. The setup leaves $1C = $AA, $E5 = $01 and $30 = $81. These are the values $F411 leaves for horizontal 7, vertical 0 with $E4 = $D5.",
+   "5": "On the reference, Make402's calls work out a percentage and print it. Converted to floating point, 2 and 13 give 2/13, which is multiplied by 10 twice, cut to the integer 15, and printed as '15'. Each entry as Make402 uses it: $E2F2: A = high byte, Y = low byte of a signed integer. It puts that number in the FAC ($9D-$A2) and sets $11 to $00 (numeric). Returns A = FAC exponent, X unchanged, Y $00. (A $00, Y $02 gave exponent $82, $9E $80; Y $0D gave $84, $D0.) $EB63: copies the FAC into ARG ($A5-$AA). Returns A = exponent, X $00. $EA69: entered with A = the FAC exponent (as $E2F2 leaves it). It sets FAC = ARG / FAC: 2 / 13 gave exponent $7E. It also writes $62-$66 and $AC as work bytes, and ARG is changed. FAC's sign byte $A2 came back $79, the value $AB held on entry (bit 7 clear: positive). Returns A $7E, X $4E. $EA39: multiplies the FAC by 10 (exponent $7E to $81 to $84: 0.1538 to 1.538 to 15.38). ARG gets the previous value, and $92 and $AB are written. $E6FB: takes the integer part of the FAC (0-255) into X: 15.38 gave X $0F. It leaves FAC bytes $9E-$A1 holding the integer ($00 $00 $00 $0F). Returns A $00 with Z and C set (P $37). $E301: puts Y (0-255) into the FAC as a number (Y $0F gave exponent $84, $9E $F0). Returns as $E2F2 does. $ED34: turns the FAC into decimal text at $0100, ended by $00. It prints nothing. Returns A $00, Y $01 (the text's address: A low, Y high) and X $00. FAC, ARG, $5E-$61, $83, $99, $AB and $AD are changed. $DB3A: prints the $00-ended text at A (low) + 256 * Y (high) through the normal output path ('15' here). Returns A $35 (the last character, bit 7 clear), X $00, Y $02 (the number of characters), P $37. It sets $11 to $FF and writes $55-$57, $5E-$5F, the FAC and $AB-$AE. $F88E: after each call Make402 reads only $2F, once per call. It never reads $2E or $2A.",
+   "6": "Yes for four of the five, on the candidate at adf315e (CD 2741f664 / EF fe34ce34). CtC Boot, Intercept 1.3, the V1.7 menu disk and the 1.1.1 disk now match the reference. Their text screens are the same, and so are main-memory hi-res pages 1 and 2 and the display switches at the end of the run (the 1.1.1 disk's hi-res page 1 matches byte for byte). Street Scenes still differs. It now gets past $FB6F and stops with 'OPENII: UNSUPPORTED ROM ENTRY $DAFC'. The program calls $DAFB (from $80F1, A $77, X $8A, Y $24, P $35, S $F6; the reference makes 3 such calls). On the reference $DAFB starts a new line, a carriage return sent through the same output path as PRINT (it passes through $DB5C and CSW). It returns A $F2, X and Y unchanged, P $B5, in 341 cycles. On the candidate $DAFB goes on into $DAFC and stops. Make402 still ends in a Monitor memory listing ($F88E has not changed on this build). No disk that matched before now differs. The only other difference is on a 1.1.1 disk, where a date prompt shows 'D-MMM-YY' against 'DD-MMM-YY'. That is the blinking cursor caught on the first D, the same cursor-phase difference another disk showed in the last run."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Q1-Q5 are reference only. Q6 is from a 46-disk rerun on the candidate the owner approved for this question, 40 seconds per disk. Correction to the basic.disks.001 ticket: answer 4 says the reference calls $F88E 223763 times. That count came from a faulty probe. A direct count gives 1824 calls, the same as the candidate. Its other call counts (such as $F411's 7680) came from the same probe and may also be wrong. The behaviour that ticket describes is unaffected. For review: answer 1 lists the $1C byte for all eight HCOLOR bytes in both column parities, because question 1 asks for exactly that. Answers 5 and 6 name documented ROM entry addresses that software calls directly."
+ },
  "questions": [
   "After $F411 with $E4 = each HCOLOR byte ($00, $2A, $55, $7F, $80, $AA, $D5, $FF) at an even and an odd byte column (horizontal 0 and 7): what is $1C?",
   "$F3F6 with $1C = $55: which byte is at $2000 (column 0) and which at $2001? The same for $1C = $D5.",

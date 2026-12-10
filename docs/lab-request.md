@@ -2,6 +2,18 @@
 
 22 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
+## basic.disks.002
+
+$DAFB starts a new line through BASIC's output, as PRINT does (here CALLed from a program line between two PRINTs). Street Scenes calls it; Make402 calls $F88E and BASIC's number routines ($E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A), now all entries.
+
+- Source: LAB: basic.hires.002 answers 5, 6 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `PRINT "A";: CALL 56059: PRINT "B"`
+- Questions:
+  1. With the candidate at the commit named in the request: do Street Scenes and Make402 now end as on the reference (screen, 40/80 columns)? If not, the first ROM entry with no counterpart behaviour, with registers.
+  2. The rest of the 46-disk set: does any disk that matched at adf315e now differ?
+  3. The setup on the reference: is the output 'A' then 'B' on the next row (no blank row between)?
+
 ## basic.hires.001
 
 Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPLOT lines, DRAW/XDRAW of the manual's example shape (AS p.96), the collision counter at 234.
@@ -25,21 +37,6 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
-
-## basic.hires.002
-
-After HPLOT, the position bytes hold the last dot's place as $F411 leaves them: $E5 the byte column, $30 the dot's bit plus bit 7, $1C the colour pattern for that column (OpenII: HCOLOR's byte in even columns; in odd ones a coloured pattern's bits 0-6 inverted, black and white kept).
-
-- Source: LAB: basic.disks.001 answers 2, 4 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `HGR: HCOLOR= 6: HPLOT 7,0: POKE 768, PEEK (28): POKE 769, PEEK (229): POKE 770, PEEK (48): TEXT`
-- Questions:
-  1. After $F411 with $E4 = each HCOLOR byte ($00, $2A, $55, $7F, $80, $AA, $D5, $FF) at an even and an odd byte column (horizontal 0 and 7): what is $1C?
-  2. $F3F6 with $1C = $55: which byte is at $2000 (column 0) and which at $2001? The same for $1C = $D5.
-  3. Does $F457 change anything HPLOT TO uses afterwards (a following HPLOT TO from BASIC: from that dot, in which colour)?
-  4. Does HPLOT x,y from BASIC leave $1C, $E5, $30 as this setup expects (the same as $F411 for that dot)?
-  5. Make402 calls $F88E, then $FE2C, $FC22, $FDF0, $F94A, $E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34 and $DB3A. For each of $E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A: inputs (registers, zero page) and effects as seen from outside, as the calls from Make402 use them. And for $F88E: after the calls, does Make402 read $2E or $2A, or only $2F?
-  6. With the candidate at the commit named in the request: the 46-disk set again. Do Street Scenes, the PRODOS 8 V1.7 menu disk, CtC Boot, Intercept 1.3 and the PRODOS 1.1.1 disk (its hi-res screen too) now match the reference, and does any disk that matched before now differ?
 
 ## id.fe1f.carry.001
 

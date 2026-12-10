@@ -27,6 +27,7 @@ CSWH        EQU   $37
 KSWL        EQU   $38
 KSWH        EQU   $39
 MONIDX      EQU   $34               ; Monitor input-buffer index ("34:n" repeats a line)
+INSLEN      EQU   $2F               ; $F88E leaves an instruction's length less one (basic.disks.001)
 YSAV1       EQU   $35               ; COUT1 saves Y here (monitor.cout1.print.001 answer 2)
 PCL         EQU   $3A               ; address of the last BRK
 PCH         EQU   $3B

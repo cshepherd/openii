@@ -1058,6 +1058,38 @@ class TestDosEntries(unittest.TestCase):
         self.stmt_stub(s, a)
         self.assertEqual(s.out("RUN")[:3], ["#10 #15 #100 ERR133 L20", "#100 #100 #15 #20 X=1", "#30"])
 
+    def test_dafb_starts_a_new_line(self):                          # basic.hires.002 answer 6
+        m = basic()
+        m.hook(0xFDED, lambda mm, c: None)
+        r = m.call("BAS_DAFB", x=0x12, y=0x34, trampoline=0x0300)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xF2, 0x12, 0x34))
+        self.assertEqual([c.a for c in r.hook_calls[0xFDED]], [0x8D])
+
+    def test_make402s_percentage_through_the_entries(self):         # basic.hires.002 answer 5
+        # 2 and 13 to the FAC, 2/13, times 10 twice, the integer part, back
+        # to a number, to text, printed: "15".
+        m = basic()
+        m.hook(0xFDED, lambda mm, c: None)
+        call = lambda name, **kw: m.call(name, trampoline=0x0300, **kw)
+        self.assertEqual(call("USR_GIVAYF", a=0x00, y=0x02).outcome, RETURNED)
+        self.assertEqual(m.peek(0x11)[0], 0x00, "numeric")
+        self.assertEqual(call("BAS_EB63").outcome, RETURNED)            # ARG := 2
+        r = call("USR_GIVAYF", a=0x00, y=0x0D)                           # FAC := 13
+        m.poke(0xAB, 0x00)                                               # same signs
+        r = call("BAS_EA69", a=m.peek(0x9D)[0])                          # FAC := 2 / 13
+        self.assertEqual((r.outcome, m.peek(0x9D)[0]), (RETURNED, 0x7E))
+        for _ in range(2):
+            self.assertEqual(call("BAS_EA39").outcome, RETURNED)         # * 10
+        r = call("BAS_E6FB")
+        self.assertEqual((r.outcome, r.x), (RETURNED, 15))
+        self.assertEqual(call("BAS_E301", y=15).outcome, RETURNED)
+        r = call("BAS_ED34")
+        self.assertEqual(r.outcome, RETURNED)
+        text_at = r.y * 256 + r.a
+        r = call("BAS_DB3A", a=text_at & 0xFF, y=text_at >> 8)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x35, 0, 2))
+        self.assertEqual(cout_text(r), "15")
+
     def test_hires_entries_for_machine_code(self):                 # basic.disks.001 answers 2, 4
         m = basic()
         m.poke(0xE6, 0x20)

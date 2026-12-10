@@ -75,6 +75,21 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Four disks fixed; Make402 does arithmetic (basic.hires.002).** The rerun
+on adf315e: CtC Boot, Intercept, the ProDOS 1.7 menu disk and the 1.1.1
+disk now match the reference, hi-res pages included, and nothing that
+matched before broke. The reference's $1C rule and fill phase are exactly
+OpenII's (HCOLOR's byte in even columns, bits 0-6 inverted in odd ones for
+coloured bytes). Street Scenes got one call further, to $DAFB (a new line;
+it returns $F2, the return code inverted, which CRDO now does too). Make402
+computes a percentage with BASIC's own number routines, called by address:
+integer to FAC, FAC to ARG, divide, times ten, integer part, back to FAC,
+to text, print. Every one already existed in the port; they are jump
+entries now. $F88E, the only Monitor routine among them, gives an
+instruction's length: OpenII has no disassembler, so it is a new 64-byte
+table built from harness/opcodes.py, two bits an opcode, checked against
+that table for all 256. Make402 reads only the length.
+
 **What the remaining disks call (basic.disks.001).** None of the last
 differences was BASIC.SYSTEM. Each was a ROM entry that a program calls
 directly and OpenII lacked or placed elsewhere. Street Scenes calls $FB6F,

@@ -1,0 +1,25 @@
+{
+ "id": "basic.disks.002",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.hires.002 answers 5, 6 (reviewed ticket 2026-12-10)",
+ "description": "$DAFB starts a new line through BASIC's output, as PRINT does (here CALLed from a program line between two PRINTs). Street Scenes calls it; Make402 calls $F88E and BASIC's number routines ($E2F2, $EB63, $EA69, $EA39, $E6FB, $E301, $ED34, $DB3A), now all entries.",
+ "setup": {
+  "lines": [
+   "PRINT \"A\";: CALL 56059: PRINT \"B\""
+  ]
+ },
+ "assert": {
+  "prints": [
+   "A",
+   "B",
+   ""
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "With the candidate at the commit named in the request: do Street Scenes and Make402 now end as on the reference (screen, 40/80 columns)? If not, the first ROM entry with no counterpart behaviour, with registers.",
+  "The rest of the 46-disk set: does any disk that matched at adf315e now differ?",
+  "The setup on the reference: is the output 'A' then 'B' on the next row (no blank row between)?"
+ ]
+}

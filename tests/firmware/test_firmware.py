@@ -460,6 +460,8 @@ class TestStackBalance(unittest.TestCase):
                 continue
             if e["name"] == "BAS_D665":    # resets the stack by design (basic.dos.001)
                 continue
+            if e["name"] == "BAS_E6FB":    # ends in CHRGOT, BASIC's zero-page code: needs a
+                continue                   #   cold start (test_make402s_percentage_... covers it)
             m = text_machine()
             m.bus.type_keys("\r")
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY
@@ -505,6 +507,21 @@ class TestDiskEntries(unittest.TestCase):
         self.assertEqual((m.peek(CSWL, 2), m.peek(0x3E)[0]), (bytes([0x00, 0xC3]), 0x03))
         r = m.call("OUTPORT", a=0x00)
         self.assertEqual((r.a, r.y, m.peek(CSWL, 2)), (0xFD, 0xF0, bytes([0xF0, 0xFD])))
+
+    def test_f88e_instruction_length(self):                          # basic.disks.001 answer 4
+        for op, n in ((0xD8, 0), (0xA9, 1), (0x20, 2), (0xAD, 2), (0x02, 0), (0xB2, 1), (0x7C, 2), (0xFF, 0)):
+            with self.subTest(op=op):
+                m = text_machine()
+                r = m.call("MON_F88E", a=op, y=0x34)
+                self.assertEqual((r.outcome, r.y, m.peek(0x2F)[0]), (RETURNED, 0x34, n))
+
+    def test_f88e_agrees_with_the_opcode_table(self):
+        from harness.opcodes import MODE_LEN, OPCODES
+        m = text_machine()
+        for op in range(256):
+            m.call("MON_F88E", a=op)
+            want = MODE_LEN[OPCODES[op][1]] if op in OPCODES else 0
+            self.assertEqual(m.peek(0x2F)[0], want, f"${op:02X}")
 
     def test_setvid_still_keeps_x_and_y(self):
         m = text_machine()

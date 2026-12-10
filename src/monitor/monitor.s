@@ -378,3 +378,35 @@ MSG_TODO    ASC   "?UNSUPPORTED MONITOR COMMAND"
             DB    0
 MSG_ERR     ASC   "ERR"
             DB    0
+
+*@unit
+* INSLEN ($F88E): A = an opcode -> $2F = its length less one (0, 1 or 2);
+* opcodes the 65C02 does not define count as one byte.  Y kept; A and X
+* changed (basic.disks.001 answer 4, basic.hires.002 answer 5: Make402
+* reads only $2F).  Lengths: the 65C02 instruction set (TRM87 App. A), as
+* harness/opcodes.py holds it; two bits an opcode, opcode&3 the field.
+INSLEN_I    PHY
+            TAX
+            LSR
+            LSR
+            TAY
+            LDA   INSTAB,Y
+            PHA
+            TXA
+            AND   #$03
+            TAY
+            PLA
+:shift      DEY
+            BMI   :got
+            LSR
+            LSR
+            BRA   :shift
+:got        AND   #$03
+            STA   INSLEN
+            PLY
+            RTS
+INSTAB
+            HEX   0515042A1515082A0615042A1515082A
+            HEX   0414042A151408280415042A1515082A
+            HEX   0515042A1515082A1515042A1515082A
+            HEX   0515042A151408280515042A15140828

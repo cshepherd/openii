@@ -2014,6 +2014,8 @@ CRDO
             LDA   #$0D
 * X AND Y MUST BE PRESERVED.
             JSR   OUTDO
+            EOR   #$FF                   ; OpenII: $F2, as $DAFB returns (basic.hires.002 answer 6)
+            RTS
 CRFIN
             LDA   #$FF
 PRTRTS      RTS
