@@ -20,6 +20,9 @@ all.  A property PASS without a reference is NOT a compatibility claim.
   python3 tools/contracts.py [ID ...] [--json]
   python3 tools/contracts.py --questions [FILE]   the lab request: every
       contract awaiting a reference measurement, with its setup and questions
+  python3 tools/contracts.py --import TICKET.json [...]   take the lab's
+      sanitized observations into contracts (docs/lab-brief.md); refuses a
+      ticket that carries anything resembling ROM content
 Exit 0 when nothing FAILs or ERRORs; 1 otherwise.  UNSUPPORTED is counted
 and printed, not hidden.
 """
@@ -28,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -211,7 +215,13 @@ def run_one(c: dict) -> dict:
     ref_checked = False
     if ref:
         ref_checked = True
+        for addr, data in ref.get("observed", {}).get("mem", {}).items():
+            got = m.peek(hx(addr), len(bytes.fromhex(data)))
+            if got != bytes.fromhex(data):
+                fails.append(f"reference: ${addr} = {got.hex().upper()}, reference {data.upper()}")
         for k, v in ref.get("observed", {}).items():
+            if k == "mem":
+                continue
             mask = hx(ref.get("masks", {}).get(k, "FF")) if k in ("a", "x", "y", "p", "sp") else None
             got = measured.get(k)
             if mask is not None:
@@ -253,12 +263,87 @@ def lab_request(contracts: list[dict]) -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- lab tickets
+TICKET_KEYS = {"id", "reference", "observed", "masks", "answers", "reviewer", "date", "notes"}
+OBSERVED_KEYS = {"outcome", "a", "x", "y", "p", "sp", "cycles", "prints", "mem"}
+MAX_MEM_BYTES = 64
+# Text that looks like code or a dump: a 6502 mnemonic with an operand, a
+# listing line (address, then bytes), or a long run of hex byte pairs.
+MNEMONICS = ("ADC AND ASL BCC BCS BEQ BIT BMI BNE BPL BRA BRK BVC BVS CLC CLD CLI CLV CMP CPX "
+             "CPY DEC DEX DEY EOR INC INX INY JMP JSR LDA LDX LDY LSR NOP ORA PHA PHP PHX PHY "
+             "PLA PLP PLX PLY ROL ROR RTI RTS SBC SEC SED SEI STA STX STY STZ TAX TAY TRB TSB "
+             "TSX TXA TXS TYA").split()
+CODE_RE = re.compile(r"\b(?:%s)\s+[#$(]" % "|".join(MNEMONICS))
+LISTING_RE = re.compile(r"(?:^|[\s\"$])[0-9A-Fa-f]{4}\s*[:-]\s*(?:[0-9A-Fa-f]{2}\b\s*){3,}")
+HEXRUN_RE = re.compile(r"(?:\b[0-9A-Fa-f]{2}[\s,]+){8,}[0-9A-Fa-f]{2}\b")
+
+
+def ticket_problems(t: dict, known_ids: set[str]) -> list[str]:
+    """Why a lab ticket may not enter this workspace (empty: it may)."""
+    errs = [f"unknown key {k!r}" for k in t if k not in TICKET_KEYS]
+    if t.get("id") not in known_ids:
+        errs.append(f"no contract {t.get('id')!r}")
+    if not str(t.get("reviewer", "")).strip():
+        errs.append("no reviewer: a person must approve a ticket before it crosses (spec section 2)")
+    if not str(t.get("reference", "")).strip():
+        errs.append("no reference: name the machine and the ROM (hashes, not bytes)")
+    obs = t.get("observed", {})
+    if not isinstance(obs, dict):
+        return errs + ["observed must be an object"]
+    errs += [f"unknown observation {k!r}" for k in obs if k not in OBSERVED_KEYS]
+    total = 0
+    for addr, data in obs.get("mem", {}).items():
+        try:
+            a, n = int(addr, 16), len(bytes.fromhex(data))
+        except (ValueError, TypeError):
+            errs.append(f"mem {addr!r}: address and bytes must be hex")
+            continue
+        if a + n > 0xC000:
+            errs.append(f"mem ${addr}: only RAM below $C000 may be reported, never ROM or I/O")
+        total += n
+    if total > MAX_MEM_BYTES:
+        errs.append(f"mem: {total} bytes; at most {MAX_MEM_BYTES} (selected RAM, not dumps)")
+    text = json.dumps({k: t.get(k) for k in ("answers", "notes", "observed")})
+    for rx, what in ((CODE_RE, "instruction text"), (LISTING_RE, "a listing line"),
+                     (HEXRUN_RE, "a run of hex bytes")):
+        hit = rx.search(text.replace("\\n", "\n"))
+        if hit:
+            errs.append(f"looks like {what}: {hit.group(0)[:40]!r} (behaviour only: no code, dumps or traces)")
+    return errs
+
+
+def import_ticket(t: dict, contracts_dir: Path = CONTRACTS) -> dict:
+    """Write a vetted ticket into its contract as the reference."""
+    path = contracts_dir / f"{t['id']}.json"
+    c = json.loads(path.read_text())
+    c["reference"] = {k: t[k] for k in ("reference", "observed", "masks", "answers", "reviewer", "date", "notes")
+                      if k in t}
+    if t.get("observed"):
+        c["status"] = "measured"
+    path.write_text(json.dumps(c, indent=1) + "\n")
+    return c
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--questions", nargs="?", const="-", metavar="FILE")
+    ap.add_argument("--import", dest="tickets", nargs="+", metavar="TICKET")
     a = ap.parse_args()
+    if a.tickets:
+        known = {p.stem for p in CONTRACTS.glob("*.json")}
+        bad = 0
+        for tp in a.tickets:
+            t = json.loads(Path(tp).read_text())
+            errs = ticket_problems(t, known)
+            if errs:
+                bad += 1
+                print(f"contracts: REFUSED {tp}: " + "; ".join(errs))
+            else:
+                c = import_ticket(t)
+                print(f"contracts: imported {tp} into {c['id']} (status {c['status']})")
+        return 1 if bad else 0
     contracts = []
     for p in sorted(CONTRACTS.glob("*.json")):
         c = json.loads(p.read_text())

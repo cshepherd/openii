@@ -1,6 +1,8 @@
 """The test harness's own failure modes: each guard is shown to fire."""
 
 import copy
+import shutil
+import tempfile
 import json
 import unittest
 from pathlib import Path
@@ -182,6 +184,44 @@ class TestContractRunner(unittest.TestCase):
         self.assertEqual((REPO / "docs/lab-request.md").read_text(), text,
                          "docs/lab-request.md is stale: python3 tools/contracts.py --questions docs/lab-request.md")
         self.assertNotIn("measured", "".join(ln for ln in text.splitlines() if ln.startswith("## ")))
+
+    TICKET = {"id": "basic.logic.001", "reference": "MAME 0.284 apple2ee, reference CD/EF by CRC32",
+              "observed": {"prints": ["-1 -1 1"]}, "answers": {"1": "true is -1 and the AND of 5 and 3 is 1"},
+              "reviewer": "owner", "date": "2026-12-10"}
+
+    def test_clean_ticket_imports_and_its_reference_is_checked(self):
+        known = {"basic.logic.001"}
+        self.assertEqual(self.contracts.ticket_problems(self.TICKET, known), [])
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(REPO / "tests/contracts/basic.logic.001.json", d)
+            c = self.contracts.import_ticket(self.TICKET, Path(d))
+        self.assertEqual(c["status"], "measured")
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+        self.assertTrue(self.contracts.run_one(c)["reference_checked"])
+        c["reference"]["observed"]["prints"] = ["1 1 1"]
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+        c["reference"]["observed"] = {"mem": {"0067": "0108"}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+        c["reference"]["observed"] = {"mem": {"0067": "0109"}}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+
+    def test_ticket_carrying_rom_content_is_refused(self):
+        known = {"basic.logic.001"}
+        for change, why in (
+                ({"answers": {"1": "it does LDA #$00 then RTS"}}, "instruction text"),
+                ({"answers": {"1": "JSR $FDED prints it"}}, "instruction text"),
+                ({"notes": "F800: 4A 08 20 47 F8 28"}, "listing line"),
+                ({"notes": "bytes A9 00 85 30 60 EA EA EA EA EA"}, "run of hex bytes"),
+                ({"observed": {"mem": {"F800": "4A"}}}, "only RAM"),
+                ({"observed": {"mem": {"BFFF": "0000"}}}, "only RAM"),
+                ({"observed": {"mem": {"0800": "00" * 65}}}, "at most"),
+                ({"observed": {"trace": []}}, "unknown observation"),
+                ({"reviewer": ""}, "no reviewer"),
+                ({"id": "no.such.001"}, "no contract"),
+                ({"listing": "x"}, "unknown key")):
+            t = dict(self.TICKET, **change)
+            errs = self.contracts.ticket_problems(t, known)
+            self.assertTrue(any(why in e for e in errs), (change, errs))
 
     def test_basic_mode_without_lines_is_an_error(self):
         c = json.loads((REPO / "tests/contracts/basic.print.number.001.json").read_text())
