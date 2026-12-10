@@ -1,0 +1,30 @@
+{
+ "id": "basic.disks.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.trace.003 answers 1-3 (reviewed ticket 2026-12-10)",
+ "description": "Without a disk, a bit-7 value POKEd into $F2 traces from the next statement (basic.trace.001 answer 3). The questions are the disks that still differ from the reference after the trace fix, and two new differences on the 67e7c61 build.",
+ "setup": {
+  "lines": [
+   "10 POKE 242,128: PRINT \"A\"",
+   "20 PRINT \"B\"",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "#10 A",
+   "#20 B",
+   ""
+  ]
+ },
+ "reference": null,
+ "questions": [
+  "Street Scenes (PRODOS 8 V1.4 B) calls $FB38: with what A, X, Y, flags and ROM/RAM state, from where, and what does the reference's $FB38 do for it, as seen from outside (registers and memory on return, screen, soft switches)? It stops OpenII with 'UNSUPPORTED ROM ENTRY $FB38'.",
+  "CtC Boot (PRODOS 1.0.1) now prints '?TYPE MISMATCH ERROR IN 255' on the candidate (it matched on e4e9c58): what is line 255, and what does each statement of it do on the reference (values of the variables involved, PEEKs, CALLs)?",
+  "Intercept 1.3 (PRODOS 1.1.1) now drops into the Monitor at $5554 on the candidate (it matched on e4e9c58): the candidate's last ROM entry points called before the BRK, with A, X, Y, S, and the BASIC statement being run.",
+  "The PRODOS 8 V1.7 menu disk (empty 40-column screen on the candidate), Make402 (ends in the Monitor), and the PRODOS 1.1.1 disk that drops into the Monitor: on the candidate, the first ROM address entered that has no counterpart behaviour (an 'UNSUPPORTED ROM ENTRY' message, a BRK, or the last ROM entry before things diverge), with registers.",
+  "Run this setup on the candidate in MAME: is there a blank row before the prompt (basic.trace.003 notes say no; OpenII's simulator prints one, as the reference does)?",
+  "ONERR without the repair routine: the reference fails after a loop of 40 errors ('DONE 41 133 DONE' and the Monitor without a disk), the candidate completes (basic.trace.003 answer 3). How many errors does it take on the reference before it fails, and what do S and $DF hold after each error?"
+ ]
+}

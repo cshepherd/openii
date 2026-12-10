@@ -1,6 +1,37 @@
 # OpenII lab request: reference measurements wanted
 
-22 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+23 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+
+## basic.disks.001
+
+Without a disk, a bit-7 value POKEd into $F2 traces from the next statement (basic.trace.001 answer 3). The questions are the disks that still differ from the reference after the trace fix, and two new differences on the 67e7c61 build.
+
+- Source: LAB: basic.trace.003 answers 1-3 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `10 POKE 242,128: PRINT "A"`
+  - `20 PRINT "B"`
+  - `RUN`
+- Questions:
+  1. Street Scenes (PRODOS 8 V1.4 B) calls $FB38: with what A, X, Y, flags and ROM/RAM state, from where, and what does the reference's $FB38 do for it, as seen from outside (registers and memory on return, screen, soft switches)? It stops OpenII with 'UNSUPPORTED ROM ENTRY $FB38'.
+  2. CtC Boot (PRODOS 1.0.1) now prints '?TYPE MISMATCH ERROR IN 255' on the candidate (it matched on e4e9c58): what is line 255, and what does each statement of it do on the reference (values of the variables involved, PEEKs, CALLs)?
+  3. Intercept 1.3 (PRODOS 1.1.1) now drops into the Monitor at $5554 on the candidate (it matched on e4e9c58): the candidate's last ROM entry points called before the BRK, with A, X, Y, S, and the BASIC statement being run.
+  4. The PRODOS 8 V1.7 menu disk (empty 40-column screen on the candidate), Make402 (ends in the Monitor), and the PRODOS 1.1.1 disk that drops into the Monitor: on the candidate, the first ROM address entered that has no counterpart behaviour (an 'UNSUPPORTED ROM ENTRY' message, a BRK, or the last ROM entry before things diverge), with registers.
+  5. Run this setup on the candidate in MAME: is there a blank row before the prompt (basic.trace.003 notes say no; OpenII's simulator prints one, as the reference does)?
+  6. ONERR without the repair routine: the reference fails after a loop of 40 errors ('DONE 41 133 DONE' and the Monitor without a disk), the candidate completes (basic.trace.003 answer 3). How many errors does it take on the reference before it fails, and what do S and $DF hold after each error?
+
+## basic.dos.006
+
+$ED24 prints A*256+X unsigned in decimal through COUT (no leading zeros or spaces) and returns A = the last digit with bit 7 clear, X = 0, Y = the digit count, C and Z set. BASIC.SYSTEM prints a trace's line number with it. Here a stub at $0300 (LDA #$00, LDX #$14, JSR $ED24, then A, X, Y to $0320-$0322) is CALLed from a program.
+
+- Source: LAB: basic.trace.003 answer 1 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `10 FOR I = 0 TO 16: READ B: POKE 768 + I,B: NEXT`
+  - `20 DATA 169,0,162,20,32,36,237,141,32,3,142,33,3,140,34,3,96`
+  - `30 CALL 768: PRINT`
+  - `RUN`
+- Questions:
+  1. A = X = 0 (prints '0'?) and A = X = $FF ('65535'?): output and A, X, Y, P on return.
+  2. Does it apply INVERSE/FLASH and SPEED= as PRINT does, and which zero-page bytes does it write (OpenII: the FAC and the string temporaries, as PRINT of a number)?
 
 ## basic.hires.001
 
@@ -25,21 +56,6 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
-
-## basic.trace.003
-
-TRACE's '#' reaches COUT with $DB66 and $D812 on top of the stack and $F8 = S at the statement's start, so BASIC.SYSTEM can take it as its statement hook. Checked here without a disk: the traced output itself.
-
-- Source: LAB: basic.trace.002 answer 2 (reviewed ticket 2026-12-10)
-- Setup: BASIC cold start, then type:
-  - `10 PRINT "A": PRINT "B"`
-  - `20 PRINT "C"`
-  - `TRACE`
-  - `RUN`
-- Questions:
-  1. With the candidate at the commit named in the request: under BASIC.SYSTEM 1.5 and 18-JUN-84, do the basic.trace.002 programs now print as on the reference ('A', '#20 B' without TRACE; '#10 #10 A', '#20 B' with)? And do NOTRACE and TRACE then NOTRACE behave as on the reference?
-  2. The ~20 disks of basic.dos.004 answer 1 that differed only by trace output, and Yellow Submarine (BRUN ALPHA): the same screen as the reference now?
-  3. Under BASIC.SYSTEM, with ONERR GOTO in a program that then hits an error, and with a CALL to the manual's repair routine (AS p.81): same behaviour as the reference?
 
 ## id.fe1f.carry.001
 

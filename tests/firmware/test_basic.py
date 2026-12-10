@@ -1058,6 +1058,17 @@ class TestDosEntries(unittest.TestCase):
         self.stmt_stub(s, a)
         self.assertEqual(s.out("RUN")[:3], ["#10 #15 #100 ERR133 L20", "#100 #100 #15 #20 X=1", "#30"])
 
+    def test_ed24_prints_a_x_in_decimal(self):                     # basic.trace.003 answer 1
+        for a, x, text, last in ((0x00, 0x14, "20", 0x30), (0x30, 0x39, "12345", 0x35),
+                                 (0x00, 0x00, "0", 0x30), (0xFF, 0xFF, "65535", 0x35)):
+            with self.subTest(n=a * 256 + x):
+                m = basic()
+                m.hook(0xFDED, lambda mm, c: None)
+                r = m.call("BAS_ED24", a=a, x=x, y=0x77, trampoline=0x0300)
+                self.assertEqual(cout_text(r), text)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 0x03),
+                                 (RETURNED, last, 0, len(text), 0x03))
+
     def test_db5c_prints_and_returns_the_character(self):          # basic.dos.004 answer 1
         for a, shown in ((0xC1, "A"), (0x41, "A"), (0x61, "a")):
             with self.subTest(a=a):

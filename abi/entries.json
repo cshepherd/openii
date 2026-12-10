@@ -201,6 +201,16 @@
    "note": "A (high), Y (low) as a signed integer into the FAC, for USR routines"
   },
   {
+   "name": "BAS_ED24",
+   "addr": "ED24",
+   "kind": "call",
+   "impl": "jump",
+   "target": "DOSNUM",
+   "source": "LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Called by BASIC.SYSTEM to print a trace's line number: prints A*256+X unsigned in decimal through COUT, no leading zeros or spaces; returns A = last digit with bit 7 clear, X = 0, Y = digit count, C and Z set."
+  },
+  {
    "name": "BAS_F273",
    "addr": "F273",
    "kind": "call",

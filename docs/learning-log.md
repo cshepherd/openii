@@ -75,6 +75,20 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**The hook works; the line number needed $ED24 (basic.trace.003).** On the
+67e7c61 build BASIC.SYSTEM takes OpenII's trace "#" as its statement hook
+exactly as on the reference (same stack, same $F8, jumps to $D820), and
+20 of the 24 differing disks now match, Yellow Submarine among them. When
+BASIC.SYSTEM does show a trace, it prints the line number by calling
+$ED24, which OpenII lacked: now BAS_ED24, LINPRT plus SEC, whose string
+loop already leaves the reference's registers. Still open, in
+basic.disks.001: Street Scenes calls $FB38 (one byte below SETTXT, so not
+even a stub fits there until its interface is known), three disks that
+end empty or in the Monitor, and two disks that matched before this build
+and now fail (CtC Boot's TYPE MISMATCH, Intercept's BRK). The likely
+reason they newly fail: BASIC.SYSTEM now runs every statement through
+$D820, a path little used before.
+
 **BASIC.SYSTEM's statement hook is a return address.** With the candidate
 measured (owner-approved), the trace mystery resolved into layout.
 BASIC.SYSTEM keeps $F2 at $A5 so that BASIC prints a "#" before every

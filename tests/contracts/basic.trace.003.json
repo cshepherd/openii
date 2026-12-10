@@ -1,7 +1,7 @@
 {
  "id": "basic.trace.003",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.trace.002 answer 2 (reviewed ticket 2026-12-10)",
  "description": "TRACE's '#' reaches COUT with $DB66 and $D812 on top of the stack and $F8 = S at the statement's start, so BASIC.SYSTEM can take it as its statement hook. Checked here without a disk: the traced output itself.",
  "setup": {
@@ -20,7 +20,26 @@
    ""
   ]
  },
- "reference": null,
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "#10 A",
+    "#10 B",
+    "#20 C",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Partly. With the candidate (I's dist build behind 67e7c61: CD CRC32 77b087ec, EF 878777ab), under BASIC.SYSTEM 1.5 and 18-JUN-84, the untraced programs now print as on the reference. 10 PRINT PEEK(242) / 20 PRINT \"B\" / RUN gives '165', 'B', and so do NOTRACE first and TRACE then NOTRACE first. Every case in which a trace should appear goes wrong. 10 POKE 242,128: PRINT \"A\" / 20 PRINT \"B\" without TRACE (reference 'A', '#20 B'): under 1.5 the candidate prints '2' and 'A' on one row, then a lone '#', then stops with no prompt, and stray characters fill the first columns of the top seven rows; under 18-JUN-84, 'A', a lone '#', then the Monitor prompt. The same with TRACE first (reference '#10 #10 A', '#20 B'): a lone '#' and no prompt, under both. TRACE then 10 PRINT PEEK(242) / 20 PRINT \"B\" (reference '#10 165', '#20 B'): a lone '#' under 1.5; a garbled screen under 18-JUN-84. Cause, as observed. The hook part now works: at each '#' the candidate has $DB66 at S+1/S+2, $D812 at S+3/S+4, $F8 = $F8 and S = $F4, as the reference does. BASIC.SYSTEM takes its trace path and jumps to $D820 on both machines. The failure comes when BASIC.SYSTEM shows a trace itself. It prints the line number by calling $ED24, which on the reference prints it; on the candidate nothing is printed and the run goes wrong from there. $ED24 on the reference, called directly: prints the unsigned number A*256+X in decimal through COUT, with no leading zeros and no spaces (A = $00, X = $14 prints '20'; A = $30, X = $39 prints '12345'). It returns A = the last digit printed with bit 7 clear ($30 and $35 here), X = $00, Y = the number of digits (2, 5), P $37 from entry P $24 (C and Z set), S balanced, in 8022 and 7282 cycles. On the candidate the same calls printed nothing and returned A = $D0 and $A0, X = $00, Y = $00, in 83765 and 242939 cycles.",
+   "2": "Mostly. Of the 24 boots that differed from the reference on the e4e9c58 build (mostly by trace output), 20 now give the reference's screen, Yellow Submarine (PRODOS 1.0, BRUN ALPHA) among them. Four of these differ only in the blink phase of the cursor cell at the moment of the snapshot. Still different: (a) Street Scenes (PRODOS 8 V1.4 B): the reference ends in 80 columns; the candidate shows its title in 40 columns, a ']' prompt, then its own message 'OPENII: UNSUPPORTED ROM ENTRY $FB38' and the Monitor prompt. (b) A PRODOS 8 V1.7 menu disk (Inwords, Applesoft BASIC, Shrinkit, ...): the reference shows the menu in 80 columns; the candidate's screen is empty, in 40 columns, as on the e4e9c58 build. (c) Make402 (PRODOS 8 V1.9 1997): the reference shows its text in 80 columns; the candidate (80 columns on) ends in the Monitor with a memory listing on screen (on e4e9c58 it showed trace text). (d) A PRODOS 1.1.1 disk whose reference screen is empty with the cursor at the top: the candidate drops into the Monitor. New on this build, on two disks that matched on e4e9c58: CtC Boot (PRODOS 1.0.1) prints '?TYPE MISMATCH ERROR IN 255' and a ']' prompt under its title, and Intercept 1.3 (PRODOS 1.1.1) drops into the Monitor at $5554. All these were repeatable: every disk that differed was booted twice on each machine with the same result. 46 disks in all, 40 s each.",
+   "3": "Without TRACE, the reference and the candidate behave the same in three of the four cases. Under BASIC.SYSTEM 1.5, 18-JUN-84 and without a disk: one division by zero with ONERR GOTO 100 and a handler printing PEEK(222) and PEEK(218) + 256 * PEEK(219) gives 'A', 'ERR 133 AT 30' on both machines. RESUME after fixing the cause gives 'E133', 'X=.5'. A loop of 40 errors whose handler calls the manual's repair routine (the ten bytes in the manual's DATA list, at $0300) and then GOTOs back gives 'DONE 41 133 30' on both. The difference is the same loop without the repair routine. The reference breaks: without a disk it prints 'DONE 41 133 DONE' and drops into the Monitor; under 1.5, a lone '#' and the Monitor; under 18-JUN-84, a lone '#' and no prompt. The candidate completes normally, 'DONE 41 133 30', under all three. With TRACE and the repair routine: without a disk the two machines print the same trace and end the same way ('DONE 41 133', '30', '#20'). Under both BASIC.SYSTEMs the candidate fills the screen with '# # # ...' (the $ED24 problem of answer 1)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Setup measured without a disk on the reference: '#10 A', '#10 B', '#20 C', then a blank row, then the prompt. The candidate prints the same three rows but no blank row before the prompt. The owner approved running the candidate (I's dist build behind 67e7c61: CD CRC32 77b087ec, EF 878777ab) for this contract. FLAG FOR REVIEW: answer 1 names $ED24 as an entry BASIC.SYSTEM calls (to print a line number), with its interface described from calls; that is an interoperability requirement, observed by where BASIC.SYSTEM's code goes, not from ROM bytes."
+ },
  "questions": [
   "With the candidate at the commit named in the request: under BASIC.SYSTEM 1.5 and 18-JUN-84, do the basic.trace.002 programs now print as on the reference ('A', '#20 B' without TRACE; '#10 #10 A', '#20 B' with)? And do NOTRACE and TRACE then NOTRACE behave as on the reference?",
   "The ~20 disks of basic.dos.004 answer 1 that differed only by trace output, and Yellow Submarine (BRUN ALPHA): the same screen as the reference now?",

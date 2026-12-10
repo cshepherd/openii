@@ -1,0 +1,31 @@
+{
+ "id": "basic.dos.006",
+ "status": "pending_reference_measurement",
+ "source": "LAB: basic.trace.003 answer 1 (reviewed ticket 2026-12-10)",
+ "description": "$ED24 prints A*256+X unsigned in decimal through COUT (no leading zeros or spaces) and returns A = the last digit with bit 7 clear, X = 0, Y = the digit count, C and Z set. BASIC.SYSTEM prints a trace's line number with it. Here a stub at $0300 (LDA #$00, LDX #$14, JSR $ED24, then A, X, Y to $0320-$0322) is CALLed from a program.",
+ "setup": {
+  "lines": [
+   "10 FOR I = 0 TO 16: READ B: POKE 768 + I,B: NEXT",
+   "20 DATA 169,0,162,20,32,36,237,141,32,3,142,33,3,140,34,3,96",
+   "30 CALL 768: PRINT",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "prints": [
+   "20",
+   ""
+  ],
+  "mem": {
+   "0320": "30",
+   "0321": "00",
+   "0322": "02"
+  }
+ },
+ "reference": null,
+ "questions": [
+  "A = X = 0 (prints '0'?) and A = X = $FF ('65535'?): output and A, X, Y, P on return.",
+  "Does it apply INVERSE/FLASH and SPEED= as PRINT does, and which zero-page bytes does it write (OpenII: the FAC and the string temporaries, as PRINT of a number)?"
+ ],
+ "mode": "basic"
+}
