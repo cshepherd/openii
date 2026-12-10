@@ -508,6 +508,26 @@ class TestInterrupts(unittest.TestCase):
         self.assertEqual(m.peek(0x44, 6), bytes([0x10, 0x44, 0x55, 0x66, 0x30 | 0x10 | 0x20 & 0xFF, 0xEC]))
         self.assertFalse(sw.ramwrt, "standard state for the BRK handler")
 
+    def test_brk_from_language_card_ram_goes_to_rom_bank_2(self):
+        # reset.brk.state.001 answers 2, 4: bank 1 read is $0C, bank 2 $0A;
+        # either way the handler goes on with ROM read and bank 2 selected
+        for bank2, code in ((False, 0x0C), (True, 0x0A)):
+            with self.subTest(bank2=bank2):
+                m = self.machine()
+                bus, sw = m.bus, m.bus.sw
+                rom = bytes(bus.read(a) for a in range(0xD000, 0x10000))
+                bus.lc1_main[:] = rom[:0x1000]                   # the vectors and
+                bus.main[0xD000:0x10000] = rom                   #   handler, as the lab did
+                m.poke(0x03F0, [0x00, 0x03])
+                m.poke(0x0B00, [0x00, 0x00])
+                sw.lc_read_ram, sw.lc_bank2, sw.lc_write = True, bank2, True
+                m.cpu.pc, m.cpu.sp = 0x0B00, 0xF0
+                m.hook(0x0300, lambda mm, c: "stop")
+                r = m.run(20_000)
+                self.assertEqual(r.outcome, "HOOK_STOP")
+                self.assertEqual(m.peek(0x44, 1)[0], code)
+                self.assertEqual((sw.lc_read_ram, sw.lc_bank2), (False, True))
+
 
 class TestReset(unittest.TestCase):
     def test_documented_reset_details(self):

@@ -10,17 +10,18 @@
 * ROM stays visible throughout.
 *==============================================================================
 
-* HCLRC: black the page HPAG (its high byte).
+* HCLRC: black the page HPAG (its high byte).  The plotting position in
+* $26-$27 stays (basic.hires.pen.001 answer 5: HGR and HGR2 keep it).
 HCLRC       LDA   HPAG
-            STA   HBASH
+            STA   {HFP+$01}
             LDY   #$00
-            STY   HBASL
+            STY   HFP
             TYA
             LDX   #$20              ; 8 KiB
-:page       STA   (HBASL),Y
+:page       STA   (HFP),Y
             INY
             BNE   :page
-            INC   HBASH
+            INC   {HFP+$01}
             DEX
             BNE   :page
             RTS
@@ -49,19 +50,19 @@ HFILLC      LDA   #$01              ; the odd columns' byte, into HMASK
             PLA
             STA   HTMP
             LDA   HPAG
-            STA   HBASH
+            STA   {HFP+$01}
             LDY   #$00
-            STY   HBASL
+            STY   HFP
             LDX   #$20              ; 8 KiB
 :page       TYA                     ; a row's byte columns start at even
             LSR                     ;   addresses, so Y's parity is theirs
             LDA   HTMP
             BCC   :put
             LDA   HMASK
-:put        STA   (HBASL),Y
+:put        STA   (HFP),Y
             INY
             BNE   :page
-            INC   HBASH
+            INC   {HFP+$01}
             DEX
             BNE   :page
             RTS
@@ -150,9 +151,8 @@ HPUTT       LDY   HCOLB
 * with the absolute deltas A and B, after i steps across and j down,
 * across iff (i+1)B <= (j+1)A.  LERR keeps 2((i+1)B - (j+1)A),
 * starting at 2(B - A); across adds 2B, down takes 2A.
-HLINC       LDA   #$00
-            STA   LSX
-            STA   LSY
+HLINC       STZ   LSX
+            STZ   LSY
             SEC                     ; |dX| and the X step
             LDA   LX2
             SBC   HGRX
@@ -193,6 +193,10 @@ HLINC       LDA   #$00
             LDA   {LABX+$01}
             ADC   #$00
             STA   {LCNT+$01}
+            JSR   HPENXY            ; from the plotting position, with the
+                                    ;   deltas from $E0-$E2 (pen.001 answer 4)
+            JSR   HDOTC             ; the first dot is the position itself,
+                                    ;   lit or not (pen.001 answer 4)
 :loop       LDA   LCNT
             ORA   {LCNT+$01}
             BEQ   :end
@@ -229,7 +233,13 @@ HLINC       LDA   #$00
             DEC   {LCNT+$01}
 :dec        DEC   LCNT
             BRA   :loop
-:end        RTS
+:end        LDA   LX2               ; $E0-$E2 := the target
+            STA   HGRX
+            LDA   {LX2+$01}
+            STA   {HGRX+$01}
+            LDA   LY2
+            STA   HGRY
+            RTS
 
 * HSTEPX / HSTEPY: the pen one dot along LSX / LSY.  The screen wraps: off
 * the right edge to x = 0, the left to 279, and at 192 rows (basic.hires.001
@@ -291,6 +301,8 @@ HSHPC       LDA   HGRX
             STA   HLASTC
             LDA   #$00
             STA   HCOLL
+            JSR   HPENXY            ; start at the plotting position, which
+                                    ;   a DRAW without AT inherits
             LDA   HROT              ; quarter turns, clockwise (AS p.99)
             LSR
             LSR
@@ -322,7 +334,9 @@ HSHPC       LDA   HGRX
             BNE   :byte
             INC   {SPTR+$01}
             JMP   :byte
-:end        LDA   DSAVX             ; the pen back at the start
+:end        JSR   HPOSC             ; the position: where the last move left
+                                    ;   it (basic.hires.pen.001 answers 1, 3)
+            LDA   DSAVX             ; $E0-$E2 keep the start
             STA   HGRX
             LDA   {DSAVX+$01}
             STA   {HGRX+$01}

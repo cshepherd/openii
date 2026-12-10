@@ -1,7 +1,7 @@
 {
  "id": "reset.brk.state.001",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "TRM87 Table 6-10; LAB: reset.brk.save.001 answer 3 (reference-measured, owner-reviewed 2026-12-10); owner request 2026-12-10",
  "description": "The BRK handler's memory-state byte at $44. The reference set bit 0 with INTCXROM on and bit 6 with 80STORE and PAGE2 both on, and $00 in the plain and HIRES states (reset.brk.save.001 answer 3); the other states were not tried. OpenII encodes TRM87 Table 6-10 (bit 7 ALTZP, 6 80STORE and PAGE2, 5 RAMRD, 4 RAMWRT, 3 language-card RAM read, 2 bank 1, 1 bank 2, 0 INTCXROM). Here the program turns RAMWRT on, then BRKs.",
  "setup": {
@@ -20,5 +20,25 @@
   "Combinations: do the bits OR together (e.g. RAMWRT with ALTZP, language-card bank 2 with INTCXROM)?",
   "Does the handler put these states back before it returns or jumps through $3F0 (as the switches read in the user's BRK routine), and which ones does the Monitor's register display show changed?",
   "Is $44 written for an IRQ that is not a BRK, and with what?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0044": "10"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$10. The Monitor shows the BRK as '0305-    A=FF X=00 Y=FF P=30 S=E8'. The same in two runs.",
+   "2": "Each state set by a lab program just before a BRK, with $3F0 pointing to a recorder that then went on to $FA59. RAMRD on (the program copied to auxiliary memory too): $20. ALTZP on: $80. Language-card RAM read, bank 1: $0C, whether write-enabled or not. Bank 2 read: $0A, write-enabled or not. ROM read with RAM write-enabled: $00, bank 1 or bank 2. 80STORE on with PAGE2 off: $00. 80STORE and PAGE2 on: $40. INTCXROM on: $01. Nothing on: $00. SLOTC3ROM on: no value, because the BRK never reaches the Monitor or $3F0; the machine hangs (the lab machine's slot 3 is empty).",
+   "3": "Yes, they OR together: RAMWRT with ALTZP $90, RAMRD with RAMWRT $30, bank 2 read with INTCXROM $0B.",
+   "4": "Before it goes through $3F0, the handler turns off RAMRD, RAMWRT, ALTZP and INTCXROM. If language-card RAM was being read it switches to ROM read with bank 2 selected; with ROM read and bank 1 selected, bank 1 stays selected. With 80STORE and PAGE2 on, PAGE2 is off and 80STORE still on; 80STORE alone stays on. The Monitor does not put any of them back: at the '*' prompt they are still as at $3F0. The register display shows the program's PC (BRK + 2) and registers in every case except ALTZP: with ALTZP on it showed PC $00FF, A $FF, Y $FF, P $30, S $04, not the program's values.",
+   "5": "No. A Mockingboard timer IRQ (slot 4) taken with $44 preset to $5A left $44 at $5A, as seen inside the user's IRQ routine (through $3FE) and after it returned; the same with INTCXROM or RAMWRT on at the IRQ. The handler turned INTCXROM and RAMWRT off before the user's routine and back on after its RTI."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). Answer 1 is the setup exactly (entry MON, keys as given). For answers 2-4 the lab's test program ran at $0900 and preset $44 to $5A; for language-card states it first copied the ROM's $D000-$FFFF into both banks so the vectors exist. Write-enable cannot be read back, so answer 4 does not cover it. $C015 read on at the '*' prompt in every case, the plain one included, so it is left out of answer 4."
+ }
 }

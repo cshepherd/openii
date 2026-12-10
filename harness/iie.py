@@ -11,10 +11,12 @@ Everything here is a HYPOTHESIS about the hardware, written from public
 documentation (spec section 4).  The MAME tier is the arbiter, and tests in
 tests/unit/test_iie.py name which behaviours still need a MAME cross-check.
 
-THE FLOATING BUS IS NOT ZERO.  Status reads ($C011-$C01F) define bit 7 only,
-and empty slot space returns whatever the video scanner left on the bus.  The
-low bits returned here come from a seeded generator, so firmware that leans on
-them misbehaves here deterministically instead of passing by luck.
+THE FLOATING BUS IS NOT ZERO.  Status reads ($C011-$C01F) define bit 7; their
+low seven bits are the keyboard latch's (basic.hires.switches.001 notes: $C015
+read $0D after Return on the reference).  Empty slot space returns whatever
+the video scanner left on the bus: those bits come from a seeded generator,
+so firmware that leans on them misbehaves here deterministically instead of
+passing by luck.
 """
 
 from __future__ import annotations
@@ -256,7 +258,7 @@ class IIe:
                 0x1A: sw.text, 0x1B: sw.mixed, 0x1C: sw.page2,
                 0x1D: sw.hires, 0x1E: sw.altchar, 0x1F: sw.col80,
             }
-            return self._status(flags[lo])
+            return (0x80 if flags[lo] else 0) | (self.kbd_latch & 0x7F)
         if 0x30 <= lo < 0x40 or 0x20 <= lo < 0x30:
             return self.floating()        # speaker / cassette: recorded as events
         if 0x50 <= lo < 0x58:

@@ -75,6 +75,34 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Five more contracts: the plotting position, $F6F0, $44, switches, ROT
+(basic.hires.pen.001, basic.hires.f6f0.001, reset.brk.state.001,
+basic.hires.switches.001, basic.hires.rot.001).** All 64 contracts now have
+reference measurements and pass.
+- The plotting position lives only in $26-$27, $E5 and $30. A DRAW or
+  XDRAW without AT goes on from where the last shape ended. HPLOT TO starts
+  there too, with its deltas taken from $E0-$E2, so the whole line moves.
+  OpenII now decodes the position back to x, y (`HPENXY`). The page clear
+  and fill no longer borrow $26-$27, because HGR must keep the position.
+  The line also lights its start dot itself.
+- $F6F0 is the colour lookup with no range check, three instructions, and
+  $F6EC checks X and then jumps there. The owner's description matched the
+  measurement exactly: 19 cycles, and X of 8 or more reads past the table.
+- The BRK handler's $44 encoding already matched every state measured.
+  With language-card RAM read it now selects bank 2, as the reference does.
+  An ordinary IRQ leaves $44 alone, and OpenII's already did.
+- The reference's drawing statements and entries touch no soft switch, but
+  its $F88E switches INTCXROM just as OpenII's does. Whether any program
+  depends on drawing leaving $C800 alone is still open: the lab named four
+  programs worth running.
+- Harness fix: status reads' low seven bits are the keyboard latch, not
+  bus noise (the reference's PEEK(49173) read 13 after Return). The noise
+  self-test now uses empty slot space.
+- ROT is used in full, modulo 64, on a staircase path. It is measured but
+  not yet implemented. The contract passes because its setup prints only
+  the collision count ($EA, 0 at ROT=8), which the quarter-turn code also
+  gets; the dot lists in its answers are the real target.
+
 **Lowercase, $FB60, $F88E and L (four owner-requested contracts).**
 - BASIC reads a-z as capitals outside strings, REM and DATA; GETLN leaves
   the keys as typed.

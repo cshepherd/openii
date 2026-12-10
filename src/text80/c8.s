@@ -274,15 +274,10 @@ STDSTATE    TYA
             STA   LOWSCR
 :p          STA   RDMAINRAM
             STA   WRMAINRAM
-            TYA
-            AND   #$08
-            BEQ   :lc
-            TYA
-            AND   #$02
-            BEQ   :b1
-            BIT   LCROMBK2
-            BRA   :lc
-:b1         BIT   LCROMBK1
+            TYA                     ; language-card RAM read: ROM read with
+            AND   #$08              ;   bank 2 selected, whichever bank it
+            BEQ   :lc               ;   was (reset.brk.state.001 answer 4;
+            BIT   LCROMBK2          ;   RESTATE puts the bank back)
 :lc         TYA
             LSR
             BCC   :done

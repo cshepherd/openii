@@ -147,10 +147,19 @@ class TestCxRom(unittest.TestCase):
 
 
 class TestFloatingBus(unittest.TestCase):
-    def test_status_low_bits_are_not_zero(self):
+    def test_empty_slot_space_is_not_zero(self):
         m = IIe(ROM, ram_fill=0)
-        lows = {m.read(0xC013) & 0x7F for _ in range(64)}
+        lows = {m.read(0xC0F0) for _ in range(64)}
         self.assertGreater(len(lows), 8, "floating bus must not read as constant zero")
+
+    def test_status_low_bits_are_the_keyboard_latch(self):
+        # basic.hires.switches.001 notes: $C015 read $0D after Return
+        m = IIe(ROM, ram_fill=0)
+        m.type_keys(b"\r")
+        m.read(0xC010)
+        self.assertEqual({m.read(0xC015) & 0x7F for _ in range(16)}, {0x0D})
+        m.type_keys(b"A")
+        self.assertEqual(m.read(0xC01A) & 0x7F, 0x41)
 
     def test_same_seed_same_noise(self):
         a = [IIe(ROM, seed=5).read(0xC0F0) for _ in range(1)]

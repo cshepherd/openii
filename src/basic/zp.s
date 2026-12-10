@@ -185,6 +185,7 @@ HCOLL       EQU   $EA    ; collision counter (App. L $EA)  bytes 1
 HROT        EQU   $F9    ; ROT= (basic.hires.001 answer 2)  bytes 1
 * Statement-time working storage: FAC and ARG are free once a statement's
 * numbers are parsed.
+HFP         EQU   FAC    ; HGR/fill: page pointer, 16-bit (keeps $26-$27, the plotting position)
 LSX         EQU   FAC    ; line: X step ($FF = left)
 LSY         EQU   {FAC+$01}  ; line: Y step ($FF = up)
 LERR        EQU   {FAC+$02}  ; line: error term, 16-bit signed

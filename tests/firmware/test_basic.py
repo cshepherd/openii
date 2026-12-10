@@ -521,11 +521,26 @@ class TestHires(unittest.TestCase):
         self.put_shapes()
         self.s.type("HGR: HCOLOR=3: ROT=0: SCALE=1: HPLOT 100,100: DRAW 1")
         self.assertEqual(lit(self.m), shape_dots(SHAPE_TABLE[4:], 100, 100) | {(100, 100)})
-        self.s.type("HGR: DRAW 1 AT 50,50: DRAW 1")                          # pen back at the start
-        self.s.type("XDRAW 1 AT 50,50")
-        self.assertEqual(lit(self.m), set())                                 # AS p.98
+        # a DRAW without AT goes on from where the last shape ended: the
+        # manual's ring ends 2 rows below its start (basic.hires.pen.001 answers 1, 3)
+        s1, s2 = shape_dots(SHAPE_TABLE[4:], 50, 50), shape_dots(SHAPE_TABLE[4:], 50, 52)
+        self.s.type("HGR: DRAW 1 AT 50,50: DRAW 1")
+        self.assertEqual(lit(self.m), s1 | s2)
+        self.assertEqual(self.m.peek(0xE0, 3), bytes([50, 0, 50]), "$E0-$E2 keep the AT point")
+        self.s.type("XDRAW 1 AT 50,50: XDRAW 1")                             # AS p.98: XDRAW erases
+        self.assertEqual(lit(self.m), s1 & s2)
         self.s.type("DRAW 1 AT 50,50")
         self.assertEqual(self.s.out("DRAW 1 AT 50,50: PRINT PEEK(234)"), [str(len(shape_dots(SHAPE_TABLE[4:], 50, 50)))])
+
+    def test_hplot_to_after_draw_starts_at_the_shape_end(self):
+        # basic.hires.pen.001 answer 4: from the position, with the deltas
+        # from $E0-$E2; every dot moved by (0, +2), rows past 191 wrapping
+        self.put_shapes()
+        self.s.type("HGR: HCOLOR=3: ROT=0: SCALE=1: DRAW 1 AT 140,100: HGR: HPLOT TO 0,0")
+        self.assertEqual(lit(self.m), {(x, y + 2) for x, y in line_dots(140, 100, 0, 0)})
+        self.assertEqual(self.m.peek(0xE0, 3), bytes([0, 0, 0]), "$E0-$E2 := the target")
+        self.s.type("HGR: HPLOT 140,100: DRAW 1: HGR: HPLOT TO 279,191")
+        self.assertEqual(lit(self.m), {(x, (y + 2) % 192) for x, y in line_dots(140, 100, 279, 191)})
 
     def test_xdraw_counts_the_dots_that_were_not_lit(self):
         # basic.hires.001 answer 4: XDRAW's $EA counts the other way from DRAW's

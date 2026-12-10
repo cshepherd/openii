@@ -78,9 +78,7 @@ HCOLS       JSR   GETBYT
 * Y kept; 8 or more is ?ILLEGAL QUANTITY (basic.disks.001 answer 2).
 HCOLX       CPX   #$08
             BCS   :bad
-            LDA   HCTAB,X
-            STA   HGRHC
-            RTS
+            JMP   BAS_F6F0          ; the colour byte (basic.hires.f6f0.001)
 :bad        JMP   FCERR
 HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
 
@@ -159,12 +157,60 @@ HGETXY      JSR   GETNUM
 :bad        JMP   FCERR
 
 *@unit
-* HMOVE: the pen to (LINNUM, X).
+* HMOVE: $E0-$E2 and the plotting position ($26-$27, $E5, $30) to
+* (LINNUM, X), as HPLOT x,y and DRAW ... AT x,y set both (basic.hires.pen.001
+* answer 5).
 HMOVE       LDA   LINNUM
             STA   HGRX
             LDA   {LINNUM+$01}
             STA   {HGRX+$01}
             STX   HGRY
+            LDX   #$08              ; HPOSC
+            JMP   HCALLX
+
+* HPENXY: the plotting position, as $26-$27 (the row's address), $E5 (the
+* byte column) and $30 (the dot's bit) hold it, back into HGRX/HGRY.  The
+* position lives only in those bytes (basic.hires.pen.001 answer 2): DRAW
+* without AT and HPLOT TO start from it.  Called from hgrcore.s.
+* x = 7 x $E5 + the dot's bit number.
+HPENXY      LDA   HMASK
+            LDX   #$FF
+:bit        INX
+            LSR
+            BCS   :gotb
+            CPX   #$06
+            BCC   :bit
+:gotb       TXA
+            STZ   {HGRX+$01}
+            LDY   HCOLB
+            BEQ   :xd
+:x7         CLC
+            ADC   #$07
+            BCC   :nc
+            INC   {HGRX+$01}
+:nc         DEY
+            BNE   :x7
+:xd         STA   HGRX
+* y: bits 0-2 from $27 bits 2-4, bit 3 from $26 bit 7, bits 4-5 from $27
+* bits 0-1, bits 6-7 from $26 bits 5-6 (HPOSN's map, inverted).
+            LDA   HBASL
+            ASL
+            LDA   HBASH
+            AND   #$03
+            ROL
+            ASL
+            ASL
+            ASL
+            STA   HGRY
+            LDA   HBASH
+            LSR
+            LSR
+            AND   #$07
+            TSB   HGRY
+            LDA   HBASL             ; the third: $26 bits 5-6 ($00, $28, $50)
+            AND   #$60
+            ASL
+            TSB   HGRY
             RTS
 
 *@unit

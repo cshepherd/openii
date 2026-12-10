@@ -1,7 +1,7 @@
 {
  "id": "basic.hires.pen.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.hires.001 answer 5 (reference-measured, owner-reviewed 2026-12-10); owner request 2026-12-10",
  "description": "After DRAW the plotting position is where the shape's last vector left it, while $E0-$E2 keep the AT point (basic.hires.001 answer 5). A following DRAW starts there, and HPLOT TO starts there with the direction and length from $E0-$E2 to its target. OpenII puts the position back at the AT point. This contract asks for enough detail to implement it.",
  "setup": {
@@ -24,5 +24,26 @@
   "HPLOT TO x,y after a DRAW: give the first and last dot for HPLOT TO 0,0 and HPLOT TO 279,191 after the setup's DRAW, and $E0-$E2 after each. Is every dot of the line offset by the same amount from where the same HPLOT TO would draw without the DRAW?",
   "Which statements reset the position to $E0-$E2: HPLOT x,y, DRAW n AT x,y, XDRAW n AT x,y, HGR, HGR2, HCOLOR=? Does XDRAW without AT move the position as DRAW does?",
   "A shape that ends off the screen edge (it wraps, answer 6 of basic.hires.001): is the stored end position the wrapped one?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "140/0/100/14888/20/129/127",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "140/0/100/14888/20/129/127. $E0-$E2 (140, 0, 100) keep the AT point. $26-$27 ($3A28, the base address of row 102 on page 1), $E5 (20, the byte column) and $30 ($81: bit 0, dot 0 of that byte, plus bit 7) describe the shape's end: x = 20 x 7 + 0 = 140, y = 102. $1C (127) is the colour byte for that byte column. The shape (the manual's 12-dot ring around 140,100) ends 2 rows below where it began.",
+   "2": "Yes, as far as tested. Comparing zero page after HPLOT 140,100 with HPLOT 141,100, 140,101 and 147,108: x changes only $E5 and $30 (and $E0-$E1), y only $26-$27 (and $E2), apart from BASIC's own number workspace. POKE 38,40:POKE 39,40:POKE 229,10:POKE 48,129 ($26-$27 = $2828, row 66; byte 10; dot 0) followed by DRAW 1 drew the ring around 70,66, i.e. starting at 70,66, and left the position at 70,68. Nothing else holds the row: $E2 keeps the last HPLOT/AT y and is not used as the start.",
+   "3": "Each starts where the previous one ended, so the offsets accumulate: the three DRAW 1s draw the ring starting at 140,102, 140,104 and 140,106, and leave the position at 140,104, 140,106 and 140,108. $E0-$E2 stay 140/0/100 throughout.",
+   "4": "HPLOT TO 0,0 after the setup's DRAW: first dot 140,102 (the position), last dot 0,2. HPLOT TO 279,191: first dot 140,102, last dot 279,1 (the line would end at 279,193 and wraps to rows 0 and 1). After each, $E0-$E2 hold the target (0,0 and 279,191) and the position is the line's end (0,2 and 279,1). Yes: every dot is the dot the same HPLOT TO draws from 140,100 without the DRAW, moved by (0, +2), with rows 192 and 193 wrapping to 0 and 1; no dot is added or lost.",
+   "5": "HPLOT x,y sets both the position and $E0-$E2 to x,y. DRAW n AT x,y and XDRAW n AT x,y set $E0-$E2 to x,y and leave the position at the shape's end (AT 50,60: position 50,62). HGR, HGR2, HCOLOR=, ROT= and SCALE= change neither: after each, the position was still 140,102 and $E0-$E2 140,100. XDRAW without AT moves the position as DRAW does: XDRAW 1 AT 140,100 then XDRAW 1 leaves it at 140,104.",
+   "6": "Yes, the stored end is the wrapped one. DRAW 1 AT 140,190 (end row 192) leaves $26-$27 = $2000, row 0; AT 140,191 leaves row 1. Horizontally, with ROT=16 the ring ends 2 dots left of its start: AT 1,100 leaves x = 279 ($E5 39, $30 $C0), and with ROT=48 AT 278,100 leaves x = 0 ($E5 0, $30 $81)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "BASIC cold start, setup typed as given; the setup's output was the same in two runs. Answers 2-6 come from variations of the setup (shape table and ROT=0, SCALE=1 as in it) with the hi-res page read afterwards. Positions are decoded from $26-$27, $E5 and $30."
+ }
 }

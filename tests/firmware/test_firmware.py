@@ -160,9 +160,10 @@ class TestUnsupportedIsLoud(unittest.TestCase):
         m = Machine()
         rom = (REPO / "dist" / "openii-iie-enhanced.rom").read_bytes()
         used = set(m.syms.values())
+        # (the main ROM is nearly full: a run of 6 is the longest guaranteed)
         addr = next(0xC000 + i for i in range(0x1000, 0x3FF0)
-                    if rom[i:i + 16] == bytes(16) and not used & set(range(0xC000 + i, 0xC010 + i)))
-        r = m.call(addr + 8)
+                    if rom[i:i + 6] == bytes(6) and not used & set(range(0xC000 + i, 0xC006 + i)))
+        r = m.call(addr + 3)
         self.assertEqual(r.outcome, TRAP_UNSUPPORTED)
 
     def test_firmware_reports_unsupported_entry_on_screen(self):

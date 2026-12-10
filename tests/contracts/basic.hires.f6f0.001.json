@@ -1,7 +1,7 @@
 {
  "id": "basic.hires.f6f0.001",
  "entry": "BAS_F6F0",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner 2026-12-10; AS p.89 (HCOLOR= colours 0-7; not changed by HGR, HGR2 or RUN; indeterminate before the first HCOLOR=), AS App. C p.115 (graphics functions: ILLEGAL QUANTITY for an improper argument), AS App. L ($E4 the hi-res colour byte); LAB: basic.disks.001 answer 2 ($F6EC), basic.hires.001 answer 1 (HCOLOR=5 and 6 give $E4 $AA and $D5). OA2FS and the FFIDX page do not mention $F6F0.",
  "description": "$F6F0 sets the hi-res colour from X without checking it (owner): X = 0-7 puts that colour's byte in HGR.COLOR ($E4) and returns it in A, with N and Z set from it; X and Y are kept, nothing else is written, and the call takes 19 cycles with its JSR. X of 8 or more gives bytes that are not colours. $F6EC, the checked form OpenII has, gives ?ILLEGAL QUANTITY for X of 8 or more (basic.disks.001 answer 2), as the HCOLOR= statement does (AS p.115). The colour bytes are HCOLOR='s: 0 $00, 1 $2A, 2 $55, 3 $7F, 4 $80, 5 $AA, 6 $D5, 7 $FF (5 and 6 measured, basic.hires.001 answer 1). A stub in OpenII until reviewed.",
  "setup": {
@@ -39,5 +39,28 @@
   "For X = 8 or more, do not report the values (they would be ROM bytes read through the routine). Only: does it return normally, keep X and Y, and write only $E4?",
   "Which software calls $F6F0 (lab corpus, static search), and does any of it call it with X of 8 or more?",
   "Does the reference's $F6EC, given X = 0-7, leave the same A, P and $E4 as $F6F0, so that $F6EC is the range check followed by $F6F0's work?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "AA",
+   "x": "05",
+   "y": "5A",
+   "p": "B4",
+   "mem": {
+    "00E4": "AA"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured for X = 0 to 7 (entry A $00, Y $5A, $E4 preset to $99): A and $E4 on return are $00, $2A, $55, $7F, $80, $AA, $D5, $FF. P is $36 for X = 0, $34 for X = 1-3 and $B4 for X = 4-7 (entry P $24): N and Z come from A; C was clear on entry and on return. 19 cycles in every case, JSR included. X and Y are kept, and $E4 is the only write (stack apart).",
+   "2": "Yes. For X = $08, $10, $80 and $FF it returns normally with X and Y kept and S balanced, and writes only $E4.",
+   "3": "A static search of the lab corpus (26186 files): no BASIC program CALLs 63216 or -2320. In binaries, 284 subroutine calls or jumps to $F6F0 in 102 files on 58 disk images, among them the Scott Adams adventures (ADVENTURELAND, VOODOO CASTLE, THE COUNT and others), files named SYSTEM/DESK TOP, SYSTEM/text manager and SYSTEM/photo manager, and assembler object files (ASM.OBJ). In 179 of the calls X is loaded with a constant shortly before; it is 0-7 in all but two: 226 in PARANOID (Apple Rocker data disk) and 64 in BIG MAC. Static byte matches can be data that happens to look like a call, and these two were not run. SD040a.dsk (not in the corpus) calls it with a colour number.",
+   "4": "Yes. For X = 0 to 7, $F6EC leaves exactly the same A, P and $E4 as $F6F0, writes only $E4, keeps X and Y, and takes 23 cycles (4 more). For X = $08, $10, $80 and $FF it does not return: BASIC prints ?ILLEGAL QUANTITY ERROR and goes to the ']' prompt."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34)."
+ }
 }

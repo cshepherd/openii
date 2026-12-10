@@ -1,7 +1,7 @@
 {
  "id": "basic.hires.switches.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: basic.hires.001 answers 9, 10 (reference-measured, owner-reviewed 2026-12-10); owner request 2026-12-10",
  "description": "The reference's HPLOT, HPLOT TO, DRAW and XDRAW access no soft switch (basic.hires.001 answer 10). OpenII's hi-res code is in the internal $C400 ROM and switches INTCXROM on for each call, restoring it after; $F88E and the Monitor's L do the same. Moving the hi-res core into the main ROM needs about 620 bytes there (the $F88E decoder 176 more, L's code and tables about 800), and the main ROM has no such room: this contract asks whether the difference is visible to software, to decide whether it is worth it.",
  "setup": {
@@ -18,5 +18,23 @@
   "The soft switches each of these accesses on the reference, as a list per statement: HGR, HGR2, HCOLOR=, HPLOT x,y, HPLOT TO, DRAW, XDRAW, ROT=, SCALE=, and the entries $F3F6, $F411, $F457, $F6EC and $F88E.",
   "In the lab corpus, does any program draw hi-res while a card in slots 4-7 has its $C800 ROM selected and relies on it staying selected (mouse, clock, serial or disk-controller firmware called between drawing statements)? A static search for programs that both call the hi-res entries and a slot 4-7 card's $Cn00 page is enough to start.",
   "If the owner approves a candidate run later: on such a program, does the candidate (which switches INTCXROM around each drawing call) behave differently from the reference?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "13",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Statements, each logged alone between markers, with BASIC's own keyboard check ($C000 read once per statement, twice per logged section) counted out. HGR: $C050, $C053, $C054, $C057, one access each. HGR2: $C050, $C052, $C055, $C057. HCOLOR=, HPLOT x,y, HPLOT TO, DRAW, XDRAW, ROT= and SCALE=: none. Entries called directly (logged from the entry to the return): $F3F6, $F411, $F457, $F6EC and $F6F0: none. $F88E: one read of $C015, then a write to $C007, and at the end a write to $C006 only if INTCXROM was off before; with INTCXROM already on it reads $C015, writes $C007, and leaves it on. So the reference's $F88E does switch INTCXROM around its work, like OpenII; its drawing does not.",
+   "2": "Not settled by a static search. Programs that use hi-res tokens together with PR# or IN# 4, 5 or 7: 65 BASIC files. Binaries with byte patterns of calls both to the hi-res entries and into $C800-$CFFE, or touching $CFFF: 195 files. Most of these are byte patterns that only look like calls, or are ProDOS itself (its own $CFFF access), and a static search cannot show that a program relies on a card's $C800 ROM staying selected across a drawing call. Files that look worth running include MOUSE.WORD (MouseWord), WB.THESAURUS (WordBench Thesaurus), INSTALL.SYSTEM (Telecom) and STREET.SYSTEM (Street Scenes). No dynamic check was made.",
+   "3": "Not run: it needs the owner's approval of a candidate build for this question."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "BASIC cold start, setup typed as given: it printed 13 in three runs. $C015 reads with bit 7 clear (INTCXROM off); the low seven bits are the keyboard's last character ($0D, Return), as for other soft-switch reads. Statement logs: a write tap and a read tap on $C000-$C0FF, sectioned by POKE 768,n. Entry logs: from the entry's first fetch until the return to the lab stub."
+ }
 }
