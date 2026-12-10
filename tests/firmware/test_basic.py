@@ -827,6 +827,24 @@ class TestReferenceMeasured(unittest.TestCase):
             self.s.type("FOO")                                         # an error
             self.assertEqual(self.s.m.peek(0x17)[0], v)
 
+    def test_trace_hash_reaches_cout_with_basic_systems_stack(self):  # basic.trace.002 answer 2
+        # BASIC.SYSTEM tells the trace's '#' from other output by the return
+        # addresses $DB66 (S+1/S+2) and $D812 (S+3/S+4) at COUT, and resets S
+        # from $F8, which must be S as the statement started (S+4 here).
+        seen = []
+
+        def hook(mm, c):
+            if c.a == 0xA3 and not seen:
+                sp = mm.cpu.sp
+                seen.append((bytes(mm.bus.main[0x101 + sp:0x105 + sp]), mm.peek(0xF8)[0], sp + 4))
+        self.s.m.hook(0xFDED, hook)
+        self.s.type('10 PRINT "A": PRINT "B"')
+        self.s.type("TRACE")
+        self.assertEqual(self.s.out("RUN"), ["#10 A", "#10 B"])
+        stack, f8, top = seen[0]
+        self.assertEqual(stack, bytes([0x66, 0xDB, 0x12, 0xD8]))
+        self.assertEqual(f8, top)
+
     def test_f8_holds_s_before_each_statement(self):              # basic.trace.002 answer 3
         self.s.type("POKE 248,0")
         self.s.type('10 PRINT "A": POKE 768,PEEK(248)')

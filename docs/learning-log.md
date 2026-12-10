@@ -75,6 +75,22 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**BASIC.SYSTEM's statement hook is a return address.** With the candidate
+measured (owner-approved), the trace mystery resolved into layout.
+BASIC.SYSTEM keeps $F2 at $A5 so that BASIC prints a "#" before every
+statement, and uses that "#" as its hook into the statement loop. It
+recognises it not by any flag but by the stack: at COUT, the return
+addresses $DB66 (inside $DB5C's output routine) and $D812 (BASIC's trace
+code) must be on top. It then resets S from $F8 and runs the statement at
+$D820 itself. On OpenII the return addresses were wherever the port had
+put the code, so BASIC.SYSTEM treated the "#" as ordinary output and
+printed it. Now the trace's JSR sits at $D810 (inline entry BAS_D80E,
+reached by a jump from GONE so the stack is the loop's own) and OUTDO's
+JSR to COUT at $DB64 (BAS_DB5C inline). A test checks the four stack bytes
+and that $F8 matches. Two fixed addresses that are nobody's entry point
+but which software reads off the stack: the lab flagged them for review,
+and the owner approved.
+
 **COUT1's own rules; a byte that line input shifts.** COUT1 measured
 directly: only $80-$9F are controls, $00-$7F go to the screen as they are
 (a $0D without bit 7 is a screen code, not a return), only $A0-$FF are

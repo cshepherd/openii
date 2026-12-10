@@ -76,28 +76,12 @@ WARMST      JSR   STKINI
             JMP   READY
 
 *@unit
-* STMHK: before every statement (GONE).  Marks the stack depth the ONERR
-* handler resumes at -- the value the manual's repair routine reloads from
-* $DF (AS p.81: 68 A8 68 A6 DF 9A 48 98 48 60) -- and prints TRACE's line
-* number (AS p.40: every statement; the form "#n " is OpenII's).
-STMHK       TSX
-            INX
-            INX
-            STX   ERRSTK            ; S in GONE, before this JSR
-            STX   STMSTK            ;   also in $F8 (basic.trace.002 answer 3)
-            BIT   TRCFLG
-            BPL   :done
-            LDX   {CURLIN+$01}
-            INX
-            BEQ   :done             ; direct statements are not traced
-            LDA   #$23              ; "#"
-            JSR   OUTDO
-            LDX   CURLIN
+* TRCNUM: TRACE's line number and the space after it (BAS_D80E prints the
+* "#").
+TRCNUM      LDX   CURLIN
             LDA   {CURLIN+$01}
             JSR   LINPRT
-            LDA   #$20
-            JMP   OUTDO
-:done       RTS
+            JMP   OUTSPC
 
 * ONERRT: carry set if an error now goes to the ONERR GOTO line: the flag
 * is on (bit 7 of $D8, AS p.135) and a program is running.  Clobbers A.
@@ -630,7 +614,7 @@ DOSSTM      PHP
             TSX
             INX
             INX
-            STX   ERRSTK            ; S on entry, as STMHK leaves it in GONE
+            STX   ERRSTK            ; S on entry, as GONE leaves it
             PLA
             PLP
             BEQ   :syn

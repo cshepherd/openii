@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-21 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+22 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.hires.001
 
@@ -25,6 +25,21 @@ Hi-res graphics: the display map and dot bits (TRM87), HCOLOR= colour bytes, HPL
   8. HPLOT TO before any dot is plotted (AS p.89: no line): OpenII moves the pen only.
   9. HGR2 with 80STORE on (80-column firmware active) would show auxiliary page 1: does the reference HGR2 change 80STORE?
   10. Is the drawing code reached the same way (internal $C400-$C7FF ROM in OpenII), i.e. does any software depend on INTCXROM staying off during HPLOT?
+
+## basic.trace.003
+
+TRACE's '#' reaches COUT with $DB66 and $D812 on top of the stack and $F8 = S at the statement's start, so BASIC.SYSTEM can take it as its statement hook. Checked here without a disk: the traced output itself.
+
+- Source: LAB: basic.trace.002 answer 2 (reviewed ticket 2026-12-10)
+- Setup: BASIC cold start, then type:
+  - `10 PRINT "A": PRINT "B"`
+  - `20 PRINT "C"`
+  - `TRACE`
+  - `RUN`
+- Questions:
+  1. With the candidate at the commit named in the request: under BASIC.SYSTEM 1.5 and 18-JUN-84, do the basic.trace.002 programs now print as on the reference ('A', '#20 B' without TRACE; '#10 #10 A', '#20 B' with)? And do NOTRACE and TRACE then NOTRACE behave as on the reference?
+  2. The ~20 disks of basic.dos.004 answer 1 that differed only by trace output, and Yellow Submarine (BRUN ALPHA): the same screen as the reference now?
+  3. Under BASIC.SYSTEM, with ONERR GOTO in a program that then hits an error, and with a CALL to the manual's repair routine (AS p.81): same behaviour as the reference?
 
 ## id.fe1f.carry.001
 

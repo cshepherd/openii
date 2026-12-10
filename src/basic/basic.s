@@ -1611,8 +1611,20 @@ JCC1
             STA   TXTPTR
             BCC   GONE
             INC   {TXTPTR+$01}
-GONE        JSR   STMHK                  ; OpenII: TRACE, ONERR's stack mark
-            JSR   CHRGET                 ; GET THE STATEMENT TYPE.
+* OpenII: before every statement, at the loop's own stack depth: S marks
+* where ONERR's repair routine resumes ($DF: AS p.81, 68 A8 68 A6 DF 9A 48
+* 98 48 60) and goes to $F8 (basic.trace.002 answer 3); then TRACE's
+* "#n " (AS p.40), printed from $D80E so that BASIC.SYSTEM recognises it.
+GONE        TSX
+            STX   ERRSTK
+            STX   STMSTK
+            BIT   TRCFLG
+            BPL   GONEGO
+            LDX   {CURLIN+$01}
+            INX
+            BEQ   GONEGO                 ; direct statements are not traced
+            JMP   BAS_D80E
+GONEGO      JSR   CHRGET                 ; GET THE STATEMENT TYPE.
             JSR   GONE3
             JMP   NEWSTT
 GONE3       BEQ   ISCRTS                 ; IF TERMINATOR, TRY AGAIN.
@@ -2061,21 +2073,11 @@ STRPR2      DEX
             JSR   OUTDO
             INY
             BNE   STRPR2                 ; OpenII: (no column count to reset)
+            JMP   OUTSPC
 * OUTDO OUTPUTS THE CHARACTER IN ACCA.  NO REGISTERS ARE CHANGED.
-* OpenII: through COUT, which keeps the column; SPEED= delays it.
-OUTSPC
-            LDA   #$20
-* COMMODORE'S SKIP CHARACTER.
-            DB    $2C                    ; SKIP2: BIT opcode skips
+* OpenII: OUTDO and OUTSPC are at $DB5C (src/entries/BAS_DB5C.s).
 OUTQST      LDA   #$3F
-OUTDO       ORA   #$80                   ; TURN ON B7 FOR APPLE.
-OUTLOC      JSR   OUTCH                  ; OUTPUT THE CHARACTER.
-* GET Y BACK.
-            AND   #$7F                   ; GET [A] BACK FROM APPLE.
-            JSR   SPDLY                  ; OpenII: SPEED='s delay, after
-* CALL SIMULATOR OUTPUT ROUTINE
-OUTRTS      AND   #$FF                   ; SET Z=0.
-GETRTS      RTS
+            JMP   OUTDO
 
 *----------------------------------------------------------------------
 * INPUT AND READ CODE.

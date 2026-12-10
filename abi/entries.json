@@ -123,6 +123,15 @@
    "note": "Fixed by DOS 3.3's table or code: run statements from TXTPTR."
   },
   {
+   "name": "BAS_D80E",
+   "addr": "D80E",
+   "kind": "nonreturning",
+   "impl": "inline",
+   "source": "LAB: contract basic.trace.002 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Not an entry for callers: TRACE's '#' is printed here, by a JSR at $D810, so that the return address $D812 is on the stack (above $DB66) as BASIC.SYSTEM expects; BASIC.SYSTEM takes that as its per-statement hook, resets S from $F8 and continues at $D820. Reached by a jump from GONE."
+  },
+  {
    "name": "BAS_D820",
    "addr": "D820",
    "kind": "nonreturning",
@@ -146,11 +155,10 @@
    "name": "BAS_DB5C",
    "addr": "DB5C",
    "kind": "call",
-   "impl": "jump",
-   "target": "OUTDO",
-   "source": "LAB: contract basic.dos.004 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
+   "impl": "inline",
+   "source": "LAB: contract basic.dos.004 answer 1, reference-measured, owner-reviewed ticket 2026-12-10; LAB: basic.trace.002 answer 2 (its JSR to COUT at $DB64)",
    "verify": false,
-   "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged."
+   "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged. The JSR to COUT is at $DB64: BASIC.SYSTEM reads the return address $DB66 under a trace's '#'."
   },
   {
    "name": "BASIC_COLD",
