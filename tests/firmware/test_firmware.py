@@ -52,7 +52,8 @@ class TestReset(unittest.TestCase):
         m = booted()
         screen = m.screen()
         self.assertTrue(screen[0].startswith("OPENII ROM - M4"), screen[0])
-        self.assertEqual(screen[1][0], "*")
+        # no bootable card: BASIC's prompt on row 2 (reset.cold.prompt.001 answer 1)
+        self.assertEqual((screen[1].strip(), screen[2][0], m.peek(0x25)[0]), ("", "]", 2))
 
     def test_cold_boot_leaves_valid_reset_vector_and_hooks(self):
         m = booted()

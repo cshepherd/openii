@@ -27,10 +27,6 @@
       "timeout_frames": 300
     },
     {
-      "op": "type",
-      "text": "E000G\n"
-    },
-    {
       "op": "wait_text",
       "text": "]",
       "timeout_frames": 300

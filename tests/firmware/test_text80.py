@@ -559,6 +559,8 @@ class TestMonitorIn80(unittest.TestCase):
     def test_pr3_from_the_monitor(self):
         m = Machine()
         m.boot(stop_when_waiting=True)
+        m.bus.type_keys(b"CALL -151\r")
+        m.run(5_000_000, stop_when_waiting=True)
         m.poke(0x0300, list(range(8)))
         m.bus.type_keys(b"3\x10\r")
         m.run(5_000_000, stop_when_waiting=True)

@@ -58,22 +58,34 @@ class Switches:
     lc_prewrite: bool = False
 
 
+# MAME's apple2ee main RAM at power-up: $00 at even addresses, $FF at odd,
+# in zero page and $2000-$3FFF, the same in every run (basic.hcolor.e4.001
+# answer 4).  Auxiliary and bank-1 RAM were not measured; they get the same.
+REFERENCE_RAM = bytes([0x00, 0xFF])
+
+
 class IIe:
-    def __init__(self, rom: bytes, seed: int = 0x0A11E, ram_fill: int | None = None):
+    def __init__(self, rom: bytes, seed: int = 0x0A11E, ram_fill: int | bytes | None = None):
+        """ram_fill: None for random power-up RAM (the default: it finds code
+        that reads what it never set), a byte, or a pattern repeated from
+        address 0 (REFERENCE_RAM: what the reference runs start with)."""
         if len(rom) != 0x4000:
             raise ValueError(f"motherboard ROM must be 16384 bytes, got {len(rom)}")
         self.rom = bytes(rom)
         rng = random.Random(seed)
-        if ram_fill is None:
-            self.main = bytearray(rng.randbytes(0x10000))
-            self.aux = bytearray(rng.randbytes(0x10000))
-        else:
-            self.main = bytearray([ram_fill]) * 0x10000
-            self.aux = bytearray([ram_fill]) * 0x10000
+        if isinstance(ram_fill, int):
+            ram_fill = bytes([ram_fill])
+
+        def fresh(n: int) -> bytearray:
+            if ram_fill is None:
+                return bytearray(rng.randbytes(n))
+            return bytearray((ram_fill * (n // len(ram_fill) + 1))[:n])
+        self.main = fresh(0x10000)
+        self.aux = fresh(0x10000)
         # Language card bank-1 $D000 RAM, one per 64K bank; bank 2 and
         # $E000-$FFFF live in main/aux at their own addresses.
-        self.lc1_main = bytearray(rng.randbytes(0x1000)) if ram_fill is None else bytearray([ram_fill]) * 0x1000
-        self.lc1_aux = bytearray(rng.randbytes(0x1000)) if ram_fill is None else bytearray([ram_fill]) * 0x1000
+        self.lc1_main = fresh(0x1000)
+        self.lc1_aux = fresh(0x1000)
         self.sw = Switches()
         self._float = random.Random(seed ^ 0x5A5A)
         self.cycle_source = lambda: 0

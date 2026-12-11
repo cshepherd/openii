@@ -67,7 +67,10 @@ COLD        LDA   #<MON
             LDX   #MSG_BANNER-MSGS
             JSR   PUTMSG
             JSR   SLOTBOOT
-            JMP   MON_I
+* No bootable card: BASIC's prompt, two rows under the banner
+* (reset.cold.prompt.001 answer 1).  $E000 is a fixed entry, so this
+* names nothing in $D000-$F7FF (reset.f8only.001).
+            JMP   BASIC_COLD
 
 *@unit
 * SLOTBOOT: jump to the first slot, 7 down to 1, whose ROM carries the

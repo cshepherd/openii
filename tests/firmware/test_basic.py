@@ -17,11 +17,8 @@ ERRFLG, ERRLIN, ERRNUM = 0xD8, 0xDA, 0xDE
 
 def basic() -> Machine:
     m = Machine()
-    r = m.boot(stop_when_waiting=True)
+    r = m.boot(stop_when_waiting=True)      # no bootable card: BASIC's prompt
     assert r.outcome == WAITING_FOR_KEY, r.outcome
-    m.bus.type_keys(b"\x02\r")                       # Monitor ctrl-B: BASIC cold
-    r = m.run(5_000_000, stop_when_waiting=True)
-    assert r.outcome == WAITING_FOR_KEY, (r.outcome, r.detail)
     return m
 
 

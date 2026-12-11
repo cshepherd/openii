@@ -2,7 +2,7 @@
  "id": "basic.hcolor.e4.001",
  "entry": "BAS_F411",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11; LAB: basic.hires.f411.x.001 answer 1",
  "description": "$F411 returned A = $00 on the reference in basic.hires.f411.x.001, whose setup never sets HCOLOR. A is the colour pattern taken from HCOLOR='s byte ($E4, App. L), and on OpenII $E4 is whatever power-up memory held (the simulator randomises it). Is $E4 set by BASIC's cold start, by HGR, or only by HCOLOR=, and what does the reference's MAME RAM hold at power-up? Typed: PEEK(228) after the start, after HCOLOR=3, and after HGR.",
  "setup": {
@@ -22,5 +22,38 @@
   "Do HGR, HGR2 or TEXT write $E4? Answer with a write tap during each statement, also with HCOLOR=3 set first.",
   "What MAME's emulated RAM holds at power-up in this configuration (all zero, a pattern, random), for zero page and for $2000-$3FFF; and whether it depends on a MAME option.",
   "In basic.hires.f411.x.001's run, what $E4 held just before the CALL."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "127",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "'PRINT PEEK(228)' prints 0. 'TEXT: PRINT PEEK(228)' prints 127; because TEXT puts the cursor on row 23, that line's output comes after 13 blank rows (as in observed).",
+   "2": "None. A write tap on $E4 from the moment the machine starts (before the Monitor's reset code runs) to the first ']' prompt saw no write: neither the Monitor's reset nor BASIC's cold start writes $E4. It keeps its power-up value, $00.",
+   "3": "No. With marker POKEs around each statement, a write tap on $E4 saw no write during HGR, HGR2 or TEXT, either before HCOLOR=3 or after it. The only write in the whole run was HCOLOR=3's, which wrote $7F once; it stayed $7F through the later HGR, HGR2 and TEXT.",
+   "4": "A fixed pattern, not zero and not random: $00 at even addresses and $FF at odd ones, in zero page ($E4 is $00) and in all of $2000-$3FFF (4096 bytes of each value). It was the same in all three runs, each a fresh MAME start, read before the CPU had run any code. I did not try any MAME option to change it, and I do not know of one for this machine.",
+   "5": "$00 (read at the entry of $F411, in the earlier run and in the reissued run with HOME first)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Typed into MAME's keyboard after a cold start, as for the earlier measurement."
+ }
 }

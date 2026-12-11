@@ -16,8 +16,12 @@ SAVEA = 0x45
 
 
 def monitor() -> Machine:
+    """Power on (BASIC's prompt with no bootable card), then CALL -151."""
     m = Machine()
     r = m.boot(stop_when_waiting=True)
+    assert r.outcome == WAITING_FOR_KEY, (r.outcome, r.detail)
+    m.bus.type_keys(b"CALL -151\r")
+    r = m.run(5_000_000, stop_when_waiting=True)
     assert r.outcome == WAITING_FOR_KEY, (r.outcome, r.detail)
     return m
 

@@ -64,7 +64,7 @@ class Result:
 
 class Machine:
     def __init__(self, rom: bytes | None = None, symbols: dict | None = None,
-                 seed: int = 0x0A11E, ram_fill: int | None = None):
+                 seed: int = 0x0A11E, ram_fill: int | bytes | None = None):
         if rom is None:
             rom = DEFAULT_ROM.read_bytes()
         if symbols is None and DEFAULT_SYMS.exists():

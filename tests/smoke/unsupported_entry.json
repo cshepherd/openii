@@ -32,7 +32,7 @@
     },
     {
       "op": "type",
-      "text": "FEFDG\n"
+      "text": "CALL -151\nFEFDG\n"
     },
     {
       "op": "wait_text",
@@ -55,13 +55,13 @@
         "OPENII: UNSUPPORTED ROM ENTRY $FEFD"
       ],
       "row_startswith": {
-        "1": "*FEFDG",
-        "3": "*"
+        "4": "*FEFDG",
+        "6": "*"
       }
     }
   ],
   "echo_ok": [
     "*FEFDG"
   ],
-  "_doc": "echo_ok: row 1 only places the report; the report itself is not typed."
+  "_doc": "CALL -151 first: power-on with no bootable card shows BASIC's prompt (reset.cold.prompt.001 answer 1). echo_ok: row 4 only places the report; the report itself is not typed."
 }

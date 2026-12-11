@@ -1,6 +1,6 @@
 {
   "name": "boot_prompt",
-  "description": "Power-on reaches the monitor prompt: the reset vector, switch setup, HOME, COUT1 and KEYIN's cursor all work on the emulated machine with no cards.",
+  "description": "Power-on with no bootable card reaches BASIC's prompt on row 2, under the banner and a blank row (reset.cold.prompt.001 answer 1): the reset vector, switch setup, HOME, COUT1 and KEYIN's cursor all work on the emulated machine with no cards.",
   "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
   "max_frames": 600,
   "steps": [
@@ -9,7 +9,7 @@
     {"op": "snapshot", "label": "prompt"}
   ],
   "expect": [
-    {"snapshot": "prompt", "screen_contains": ["OPENII ROM - M4"], "row_startswith": {"1": "*"},
+    {"snapshot": "prompt", "screen_contains": ["OPENII ROM - M4"], "row_startswith": {"1": "", "2": "]"},
      "screen_lacks": ["UNSUPPORTED"]}
   ]
 }

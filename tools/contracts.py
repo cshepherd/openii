@@ -38,6 +38,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from harness.iie import REFERENCE_RAM  # noqa: E402
 from harness.machine import (HOOK_STOP, RETURNED, STOPPED_AT, TRAP_UNSUPPORTED,  # noqa: E402
                              WAITING_FOR_KEY, Machine)
 
@@ -84,11 +85,12 @@ def validate(c: dict) -> list[str]:
 
 
 def basic_lines(m: Machine, lines: list[str]):
-    """Mode 'basic': BASIC cold start from the Monitor (ctrl-B), each line typed
-    at the prompt; returns (result, what the last line printed up to the next
-    prompt, as screen lines)."""
+    """Mode 'basic': BASIC cold start (power-on with no bootable card,
+    reset.cold.prompt.001 answer 1), each line typed at the prompt; returns
+    (result, what the last line printed up to the next prompt, as screen
+    lines)."""
     r = m.boot(max_cycles=3_000_000, stop_when_waiting=True)
-    for text in ["\x02"] + lines:
+    for text in lines:
         m.bus.type_keys(text.encode() + b"\r")
         r = m.run(30_000_000, stop_when_waiting=True)
         if r.outcome != WAITING_FOR_KEY:
@@ -102,7 +104,8 @@ def basic_lines(m: Machine, lines: list[str]):
 
 
 def prepare(c: dict) -> Machine:
-    m = Machine()
+    # the reference runs' power-up RAM, so a value nobody writes compares
+    m = Machine(ram_fill=REFERENCE_RAM)
     s = c.get("setup", {})
     if s.get("text_window"):
         m.poke(0x20, [0, 40, 0, 24, 0, 0])

@@ -295,6 +295,13 @@ class TestContractRunner(unittest.TestCase):
         del c["setup"]["lines"]
         self.assertEqual(self.contracts.run_one(c)["verdict"], "ERROR")
 
+    def test_contract_runs_start_from_the_reference_ram(self):
+        # basic.hcolor.e4.001 answer 4: $00 at even addresses, $FF at odd.
+        m = self.contracts.prepare({"id": "t", "setup": {}})
+        self.assertEqual((m.peek(0xE4, 2), m.peek(0x2000, 4)), (b"\x00\xff", b"\x00\xff\x00\xff"))
+        plain = self.contracts.Machine()
+        self.assertNotEqual(bytes(plain.bus.main[0x2000:0x2100]), b"\x00\xff" * 128, "other runs stay random")
+
     def test_stub_entry_is_unsupported_not_pass(self):
         c = copy.deepcopy(self.base)
         c["entry"] = "READ"

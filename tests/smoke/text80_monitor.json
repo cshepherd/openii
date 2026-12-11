@@ -33,7 +33,7 @@
     },
     {
       "op": "type",
-      "text": "300:A9 A0 4C 00 C3\n300G\n310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0\n310.31F\n"
+      "text": "CALL -151\n300:A9 A0 4C 00 C3\n300G\n310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0\n310.31F\n"
     },
     {
       "op": "wait_text",
@@ -69,5 +69,5 @@
     "*310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0",
     "*310.31F"
   ],
-  "_doc": "The program (LDA #$A0; JMP $C300) clears the 80-column screen and prints a space on row 0; the Monitor's prompt follows on row 1. All input is typed in one step: MAME's natural keyboard types about one character per 6-7 frames, so a second type step would queue behind the first. Typed text cannot hold control characters: MAME's natural keyboard drops them (the lint refuses them)."
+  "_doc": "CALL -151 first: power-on with no bootable card shows BASIC's prompt (reset.cold.prompt.001 answer 1). The program (LDA #$A0; JMP $C300) clears the 80-column screen and prints a space on row 0; the Monitor's prompt follows on row 1. All input is typed in one step: MAME's natural keyboard types about one character per 6-7 frames, so a second type step would queue behind the first. Typed text cannot hold control characters: MAME's natural keyboard drops them (the lint refuses them)."
 }

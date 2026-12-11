@@ -2,7 +2,7 @@
  "id": "basic.bas_f3f6.entry.001",
  "entry": "BAS_F3F6",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_F3F6 $F3F6: LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
  "description": "$F3F6: fill hi-res page $E6 with the colour pattern in $1C. Here after HGR, with $1C = $2A. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: Fills the hi-res page $E6 with the colour pattern in $1C (odd byte columns adjusted); A ignored; returns A = 0, Y = 0, X kept. Reissued 2026-12-11: the setup now starts with HOME. The earlier measurement (in git at d5007ef) matched OpenII's values but not the blank rows above them, which depend on how BASIC was entered (the reference's start path, the harness's ctrl-B from the Monitor on OpenII; basic.hires.switches.001 notes); after HOME both should type from row 1 (basic.hgr.cursor.001 answer 1).",
  "setup": {
@@ -22,5 +22,30 @@
  "questions": [
   "Only change from the measured version: the HOME line first. What the last line prints, as screen lines from the row after the typed line to the prompt, blank rows included; and the row the typed 'CALL -151' landed on.",
   "Do A, X, Y and P differ from the earlier measurement? (They should not: HOME is the only change.)"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "0 90 0 54",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Eight blank rows, then '0 90 0 54', then a blank row and the ']' prompt with the cursor at column 1 (as in observed). The output is on row 21, the prompt on row 23. 'CALL -151' was typed on row 1 (HOME leaves the cursor on row 0, and the ']' prompt comes on row 1 after the usual blank row); by the end the screen has scrolled up two rows (TEXT puts the cursor on row 23, and the output's carriage return and the blank row before the prompt each scroll once), so that row is no longer on the screen. One more blank row than the earlier run's seven because, with HOME first, 'CALL -151' is typed on row 1 instead of row 2 after BASIC's start, so the typed lines end one row higher. The typed '310:' line is exactly 40 columns, so a blank row follows it before the next one, as before.",
+   "2": "No: A $00, X $5A, Y $00, P $36, the same as before (printed 0 90 0 54). The entry took 336271 cycles, also the same."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Typed into MAME's keyboard after a cold start, as for the earlier measurement."
+ }
 }

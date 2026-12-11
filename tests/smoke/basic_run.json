@@ -1,6 +1,6 @@
 {
   "name": "basic_run",
-  "description": "BASIC cold start from the Monitor (E000G), a program typed, listed and run, a math function and an error message: catches a BASIC that does not start, crunches or lists wrongly, or whose floating point or error text is broken on the emulated machine.",
+  "description": "BASIC cold start (power-on with no bootable card, reset.cold.prompt.001 answer 1), a program typed, listed and run, a math function and an error message: catches a BASIC that does not start, crunches or lists wrongly, or whose floating point or error text is broken on the emulated machine.",
   "mame_args": [
     "-sl1",
     "",
@@ -25,10 +25,6 @@
       "op": "wait_text",
       "text": "OPENII ROM",
       "timeout_frames": 300
-    },
-    {
-      "op": "type",
-      "text": "E000G\n"
     },
     {
       "op": "wait_text",

@@ -229,6 +229,22 @@ A = $00, Y = $01, C set; STR$, which enters FOUTC with the sign at $00FF,
 is unchanged. X is left as FOUTC leaves it ($00 in the measured run; one
 run cannot say whether that is a rule). Every measured contract passes.
 
+The five reissued and new tickets settled the blank rows. With HOME first
+the three entry contracts match. Nothing writes $E4 but HCOLOR= (not
+reset, cold start, HGR, HGR2 or TEXT), and MAME's RAM starts as $00 at
+even addresses and $FF at odd ones, every run (which also explains $04FB
+= $FF in round 3). Contract runs now start from that pattern; other tests
+keep random RAM, which finds code that reads what it never set.
+
+The real cause of the blank-row differences was a measured difference
+nobody had acted on: with no bootable card the reference shows BASIC's
+prompt on row 2 under its banner (reset.cold.prompt.001 answer 1, 12-10),
+while OpenII still went to the Monitor, a choice from M1, before it had
+BASIC. Cold reset now jumps to $E000 (a fixed entry, so F8 still names
+nothing in $D000-$F7FF). The contract runner no longer types ctrl-B; the
+Monitor tests and four smoke scenarios type CALL -151 first, and two
+scenarios dropped an E000G that BASIC had been rejecting quietly.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
