@@ -54,15 +54,19 @@ PLOT_I      JSR   GBCALC
             RTS
 
 *@unit
-* HLINE: row A, columns Y through H2.  Clobbers A, Y; preserves X.
+* HLINE: row A, columns Y through H2.  Preserves X; returns A = the last
+* byte written, Y = H2, Z and C set (monitor.hline.entry.001).
 HLINE_I     PHA
 :next       PLA
             PHA
-            JSR   PLOT_I
+            JSR   PLOT_I            ; A = the byte written
             CPY   H2
+            BCS   :done
             INY
-            BCC   :next
-            PLA
+            BNE   :next
+:done       PLY                     ; the row
+            LDY   H2
+            CPY   H2
             RTS
 
 *@unit

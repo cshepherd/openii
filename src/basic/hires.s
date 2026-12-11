@@ -77,6 +77,7 @@ HFILLE      PHX
             PLX
             LDA   #$00
             TAY
+            CLC                     ; basic.bas_f3f6.entry.001
             RTS
 
 *@unit

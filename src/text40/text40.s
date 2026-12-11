@@ -19,11 +19,13 @@ TABV_I      STA   CV
 * inline: LDA CV falling into VTABZ.)
 VTAB_I      LDA   CV
 * BASCALC: A = row -> BASL/BASH.  Row offset is (row&7)*$80 + (row>>3)*$28.
-* Preserves X, Y.  Clobbers A and flags.
+* Preserves X, Y.  Returns A = BASL, with N, Z and C clear: the last step
+* is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).
 BASCALC     PHA
             LSR
             AND   #$03
             ORA   #$04
+            DEC                     ; BASH - 1: INCed last
             STA   BASH
             PLA
             PHA
@@ -40,8 +42,9 @@ BASCALC     PHA
             ROR
             ORA   BASL
             CLC
-            ADC   WNDLFT
+            ADC   WNDLFT            ; no carry: BASL + WNDLFT < $100
             STA   BASL
+            INC   BASH              ; $04-$07: N and Z clear
             RTS
 
 *@unit
@@ -236,19 +239,23 @@ COPYROW     BIT   RD80VID
 * COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
 * Y; A too, except that $A0-$FF come back masked by INVFLG, as they went
 * to the screen ($C1 under INVERSE returns $01).  monitor.cout1.print.001
-* answers 2, 3.
+* answers 2, 3.  N and Z come from Y (it is reloaded last), C as the
+* character's path left it: clear for a printed one or a return, set for
+* the bell (monitor.prhex.entry.001, .prntyx, .crout1, .bell, .prerr).
 COUT1_I     STY   YSAV1
-            PHA
             PHX
-            PHY
-            JSR   PUTCHR
-            PLY
-            PLX
-            PLA
+            PHA
             CMP   #$A0
-            BCC   :done
+            BCC   :keep
             AND   INVFLG
-:done       RTS
+:keep       TAX                     ; what A returns
+            PLA
+            PHX
+            JSR   PUTCHR
+            PLA
+            PLX
+            LDY   YSAV1
+            RTS
 
 * PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
 * $80-$9F are controls; $A0-$FF print masked by INVFLG; $00-$7F are stored
@@ -306,13 +313,14 @@ BACKSP      DEC   CH
             JMP   UPLINE
 :done       RTS
 
-* BELL1: about a tenth of a second of 1 kHz tone.  Clobbers A, X (public
-* description); preserves Y.
-BELL1_I     LDX   #$C0
+* BELL1: about a tenth of a second of 1 kHz tone.  Preserves X; returns
+* Y = 0, Z and C set (WAIT's carry), A the last speaker read
+* (monitor.bell1.entry.001).
+BELL1_I     LDY   #$C0
 :cycle      LDA   #$0C
             JSR   WAIT
             LDA   SPKR
-            DEX
+            DEY
             BNE   :cycle
             RTS
 

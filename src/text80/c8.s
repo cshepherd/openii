@@ -358,6 +358,7 @@ XFER_I
 :mainzp     STA   SETSTDZP
 :frame      PHA                     ; an RTI frame on the new stack:
             PHA                     ;   address high, low, P; A on top
+            BIT   #$00              ; Z set, N C V kept (text80.xfer.entry.001)
             PHP
             PHA
             PHX

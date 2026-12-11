@@ -38,7 +38,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > DOS 3.3 System Master runs a program, lists it, and goes to the Monitor
 > and back.
 > **No compatibility is claimed:** 133 of 138 contracts and 0 corpus images
-> have reference measurements, and 24 of the measured contracts fail: the
+> have reference measurements, and 10 of the measured contracts fail: a few
 > entries' registers and flags on return, and the 80-column screen holes,
 > differ from the reference (being fixed).
 

@@ -80,9 +80,13 @@ PRBL2_I     LDA   #CHR_SPACE
             RTS
 
 *@unit
-* PRERR: "ERR" and the bell.
-PRERR_I     LDX   #MSG_ERR-MSGS
+* PRERR: "ERR" and the bell.  Preserves X, Y (monitor.prerr.entry.001).
+PRERR_I     PHX
+            PHY
+            LDX   #MSG_ERR-MSGS
             JSR   PUTMSG
+            PLY
+            PLX
             JMP   BELL_I
 
 *@unit
@@ -273,7 +277,8 @@ RDCHAR_I    JSR   RDKEY
 :esc        JSR   ESCKEY
             BCS   :esc
             BRA   RDCHAR_I
-:done       RTS
+:done       CLV                     ; V clear (monitor.rdchar.entry.001)
+            RTS
 
 
 *@unit

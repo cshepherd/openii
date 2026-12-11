@@ -506,9 +506,10 @@ class TestNewEntries(unittest.TestCase):
             self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 1), (RETURNED, 0x11, 0x22, 0x33, p & 1))
         self.assertEqual(m.syms["IDROUTINE"], 0xFE1F)
 
-    def test_bell1_keeps_y(self):
-        r = text_machine().call("BELL1", y=0x5A, max_cycles=500_000)
-        self.assertEqual((r.outcome, r.y), (RETURNED, 0x5A))
+    def test_bell1_keeps_x_and_ends_with_y_0(self):
+        # monitor.bell1.entry.001: X kept, Y = 0, Z and C set
+        r = text_machine().call("BELL1", x=0x5A, y=0xA5, max_cycles=500_000)
+        self.assertEqual((r.outcome, r.x, r.y, r.p & 0x83), (RETURNED, 0x5A, 0x00, 0x03))
 
 
 if __name__ == "__main__":

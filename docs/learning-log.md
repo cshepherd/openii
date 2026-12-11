@@ -156,6 +156,21 @@ set. Three tests that held the earlier unmeasured choices (SETVID keeping
 X and Y, no blank row before V's and BRK's lines) now hold the
 measurements. 24 still fail.
 
+Second round, registers and flags, where one rule fits the measurements:
+COUT1 reloads Y last, so N and Z come from the caller's Y and C from the
+character's path (clear when printed or a return, set by the bell); that
+fixed PRHEX, PRNTYX, CROUT1, BELL, PRERR (which now keeps X and Y) and
+PRBLNK. BASCALC ends on INC BASH, so VTAB, VTABZ, TABV, CR and LF return
+A = BASL with N, Z and C clear. BELL1 counts in Y (X kept, Y = 0); HLINE
+returns the last byte written, Y = H2, Z and C set; RDCHAR clears V;
+XFER's frame has Z set; $F3F6 clears C. One test held BELL1 keeping Y.
+10 still fail. Not from the firmware: BELL1's A and PREAD's A and Y (the
+floating bus, which the simulator randomises on purpose, and MAME's
+unconnected paddle). Not decidable from one measurement: CLEOLZ's carry,
+VERIFY's X = 2, $F411/$F457's X = $FB, and the one blank row more before
+the output after HGR and TEXT. $ED34 needs the number text at $0100 (the
+formatter's sign position). Left: the 80-column screen holes.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
