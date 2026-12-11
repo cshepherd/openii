@@ -48,21 +48,28 @@ BASCALC     PHA
             RTS
 
 *@unit
-* INIT: page 1, then SETTXT.
-INIT_I      LDA   LOWSCR
-* SETTXT: text mode and a full-screen window, the cursor on the bottom row
-* (CV 23; monitor.settxt.entry.001 and monitor.oldrst.entry.001, pending a
-* reissued ticket for the registers).
+* INIT: $48 := 0, lo-res, page 1, then SETTXT (monitor.init.entry.001).
+INIT_I      STZ   SAVEP
+            LDA   LORES
+            LDA   LOWSCR
+* SETTXT: text mode and a full-screen window, the cursor on the bottom row.
+* Returns A = BASL, Y = BASH, Z set, N and C clear; X kept
+* (monitor.settxt.entry.001).
 SETTXT_I    LDA   TXTSET
+            LDA   #0
+* SETWND: window rows A-23, full width, cursor on row 23.
+SETWND      STA   WNDTOP
             STZ   WNDLFT
-            STZ   WNDTOP
             LDA   #40
             STA   WNDWDTH
             LDA   #24
             STA   WNDBTM
             DEC
             STA   CV
-            JMP   VTAB_I
+            JSR   VTAB_I            ; C clear
+            LDY   BASH
+            BIT   #$00              ; Z set
+            RTS
 
 *@unit
 * CLEOLZ: blank from column Y to the window's right edge on the BASL row.
@@ -74,7 +81,12 @@ CLEOLZ_I    LDA   #CHR_SPACE
             JSR   STORECELL
             INY
             BNE   :loop
-:done       RTS
+:done       CLC                     ; Y = WNDWDTH, Z set, C clear
+            RTS
+* CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
+CLREOLX     JSR   CLEOLZ_I
+            SEC
+            RTS
 
 *@unit
 * STORECELL: A -> the cell in column Y of the BASL row.  With the 80-column

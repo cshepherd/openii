@@ -12,9 +12,9 @@
     {"op": "snapshot", "label": "broke"}
   ],
   "expect": [
-    {"snapshot": "broke", "row_startswith": {"3": "", "4": "0308-", "5": "*"},
+    {"snapshot": "broke", "row_startswith": {"2": "", "3": "*300G", "4": "", "5": "0308-", "6": "*"},
      "screen_contains": ["A=42 X=17 Y=05"]}
   ],
   "echo_ok": [],
-  "_doc": "P and S depend on the stack and flags the Monitor leaves: not asserted (pending contract monitor.brk.regs). Row 3 is blank: BRK's report starts with a carriage return also at column 0 (monitor.brkdef.entry.001 answer 1)."
+  "_doc": "P and S depend on the stack and flags the Monitor leaves: not asserted (pending contract monitor.brk.regs). Row 2 is blank: the Monitor's carriage return before every prompt (basic.hgr.cursor.001 answer 3). Row 4 is blank: BRK's report starts with a carriage return also at column 0 (monitor.brkdef.entry.001 answer 1)."
 }

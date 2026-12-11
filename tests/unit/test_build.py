@@ -12,6 +12,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from tools import build
@@ -254,6 +255,23 @@ class TestPlacement(unittest.TestCase):
         # U2 (10 bytes) would fit in the first gap's tail, but must follow U1.
         placed = build.pack_in_order(self.units(90, 50, 10), [(0, 99), (200, 299)])
         self.assertEqual({a: [u.name for u in us] for a, us in placed.items()}, {0: ["U0"], 200: ["U1", "U2"]})
+
+    def test_size_order_searches_when_best_fit_strands_a_unit(self):
+        # Best fit puts 6 in the 10 (4 left) and the 5s in the 11 (6, 1 left):
+        # the last 5 is stranded.  6+5 and 5+5 fill both exactly.
+        placed = build.pack(self.units(6, 5, 5, 5), [(0, 9), (100, 110)])
+        self.assertEqual({a: [u.name for u in us] for a, us in placed.items()},
+                         {100: ["U0", "U1"], 0: ["U2", "U3"]})
+
+    def test_size_order_refuses_room_that_only_adds_up(self):
+        # 20 bytes into two gaps of 10, but no two of 7, 7, 6 share one.
+        with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+            build.pack(self.units(7, 7, 6), [(0, 9), (100, 109)])
+
+    def test_size_order_search_gives_up_after_its_step_limit(self):
+        with mock.patch.object(build, "PACK_SEARCH_STEPS", 3):
+            with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+                build.pack(self.units(6, 5, 5, 5), [(0, 9), (100, 110)])
 
     def test_source_order_overflow_is_refused(self):
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):

@@ -1,7 +1,7 @@
 {
  "id": "monitor.cleolz.carry.001",
  "entry": "CLEOLZ",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: monitor.cleolz.entry.001 and monitor.clreol.entry.001",
  "description": "CLEOLZ ($FC9E) returned C clear from CH = 0, Y = $0A (monitor.cleolz.entry.001: P $36), and CLREOL ($FC9C) C set from CH = $0A (monitor.clreol.entry.001: P $37); both returned Y = $28, A = $A0. What decides the carry? Here CLEOLZ with CH = $0A and Y = $0A.",
  "setup": {
@@ -20,5 +20,25 @@
   "P (and Y) from CLEOLZ for (CH, Y on entry) = (0, $0A), ($05, $0A), ($0A, $05), (0, 0), ($27, $27), and from CLREOL for CH = 0, $05, $27.",
   "With WNDWDTH = $14 (WNDLFT 0): CLEOLZ from (0, $0A) and from ($0A, $0A): P and Y.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "A0",
+   "x": "5A",
+   "y": "28",
+   "p": "36"
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $A0, X $5A, Y $28, P $36 (C clear, Z set). Row 0 (BASL's row; the CV = 5 in the setup does not move BASL) columns 10-39 written with $A0.",
+   "2": "CLEOLZ ($FC9E): (0, $0A), ($05, $0A), ($0A, $05), (0, 0) and ($27, $27) all return Y $28 and P $36 (C clear, Z set), with A $A0 and X $5A; CH is left as it was. CLREOL ($FC9C): CH = 0, $05 and $27 all return Y $28 and P $37 (C set, Z set). So in every case measured the carry depends only on which of the two entries was called, not on CH, Y or the window: clear from CLEOLZ, set from CLREOL (entered with C clear, P $24).",
+   "3": "WNDWDTH = $14: CLEOLZ from (0, $0A) and from ($0A, $0A) both return Y $14 and P $36 (C clear, Z set).",
+   "4": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Cycles for the record: CLEOLZ 561 from Y = $0A, 631 from Y = $05, 701 from Y = 0, 155 from Y = $27, 281 with WNDWDTH $14 from Y = $0A; CLREOL 696 from CH = 0, 626 from CH = 5, 150 from CH = $27."
+ }
 }

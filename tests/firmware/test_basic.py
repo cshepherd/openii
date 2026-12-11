@@ -1160,7 +1160,8 @@ class TestDosEntries(unittest.TestCase):
         m.poke(0xE6, 0x20)
         m.poke(0xE4, 0x7F)
         r = m.call("BAS_F411", a=80, x=279 & 0xFF, y=1, trampoline=0x0300)
-        self.assertEqual((r.outcome, r.a, r.y), (RETURNED, 0x00, 39))
+        # A the pattern, X $F9 + x mod 7 (basic.hires.f411.x.001 answers 1, 2)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 0x83), (RETURNED, 0x7F, 0xFF, 39, 0x00))
         self.assertEqual((m.peek(0x26, 2), m.peek(0xE5)[0], m.peek(0x30)[0]),
                          (bytes([0x28, 0x21]), 39, 0xC0))
         self.assertEqual((m.peek(0xE0, 3), m.peek(0x1C)[0]), (bytes([0x17, 0x01, 80]), 0x7F))
@@ -1168,7 +1169,7 @@ class TestDosEntries(unittest.TestCase):
             with self.subTest(h=h, v=v):
                 m.poke(addr, 0)
                 r = m.call("BAS_F457", a=v, x=h & 0xFF, y=h >> 8, trampoline=0x0300)
-                self.assertEqual((r.outcome, m.peek(addr)[0]), (RETURNED, byte))
+                self.assertEqual((r.outcome, m.peek(addr)[0], r.a, r.x), (RETURNED, byte, byte, 0xF9 + h % 7))
         m.poke(0x1C, 0x55)
         r = m.call("BAS_F3F6", a=0x99, x=0x12, trampoline=0x0300, max_cycles=3_000_000)
         self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x00, 0x12, 0x00))

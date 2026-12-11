@@ -297,7 +297,7 @@ class TestContractRunner(unittest.TestCase):
 
     def test_stub_entry_is_unsupported_not_pass(self):
         c = copy.deepcopy(self.base)
-        c["entry"] = "SETGR"
+        c["entry"] = "READ"
         self.assertEqual(self.contracts.run_one(c)["verdict"], "UNSUPPORTED")
 
 

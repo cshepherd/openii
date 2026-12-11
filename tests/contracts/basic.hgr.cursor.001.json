@@ -1,7 +1,7 @@
 {
  "id": "basic.hgr.cursor.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: basic.bas_f3f6.entry.001 answer 3, basic.bas_f411.entry.001 answer 3",
  "description": "After HGR, a line 'CALL 768: TEXT: PRINT ...' printed its output after seven blank rows on the reference (basic.bas_f3f6.entry.001) and after eight on OpenII. Where does HGR leave the cursor and the window, and where does TEXT then print? Here HGR, then CH, CV and WNDTOP printed in the mixed-mode window, then the same after TEXT.",
  "setup": {
@@ -19,5 +19,37 @@
   "What each line prints, and on which screen row each typed line and each output line is (rows 0-23 of text page 1 after the last line, row by row).",
   "CH, CV, WNDTOP, WNDBTM and BASL/BASH right after HGR (before anything is typed), and right after TEXT.",
   "For the run of basic.bas_f3f6.entry.001: text page 1 rows 0-23 after its last line, row by row."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "0 23 0",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "'HOME' clears the screen (row 0 blank). 'HGR' (row 1) prints nothing. 'PRINT ...' (rows 3-4, wrapped) prints '0 5 0' on row 5: CH 0, CV 5, WNDTOP 0 (rows 0-19 of the text page are hidden behind the hi-res picture then, but the text goes there). 'TEXT: PRINT ...' (typed on rows 7-8, below the ']' that followed a blank row 6) prints '0 23 0': CH 0, CV 23, WNDTOP 0. Text page 1 after the last line, which scrolled the screen up two rows: row 0 blank, row 1 ']PRINT PEEK(36);\" \";PEEK(37);\" \";PEEK(34', row 2 ')', row 3 '0 5 0', row 4 blank, row 5 ']TEXT: PRINT PEEK(36);\" \";PEEK(37);\" \";P', row 6 'EEK(34)', rows 7-20 blank, row 21 '0 23 0', row 22 blank, row 23 ']' with the cursor at column 1.",
+   "2": "HGR does not change the text window or move the cursor. At the prompt after 'HGR' (the ']' already printed): CH $01, CV $03, WNDTOP $00, WNDBTM $18 (WNDLFT $00, WNDWDTH $28), BASL/BASH $0580. After TEXT, at the prompt that follows: CH $01, CV $17, WNDTOP $00, WNDBTM $18, BASL/BASH $07D0: TEXT puts the cursor on the bottom row (as SETTXT does), so whatever is printed next goes to row 23 and the screen scrolls from there. In a line 'TEXT: PRINT ...' the output therefore always ends up on row 21 once the closing carriage return and the blank row before the prompt have scrolled it twice; the number of blank rows between the typed line and the output is set only by how far down the typed line was.",
+   "3": "Row 0 ']CALL -151', row 1 blank, rows 2-3 the typed '300:' line after its '*' prompt (40 columns, then its last four bytes on row 3 after a space), row 4 blank, row 5 the typed '310:' line after '*' (exactly 40 columns), rows 6-7 blank (the cursor wrapped to row 6 after the 40th column, so Return moved on to row 7), row 8 '*', row 9 blank, row 10 ']HGR', row 11 blank, rows 12-13 ']CALL 768: TEXT: PRINT PEEK(896);\" \";PEE' and 'K(897);\" \";PEEK(898);\" \";PEEK(899)', rows 14-20 blank (the seven), row 21 '0 90 0 54', row 22 blank, row 23 ']'. In basic.bas_f411.entry.001 the '310:' line is shorter than 40 columns, so everything is one row higher and there are eight blank rows. A difference in the count between the two ROMs therefore points at the rows above (for example how a typed line of exactly 40 columns ends), not at HGR or TEXT."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Answer 2's values were read at the next ']' prompt (HOME, HGR typed; and HOME, HGR, the PRINT, TEXT typed), so CH includes the prompt character. Answer 3 describes the typed Monitor lines instead of copying them, because a row of nine or more hex pairs is refused by the importer."
+ }
 }

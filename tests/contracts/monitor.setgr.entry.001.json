@@ -1,7 +1,7 @@
 {
  "id": "monitor.setgr.entry.001",
  "entry": "SETGR",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json SETGR $FB40: spec-seed; FFIDX",
  "description": "$FB40 (SETGR): lo-res graphics with four text lines, the top 40 rows cleared. A stub in OpenII.",
  "setup": {
@@ -24,5 +24,34 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "D0",
+   "x": "5A",
+   "y": "07",
+   "p": "37",
+   "mem": {
+    "0020": "00281418",
+    "0025": "17",
+    "0028": "D007",
+    "0030": "00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$20-$23 = $00 $28 $14 $18 (window rows 20-23); text rows 0-19 all 40 columns set to $00 (the $C1 at $0400 too), rows 20-23 kept. It reads $C050 and $C053; afterwards RDTEXT 0, RDMIXED 1, RDPAGE2 0, RDHIRES 0. CH $00, CV $17, BASL/BASH $07D0.",
+   "2": "A $D0, X $5A, Y $07, P $37; S after the return is the same as before the call.",
+   "3": "zero page: $2D (V2) $FF>$27, $30 (COLOR) $00>$00 (40 writes), $27 (GBASH) $FF>$05 (1600 writes), $26 (GBASL) $00>$D0 (3200 writes), $2E (MASK) $00>$F0 (1600 writes), $22 (WNDTOP) $02>$14, $20 (WNDLFT) $05>$00, $21 (WNDWDTH) $14>$28, $23 (WNDBTM) $0A>$18, $25 (CV) $00>$17, $29 (BASH) $04>$07, $28 (BASL) $00>$D0 (3 writes); text page 1: rows 0-19 all 40 columns: $00 (row 0: was $A0, except $C1 at column 0; otherwise was $A0); the stack page below the return address as working space: $01E4-$01EE",
+   "4": "$C050 read, $C053 read, $C015 read, $C007 write, $C01F read, $C006 write. After: RDTEXT 0, RDMIXED 1, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "nothing passed to the output hook. After: CH $00, CV $17, BASL/BASH $D0 $07",
+   "6": "181792 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

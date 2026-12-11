@@ -317,7 +317,7 @@
    "impl": "jump",
    "source": "LAB: contract basic.disks.001 answer 4, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
-   "note": "Hi-res position: A = vertical, X/Y = horizontal low/high; sets $E0-$E2, $26-$27 (row address on page $E6), $E5 (byte column), $30 (dot bit plus bit 7), $1C (HCOLOR's pattern for the column); returns A = 0, Y = $E5.",
+   "note": "Hi-res position: A = vertical, X/Y = horizontal low/high; sets $E0-$E2, $26-$27 (row address on page $E6), $E5 (byte column), $30 (dot bit plus bit 7), $1C (HCOLOR's pattern for the column); returns A = $1C, X = $F9 + x mod 7, Y = $E5 (basic.hires.f411.x.001).",
    "target": "HPOSNE"
   },
   {
@@ -327,7 +327,7 @@
    "impl": "jump",
    "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
-   "note": "Hi-res dot: as $F411, then plots the dot in colour $E4.",
+   "note": "Hi-res dot: as $F411, then plots the dot in colour $E4; returns A = the byte written, X = $F9 + x mod 7, Y = $E5 (basic.hires.f411.x.001).",
    "target": "HPLOTE"
   },
   {
@@ -522,9 +522,10 @@
    "name": "SETGR",
    "addr": "FB40",
    "kind": "call",
-   "impl": "stub",
-   "source": "spec-seed; FFIDX",
-   "verify": false
+   "impl": "inline",
+   "source": "spec-seed; LAB: contract monitor.setgr.entry.001, reference-measured, owner-reviewed ticket 2026-12-11",
+   "verify": false,
+   "note": "Mixed lo-res graphics: TXTCLR, MIXSET, the top 40 rows black (COLOR 0), window rows 20-23, cursor on row 23; returns A = BASL, Y = BASH, Z and C set, X kept."
   },
   {
    "name": "TABV",
@@ -920,7 +921,7 @@
    "name": "OLDRST",
    "addr": "FF59",
    "kind": "nonreturning",
-   "impl": "jump",
+   "impl": "inline",
    "source": "spec-seed",
    "verify": true
   },

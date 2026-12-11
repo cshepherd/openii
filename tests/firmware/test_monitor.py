@@ -118,7 +118,9 @@ class TestStoreMoveVerify(unittest.TestCase):
         # (monitor.verify.entry.001 answer 1)
         self.assertEqual(after(self.m, "400<300.303V")[:2], ["", "0301-02 (09)"])
         type_line(self.m, "300<300.303V")
-        self.assertEqual(after(self.m, "300<300.303V")[0], "*", "identical: no output")
+        # identical: no output; then the prompt's own carriage return
+        # (basic.hgr.cursor.001 answer 3)
+        self.assertEqual(after(self.m, "300<300.303V")[:2], ["", "*"], "identical: no output")
 
 
 class TestGoAndRegisters(unittest.TestCase):

@@ -190,6 +190,35 @@ run started with (power-up memory, not set by the text_window setup). A
 test that called BASICIN again after an abandoned wait now starts fresh;
 a new one checks $04FB after BASIC calls while the firmware is off.
 
+Fourth round, the follow-ups and reissues (ten tickets, all imported).
+The carry after CLEOLZ depends only on the entry: CLEOLZ clears it,
+CLREOL sets it. VERIFY leaves X = the low byte of the last difference's
+address. $F411 and $F457 return X = $F9 + x mod 7; A is the pattern
+($F411) or the byte written ($F457), with flags from A. INIT and SETTXT
+return Y = BASH and Z set; INIT also clears $48 and selects lo-res.
+SETGR is no longer a stub: mixed lo-res, the top 40 rows black, window
+rows 20-23, the cursor on row 23. The Monitor prints a carriage return
+before every prompt, also at column 0, so each command leaves a blank
+row (OLDRST's own carriage return went). Four smoke scenarios and three
+tests moved by that row; the stub examples moved from SETGR to READ.
+
+Packing: F8 had 129 bytes free but best-fit, largest first, stranded a
+9-byte unit with 52 gaps, 20 of them under 9 bytes. A search showed the
+units do fit (about 11,000 steps). `pack()` keeps best fit and, only when
+it strands a unit, tries a bounded backtracking search over the same
+order; three new tests show the search finding a fit best fit misses,
+refusing room that only adds up, and giving up at its step limit.
+OLDRST and SETGR are inline in the room before MON and TABV.
+
+5 fail. Four are blank rows above a BASIC result: the reference starts
+BASIC by another path than the harness's ctrl-B from the Monitor, so
+OpenII's first ']' is two rows lower (the lab's switches.001 note says
+these rows were not compared). Typed after a HOME, both ROMs would put
+']' on row 1 (hgr.cursor.001). $F411's A in f411.x is HCOLOR's pattern
+from $E4, which that setup never sets: random power-up memory here,
+$00 on the reference, for a reason not yet measured. $ED34 still needs
+the number text at $0100.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

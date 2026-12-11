@@ -30,10 +30,12 @@
    "y": "00",
    "p": "37"
   },
-  "masks": {},
+  "masks": {
+   "a": "00"
+  },
   "answers": {
    "1": "192 speaker toggles (reads of $C030), 546 cycles apart; the first comes 11664 cycles after the call starts and the last 14 cycles before the return (115964 cycles in all).",
-   "2": "A $A0, X $5A, Y $00, P $37; S after the return is the same as before the call.",
+   "2": "A $A0 in this run, but A is not a result: it is the value the last speaker access read, which is the floating bus: the screen byte being displayed (with the page filled with $C1 instead of $A0, A came back $C1). X $5A, Y $00, P $37; S after the return is the same as before the call.",
    "3": "zero page: none; text page 1: none; the stack page below the return address as working space: $01EC-$01EE",
    "4": "$C030 read x192. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
    "5": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",

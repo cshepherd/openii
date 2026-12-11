@@ -29,10 +29,12 @@
    "y": "FF",
    "p": "B4"
   },
-  "masks": {},
+  "masks": {
+   "a": "00"
+  },
   "answers": {
-   "1": "MAME's default machine has no game I/O device: then Y = $FF after 2839 cycles (A $A0, P $B4). With MAME's paddles attached (-gameio paddles) and paddle 0 set to v, Y = v and A $20, P $34; cycles 29 at v = 0, then 11 more per step: 40 (1), 51 (2), 733 (64), 1437 (128), 2823 (254), 2834 (255).",
-   "2": "A $A0, X $00, Y $FF, P $B4; S after the return is the same as before the call.",
+   "1": "MAME's default machine has no game I/O device: then Y = $FF after 2839 cycles (P $B4; A is the floating bus, see answer 2). With MAME's paddles attached (-gameio paddles) and paddle 0 set to v, Y = v and P $34; cycles 29 at v = 0, then 11 more per step: 40 (1), 51 (2), 733 (64), 1437 (128), 2823 (254), 2834 (255).",
+   "2": "A $A0 in this run, but A is not a result: it is the value the last paddle-timer read returned: bit 7 is the timer (1 here: it ran out with no paddle attached) and the low seven bits are the floating bus, the screen byte being displayed (with the page filled with $C1 instead of $A0, A came back $C1). X $00, Y $FF, P $B4; S after the return is the same as before the call.",
    "3": "zero page: none; text page 1: none",
    "4": "$C070 read, $C064 read x256. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
    "5": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",

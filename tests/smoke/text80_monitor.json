@@ -54,10 +54,11 @@
       "snapshot": "wide",
       "row_startswith": {
         "1": "*310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0",
-        "2": "*310.31F",
-        "3": "0310- C1 C2 C3 C4 C5 C6 C7 C8",
-        "4": "0318- C9 CA CB CC CD CE CF D0",
-        "5": "*"
+        "2": "",
+        "3": "*310.31F",
+        "4": "0310- C1 C2 C3 C4 C5 C6 C7 C8",
+        "5": "0318- C9 CA CB CC CD CE CF D0",
+        "6": "*"
       },
       "screen_lacks": [
         "OPENII ROM"

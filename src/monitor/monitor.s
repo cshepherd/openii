@@ -41,7 +41,8 @@ M_LTDOT     EQU   6
 MON_I       CLD
             LDA   #"*"
             STA   PROMPT
-MONLINE     JSR   NEWOUT
+MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
+*                                     each line (basic.hgr.cursor.001 answer 3)
             JSR   GETLN
             STZ   MONIDX
             STZ   MODE
@@ -60,14 +61,6 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
 :bad        JSR   BELL_I
             BRA   MONLINE
 :go         JMP   (CMDTAB,X)
-
-*@unit
-* OLDRST: normal video, text window (cursor at the bottom), default hooks,
-* a bell and a carriage return, then the Monitor (monitor.oldrst.entry.001).
-OLDRST_I    JSR   INITIO
-            JSR   BELL_I
-            JSR   CROUT_I
-            JMP   MON_I
 
 *@unit
 * A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).
@@ -167,28 +160,26 @@ XINTCX      STA   SETINTCX
 
 *@unit
 CMD_MOVE    JSR   MOVE_I
-            LDA   #M_NONE
-            RTS
+            BRA   CMDNONE
 
 CMD_VERIFY  JSR   VERIFY_I
-            LDA   #M_NONE
-            RTS
+            BRA   CMDNONE
 
 CMD_INV     JSR   SETINV
-            LDA   #M_NONE
-            RTS
+            BRA   CMDNONE
 
-CMD_NORM    JSR   SETNORM
-            LDA   #M_NONE
-            RTS
+CMD_USER    JSR   USRADR
+            BRA   CMDNONE
 
-*@unit
 CMD_REGS    JSR   NEWOUT
             JSR   PRREGS
             LDA   #<SAVEA
             STA   A3L
             STZ   A3H
-            LDA   #M_NONE
+            BRA   CMDNONE
+
+CMD_NORM    JSR   SETNORM
+CMDNONE     LDA   #M_NONE
             RTS
 
 *@unit
@@ -227,10 +218,6 @@ SLOTHOOK    LDY   #0
             RTS
 
 *@unit
-CMD_USER    JSR   USRADR
-            LDA   #M_NONE
-            RTS
-
 CMD_BASIC   JMP   BASIC_COLD
 
 CMD_CONT    JMP   BASIC_WARM

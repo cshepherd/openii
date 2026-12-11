@@ -30,10 +30,6 @@ SETPWRC_I   LDA   {SOFTEV+$01}
 BELL_I      LDA   #CHR_BELL
             JMP   COUT
 
-*@unit
-* CROUT: a carriage return through COUT.
-CROUT_I     LDA   #CHR_CR
-            JMP   COUT
 
 *@unit
 * CURCOL: the cursor's column: COL80 on the 80-column display, where CH is
@@ -48,9 +44,11 @@ CURCOL      BIT   RD80VID
 *@unit
 * NEWOUT: start a fresh output line unless the cursor is already at the left.
 NEWOUT      JSR   CURCOL
-            BEQ   :done
-            JMP   CROUT_I
-:done       RTS
+            BEQ   NEWOUTX
+* CROUT: a carriage return through COUT.
+CROUT_I     LDA   #CHR_CR
+            JMP   COUT
+NEWOUTX     RTS
 
 *@unit
 * PRNTAX: A then X as four hex digits.  (PRNTYX is inline: TYA, falling in.)
@@ -189,7 +187,8 @@ VERIFY_I    LDA   (A1L)
             JSR   PRBYTE_I
             LDA   #")"
             JSR   COUT
-:same       JSR   NXTA4
+            LDX   A1L               ; X: the last difference's low byte
+:same       JSR   NXTA4             ;   (monitor.verify.x.001 answer 2)
             JSR   NXTA1
             BCC   VERIFY_I
             RTS

@@ -1,7 +1,7 @@
 {
  "id": "monitor.verify.x.001",
  "entry": "VERIFY",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: monitor.verify.entry.001",
  "description": "VERIFY ($FE36) returned X = $02 after one difference at $0302 (monitor.verify.entry.001), from X = $5A. Where does X come from? Here VERIFY over $0300-$0303 against $0310 with no difference, X = $5A.",
  "setup": {
@@ -22,5 +22,28 @@
   "On return: A, X, Y and P; anything printed?",
   "X (and A, Y, P) after one difference at each of $0300, $0301, $0302, $0303 (the byte at $0310 + offset changed to $55), after two differences ($0300 and $0303), and after one difference with X = $00 and with X = $FF on entry.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "x": "5A",
+   "y": "00",
+   "p": "35",
+   "mem": {
+    "003C": "0403",
+    "0042": "1403"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $00, X $5A (unchanged), Y $00, P $35. Nothing is printed (nothing passed to the output hook). A1 = $0304, A4 = $0314 after.",
+   "2": "X ends as the low byte of the address of the last difference found, whatever X was on entry: one difference at $0300 gives X $00, at $0301 X $01, at $0302 X $02, at $0303 X $03; two differences ($0300 and $0303) X $03; one difference at $0302 with X = $00 or X = $FF on entry gives X $02. With no difference X is not changed. A $00, Y $00, P $35 in every case. Each difference prints a carriage return and its line, e.g. '0300-11 (55)'; with two, two such lines.",
+   "3": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only."
+ }
 }

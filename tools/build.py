@@ -187,21 +187,70 @@ def place_packs(target: dict, units: list[Unit], occupied: set[int]) -> dict[int
     return placed
 
 
+PACK_SEARCH_STEPS = 2_000_000
+
+
 def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]]:
     """Best fit, largest unit first: each unit goes to the gap it leaves the
-    least room in (the lowest such gap on a tie).  Deterministic."""
+    least room in (the lowest such gap on a tie).  When that strands a unit
+    (the room is there, but in pieces), a backtracking search over the same
+    order (best fit tried first, one gap per distinct room left) finds a fit
+    if there is one within PACK_SEARCH_STEPS.  Deterministic either way."""
+    order = sorted(units, key=lambda u: (-u.size, u.name))
     room = [[lo, hi, lo] for lo, hi in gaps]          # next free, end, gap start
     placed: dict[int, list[Unit]] = {}
-    for u in sorted(units, key=lambda u: (-u.size, u.name)):
+    for u in order:
         fits = [g for g in room if g[1] - g[0] + 1 >= u.size]
-        if fits:
-            g = min(fits, key=lambda g: (g[1] - g[0] + 1, g[2]))
-            placed.setdefault(g[2], []).append(u)
-            g[0] += u.size
-        else:
+        if not fits:
+            got = pack_search(order, gaps)
+            if got is not None:
+                return got
             free = sum(g[1] - g[0] + 1 for g in room)
             raise BuildError(f"packed unit {u.name} ({u.module}, {u.size} bytes) fits no gap; "
                              f"largest gap left {max((g[1] - g[0] + 1 for g in room), default=0)}, {free} free in all")
+        g = min(fits, key=lambda g: (g[1] - g[0] + 1, g[2]))
+        placed.setdefault(g[2], []).append(u)
+        g[0] += u.size
+    return placed
+
+
+def pack_search(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:
+    """pack()'s fallback: depth-first, units in `order`; None if no fit is
+    found within PACK_SEARCH_STEPS."""
+    left = [hi - lo + 1 for lo, hi in gaps]
+    choice: list[int] = []
+    steps = 0
+
+    def place(i: int) -> bool:
+        nonlocal steps
+        steps += 1
+        if steps > PACK_SEARCH_STEPS:
+            return False
+        if i == len(order):
+            return True
+        size, tried = order[i].size, set()
+        for k in sorted(range(len(left)), key=lambda k: (left[k], gaps[k][0])):
+            if left[k] < size or left[k] in tried:
+                continue
+            tried.add(left[k])
+            left[k] -= size
+            choice.append(k)
+            if place(i + 1):
+                return True
+            choice.pop()
+            left[k] += size
+        return False
+
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(limit, len(order) + 100))
+    try:
+        if not place(0):
+            return None
+    finally:
+        sys.setrecursionlimit(limit)
+    placed: dict[int, list[Unit]] = {}
+    for u, k in zip(order, choice):
+        placed.setdefault(gaps[k][0], []).append(u)
     return placed
 
 

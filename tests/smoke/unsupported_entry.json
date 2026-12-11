@@ -1,6 +1,6 @@
 {
   "name": "unsupported_entry",
-  "description": "Running an unimplemented ABI entry (SETGR) with the Monitor's G reports it by address and returns to the Monitor instead of running on: spec 6.E, never silently succeed. Exercises the BRK path through the IRQ vector on the emulated CPU.",
+  "description": "Running an unimplemented ABI entry (READ) with the Monitor's G reports it by address and returns to the Monitor instead of running on: spec 6.E, never silently succeed. Exercises the BRK path through the IRQ vector on the emulated CPU.",
   "mame_args": [
     "-sl1",
     "",
@@ -32,7 +32,7 @@
     },
     {
       "op": "type",
-      "text": "FB40G\n"
+      "text": "FEFDG\n"
     },
     {
       "op": "wait_text",
@@ -52,16 +52,16 @@
     {
       "snapshot": "reported",
       "screen_contains": [
-        "OPENII: UNSUPPORTED ROM ENTRY $FB40"
+        "OPENII: UNSUPPORTED ROM ENTRY $FEFD"
       ],
       "row_startswith": {
-        "1": "*FB40G",
+        "1": "*FEFDG",
         "3": "*"
       }
     }
   ],
   "echo_ok": [
-    "*FB40G"
+    "*FEFDG"
   ],
   "_doc": "echo_ok: row 1 only places the report; the report itself is not typed."
 }

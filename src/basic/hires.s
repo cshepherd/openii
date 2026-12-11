@@ -53,22 +53,30 @@ HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
 * vertical position, X/Y = the horizontal (low/high):
 * HPOSNE ($F411): the pen there; $26-$27 the row's address on page $E6,
 *   $E5 the byte column, $30 the dot's bit plus bit 7, $1C HCOLOR's
-*   pattern for the column.  Returns A = 0, Y = the byte column.
+*   pattern for the column.
 * HPLOTE ($F457): the same, then the dot in that pattern.
 * HFILLE ($F3F6): page $E6 filled with the pattern in $1C (odd columns
 *   adjusted); A ignored; returns A = 0, Y = 0, X kept.
-HPOSNE      PHA
+*   ($F411 returns A = the pattern, $F457 the byte written; both X = $F9 +
+*   x mod 7, Y = the byte column, N Z C clear: basic.hires.f411.x.001.)
+HPOSNE      STA   HGRY
             LDA   #$08
-            BRA   HPOSGO
-HPLOTE      PHA
+            JSR   HPOSGO
+            LDA   HTMP
+            RTS
+HPLOTE      STA   HGRY
             LDA   #$0A
+            JSR   HPOSGO
+            LDA   (HBASL),Y
+            RTS
 HPOSGO      STX   HGRX
             STY   {HGRX+$01}
             TAX
-            PLA
-            STA   HGRY
-            JSR   HCALLX
-            LDA   #$00
+            JSR   HCALLX            ; X = x mod 7 (HPOSN)
+            TXA
+            SEC
+            SBC   #$07
+            TAX                     ; C clear
             LDY   HCOLB
             RTS
 HFILLE      PHX

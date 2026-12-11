@@ -168,10 +168,10 @@ class TestUnsupportedIsLoud(unittest.TestCase):
 
     def test_firmware_reports_unsupported_entry_on_screen(self):
         m = booted()
-        m.cpu.pc = m.syms["SETGR"]
+        m.cpu.pc = m.syms["READ"]
         r = m.run(500_000, trap_rom_brk=False, stop_when_waiting=True)
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
-        self.assertTrue(any("UNSUPPORTED ROM ENTRY $FB40" in ln for ln in m.screen()), m.screen())
+        self.assertTrue(any("UNSUPPORTED ROM ENTRY $FEFD" in ln for ln in m.screen()), m.screen())
 
     def test_user_brk_goes_through_brkv(self):
         m = booted()
