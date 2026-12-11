@@ -11,8 +11,7 @@
 C3MAIN      PHA
             BVS   :init
             BCS   :in
-            LDA   #F_OUT
-            JMP   WRAP80
+            JMP   FOUT80            ; output: its own path (text80.s)
 :in         LDA   #F_IN
             JMP   WRAP80
 :init       LDA   #F_INIT

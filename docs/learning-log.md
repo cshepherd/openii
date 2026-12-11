@@ -304,6 +304,30 @@ in direct mode the reference shows '?' and then ?ILLEGAL DIRECT ERROR, so
 '?' now goes out before the direct-mode check. DOS 3.3's READ through
 INPUT shows no '?' before and after the change.
 
+**Room for 80-column speed (basic.disks.timing.001 answer 3).** Three
+moves made room, none changing behaviour:
+- The hi-res core's leaf routines (HPOSN, HCOLADJ, HPUT, HSTEPX/Y, 202
+  bytes) went from $C400 to BASIC's span. Only the core calls them, and it
+  runs with BASIC's ROM visible.
+- The Monitor's messages, register line and banner (moncx.s) went from
+  $C800 to $C400 (monmsg.s).
+- ctrl-P and ctrl-K (51 bytes of F8) went to the internal ROM (CXPRIN),
+  dispatched from CXCMD on bit 4 of the command index so the carry
+  ("a number came first") survives.
+
+With the room:
+- `$C307` output has its own path (FOUT80, in place of WRAP80's general
+  dispatch): 262 cycles a character against the reference's 274 (was
+  430).
+- CLEOLZ stores 40-column blanks directly. In 80 columns it calls CLEOWC
+  ($C400), one run of bytes per bank. HOME takes 18,459/32,142 cycles in
+  40/80 columns (was 35,565/121,008; reference 16,450/34,312), and the
+  80-column init 32,682 (was 121,676; reference 34,432).
+- A new test covers ctrl-K with slot 0, the one hook path without one.
+
+MOVE's inline step (3 F8 bytes) is still to do; F8 has 138 bytes free,
+the largest gap 33.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

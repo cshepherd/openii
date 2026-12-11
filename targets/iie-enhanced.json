@@ -64,9 +64,11 @@
       "modules": [
         "src/basic/hgrcore.s",
         "src/monitor/insds.s",
-        "src/monitor/disasm.s"
+        "src/monitor/disasm.s",
+        "src/monitor/monmsg.s",
+        "src/text80/cleowc.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s)"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s) and CLEOLZ's 80 columns (cleowc.s), also through HCALLX"
     }
   ],
   "standalone": {

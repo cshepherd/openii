@@ -67,83 +67,6 @@ HFILLC      LDA   #$01              ; the odd columns' byte, into HMASK
             BNE   :page
             RTS
 
-* HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG.
-HPOSN       LDA   HGRY
-            AND   #$C0              ; 64 * (Y div 64)
-            LSR                     ; 32 *, carry clear
-            STA   HBASL
-            LSR
-            LSR                     ; 8 *
-            ADC   HBASL             ; 40 * (Y div 64), below $80
-            STA   HBASL
-            LDA   HGRY
-            AND   #$08              ; (Y div 8) odd: + $80
-            BEQ   :even
-            LDA   #$80
-            ORA   HBASL
-            STA   HBASL
-:even       LDA   HGRY
-            AND   #$07
-            ASL
-            ASL                     ; 4 * (Y mod 8): $400 steps
-            STA   HBASH
-            LDA   HGRY
-            LSR
-            LSR
-            LSR
-            LSR
-            AND   #$03              ; ((Y div 8) mod 8) div 2: $100 steps
-            ORA   HBASH
-            ORA   HPAG
-            STA   HBASH
-            LDY   #$00              ; column = X div 7, dot = X mod 7
-            LDA   HGRX
-            LDX   {HGRX+$01}
-            BEQ   :div
-            LDY   #36               ; 256 = 36 * 7 + 4
-            CLC
-            ADC   #$04
-:div        CMP   #$07
-            BCC   :got
-            SBC   #$07
-            INY
-            BNE   :div
-:got        STY   HCOLB
-            TAX
-            LDA   HMTAB,X
-            STA   HMASK
-            RTS
-HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
-
-* HCOLADJ: HTMP := colour byte A for HCOLB's column.  The byte is for even
-* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
-* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
-HCOLADJ     STA   HTMP
-            LDA   HCOLB
-            LSR
-            BCC   :done
-            LDA   HTMP
-            AND   #$7F
-            BEQ   :done             ; black
-            CMP   #$7F
-            BEQ   :done             ; white
-            LDA   HTMP
-            EOR   #$7F
-            STA   HTMP
-:done       RTS
-
-* HPUT: write the dot at HPOSN's place in colour byte HLASTC (HPUTT: in
-* the pattern already in HTMP).  Bit 7 comes from the colour.
-HPUT        LDA   HLASTC
-            JSR   HCOLADJ
-HPUTT       LDY   HCOLB
-            LDA   (HBASL),Y
-            EOR   HTMP
-            AND   HMASK             ; the dot's bit and bit 7
-            EOR   (HBASL),Y         ; old with the replaced bits from HTMP
-            STA   (HBASL),Y
-            RTS
-
 * HLINC: a line from the pen to (LX2, LY2) in colour byte HLASTC, both ends
 * drawn, the pen ending there.  Each step moves across or down, never both
 * (basic.hires.001 answer 1: 0,0 TO 279,191 lights 279 + 191 + 1 dots).
@@ -246,51 +169,6 @@ HLINC       STZ   LSX
             STA   {HGRX+$01}
             LDA   LY2
             STA   HGRY
-            RTS
-
-* HSTEPX / HSTEPY: the pen one dot along LSX / LSY.  The screen wraps: off
-* the right edge to x = 0, the left to 279, and at 192 rows (basic.hires.001
-* answer 6, for shapes; a line never leaves the screen).
-HSTEPX      BIT   LSX
-            BMI   :left
-            INC   HGRX
-            BNE   :r
-            INC   {HGRX+$01}
-:r          LDA   {HGRX+$01}
-            BEQ   :done
-            LDA   HGRX
-            CMP   #$18              ; 280
-            BCC   :done
-            STZ   HGRX
-            STZ   {HGRX+$01}
-:done       RTS
-:left       LDA   HGRX
-            ORA   {HGRX+$01}
-            BNE   :l
-            LDA   #$17              ; 279
-            STA   HGRX
-            LDA   #$01
-            STA   {HGRX+$01}
-            RTS
-:l          LDA   HGRX
-            BNE   :low
-            DEC   {HGRX+$01}
-:low        DEC   HGRX
-            RTS
-
-HSTEPY      BIT   LSY
-            BMI   :up
-            INC   HGRY
-            LDA   HGRY
-            CMP   #192
-            BCC   :d
-            STZ   HGRY
-:d          RTS
-:up         LDA   HGRY
-            BNE   :u
-            LDA   #192
-            STA   HGRY
-:u          DEC   HGRY
             RTS
 
 * HSHPC: draw the shape at SPTR from the pen.  Each byte holds sections

@@ -107,6 +107,55 @@ QUITM       STA   M80
 
 * ---- output (BASICOUT) -------------------------------------------------------
 
+* FOUT80: $C307's output, WRAP80's work for OUT80 without its general
+* dispatch (an 80-column character cost 430 cycles against the reference's
+* 274, basic.disks.timing.001 answer 3).  The same steps in the same order:
+* MSLOT, the ROM in, A to $067B, the column in (SYNCIN), OUT80, the column
+* out (SYNCOUT), the language card back; returns A with N and Z from it, C
+* and V as OUT80 left them, X and Y kept.  The caller's A is on the stack.
+FOUT80      PHX
+            PHY
+            LDX   #$C3
+            STX   MSLOT
+            JSR   ROMIN
+            PHA                     ; stack: LC code, Y, X, A
+            TSX
+            LDA   $0104,X           ; the caller's A
+            STA   R80A
+            LDA   CH                ; SYNCIN
+            CMP   CHSEEN
+            BNE   :col
+            LDA   COL80
+:col        CMP   WNDWDTH
+            BCC   :colok
+            LDA   #$00
+:colok      STA   CH
+            LDA   M80               ; OUT80
+            AND   #$F7
+            STA   M80
+            LDA   $0104,X
+            LDX   #F_OUT*2          ; X as WRAP80 leaves it for the call
+            JSR   OUT80A
+            PHP                     ; the call's C and V
+            LDA   CH                ; SYNCOUT
+            STA   COL80
+            BIT   RD80VID
+            BPL   :keep
+            LDA   #$00
+            STA   CH
+:keep       STA   CHSEEN
+            LDA   CV
+            STA   ROW80
+            PLP
+            PLA                     ; the LC code
+            PHP
+            JSR   ROMOUT
+            PLP
+            PLY
+            PLX
+            PLA                     ; the caller's A: N and Z from it
+            RTS
+
 * OUT80: A through the firmware.  Returns A unchanged.
 * BASIC output clears b3 of $04FB first: $FF (reset, ESC ctrl-Q) becomes
 * $F7, an active $01 stays (text80.basicout.entry.001 answer 3).

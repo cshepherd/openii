@@ -74,11 +74,19 @@ SETWND      STA   WNDTOP
 *@unit
 * CLEOLZ: blank from column Y to the window's right edge on the BASL row.
 * (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
-* Preserves X.  Clobbers A, Y.
-CLEOLZ_I    LDA   #CHR_SPACE
+* 80 columns: CLEOWC (cleowc.s), a run per memory bank (basic.disks.timing.001
+* answer 3: HOME and $C300 cost three times the reference's).
+* Preserves X.  Returns A = blank.  Clobbers Y.
+CLEOLZ_I    BIT   RD80VID
+            BPL   :narrow
+            PHX
+            LDX   #$20              ; CLEOWC: Y := WNDWDTH
+            JSR   HCALLX
+            PLX
+:narrow     LDA   #CHR_SPACE
 :loop       CPY   WNDWDTH
             BCS   :done
-            JSR   STORECELL
+            STA   (BASL),Y          ; 40 columns: STORECELL's narrow case
             INY
             BNE   :loop
 :done       CLC                     ; Y = WNDWDTH, Z set, C clear

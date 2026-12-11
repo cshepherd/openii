@@ -204,6 +204,14 @@ class TestOtherCommands(unittest.TestCase):
         self.assertEqual(r.outcome, HOOK_STOP)
         self.assertEqual(self.m.peek(0x38, 2), b"\x00\xC5")
 
+    def test_ctrl_k_zero_restores_the_keyboard(self):
+        # slot 5, then slot 0 on the same line; the output hook is left alone
+        csw = self.m.peek(0x36, 2)
+        type_line(self.m, b"5\x0b0\x0b")
+        keyin = self.m.syms["KEYIN"]
+        self.assertEqual(self.m.peek(0x38, 2), bytes([keyin & 0xFF, keyin >> 8]))
+        self.assertEqual(self.m.peek(0x36, 2), csw)
+
     def test_ctrl_y_calls_the_user_vector(self):
         self.m.poke(0x3F8, [0x60])
         self.m.hook(0x03F8, lambda mm, c: "rts")

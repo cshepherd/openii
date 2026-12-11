@@ -183,41 +183,6 @@ CMDNONE     LDA   #M_NONE
             RTS
 
 *@unit
-CMD_PR      JSR   SLOTHOOK
-            STA   CSWL
-            STY   CSWH
-            BCC   :done
-            JSR   SETVID
-:done       LDA   #M_NONE
-            RTS
-
-CMD_IN      JSR   SLOTHOOK
-            STA   KSWL
-            STY   KSWH
-            BCC   :done
-            JSR   SETKBD_I
-:done       LDA   #M_NONE
-            RTS
-
-*@unit
-* SLOTHOOK: slot n (the number's low three bits; none means 0) -> A/Y =
-* $Cn00, and C=1 when n is 0 (the caller then installs the built-in hook).
-SLOTHOOK    LDY   #0
-            BCC   :have
-            LDA   A2L
-            AND   #$07
-            TAY
-:have       TYA
-            BEQ   :zero
-            ORA   #$C0
-            TAY
-            LDA   #0
-            CLC
-            RTS
-:zero       SEC
-            RTS
-
-*@unit
 CMD_BASIC   JMP   BASIC_COLD
 
 CMD_CONT    JMP   BASIC_WARM
@@ -236,7 +201,7 @@ CMD_TODO    JSR   NEWOUT
 CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
             DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
-            DA    CMD_REGS,CMD_PR,CMD_IN,CMD_USER,CMD_BASIC,CMD_CONT
+            DA    CMD_REGS,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-P, K: CXPRIN
             DA    CMD_LIST,CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 

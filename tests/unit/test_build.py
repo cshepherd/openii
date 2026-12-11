@@ -72,7 +72,7 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("must not depend on" in e for e in self.assemble()))
 
     def test_internal_rom_naming_basic_code_is_refused(self):
-        self.edit("src/monitor/moncx.s", "XBANNER     JSR   HOME_I", "XBANNER     JSR   HGRS")
+        self.edit("src/monitor/monmsg.s", "XBANNER     JSR   HOME_I", "XBANNER     JSR   HGRS")
         self.assertTrue(any("must not depend on" in e for e in self.assemble()))
 
     def test_abi_entries_below_f800_may_be_named(self):
@@ -139,8 +139,8 @@ class TestBuildChecksFail(unittest.TestCase):
     def test_global_label_with_local_operand_is_refused(self):
         # Merlin32 resolves the :local in the previous label's scope, silently.
         self.assertEqual(build.lint_sources(self.tmp / "src"), [])
-        self.edit("src/text40/text40.s", "CLEOLZ_I    LDA   #CHR_SPACE\n:loop",
-                  "CLEOLZ_I    BRA   :loop\n:loop")
+        self.edit("src/text40/text40.s", "CLEOLZ_I    BIT   RD80VID\n            BPL   :narrow",
+                  "CLEOLZ_I    BPL   :narrow\n            BIT   RD80VID")
         errs = build.lint_sources(self.tmp / "src")
         self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
 

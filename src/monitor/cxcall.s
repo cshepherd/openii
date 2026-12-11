@@ -21,3 +21,4 @@ CXTAB       DA    HCLRC
             DA    CXITEM                ; $1A: the Monitor's next command
             DA    XESCAPE               ; $1C: an escape key's action
             DA    HLINEC                ; $1E: $F53A's line (hgrcore.s)
+            DA    CLEOWC                ; $20: CLEOLZ's 80 columns (cleowc.s)

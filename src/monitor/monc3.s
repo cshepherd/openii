@@ -10,7 +10,10 @@
 * return goes to MODE, which CMDCX hands back.
 CXCMD       TYA
             TAX
-            LDA   MODE
+            AND   #$10              ; ctrl-P, ctrl-K (26, 28; the table's
+            BEQ   :tab              ;   are below 16): moncx.s.  C kept
+            JMP   CXPRIN
+:tab        LDA   MODE
             JSR   :go
             STA   MODE
             RTS

@@ -1,0 +1,54 @@
+*==============================================================================
+* monmsg.s -- the Monitor's messages, register line and $FB60 banner, in the
+* internal $C400 ROM (moved from moncx.s to make room in $C800 for the
+* 80-column firmware).  Reached only through HCALLX (CXTAB $14, $16, $18),
+* which switches the whole internal $C100-$CFFF ROM in.  Original OpenII code.
+*==============================================================================
+
+* XPUTMSG: the zero-terminated message at MSGS+Y (PUTMSG, io.s).
+XPUTMSG     LDA   MSGS,Y
+            BEQ   :done
+            JSR   XCOUT
+            INY
+            BNE   XPUTMSG
+:done       RTS
+
+* XPRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area (PRREGS).
+XPRREGS     LDX   #0
+:reg        LDA   REGNAMES,X
+            JSR   XCOUT
+            LDA   #"="
+            JSR   XCOUT
+            LDA   SAVEA,X
+            JSR   XHEX
+            CPX   #4
+            BEQ   :done
+            LDA   #CHR_SPACE
+            JSR   XCOUT
+            INX
+            BRA   :reg
+:done       RTS
+REGNAMES    ASC   "AXYPS"
+
+* XBANNER ($FB60's body, BANNER_I in text40.s): clear the window, then the
+* banner on screen row 0, centred, stored straight into main screen memory
+* in normal characters (not through COUT, INVFLG ignored).
+BANLEN      EQU   MSG_UNSUP-MSG_BANNER-1
+XBANNER     JSR   HOME_I
+            LDX   #BANLEN-1
+:put        LDA   MSG_BANNER,X
+            ORA   #$80
+            STA   {$0400+{40-BANLEN}/2},X
+            DEX
+            BPL   :put
+            RTS
+
+MSGS
+MSG_BANNER  ASC   "OPENII ROM - M4"
+            DB    0
+MSG_UNSUP   ASC   "OPENII: UNSUPPORTED ROM ENTRY $"
+            DB    0
+MSG_TODO    ASC   "?UNSUPPORTED MONITOR COMMAND"
+            DB    0
+MSG_ERR     ASC   "ERR"
+            DB    0
