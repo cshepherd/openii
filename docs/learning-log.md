@@ -273,6 +273,17 @@ basic.input.prefix.001 asks what INPUT passes through the hooks, and when.
 The local corpus (9 images, candidate only, 15 and 60 s) also matches the
 previous run.
 
+Why slower: the 50 measured contracts with cycle counts put OpenII's text
+output at 1.5-3.5 times the reference (CLEOLZ 1045 vs 561, $C300 121554
+vs 34500, one 80-column character 430 vs 274, HLINE 1158 vs 468), while
+its full-screen clears are about 17 times faster. A profile puts CLEOLZ's
+cost in writing each blank through STORECELL (about 35 cycles a cell in 40
+columns, 63 in 80). A direct 40-column loop (16 cycles a cell) needs 10
+more bytes in F8, and no layout fits them; the 80-column version needs
+about 36 bytes the internal ROM does not have. Before freeing room,
+basic.disks.timing.001 asks which ROM entries Guadalcanal and Make402
+spend their cycles in on each ROM (the owner approved the candidate run).
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
