@@ -302,6 +302,19 @@ class TestContractRunner(unittest.TestCase):
         plain = self.contracts.Machine()
         self.assertNotEqual(bytes(plain.bus.main[0x2000:0x2100]), b"\x00\xff" * 128, "other runs stay random")
 
+    def test_warm_reset_runs_the_reset_code_again_with_memory_kept(self):
+        def reset_entries(setup):
+            m = self.contracts.prepare({"id": "t", "setup": setup})
+            seen, line = [], m.bus.reset
+            m.bus.reset = lambda: (seen.append(1), line())
+            r, _, _ = self.contracts.execute(m, {"mode": "boot", "setup": setup,
+                                                 "assert": {"outcome": "waits_for_key"}})
+            return r.outcome, len(seen), m
+        self.assertEqual(reset_entries({"keys": "10 PRINT 1\r"})[:2], (self.contracts.WAITING_FOR_KEY, 1))
+        outcome, n, m = reset_entries({"keys": "10 PRINT 1\r", "warm_reset": True})
+        self.assertEqual((outcome, n), (self.contracts.WAITING_FOR_KEY, 2))
+        self.assertEqual(m.peek(0x0801, 4)[2:], b"\x0a\x00", "line 10 kept through the reset")
+
     def test_stub_entry_is_unsupported_not_pass(self):
         c = copy.deepcopy(self.base)
         c["entry"] = "READ"

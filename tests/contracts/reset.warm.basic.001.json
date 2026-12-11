@@ -1,0 +1,24 @@
+{
+ "id": "reset.warm.basic.001",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11; LAB: reset.cold.prompt.001 answer 1 (power-on with no bootable card shows BASIC's prompt)",
+ "description": "Ctrl-Reset after a power-on that started BASIC (no bootable card). Power on with slot 6 empty, as for reset.cold.prompt.001; at the ']' prompt type '10 PRINT 1' and Return; then Ctrl-Reset. Where does a warm reset go from there, and what survives? On OpenII now the cold start leaves the reset vector ($03F2-$03F3) at the Monitor, so Ctrl-Reset shows the Monitor's '*' prompt; nothing measured says whether the reference goes to BASIC instead.",
+ "setup": {
+  "keys": "10 PRINT 1\r",
+  "warm_reset": true
+ },
+ "assert": {
+  "outcome": "waits_for_key",
+  "softev_valid": true
+ },
+ "questions": [
+  "The screen after the Ctrl-Reset: every non-blank row, which prompt it waits at (']', '*' or another), and CH and CV.",
+  "$03F2-$03F4 (the reset vector and its power-up byte) just before the Ctrl-Reset and after it: does the cold start point the vector at BASIC, and does the warm reset change it?",
+  "After the Ctrl-Reset, type LIST and then RUN: what each prints. Is line 10 kept?",
+  "The same Ctrl-Reset after CALL -151 (at the Monitor's '*'): which prompt follows?",
+  "A second Ctrl-Reset straight after the first: the same prompt and screen?",
+  "Soft switches after the Ctrl-Reset (text, mixed, page 2, hi-res, 80COL, 80STORE, ALTCHAR, RAMRD, RAMWRT, ALTZP, INTCXROM, SLOTC3ROM, LC read/bank), and the zero page bytes it changed, old and new.",
+  "Does it sound the bell (speaker accesses), and how many cycles from the reset to the prompt's first keyboard read?"
+ ]
+}

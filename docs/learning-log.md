@@ -245,6 +245,13 @@ nothing in $D000-$F7FF). The contract runner no longer types ctrl-B; the
 Monitor tests and four smoke scenarios type CALL -151 first, and two
 scenarios dropped an E000G that BASIC had been rejecting quietly.
 
+Ctrl-Reset after that start still goes to the Monitor: the cold start
+leaves the reset vector there, and nothing measured says otherwise.
+reset.warm.basic.001 asks (owner request). Boot-mode contracts take a new
+`warm_reset` setup: power on, the keys typed at the first prompt (keys
+queued before power-on lose their first character to the reset's
+keyboard-strobe clear), then the RESET line again with memory kept.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

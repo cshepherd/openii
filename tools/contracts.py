@@ -48,7 +48,7 @@ JOURNAL = REPO / "build" / "results" / "contracts.jsonl"
 KNOWN = {"id", "entry", "mode", "status", "source", "description", "setup", "hooks",
          "assert", "measure", "reference", "questions"}
 KNOWN_SETUP = {"text_window", "a", "x", "y", "p", "sp", "mem", "keys", "slot_rom", "buttons", "lines",
-               "lc_f8_only"}
+               "lc_f8_only", "warm_reset"}
 KNOWN_ASSERT = {"returns", "outcome", "hook_calls", "hook_a", "stack_balanced", "preserves",
                 "a", "x", "y", "sp", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
                 "softev_valid", "switches", "prints", "same_as_rom"}
@@ -117,7 +117,7 @@ def prepare(c: dict) -> Machine:
         m.call("VTAB")
     for addr, data in s.get("mem", {}).items():
         m.poke(hx(addr), bytes.fromhex(data))
-    if "keys" in s:
+    if "keys" in s and not s.get("warm_reset"):     # warm_reset: typed at the prompt
         m.bus.type_keys(s["keys"])
     for slot, kind in s.get("slot_rom", {}).items():
         if kind != "boot_signature":
@@ -156,6 +156,15 @@ def execute(m: Machine, c: dict):
         return r, printed, None
     if c.get("mode") == "boot":
         stop = {hx(a["reaches_pc"])} if "reaches_pc" in a else None
+        if s.get("warm_reset"):
+            # power on, the keys typed at the first prompt, then ctrl-Reset:
+            # the RESET line again with memory kept
+            r = m.boot(max_cycles=3_000_000, stop_when_waiting=True)
+            if r.outcome == WAITING_FOR_KEY and "keys" in s:
+                m.bus.type_keys(s["keys"])
+                r = m.run(30_000_000, stop_when_waiting=True)
+            if r.outcome != WAITING_FOR_KEY:
+                return r, None, None
         return m.boot(max_cycles=3_000_000, stop_at=stop, stop_when_waiting=True), None, None
     sp0 = hx(s.get("sp", "FF"))
     r = m.call(c["entry"], a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
