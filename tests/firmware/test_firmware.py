@@ -71,6 +71,28 @@ class TestReset(unittest.TestCase):
         self.assertEqual(r.outcome, HOOK_STOP)
         self.assertEqual(m.peek(0x0400), b"\xC1", "warm reset does not clear the screen")
 
+    def test_ctrl_reset_after_the_no_card_start_goes_to_basic(self):  # reset.warm.basic.001
+        m = booted()
+        self.assertEqual(m.peek(0x03F2, 3), bytes([0x03, 0xE0, 0xE0 ^ 0xA5]), "BASIC's warm start, valid")
+
+        def typed(text):
+            m.bus.type_keys(text.encode() + b"\r")
+            self.assertEqual(m.run(30_000_000, stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+
+        def ctrl_reset():
+            self.assertEqual(m.boot(stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+            return [ln.rstrip() for ln in m.screen(hide_cursor=True)], m.peek(0x25)[0]
+
+        typed("10 PRINT 1")
+        typed("POKE -16301,0")                         # MIXED on (answer 6: kept)
+        rows, cv = ctrl_reset()
+        self.assertEqual((rows[23], cv, m.bus.sw.mixed, m.bus.sw.text), ("]", 23, True, True))
+        typed("LIST")                                  # answer 3: line 10 kept
+        self.assertIn(" 10  PRINT 1", [ln.rstrip() for ln in m.screen()])
+        typed("CALL -151")                             # answer 4: from the Monitor too
+        rows, cv = ctrl_reset()
+        self.assertEqual((rows[23], cv), ("]", 23))
+
     def test_invalid_power_up_byte_cold_starts(self):
         m = booted()
         m.poke(0x03F2, [0x00, 0x09, 0x00])
@@ -95,8 +117,9 @@ class TestReset(unittest.TestCase):
         sw.col80 = sw.altchar = sw.page2 = sw.mixed = True
         sw.text = False
         m.boot(stop_when_waiting=True)
-        self.assertFalse(sw.col80 or sw.altchar or sw.page2 or sw.mixed)
+        self.assertFalse(sw.col80 or sw.altchar or sw.page2)
         self.assertTrue(sw.text)
+        self.assertTrue(sw.mixed, "MIXED is left alone (reset.warm.basic.001 answer 6)")
 
     def test_reset_with_language_card_ram_mapped_still_uses_rom(self):
         m = Machine()

@@ -1,7 +1,7 @@
 {
  "id": "reset.warm.basic.001",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11; LAB: reset.cold.prompt.001 answer 1 (power-on with no bootable card shows BASIC's prompt)",
  "description": "Ctrl-Reset after a power-on that started BASIC (no bootable card). Power on with slot 6 empty, as for reset.cold.prompt.001; at the ']' prompt type '10 PRINT 1' and Return; then Ctrl-Reset. Where does a warm reset go from there, and what survives? On OpenII now the cold start leaves the reset vector ($03F2-$03F3) at the Monitor, so Ctrl-Reset shows the Monitor's '*' prompt; nothing measured says whether the reference goes to BASIC instead.",
  "setup": {
@@ -20,5 +20,28 @@
   "A second Ctrl-Reset straight after the first: the same prompt and screen?",
   "Soft switches after the Ctrl-Reset (text, mixed, page 2, hi-res, 80COL, 80STORE, ALTCHAR, RAMRD, RAMWRT, ALTZP, INTCXROM, SLOTC3ROM, LC read/bank), and the zero page bytes it changed, old and new.",
   "Does it sound the bell (speaker accesses), and how many cycles from the reset to the prompt's first keyboard read?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0024": "0117",
+    "03F2": "03E045"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "BASIC's ']' prompt, on row 23, cursor at column 1: CH $01, CV $17. The screen has moved up one row: row 0 blank (the 'Apple //e' line is gone), row 1 ']10 PRINT 1', row 3 the old ']' prompt with the cursor character still shown after it (the reset interrupted that wait), rows 4-22 blank, row 23 ']' with the cursor. Nothing else is printed.",
+   "2": "$03F2-$03F4 = $03 $E0 $45 at the first prompt, before any reset: the vector is $E003 (BASIC's warm start) and $45 is $E0 exclusive-or $A5, so the vector is valid. The cold start writes it (power-up memory there would be $00/$FF). The warm reset does not change it, nor does a second one.",
+   "3": "LIST prints ' 10  PRINT 1'; RUN prints '1'. Line 10 is kept.",
+   "4": "BASIC's ']' as well, not '*': after CALL -151 and Ctrl-Reset at the Monitor's '*', the screen moves up one row and ']' comes on row 23 (CH $01, CV $17); PROMPT ($33) changes from $AA to $DD.",
+   "5": "Yes, the same: ']' on row 23, CH $01, CV $17, and the screen moves up one more row (the first reset's ']' is then on row 22). $03F2-$03F4 still $03 $E0 $45. Apart from the random-number bytes $4E-$4F, no zero-page byte changed in the second reset.",
+   "6": "With everything at its usual state before the reset, everything is the same after it: TEXT 1, MIXED 0, PAGE2 0, HIRES 0, 80COL (80VID) 0, 80STORE 0, ALTCHAR 0, RAMRD 0, RAMWRT 0, ALTZP 0, SLOTC3ROM 0, LC bank 2 selected (RDLCBNK2 1) with ROM read (RDLCRAM 0). INTCXROM reads 1 in both snapshots, which were taken while the prompt waits for a key, when the CPU was running in $C100-$CFFF. In a second run with graphics, MIXED, HIRES, 80VID, 80STORE and ALTCHAR turned on (and PAGE2 0) before the reset, after it TEXT 1, HIRES 0, PAGE2 0, 80VID 0, 80STORE 0 and ALTCHAR 0, but MIXED stayed 1. Zero page changed by the first reset: CV $04 > $17, BASL/BASH $00 $06 > $D0 $07, $2A-$2B (BAS2L/BAS2H) $0B $FF > $D0 $07, YSAV1 ($35) $01 > $00; RNDL/RNDH ($4E-$4F) also differ, but they change with the time spent waiting for keys, so they say nothing about the reset. CH stays $01.",
+   "7": "Yes: 192 speaker accesses ($C030) between the reset and the prompt, the same as one bell (monitor.bell1.entry.001). From the reset (the CPU reading the reset vector) to the prompt's first keyboard read ($C000): 0.114507 s of emulated time, which is 117003 cycles at the CPU clock of 1021800 Hz (MAME's clock, checked against the debugger's cycle count over 1.5 s). The same for the second reset. The debugger's cycle counter restarts at a reset, so this was timed by emulated time."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. MAME default slots with slot 6 empty and -aux ext80, as for reset.cold.prompt.001. Keys typed into MAME's keyboard; Ctrl-Reset pressed by holding MAME's Control and RESET keys (the :keyb_special port) for 6 frames, about 1.5 s after the last typed line was entered. Snapshots of the screen, zero page, $03F2-$03F4 and the switches about 2.5 s after each reset, while the prompt waits. The run with switches set before the reset turned them on with POKEs from BASIC; the language card and the auxiliary-memory switches were not set first, because BASIC cannot run with them on."
+ }
 }

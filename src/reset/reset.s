@@ -16,9 +16,8 @@ INITIO      LDA   #$FF
             STA   INVFLG
             STA   M80
             STA   CLR80COL
-            STA   CLRALTCHAR
-            LDA   MIXCLR
-            JSR   INIT_I
+            STA   CLRALTCHAR        ; MIXED left alone (reset.warm.basic.001
+            JSR   INIT_I            ;   answer 6)
             JSR   SETVID
             JMP   SETKBD_I
 
@@ -53,9 +52,12 @@ RESET_I     CLD
             BNE   COLD
             JMP   (SOFTEV)
 
-COLD        LDA   #<MON
+* Ctrl-Reset goes to BASIC's warm start ($E003, a fixed entry): measured
+* after the no-card start (reset.warm.basic.001 answer 2).  Written before
+* the slot scan; a card that boots sets its own (DOS 3.3 does).
+COLD        LDA   #<BASIC_WARM
             STA   SOFTEV
-            LDA   #>MON
+            LDA   #>BASIC_WARM
             STA   SOFTEV+1
             EOR   #$A5
             STA   PWREDUP

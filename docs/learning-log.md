@@ -252,6 +252,15 @@ reset.warm.basic.001 asks (owner request). Boot-mode contracts take a new
 queued before power-on lose their first character to the reset's
 keyboard-strobe clear), then the RESET line again with memory kept.
 
+The answer: the reset vector is $E003, BASIC's warm start, by the first
+prompt, and Ctrl-Reset (also from the Monitor, also twice) gives ']' on
+row 23 with the program kept. COLD now writes $E003 before the slot scan
+instead of MON (writing it only on the no-card path cost 15 bytes, and F8
+then had no layout: the search ran 50 million steps). A card that boots
+sets its own vector, as DOS 3.3 does; where the reference writes it is not
+measured. The reset also leaves MIXED alone now (answer 6); a test had
+held OpenII's own unmeasured MIXCLR.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
