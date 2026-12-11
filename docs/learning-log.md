@@ -83,8 +83,35 @@ question, not something to read out of DOS. A new setup key
 (`lc_f8_only`) builds that state; a new check (`same_as_rom`) reruns the
 session from ROM and compares outcome, screen and named memory. OpenII
 fails at the first character printed: the 40-column display code (about
-490 bytes) is at $D000, as are ESCKEY, the banner and HCALLX. Pending the
-lab and a placement round.
+490 bytes) is at $D000, as are ESCKEY, the banner and HCALLX.
+
+The lab measured the reference: the same screen and memory as from ROM, no
+access at all to $D000-$F7FF in the session, and Integer BASIC working from
+the owner's DOS 3.3 System Master (INT, CALL -151, 3D0G). OpenII now passes:
+- text40.s is split into units and packed with the Monitor in
+  $F800-$FFF9; BASIC packs only into $D000-$F7FF. HCALLX and $F88E's body
+  moved to the Monitor too, with HCALLX's table in the $C800 ROM.
+- That left $F800-$FFF9 329 bytes short, and even the best packing wastes
+  about 46 bytes in gaps too small for any unit. The Monitor's less-used
+  parts went to the internal ROM: number parser, command lookup, the
+  examine/dump/store/arithmetic handlers, escape actions, messages,
+  register line and banner ($C800 and the $C3 page's free tail).
+- Internal-ROM code reads and writes the user's memory through F8 helpers
+  (XLDA1, XSTA3, XLDPC) with the slot ROMs in. This also fixed an L bug from
+  the previous round: C600L listed OpenII's internal ROM, not the card.
+- A build check (`standalone` in the target) refuses any absolute operand
+  or address table word in $F800-$FFFF or $C100-$CFFE that names
+  $D000-$F7FF, ABI entries apart (ctrl-B's $E000). Self-tests show it
+  failing for code, a table and internal-ROM code.
+- Firmware tests run eight Monitor sessions (BRK, ctrl-Y, PR#3, escapes,
+  $FB60, $F88E, L and register display, messages and V) with $D000-$F7FF
+  filled with $00, $60 and $EA, each compared with the run from ROM.
+
+Left: while the 80-column firmware waits for a key it reads ROM, not the
+card's copy (its call wrapper switches to ROM around each call); the
+reference keeps the card read. Space afterwards: $F800-$FFF9 160 bytes free,
+all in small gaps; $D000-$F7FF 468 (BASIC's, which gained text40's room);
+the internal ROM 83 ($C800 48, $C3 tail 23, $C400 9, $C100 3).
 
 **Five more contracts: the plotting position, $F6F0, $44, switches, ROT
 (basic.hires.pen.001, basic.hires.f6f0.001, reset.brk.state.001,

@@ -45,26 +45,11 @@ MONLINE     JSR   NEWOUT
             JSR   GETLN
             STZ   MONIDX
             STZ   MODE
-MONITEM     LDY   MONIDX
-            JSR   MGETNUM
-            PHP
-            LDA   INBUF,Y
-            INY
-            STY   MONIDX
-            JSR   UPCASE
-            LDX   #CMDCOUNT-1
-:find       CMP   CMDCHARS,X
-            BEQ   :found
-            DEX
-            BPL   :find
-            PLP
-            JSR   BELL_I
-            BRA   MONLINE
-:found      TXA
-            ASL
-            TAX
+MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
+            JSR   HCALLX            ;   CMDTAB index, C = a number came first
+            TXA
+            BMI   :bad
             LDA   MODE
-            PLP
             JSR   :go
             STA   MODE
             LDY   MONIDX
@@ -72,49 +57,14 @@ MONITEM     LDY   MONIDX
             CMP   #CHR_CR
             BNE   MONITEM
             BRA   MONLINE
+:bad        JSR   BELL_I
+            BRA   MONLINE
 :go         JMP   (CMDTAB,X)
 
 *@unit
 * OLDRST: normal video, text window, default hooks, then the Monitor.
 OLDRST_I    JSR   INITIO
             JMP   MON_I
-
-*@unit
-* MGETNUM: hex digits at INBUF,Y into A2 (the last four count).  C=1 if there
-* was at least one.  Returns Y past them.  Clobbers A, X.
-MGETNUM      LDX   #0
-:digit      LDA   INBUF,Y
-            JSR   UPCASE
-            CMP   #$B0
-            BCC   :end
-            CMP   #$BA
-            BCC   :dec
-            CMP   #$C1
-            BCC   :end
-            CMP   #$C7
-            BCS   :end
-            SBC   #$B6
-            BRA   :nibble
-:dec        AND   #$0F
-:nibble     CPX   #0
-            BNE   :shift
-            STZ   A2L
-            STZ   A2H
-:shift      ASL   A2L
-            ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ORA   A2L
-            STA   A2L
-            INX
-            INY
-            BRA   :digit
-:end        CPX   #1
-            RTS
 
 *@unit
 * A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).
@@ -126,142 +76,16 @@ A2TOA1      LDA   A2L
             STA   A3H
             RTS
 
-*@unit
-* OPENA2: open A2 and show it: "AAAA- XX" on a fresh line.
-OPENA2      JSR   A2TOA1
-            JSR   NEWOUT
-            JSR   PRA1DASH
-* PRBYTEA1: " XX", the byte at A1.
-PRBYTEA1    LDA   #CHR_SPACE
-            JSR   COUT
-            LDA   (A1L)
-            JMP   PRBYTE_I
-
-*@unit
-* DUMPTO: show A1+1 .. A2.  A line starts "AAAA-" at multiples of eight, and
-* also when the dump starts with the cursor at the left (".addr", RETURN).
-DUMPTO      LDA   A1L
-            CMP   A2L
-            LDA   A1H
-            SBC   A2H
-            BCS   :done
-            INC   A1L
-            BNE   :line
-            INC   A1H
-:line       JSR   CURCOL
-            BEQ   :addr
-            LDA   A1L
-            AND   #$07
-            BNE   :byte
-:addr       JSR   NEWOUT
-            JSR   PRA1DASH
-:byte       JSR   PRBYTEA1
-            BRA   DUMPTO
-:done       LDA   A1L
-            STA   A3L
-            LDA   A1H
-            STA   A3H
-            RTS
-
 * ---- handlers: in A = MODE, C = a number preceded the command -------------
 
 *@unit
-* RETURN and space end a number: what it means depends on the mode.
-CMD_END
-            BCS   :number
-            CMP   #M_NONE
-            BNE   :keep
-            LDX   MONIDX            ; RETURN alone on the line: dump on
-            CPX   #1
-            BNE   :keep
-            LDA   INBUF
-            CMP   #CHR_CR
-            BNE   :keep
-            LDA   A1L
-            CLC
-            ADC   #1
-            ORA   #$07
-            STA   A2L
-            LDA   A1H
-            ADC   #0
-            STA   A2H
-            JSR   DUMPTO
-            LDA   #M_NONE
-:keep       RTS
-:number     CMP   #M_DOT
-            BEQ   :dump
-            CMP   #M_COLON
-            BEQ   :store
-            CMP   #M_PLUS
-            BEQ   :plus
-            CMP   #M_MINUS
-            BEQ   :minus
-            JSR   OPENA2
-            LDA   #M_NONE
-            RTS
-:dump       JSR   DUMPTO
-            LDA   #M_NONE
-            RTS
-:store      LDA   A2L
-            STA   (A3L)
-            INC   A3L
-            BNE   :stored
-            INC   A3H
-:stored     LDA   #M_COLON
-            RTS
-:plus       LDA   A1L
-            CLC
-            ADC   A2L
-            BRA   PRSUM
-:minus      LDA   A1L
-            SEC
-            SBC   A2L
-PRSUM       PHA
-            JSR   NEWOUT
-            LDA   #"="
-            JSR   COUT
-            PLA
-            JSR   PRBYTE_I
-            LDA   #M_NONE
-            RTS
-
-*@unit
-CMD_DOT
-            BCC   :mode
-            CMP   #M_LT
-            BEQ   :source
-            JSR   OPENA2
-:mode       LDA   #M_DOT
-            RTS
-:source     JSR   A2TOA1
-            LDA   #M_LTDOT
-            RTS
-
-CMD_COLON
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_COLON
-            RTS
-
-CMD_PLUS
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_PLUS
-            RTS
-
-CMD_MINUS
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_MINUS
-            RTS
-
-CMD_LT
-            BCC   :mode
-            LDA   A2L
-            STA   A4L
-            LDA   A2H
-            STA   A4H
-:mode       LDA   #M_LT
+* CMDCX: the handlers in the internal ROM (moncx.s CXCMD), for CMDTAB index
+* X; A = MODE and C pass through, the new mode comes back in A.
+CMDCX       TXA
+            TAY
+            LDX   #$12
+            JSR   HCALLX
+            LDA   MODE
             RTS
 
 *@unit
@@ -290,12 +114,52 @@ CMD_LIST
             RTS
 
 *@unit
+* INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on
+* return (monitor.f88e.insds.001).
+INSLEN_I    STA   INSOP
+            LDX   #$0E
+            JMP   HCALLX
+
+*@unit
+* HCALLX: call internal-ROM routine X (an even index into CXTAB, cxcall.s)
+* with the internal $C100-$CFFF ROM switched in, then put INTCXROM back as
+* the caller had it (TRM87 Table 4-7: RDCXROM bit 7, SETINTCX, SETSLOTCX).
+* Here, not with BASIC, because the Monitor's L and $F88E use it and must
+* work with $D000-$F7FF replaced (reset.f8only.001).  Clobbers A; C and X,
+* Y come back as the routine left them.
+HCALLX      LDA   RDCXROM
+            PHA
+            STA   SETINTCX
+            JSR   CXGO
+            PLA
+            BMI   :keep
+            STA   SETSLOTCX
+:keep       RTS
+
+*@unit
 * XCOUT: COUT for code in the internal $C100-$CFFF ROM: the slot ROMs back
 * in for the call, the internal ROM again after (HCALLX restores the
 * caller's setting at the end).
 XCOUT       STA   SETSLOTCX
             JSR   COUT
             STA   SETINTCX
+            RTS
+
+*@unit
+* XLDA1, XSTA3: the byte at A1, and A stored at A3, for code in the internal
+* ROM, with the slot ROMs in, so that $C100-$CFFF are the slots' as the
+* Monitor's user sees them.  Keep A (XLDA1: the byte, flags from it).
+XLDA1       STA   SETSLOTCX
+            LDA   (A1L)
+            BRA   XINTCX
+XSTA3       STA   SETSLOTCX
+            STA   (A3L)
+            BRA   XINTCX
+* XLDPC: the byte at (PCL),Y the same way, for L (disasm.s); XLDPC0: Y = 0.
+XLDPC0      LDY   #$00
+XLDPC       STA   SETSLOTCX
+            LDA   (PCL),Y
+XINTCX      STA   SETINTCX
             RTS
 
 *@unit
@@ -379,25 +243,10 @@ CMD_TODO    JSR   NEWOUT
             JMP   MONLINE
 
 *@unit
-CMDCHARS    DB    CHR_CR,CHR_SPACE
-            ASC   ".:+-<GMVIN"
-            DB    $85,$90,$8B,$99,$82,$83        ; ctrl-E P K Y B C
-            ASC   "LSWR!"
-CMDCOUNT    EQU   23
-CMDTAB      DA    CMD_END,CMD_END
-            DA    CMD_DOT,CMD_COLON,CMD_PLUS,CMD_MINUS,CMD_LT
+CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
+            DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
             DA    CMD_REGS,CMD_PR,CMD_IN,CMD_USER,CMD_BASIC,CMD_CONT
             DA    CMD_LIST,CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 
-*@unit
-MSGS
-MSG_BANNER  ASC   "OPENII ROM - M4"
-            DB    0
-MSG_UNSUP   ASC   "OPENII: UNSUPPORTED ROM ENTRY $"
-            DB    0
-MSG_TODO    ASC   "?UNSUPPORTED MONITOR COMMAND"
-            DB    0
-MSG_ERR     ASC   "ERR"
-            DB    0

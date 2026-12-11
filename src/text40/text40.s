@@ -1,6 +1,7 @@
 *==============================================================================
 * text40.s -- 40-column text output: row base, cursor motion, scroll, clear,
-* text mode and window setup.
+* text mode and window setup.  Packed with the Monitor into $F800-$FFF9:
+* the Monitor must work with $D000-$F7FF replaced (reset.f8only.001).
 *
 * Original OpenII code.  Behaviour is written to the public descriptions of
 * these interfaces; every register and flag contract is pending reference
@@ -11,6 +12,7 @@
 * text40.bascalc.wndlft decides whether callers rely on that.
 *==============================================================================
 
+*@unit
 * TABV: A -> CV, then VTAB.  Preserves X, Y.
 TABV_I      STA   CV
 * VTAB_I: BASL/BASH := base of row CV.  Preserves X, Y.  (The VTAB entry is
@@ -42,6 +44,7 @@ BASCALC     PHA
             STA   BASL
             RTS
 
+*@unit
 * INIT: page 1, then SETTXT.
 INIT_I      LDA   LOWSCR
 * SETTXT: text mode and a full-screen window, cursor row recomputed.
@@ -54,6 +57,7 @@ SETTXT_I    LDA   TXTSET
             STA   WNDBTM
             JMP   VTAB_I
 
+*@unit
 * CLEOLZ: blank from column Y to the window's right edge on the BASL row.
 * (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
 * Preserves X.  Clobbers A, Y.
@@ -65,6 +69,7 @@ CLEOLZ_I    LDA   #CHR_SPACE
             BNE   :loop
 :done       RTS
 
+*@unit
 * STORECELL: A -> the cell in column Y of the BASL row.  With the 80-column
 * display on, even columns are in auxiliary memory, odd ones in main (TRM87
 * p.31), reached through 80STORE and PAGE2; the 80-column firmware sets
@@ -89,6 +94,7 @@ STORECELL   BIT   RD80VID
             PLY
             RTS
 
+*@unit
 * LOADCELL: A <- the cell in column Y of the BASL row.  Preserves X, Y.
 LOADCELL    BIT   RD80VID
             BMI   :wide
@@ -108,6 +114,7 @@ LOADCELL    BIT   RD80VID
             PLY
             RTS
 
+*@unit
 * CLREOP: blank from the cursor to the end of the window.  The cursor stays.
 * Preserves X.
 CLREOP_I    LDA   CV
@@ -151,6 +158,7 @@ HOME_I      LDA   WNDTOP
             STZ   COL80
 :vt         BRA   VTABAY
 
+*@unit
 * SCROLL: move window rows up one and blank the bottom row.
 * Clobbers A, X, Y; leaves BASL at the bottom row.
 SCROLL      LDX   WNDTOP
@@ -171,6 +179,7 @@ SCROLL      LDX   WNDTOP
             LDY   #0
             JMP   CLEOLZ_I
 
+*@unit
 * SCROLLDN: move window rows down one and blank the top row.  The cursor
 * stays.  Clobbers A, X, Y.
 SCROLLDN    LDX   WNDBTM
@@ -192,6 +201,7 @@ SCROLLDN    LDX   WNDBTM
             JSR   CLEOLZ_I
             JMP   VTAB_I
 
+*@unit
 * BAS2CALC: BAS2L/BAS2H := the base of row A.  Preserves X.
 BAS2CALC    JSR   BASCALC
             LDA   BASL
@@ -200,6 +210,7 @@ BAS2CALC    JSR   BASCALC
             STA   BAS2H
             RTS
 
+*@unit
 * COPYROW: the window's width of row BAS2 into row BASL; in 80 columns both
 * halves (the window is the full width there).  Preserves X.
 COPYROW     BIT   RD80VID
@@ -217,6 +228,7 @@ COPYROW     BIT   RD80VID
             BPL   :col
             RTS
 
+*@unit
 * COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
 * Y; A too, except that $A0-$FF come back masked by INVFLG, as they went
 * to the screen ($C1 under INVERSE returns $01).  monitor.cout1.print.001
@@ -300,7 +312,8 @@ BELL1_I     LDX   #$C0
             BNE   :cycle
             RTS
 
-* ESCKEY: RDCHAR's escape key and its action (here for room); C=1 if escape
+*@unit
+* ESCKEY: RDCHAR's escape key and its action; C=1 if escape
 * mode continues.  RDCHAR, not the input hook, runs escape mode
 * (text80.esc.end.001 answer 1); with the internal 80-column firmware as the hook ($C305, slot-3 ROM
 * internal) the firmware reads and acts on the key.
@@ -315,23 +328,21 @@ ESCKEY      LDA   KSWH
             JMP   ESC3
 :std        JSR   RDKEY
             JSR   UPCASE
-            JMP   ESCAPE
+            TAY
+            LDX   #$1C              ; XESCAPE (moncx.s)
+            JMP   HCALLX
 
+*@unit
 * BANNER ($FB60): clear the text window and put the banner on screen row 0,
 * centred, stored straight into main screen memory in normal characters
 * (not through COUT, INVFLG ignored; in 80 columns it shows letter-spaced).
 * Modes and the window stay; the cursor ends at the window's top left.
 * Returns A = $C1, X kept, Y = 0, Z set, C clear (monitor.fb60.banner.001).
 * The text is OpenII's own (the reference's is not copied).
-BANLEN      EQU   MSG_UNSUP-MSG_BANNER-1
+* The banner itself is drawn in the internal ROM (moncx.s XBANNER).
 BANNER_I    PHX
-            JSR   HOME_I
-            LDX   #BANLEN-1
-:put        LDA   MSG_BANNER,X
-            ORA   #$80
-            STA   {$0400+{40-BANLEN}/2},X
-            DEX
-            BPL   :put
+            LDX   #$18
+            JSR   HCALLX
             PLX
             LDA   #$C1
             CLC

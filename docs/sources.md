@@ -108,6 +108,13 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
   `basic.hires.001`. The drawing core runs from the internal $C400-$C7FF ROM
   (INTCXROM switched in and restored around each call), because $D000-$FFFF
   is full.
+- **$F800-$FFFF stands alone (M5, owner requirement).** The Monitor and the
+  40-column display may not depend on $D000-$F7FF, which DOS 3.3 replaces
+  with Integer BASIC. The Monitor's less-used parts (number parser, examine,
+  dump, store and arithmetic handlers, escape actions, messages, register
+  line, $FB60's banner) run from the internal ROM ($C3 tail, $C800) through
+  HCALLX and print through XCOUT. Contract `reset.f8only.001`; the build's
+  `standalone` check enforces it.
 - **DOS 3.3's BASIC addresses (M5).** 14 addresses DOS 3.3 calls inside
   BASIC are stubs (`BAS_xxxx`, verify) until the lab says what they do.
   Contract `basic.dos.001`.

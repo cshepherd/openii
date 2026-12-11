@@ -25,7 +25,7 @@ LISTC       LDA   #20
             JSR   XCOUT
             LDX   #3
             JSR   XSPC
-            LDA   (PCL)
+            JSR   XLDPC0            ; the opcode, as the user's memory has it
             STA   INSOP
             JSR   INSDSC            ; INSLEN, INSMODE; X = the mode's number
             PHX
@@ -33,7 +33,7 @@ LISTC       LDA   #20
 :byte       CPY   INSLEN            ;   two spaces, then a space), then 3
             BEQ   :hex              ;   more spaces: 12 columns
             BCS   :none
-:hex        LDA   (PCL),Y
+:hex        JSR   XLDPC
             JSR   XHEX
             BRA   :sep
 :none       LDX   #2
@@ -45,7 +45,7 @@ LISTC       LDA   #20
             BCC   :byte
             LDX   #3
             JSR   XSPC
-            LDA   (PCL)             ; the mnemonic
+            LDA   INSOP             ; the mnemonic ($80, ???, if undefined)
             TAY
             LDX   MNIDX,Y
             LDY   #3
@@ -69,13 +69,13 @@ LISTC       LDA   #20
             CPX   #12
             BEQ   :rel
             LDY   INSLEN
-:val        LDA   (PCL),Y           ; the operand, high byte first
+:val        JSR   XLDPC             ; the operand, high byte first
             JSR   XHEX
             DEY
             BNE   :val
             BRA   :suf
 :rel        LDY   #1                ; target = PC + 2 + the signed offset
-            LDA   (PCL),Y
+            JSR   XLDPC
             PHA
             CLC
             LDA   PCL

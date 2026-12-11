@@ -92,13 +92,11 @@ PRERR_I     LDX   #MSG_ERR-MSGS
             JMP   BELL_I
 
 *@unit
-* PUTMSG: COUT the zero-terminated message at MSGS+X.
-PUTMSG      LDA   MSGS,X
-            BEQ   :done
-            JSR   COUT
-            INX
-            BNE   PUTMSG
-:done       RTS
+* PUTMSG: COUT the zero-terminated message at MSGS+X (moncx.s XPUTMSG).
+PUTMSG      TXA
+            TAY
+            LDX   #$14
+            JMP   HCALLX
 
 * PRA1DASH: A1 as four hex digits and a dash.
 PRA1DASH    LDA   A1H
@@ -119,24 +117,11 @@ PRPCDASH    LDA   PCH
 
 *@unit
 * PRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area.
-PRREGS      LDX   #0
-:reg        LDA   REGNAMES,X
-            JSR   COUT
-            LDA   #"="
-            JSR   COUT
-            LDA   SAVEA,X
-            JSR   PRBYTE_I
-            CPX   #4
-            BEQ   :done
-            LDA   #CHR_SPACE
-            JSR   COUT
-            INX
-            BRA   :reg
-:done       RTS
+*   (moncx.s XPRREGS)
+PRREGS      LDX   #$16
+            JMP   HCALLX
 
 *@unit
-REGNAMES    ASC   "AXYPS"
-
 * IOSAVE: A, X, Y, P and S (IOSAVE's own, the return address on top) to
 * the register save area; CLD.  Returns A = the saved P, X = the saved S,
 * Y kept (monitor.iosave.regs.001 answers 1-3).
@@ -298,31 +283,6 @@ RDCHAR_I    JSR   RDKEY
 
 
 *@unit
-* ESCAPE: act on the escape code in A.  C=1 if escape mode continues.
-ESCAPE      LDX   #ESCCOUNT-1
-:find       CMP   ESCCHARS,X
-            BEQ   :hit
-            DEX
-            BPL   :find
-            CLC
-            RTS
-:hit        PHX
-            TXA
-            ASL
-            TAX
-            JSR   :go
-            PLX
-            CPX   #ESCSTAY
-            RTS
-:go         JMP   (ESCTAB,X)
-
-*@unit
-ESCCHARS    ASC   "@ABCDEFIJKM"
-ESCCOUNT    EQU   11
-ESCSTAY     EQU   7
-ESCTAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
-            DA    UPLINE,BACKSP,ADVANCE,LINEFEED
-
 * GETLN1: read a line into INBUF through RDCHAR, echoing, with no prompt.
 * (GETLN is inline: COUT the PROMPT, falling in.  GETLNZ: CROUT first.)
 *   left arrow   rub out; with nothing to rub out, cancel the line

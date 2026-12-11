@@ -30,8 +30,12 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > 92 of 98 ABI entries are implemented; 3 are stubs that report themselves
 > when called (SETGR, WRITE, READ), and the
 > enhanced-IIe identification bytes are in place. The Monitor's L command
-> disassembles; there is no mini-assembler yet.
-> **No compatibility is claimed:** 64 of 65 contracts and 0 corpus images
+> disassembles; there is no mini-assembler yet. The Monitor and the
+> 40-column display live in $F800-$FFFF and the internal ROM only, so they
+> keep working when a program replaces $D000-$F7FF in the language card,
+> as DOS 3.3 does for Integer BASIC (reset.f8only.001; the build refuses
+> code there that names an address in $D000-$F7FF).
+> **No compatibility is claimed:** 65 of 65 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build
@@ -68,7 +72,7 @@ supplies only the unchanged character and keyboard ROMs. See
 ```
 abi/entries.json        fixed-address ABI: name, address, stub/jump/inline/data
 targets/iie-enhanced.json  image geometry, code regions, vectors, reference identifiers
-src/                    Merlin32 sources (defs, text40, monitor, lores, reset, text80 + $C3/$C800 code, inline entries, basic/)
+src/                    Merlin32 sources (defs, text40, monitor (+ internal-ROM parts), lores, reset, text80 + $C3/$C800 code, inline entries, basic/)
 third_party/BASIC-M6502 Microsoft's source as published, with PROVENANCE.md
 tools/                  build, contracts, smoke, gate, cpu_conformance
 harness/                65C02 core, IIe bus model, machine runner, MAME adapter + Lua probe

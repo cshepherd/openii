@@ -438,6 +438,43 @@ def check_image(image: bytes, rows, syms: dict, target: dict, entries: list[dict
     return errs
 
 
+def check_standalone(image: bytes, rows, target: dict, entries: list[dict]) -> list[str]:
+    """Code that must work with another program in $D000-$F7FF (the Monitor
+    and display in $F800-$FFFF, the internal ROM) may not name an address
+    there: no absolute operand, no address table word.  Fixed ABI entries
+    are public addresses, whatever sits there (ctrl-B's $E000), so they are
+    allowed (contract reset.f8only.001)."""
+    sa = target.get("standalone")
+    if not sa:
+        return []
+    base = h(target["image"]["base"])
+    code = [tuple(h(x) for x in span.split("-")) for span in sa["code"]]
+    lo, hi = (h(x) for x in sa["forbid"].split("-"))
+    exempt = set(sa.get("exempt_modules", []))
+    public = {h(e["addr"]) for e in entries}
+    errs = []
+    for r in rows:
+        if not r.size or not any(a <= r.addr <= b for a, b in code):
+            continue
+        if any(r.file.endswith(m) for m in exempt):
+            continue
+        off = r.addr - base
+        named = []
+        if r.type == "Code":
+            op = image[off]
+            if op in opcodes.OPCODES and r.size == opcodes.length(op) and r.size == 3:
+                ea = opcodes.operand_address(op, image[off + 1:off + 3])
+                if ea is not None:
+                    named.append(ea)
+        elif r.opcode and r.opcode.upper() == "DA":
+            named += [image[off + i] | image[off + i + 1] << 8 for i in range(0, r.size - 1, 2)]
+        for ea in named:
+            if lo <= ea <= hi and ea not in public:
+                errs.append(f"{r.file}:{r.file_line}: ${r.addr:04X} names ${ea:04X}, in "
+                            f"${lo:04X}-${hi:04X}, which this code must not depend on: {r.source.strip()}")
+    return errs
+
+
 # ---------------------------------------------------------------------------
 # 5. outputs
 def tool_identity() -> dict:
@@ -481,6 +518,7 @@ def build(target_path: Path, out_dir: Path, asm_dir: Path) -> dict:
     errs += check_image(image, rows, syms, target, entries,
                         declared_low_ram([REPO / p for p in target["includes"]]))
     errs += check_units(rows, syms, units)
+    errs += check_standalone(image, rows, target, entries)
     if errs:
         raise BuildError("image checks failed:\n  " + "\n  ".join(errs))
     return finish(target, target_path, entries, image, rows, syms, out_dir)

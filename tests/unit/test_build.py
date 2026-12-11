@@ -47,7 +47,8 @@ class TestBuildChecksFail(unittest.TestCase):
         syms = build.listing_mod.symbols(rows)
         return build.check_image(image, rows, syms, target, entries,
                                  build.declared_low_ram([self.tmp / p for p in target["includes"]])) + \
-            build.check_units(rows, syms, units)
+            build.check_units(rows, syms, units) + \
+            build.check_standalone(image, rows, target, entries)
 
     def edit(self, rel, old, new):
         p = self.tmp / rel
@@ -57,6 +58,25 @@ class TestBuildChecksFail(unittest.TestCase):
 
     def test_clean_tree_passes(self):
         self.assertEqual(self.assemble(), [])
+
+    def test_monitor_naming_basic_code_is_refused(self):
+        # reset.f8only.001: $F800-$FFFF and the internal ROM stand alone.
+        self.edit("src/monitor/io.s", "BELL_I      LDA   #CHR_BELL\n            JMP   COUT",
+                  "BELL_I      LDA   #CHR_BELL\n            JMP   HGRS")
+        self.assertTrue(any("must not depend on" in e and "BELL_I" not in e and "HGRS" in e
+                            for e in self.assemble()), self.assemble())
+
+    def test_monitor_table_naming_basic_code_is_refused(self):
+        self.edit("src/monitor/cxcall.s", "DA    CXITEM", "DA    HGRS")
+        self.assertTrue(any("must not depend on" in e for e in self.assemble()))
+
+    def test_internal_rom_naming_basic_code_is_refused(self):
+        self.edit("src/monitor/moncx.s", "XBANNER     JSR   HOME_I", "XBANNER     JSR   HGRS")
+        self.assertTrue(any("must not depend on" in e for e in self.assemble()))
+
+    def test_abi_entries_below_f800_may_be_named(self):
+        # ctrl-B's $E000: a public address, whatever BASIC is there
+        self.assertEqual([e for e in self.assemble() if "E000" in e], [])
 
     def test_packed_unit_that_can_run_off_its_end_is_refused(self):
         self.edit("src/reset/reset.s", "            JSR   PRREGS\n            JMP   MON_I",
@@ -101,14 +121,14 @@ class TestBuildChecksFail(unittest.TestCase):
             self.assemble(target=t)
 
     def test_65816_opcode_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     XBA\n            PHA")
+        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        XBA\n            LDA   #$20")
         errs = self.assemble()
         self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
 
     def test_rockwell_bit_opcode_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     HEX   07\n            PHA")
+        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        HEX   07\n            LDA   #$20")
         # HEX is Data to the assembler: the check reads Code lines, so emit it as code
-        self.edit("src/text40/text40.s", "HEX   07", "SMB0  $10")
+        self.edit("src/basic/hires.s", "HEX   07", "SMB0  $10")
         try:
             errs = self.assemble()
         except build.BuildError:
@@ -124,12 +144,12 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $D7\n            PHA")
+        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        STA   $D7\n            LDA   #$20")
         errs = self.assemble()
         self.assertTrue(any("$00D7" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
-        self.edit("src/text40/text40.s", "BASCALC     PHA", "BASCALC     STA   $0300\n            PHA")
+        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        STA   $0300\n            LDA   #$20")
         errs = self.assemble()
         self.assertTrue(any("$0300" in e for e in errs), errs)
 

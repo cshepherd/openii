@@ -32,7 +32,8 @@
       "start": "C317",
       "end": "C3FF",
       "modules": [
-        "src/text80/c3page.s"
+        "src/text80/c3page.s",
+        "src/monitor/monc3.s"
       ]
     },
     {
@@ -41,7 +42,9 @@
       "end": "CFFE",
       "modules": [
         "src/text80/c8.s",
-        "src/text80/text80.s"
+        "src/text80/text80.s",
+        "src/monitor/cxcall.s",
+        "src/monitor/moncx.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
     },
@@ -66,6 +69,12 @@
       "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s)"
     }
   ],
+  "standalone": {
+    "_doc": "The Monitor and display ($F800-$FFFF) and the internal ROM must work with $D000-$F7FF replaced (contract reset.f8only.001): the build refuses any address there in their code, ABI entries apart.  hgrcore.s is BASIC's, reached only from BASIC.",
+    "code": ["C100-CFFE", "F800-FFFF"],
+    "forbid": "D000-F7FF",
+    "exempt_modules": ["src/basic/hgrcore.s"]
+  },
   "vectors": {
     "NMI": "NMI3",
     "RESET": "RESET_I",
@@ -89,7 +98,7 @@
   },
   "pack": [
     {
-      "_doc": "Monitor code around the fixed entries ($F800-$FFF9): split at '*@unit' lines, largest first into the gaps.",
+      "_doc": "Monitor and 40-column text code around the fixed entries ($F800-$FFF9): split at '*@unit' lines, largest first into the gaps.  Nothing here may depend on $D000-$F7FF (reset.f8only.001).",
       "spans": [
         {
           "start": "F800",
@@ -100,25 +109,13 @@
         "src/monitor/monitor.s",
         "src/reset/reset.s",
         "src/monitor/io.s",
-        "src/monitor/lores.s"
+        "src/monitor/lores.s",
+        "src/text40/text40.s"
       ],
       "order": "size"
     },
     {
-      "_doc": "The 40-column text routines, from $D000.",
-      "order": "source",
-      "spans": [
-        {
-          "start": "D000",
-          "end": "DFFF"
-        }
-      ],
-      "modules": [
-        "src/text40/text40.s"
-      ]
-    },
-    {
-      "_doc": "BASIC, largest unit first, into the gaps $E000-$F7FF and then $D000-$DFFF leave around the fixed entries (the corpus put 14 fixed DOS-used addresses inside BASIC's span, which source order could no longer fit); then whatever the Monitor's pack left in $F800-$FFF9.",
+      "_doc": "BASIC, largest unit first, into the gaps $E000-$F7FF and then $D000-$DFFF leave around the fixed entries (the corpus put 14 fixed DOS-used addresses inside BASIC's span, which source order could no longer fit); never $F800-$FFF9, which the Monitor keeps for itself (reset.f8only.001).",
       "order": "size",
       "spans": [
         {
@@ -128,10 +125,6 @@
         {
           "start": "D000",
           "end": "DFFF"
-        },
-        {
-          "start": "F800",
-          "end": "FFF9"
         }
       ],
       "modules": [

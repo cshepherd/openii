@@ -70,3 +70,7 @@ SPY         ASC   "),Y"
             DB    0
 SP          ASC   ")"
             DB    0
+
+* INSCODE: the $2E mode code for each mode number (INSDSC, insds.s; here
+* for room in the $C400 ROM).
+INSCODE     DB    $00,$00,$21,$81,$91,$85,$82,$92,$86,$59,$4D,$4A,$9D

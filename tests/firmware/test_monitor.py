@@ -468,3 +468,49 @@ class TestNewEntries(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStandalone(unittest.TestCase):
+    """reset.f8only.001: with $D000-$F7FF replaced in the language card and a
+    copy of $F800-$FFFF above it, the Monitor behaves as from ROM.  Each
+    session runs both ways (tools/contracts.py same_as_rom) with three fills,
+    covering the lab's answer 4 (BRK, ctrl-Y, PR#3) and the paths moved into
+    the internal ROM for room (escape keys, $FB60, $F88E, L, the messages)."""
+
+    SESSIONS = {
+        "brk": ("3A0:00\r3A0G\r", {"03F0": "59FA"}),
+        "ctrl_y": ("\x19\r", {"03F8": "4C69FF"}),
+        "pr3": ("3\x10\r300.30A\r", {}),
+        "escape": ("300.30F\r\x1bA\x1bA\x1bD\x1bI\x1bI\x1bM\x1b@\r", {}),
+        "fb60": ("FB60G\r", {}),
+        "f88e": ("300:A9 AD 20 8E F8 60\r300G\r2E.2F\r", {}),
+        "list_regs": ("300:EA EA 60\r300L\r\x05\r", {}),
+        "todo_verify": ("S\r310<300.30AV\r", {}),
+    }
+
+    def run_session(self, keys, mem, fill):
+        from tools import contracts
+        c = {"id": "t.f8only", "entry": "MON", "status": "property_only", "source": "test",
+             "setup": {"text_window": True, "lc_f8_only": fill, "keys": keys, "mem": mem},
+             "assert": {"outcome": "waits_for_key", "same_as_rom": True}}
+        return contracts.run_one(c)
+
+    def test_sessions_match_rom(self):
+        for name, (keys, mem) in self.SESSIONS.items():
+            for fill in ("00", "60", "EA"):
+                with self.subTest(session=name, fill=fill):
+                    r = self.run_session(keys, mem, fill)
+                    self.assertEqual(r["verdict"], "PASS", r["why"])
+
+    def test_dump_and_list_show_the_slot_rom(self):
+        # The handlers run with the internal ROM switched in; the bytes they
+        # show and store are the user's view, slot ROMs in (XLDA1, XLDPC).
+        m = monitor()
+        m.bus.slot_rom[6] = bytes([0xA9, 0x42, 0xEA, 0x60, 0x00, 0x11, 0x22, 0x33] + [0xEA] * 248)
+        type_line(m, "C600.C607")
+        self.assertEqual(after(m, "C600.C607")[0], "C600- A9 42 EA 60 00 11 22 33")
+        type_line(m, "C600L", cycles=6_000_000)
+        rows = after(m, "C600L")
+        self.assertEqual(rows[1], "C600-   A9 42" + " " * 7 + "LDA   #$42")
+        self.assertEqual(rows[3][20:], "RTS")
+        self.assertFalse(m.bus.sw.intcxrom)

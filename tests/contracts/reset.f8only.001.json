@@ -1,7 +1,7 @@
 {
  "id": "reset.f8only.001",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner requirement 2026-12-10: $F800-$FFFF works on its own, with $D000-$F7FF replaced by anything, so that DOS 3.3's Integer BASIC works; LAB: the reference measurement and the DOS 3.3 questions below",
  "description": "The Monitor ROM page set $F800-$FFFF stands alone. A program may put its own code in the language card at $D000-$F7FF and keep only a copy of $F800-$FFFF above it (the owner states DOS 3.3 does this to run Integer BASIC); every Monitor routine must then still work, so nothing reachable from $F800-$FFFF may call, jump to or read tables in $D000-$F7FF. The internal ROM at $C100-$CFFF is not part of the language card and stays available. Here language-card RAM is read (bank 2, write-protected), $F800-$FFFF in it is a copy of the ROM's, and all of $D000-$F7FF (both $D000 banks) is $00. A Monitor session then stores and runs a program that prints through COUT and PRBYTE, moves memory, dumps it, adds two numbers and lists 20 instructions (scrolling the screen). Each result must match the same session run from ROM.",
  "setup": {
@@ -28,5 +28,28 @@
   "During that INT: which language-card state is set when the '>' prompt appears ($C011/$C012 reads), and which of $D000-$FFFF did DOS write while loading it: does it write only $D000-$F7FF, or $F800-$FFFF too? If $F800-$FFFF in the card was written, is it byte-identical to the ROM's $F800-$FFFF (yes/no only, no bytes)?",
   "Under Integer BASIC, which addresses in $F800-$FFFF does it call (a count per page $F8-$FF is enough), and does anything it runs reach $C100-$CFFF?",
   "From Integer BASIC, CALL -151 to the Monitor, then 3D0G back to DOS: does each step work, and which language-card state is set at the '*' prompt?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0310": "A9C120EDFDA90A20DAFD60"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. It reaches the '*' prompt waiting for a key, $0310-$031A equals $0300-$030A, language-card RAM is still read (bank 2), and all 24 screen rows are the same, character for character, as the same session entered at MON from ROM. No row differs.",
+   "2": "No. A read tap on $D000-$F7FF from the first fetch at $FF65 to the end of the run counted 0 accesses, opcode fetches and data reads together. (It does use the internal ROM at $C100-$CFFF a great deal, mostly while waiting for keys.)",
+   "3": "Yes. With the fill $60 and with $EA the results are identical: same screen, same $0310-$031A, 0 accesses to $D000-$F7FF.",
+   "4": "Each step was run separately, starting from the setup's language-card state, and compared with the same keys from ROM. A BRK, stored and run with 3A0:00 and 3A0G: the register display appears and the '*' prompt returns, as from ROM; the BRK handler switches the card to ROM read (bank 2), as in reset.brk.state.001, so the session goes on from ROM. Ctrl-Y with $3F8-$3FA = 4C 69 FF: goes through $3F8 to MONZ and gives the '*' prompt, as from ROM, with the card copy still being read. PR#3 as 3 then Ctrl-P: the 80-column firmware turns on (80COL on, CSW $C307, KSW $C305) and 300.30A prints the same rows as from ROM, with the card copy still read and 0 accesses to $D000-$F7FF.",
+   "5": "Yes, with the DOS 3.3 System Master of January 1, 1983 (see notes). INT gives the '>' prompt; 10 PRINT 2+3 then RUN prints 5 and '*** NO END ERR'; LIST shows '   10 PRINT 2+3'.",
+   "6": "At the '>' prompt, $C012 and $C011 read with bit 7 set: language-card RAM read, bank 2. DOS wrote the card while booting (HELLO), not at INT: during boot every byte of $D000-$FFFF was written about once (256 writes to each page, a few more to $D0 and $E0), so $F800-$FFFF too; from INT to the end nothing was written there. The card's $F800-$FFFF is byte-identical to the ROM's: yes.",
+   "7": "Calls (subroutine calls and jumps) into $F800-$FFFF from INT through LIST, by page: $F8-$FC none; $FD 134 ($FDED 35, $FD8E 4 and $FD75 4 from Integer BASIC; $FDF0 65 and $FD1B 26 from DOS's output and input hooks); $FE 64 ($FEC5, all coming from internal-ROM code); $FF 1 ($FF3A, from Integer BASIC). Yes, it reaches $C100-$CFFF: Monitor code entered the internal ROM at $C100 64 times, and the keyboard wait runs in $C2xx (the CPU was there at every prompt sampled).",
+   "8": "Yes, both work. CALL -151 gives the '*' prompt with language-card RAM read, bank 2 ($C012 and $C011 bit 7 set). 3D0G returns to DOS with Integer BASIC's '>' prompt, and PRINT 7 prints 7."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). Answers 1-3: the setup was made by a lab program that copied the ROM's $F800-$FFFF into bank 2, filled bank 2's $D000-$F7FF and bank 1's $D000-$DFFF, selected RAM read bank 2 write-protected, and jumped to MON ($FF65); keys as the setup. Answer 4's control keys were pressed as keys, and the 80-column comparison covers main-memory rows. Answers 5-8: the corpus has no DOS 3.3 master disk, so the owner's 'Apple DOS 3.3 January 1983.dsk' (DOS 3.3 System Master) was used, booted in MAME's apple2ee with the 80-column card (128K)."
+ }
 }
