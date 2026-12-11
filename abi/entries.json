@@ -720,6 +720,15 @@
    "verify": false
   },
   {
+   "name": "MON_FD75",
+   "addr": "FD75",
+   "kind": "call",
+   "impl": "stub",
+   "source": "owner 2026-12-10 (no public document found); contract monitor.fd75.getln.001; LAB: reset.f8only.001 answer 7 (Integer BASIC calls it)",
+   "verify": true,
+   "note": "Line input from buffer index X: keys through the input hook, echoed, stored at $0200+X until Return; returns A = $8D, X at the Return. A stub until reviewed."
+  },
+  {
    "name": "CROUT1",
    "addr": "FD8B",
    "kind": "call",
