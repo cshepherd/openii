@@ -1202,3 +1202,64 @@ class TestDosEntries(unittest.TestCase):
         m.poke(0x38, [0x10, 0x03])
         r = m.call("MON_FD10", x=0x12, y=0x34, trampoline=0x0300)
         self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x12, 0x34))
+
+
+class TestHiresLineEntry(unittest.TestCase):
+    """$F53A, the hi-res line entry, as the lab measured it (contract
+    basic.hires.f53a.001): A/X = end x, Y = end y, from the plotting
+    position, the same dots as HPLOT TO there."""
+
+    def line(self, setup: str, a: int, x: int, y: int):
+        s = Session()
+        s.type(setup)
+        m = s.m
+        before = lit(m)
+        r = m.call("BAS_F53A", a=a, x=x, y=y, sp=0xF0, max_cycles=5_000_000)
+        self.assertEqual(r.outcome, RETURNED)
+        return m, r, before
+
+    def hplot_to(self, setup: str, to: str) -> set:
+        s = Session()
+        s.type(setup + ": HPLOT TO " + to)
+        return lit(s.m)
+
+    def test_end_points(self):
+        # answer 1: from 10,10 in white, first and last dots turned on
+        for (a, x, y), first, last in [((0x64, 0, 0x32), (11, 10), (100, 50)),
+                                       ((0x0E, 1, 0x0A), (11, 10), (270, 10)),
+                                       ((0x00, 1, 0xBF), (11, 10), (256, 191)),
+                                       ((0x17, 1, 0xBF), (11, 10), (279, 191)),
+                                       ((0x00, 0, 0x00), (9, 10), (0, 0))]:
+            with self.subTest(end=(a + 256 * x, y)):
+                m, r, before = self.line("HGR: HCOLOR=3: HPLOT 10,10", a, x, y)
+                new = lit(m) - before
+                self.assertIn(first, new)
+                self.assertIn(last, new)
+                self.assertEqual(m.peek(0xE0, 3), bytes([a, x, y]))     # answer 2
+                self.assertEqual((r.x, r.y), (0, m.peek(0xE5)[0]))      # answer 5
+                self.assertEqual(r.p & 0x82, 0x02)                      # Z set, N clear
+
+    def test_same_dots_as_hplot_to(self):
+        # answer 3, with colours and a DRAW before (answer 2)
+        for setup, (a, x, y), to in [
+                ("HGR: HCOLOR=3: HPLOT 10,10", (0x64, 0, 0x32), "100,50"),
+                ("HGR: HCOLOR=1: HPLOT 10,10", (0x64, 0, 0x32), "100,50"),
+                ("HGR: HCOLOR=6: HPLOT 20,150", (0x0E, 1, 0x0A), "270,10"),
+                ("HGR: HCOLOR=5: HPLOT 3,3: HCOLOR=2", (0x30, 0, 0x90), "48,144")]:
+            with self.subTest(setup=setup):
+                m, _, _ = self.line(setup, a, x, y)
+                self.assertEqual(lit(m), self.hplot_to(setup, to))
+
+    def test_colour_is_the_last_dots(self):
+        # answer 4: HCOLOR after the HPLOT does not count
+        m, _, before = self.line("HGR: HCOLOR=0: HPLOT 10,10: HCOLOR=3", 0x64, 0, 0x32)
+        self.assertEqual(lit(m), before)
+        m, _, _ = self.line("HGR: HCOLOR=3: HPLOT 10,10: HCOLOR=1", 0x64, 0, 0x32)
+        self.assertEqual(lit(m), self.hplot_to("HGR: HCOLOR=3: HPLOT 10,10", "100,50"))
+        self.assertNotEqual(lit(m), self.hplot_to("HGR: HCOLOR=1: HPLOT 10,10", "100,50"))
+
+    def test_x_280_wraps(self):
+        # answer 6: no error, the line wraps: 10,10 to x 280, y 50 ends at 0,50
+        m, r, before = self.line("HGR: HCOLOR=3: HPLOT 10,10", 0x18, 1, 0x32)
+        self.assertIn((0, 50), lit(m) - before)
+        self.assertEqual(m.peek(0xE0, 3), bytes([0x18, 1, 0x32]))

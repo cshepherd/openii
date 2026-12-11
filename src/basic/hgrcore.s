@@ -151,6 +151,13 @@ HPUTT       LDY   HCOLB
 * with the absolute deltas A and B, after i steps across and j down,
 * across iff (i+1)B <= (j+1)A.  LERR keeps 2((i+1)B - (j+1)A),
 * starting at 2(B - A); across adds 2B, down takes 2A.
+* HLINEC ($F53A's core): HLINC in the colour HTMP ($1C) holds for the pen's
+* column: the last dot's, or HCOLOR's after $F411 (basic.hires.f53a.001
+* answer 4).  HCOLADJ undoes its own column adjustment.
+HLINEC      LDA   HTMP
+            JSR   HCOLADJ
+            LDA   HTMP
+            STA   HLASTC
 HLINC       STZ   LSX
             STZ   LSY
             SEC                     ; |dX| and the X step

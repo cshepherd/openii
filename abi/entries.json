@@ -334,10 +334,11 @@
    "name": "BAS_F53A",
    "addr": "F53A",
    "kind": "call",
-   "impl": "stub",
-   "source": "owner 2026-12-10 (the hi-res line-drawing entry; no public document found: OA2FS dc4a7e4 has no entry for it); contract basic.hires.f53a.001",
-   "verify": true,
-   "note": "Hi-res line drawing (owner). Inputs, start point, colour and register effects pending the lab. A stub until reviewed."
+   "impl": "jump",
+   "source": "owner 2026-12-10; LAB: contract basic.hires.f53a.001, reference-measured, owner-reviewed ticket 2026-12-10",
+   "verify": false,
+   "note": "Hi-res line: A/X = end x low/high, Y = end y; from the plotting position ($26-$27, $E5, $30), start dot drawn, the same dots as HPLOT TO there, in the colour in $1C; $E0-$E2 := the end point; returns X = 0, Y = $E5, Z set.",
+   "target": "HLINE53"
   },
   {
    "name": "BAS_F6EC",

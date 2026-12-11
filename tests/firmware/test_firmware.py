@@ -491,6 +491,11 @@ class TestStackBalance(unittest.TestCase):
             m.poke(0x9D, [0x81, 0, 0, 0, 0, 0])                       # FAC = 1, for USR_AYINT
             m.poke(0xAC, [0])
             m.poke(0xE6, 0x20)                                        # hi-res page for BAS_F3F6
+            if e["name"] == "BAS_F53A":    # a plotting position at 0,0 on the page: from
+                m.poke(0xE0, [0, 0, 0])    #   the cold-start one the line runs 5.35M
+                m.poke(0x26, [0x00, 0x20]) #   cycles (basic.hires.f53a.001 notes); its
+                m.poke(0xE5, [0x00])       #   length comes from $E0-$E2 (answer 2)
+                m.poke(0x30, [0x81])
             r = m.call(e["name"], a=0x05, sp=0xF0, max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])

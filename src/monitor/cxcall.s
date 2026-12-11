@@ -20,3 +20,4 @@ CXTAB       DA    HCLRC
             DA    XBANNER               ; $18: $FB60's banner
             DA    CXITEM                ; $1A: the Monitor's next command
             DA    XESCAPE               ; $1C: an escape key's action
+            DA    HLINEC                ; $1E: $F53A's line (hgrcore.s)

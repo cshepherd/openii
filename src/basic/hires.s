@@ -186,6 +186,20 @@ HDOT        STA   HLASTC
             JMP   HCALLX
 
 *@unit
+* HLINE53 ($F53A): a line from the plotting position to (A + 256 X, Y) in
+* the colour in $1C, exactly as HPLOT TO there (basic.hires.f53a.001
+* answers 1-4); returns X = 0, Y = the end dot's byte column ($E5), Z set,
+* N clear (answer 5).
+HLINE53     STA   LX2
+            STX   {LX2+$01}
+            STY   LY2
+            LDX   #$1E
+            JSR   HCALLX
+            LDY   HCOLB
+            LDX   #$00
+            RTS
+
+*@unit
 * HLINTO: from the pen to (LINNUM, X) in the last dot's colour, both ends
 * drawn, the pen ending there.  There is no 'no dot yet' state: before any
 * HPLOT the line starts wherever $E0-$E2 point (basic.hires.001 answer 8;

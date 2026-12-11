@@ -1,14 +1,22 @@
 {
  "id": "basic.hires.f53a.001",
  "entry": "BAS_F53A",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner 2026-12-10: $F53A is the hi-res line-drawing entry (no public document found; OA2FS dc4a7e4 does not list it); LAB: the reference measurement below",
- "description": "$F53A draws a hi-res line (owner). Its interface is not in any source OpenII may use, so this contract asks for it: which registers and zero-page locations give the end point, where the line starts, which colour it uses, and what it leaves behind. OpenII's HPLOT TO draws through the same rule (basic.hires.001 answer 1, basic.hires.pen.001 answer 4); once the interface is known $F53A can enter it. Here $F53A is only called, with A = $64, X = $00, Y = $32, and must return; question 1 asks for the calls that show the interface.",
+ "description": "$F53A draws a hi-res line (owner). Its interface is not in any source OpenII may use, so this contract asks for it: which registers and zero-page locations give the end point, where the line starts, which colour it uses, and what it leaves behind. OpenII's HPLOT TO draws through the same rule (basic.hires.001 answer 1, basic.hires.pen.001 answer 4); once the interface is known $F53A can enter it. Here, from a plotting position at 10,10 on page 1 in white ($E0-$E2, $26-$27, $E5, $30, $1C and $E6 set as HPLOT 10,10 leaves them after HGR and HCOLOR=3), $F53A is called with A = $64, X = $00, Y = $32 and must return with X = 0 and $E0-$E2 = the end point. The ticket was measured from the cold-start state, where the plotting position points above $C000 and the line takes 5.35 million cycles (ticket notes); the position was set after import so the line runs on the page. The observed X and $E0-$E2 do not depend on the start (answers 2 and 5).",
  "setup": {
   "a": "64",
   "x": "00",
   "y": "32",
-  "text_window": true
+  "text_window": true,
+  "mem": {
+   "00E0": "0A000A",
+   "0026": "8028",
+   "00E5": "01",
+   "0030": "88",
+   "001C": "7F",
+   "00E6": "20"
+  }
  },
  "assert": {
   "returns": true
@@ -21,5 +29,28 @@
   "On return: A, X, Y, P, and the bytes $E0-$E2, $26-$27, $E5, $30 and $1C. Which other zero-page and page-3 locations does it write? Cycles for a short line (e.g. 10 dots) and how they grow.",
   "Out of range end points (x 280 or more, y 192 or more): ?ILLEGAL QUANTITY, clipping, wrapping, or something else? Does it return normally?",
   "The corpus: how many programs (BASIC or machine code) call $F53A (or CALL 62778 / -2758), and with which registers set just before, as far as a static search shows?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "x": "00",
+   "mem": {
+    "00E0": "640032"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A holds the low byte of the end point's x, X the high byte, Y the end point's y. After HGR, HCOLOR=3, HPLOT 10,10 (first dot already lit, so first/last are the first and last dots the call turns on): A $64 X $00 Y $32 -> (11,10) ... (100,50); A $0E X $01 Y $0A -> (11,10) ... (270,10); A $00 X $01 Y $BF -> (11,10) ... (256,191); A $17 X $01 Y $BF -> (11,10) ... (279,191); A $00 X $00 Y $00 -> (9,10) ... (0,0). SD040a.dsk calls it this way (A $0E, X $01, Y $0A, then three more corners of a rectangle).",
+   "2": "The line is drawn from the plotting position ($26-$27, $E5, $30), and the start dot is drawn: with the dot at 10,10 cleared by a POKE after HPLOT 10,10, the call turned it on first. $E0-$E2 are taken as the line's start point for its direction and length: with HPLOT 10,10 and then $E0-$E2 poked to 200,150, a call to 100,50 draws the displacement from 200,150 to 100,50 (-100,-100) starting at 10,10, wrapping as in basic.hires.pen.001 answer 4, and the page is identical to HPLOT TO 100,50 after the same POKEs. After DRAW 1 AT 140,100 (ROT=0, SCALE=1; $E0-$E2 = 140,100, plotting position 140,102), a call to 100,50 starts at 140,102 and ends at 100,52, identical to HPLOT TO 100,50 there. On return $E0-$E2 hold the end point given.",
+   "3": "Yes. In every case compared (the five end points of answer 1, the poked $E0-$E2, the DRAW case, HCOLOR 1, 2, 4, 5, 6, a colour change after the HPLOT, a line drawn over itself, ROT/SCALE set), the hi-res page after the call was byte-for-byte the same as after HPLOT TO to the same end point from the same state.",
+   "4": "The colour in effect at the last HPLOT (the colour byte in $1C), not $E4: after HCOLOR=0, HPLOT 10,10, HCOLOR=3 the call drew nothing visible, and after HCOLOR=3, HPLOT 10,10, HCOLOR=1 it drew white; HPLOT TO behaves the same. Coloured lines (HCOLOR 1, 2, 5, 6) match HPLOT TO's dots and colour bit. No XOR: a line drawn over an existing line leaves it unchanged. No collision count: $EA stayed 0 when drawing over a line and across another. ROT and SCALE have no effect.",
+   "5": "X $00 in every case. Y ends equal to $E5 (the end dot's byte column, e.g. $0E for 100,50). A varies with the end dot ($04 for 100,50; $7F for 20,10). P: N and V clear, Z set; C was set except for lines steeper than 45 degrees (P $37 / $36). For 100,50 from 10,10: $E0-$E2 = $64 $00 $32, $26-$27 = $00 $2B, $E5 = $0E, $30 = $84, $1C = $7F (unchanged). Also written: $1D (to 0), $D0-$D5 (working bytes), and $1C for coloured lines (ending unchanged in the cases measured). Nothing in page 3. Cycles from 10,10: no length (end 10,10) 154; across 10/20/40/80 dots 995/1857/3560/6945; down 10/20/40 1042/1919/3706; diagonal 10/20/40 1883/3622/7112. About 85-90 cycles a dot plus about 150; coloured lines about 90 more for a 90-dot line.",
+   "6": "No error is printed and it returns normally; the line wraps. x = 280 from 10,10 to y 50 ends at (0,50). y = 192 ends at (100,0) after running down to row 191; y = 255 ends at (100,63). X/A = $FFFF with Y $32 drew 31 dots on row 10 only, from 10 leftwards past 0 to 279 and on to 260.",
+   "7": "A static search of the lab corpus (deduplicated by file content) found no Applesoft program with CALL 62778 or CALL -2758, and 137 machine-code files with about 497 places that call or jump to $F53A (458 calls, 39 jumps; 9 more files that are copies of the ROM or of Applesoft were set aside). At 411 of the sites A, X and Y are all loaded in the few instructions just before; at most of the rest only some of them are (Y alone 23, X and Y 21, X alone 12, A and Y 6, A and X 5), or none that a byte search can see (18). Some patterns may be data rather than code."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). The contract's setup (text window, no HGR) leaves the cold-start plotting position pointing above $C000, so the call writes nothing below $C000 except zero page; it returned in 5350875 cycles in two runs. Only the outcome, X and $E0-$E2 are given in observed, as A, Y and P depend on the cold-start plotting state. Answers 1-6 used HGR and HCOLOR/HPLOT typed in BASIC, then a stub calling $F53A; dots come from the hi-res page and the order of writes to it during the call."
+ }
 }

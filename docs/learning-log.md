@@ -107,6 +107,18 @@ $F53A (owner: the hi-res line-drawing entry) was missing: a call there ran
 into packed BASIC code. OA2FS does not list it, so it is a verify stub with
 contract basic.hires.f53a.001 asking the lab for its interface.
 
+The lab answered: A/X are the end point's x, Y its y; the line runs from
+the plotting position exactly as HPLOT TO does, in the colour in $1C (the
+last dot's, or HCOLOR's after $F411), and returns X = 0, Y = $E5, Z set.
+137 machine-code files in the corpus call it. $F53A is HPLOT TO's line
+entered with that end point; HLINEC turns $1C back into a colour byte
+(HCOLADJ is its own inverse). The ticket was measured from the cold-start
+state, where the line starts above $C000 and runs 5.35 million cycles;
+the contract now sets a start at 10,10 on page 1, as the observed X and
+$E0-$E2 do not depend on it.
+
+The lab's 46-disk rerun (basic.disks.002) on a4cd40f was clean.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
