@@ -75,6 +75,17 @@ through a CATALOG. SNES_GAMEPORT and SNES_MAX end at a prompt with DOS's
 hooks gone (CSW/KSW back at $FDF0/$FD1B, MEMSIZ already lowered to $9600):
 asked of the lab (basic.dos.002) before guessing.
 
+**Integer BASIC runs ($FD75, monitor.fd75.getln.001).** A candidate-only
+MAME run of the owner's DOS 3.3 System Master (a private copy; the original
+unchanged) booted, and INT reached Integer BASIC's '>' prompt, then stopped
+in the new $FD75 stub: Integer BASIC reads its lines there. The owner
+described $FD75 (line input from buffer index X, no prompt; A = $8D and X
+at the Return) and asked for it ahead of the lab's measurement, so it is
+GETLN1's read loop entered at X (GETLNX), verify still true. The rerun then
+matched the lab's reference run step for step: 10 PRINT 2+3, RUN (5,
+*** NO END ERR), LIST, CALL -151, 3D0G, PRINT 7. The card's $F800-$FFFF in
+that run was OpenII's own ROM, copied there by DOS.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

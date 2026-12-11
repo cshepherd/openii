@@ -292,7 +292,12 @@ RDCHAR_I    JSR   RDKEY
 *   the bell; a 256th character cancels.
 * Returns X = length, INBUF,X = CR.
 GETLN1_I    LDX   #0
-:next       JSR   RDCHAR_I
+* GETLNX ($FD75): the same from buffer index X, with no prompt: keys go to
+* $0200 + X on, and it returns at Return with $8D stored there, A = $8D and
+* X at it (owner 2026-12-10, contract monitor.fd75.getln.001, pending the
+* lab: editing keys and wrap past $FF are GETLN1's until it answers).
+* Integer BASIC reads its lines here (reset.f8only.001 answer 7).
+GETLNX      JSR   RDCHAR_I
             LSR   MSLOT             ; each key shifts $07F8 right one bit
 *                                     (text40.scroll.wide.001 answer 1)
             CMP   #CHR_BS
@@ -318,7 +323,7 @@ GETLN1_I    LDX   #0
             BCC   :more
             JSR   BELL_I
 :more       INX
-            BNE   :next
+            BNE   GETLNX
 :cancel     LDA   #"\"
             JSR   COUT
             JSR   CROUT_I
@@ -327,5 +332,5 @@ GETLN1_I    LDX   #0
             BEQ   :cancel
             DEX
             JSR   COUT
-            BRA   :next
+            BRA   GETLNX
 :done       JMP   CROUT_I

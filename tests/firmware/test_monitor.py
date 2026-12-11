@@ -514,3 +514,30 @@ class TestStandalone(unittest.TestCase):
         self.assertEqual(rows[1], "C600-   A9 42" + " " * 7 + "LDA   #$42")
         self.assertEqual(rows[3][20:], "RTS")
         self.assertFalse(m.bus.sw.intcxrom)
+
+
+class TestGetlnFromIndex(unittest.TestCase):
+    """$FD75 (owner's description, monitor.fd75.getln.001): from buffer index
+    X, keys to $0200 + X until Return; A = $8D and X at the Return."""
+
+    def run_fd75(self, x, keys):
+        m = text_machine()
+        m.poke(0x0200, [0x11, 0x22, 0x33])
+        m.bus.type_keys(keys)
+        r = m.call(0xFD75, x=x, max_cycles=2_000_000)
+        self.assertEqual(r.outcome, RETURNED, (r.outcome, r.detail))
+        return m, r
+
+    def test_from_zero(self):
+        m, r = self.run_fd75(0, "AB\r")
+        self.assertEqual((r.a, r.x), (0x8D, 2))
+        self.assertEqual(m.peek(0x0200, 3), bytes([0xC1, 0xC2, 0x8D]))
+
+    def test_from_three_leaves_the_start_alone(self):
+        m, r = self.run_fd75(3, "AB\r")
+        self.assertEqual((r.a, r.x), (0x8D, 5))
+        self.assertEqual(m.peek(0x0200, 6), bytes([0x11, 0x22, 0x33, 0xC1, 0xC2, 0x8D]))
+
+    def test_echoes_without_a_prompt(self):
+        m, _ = self.run_fd75(0, "AB\r")
+        self.assertEqual(m.screen()[0][:3], "AB ")

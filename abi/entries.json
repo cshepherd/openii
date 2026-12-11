@@ -723,10 +723,11 @@
    "name": "MON_FD75",
    "addr": "FD75",
    "kind": "call",
-   "impl": "stub",
+   "impl": "jump",
    "source": "owner 2026-12-10 (no public document found); contract monitor.fd75.getln.001; LAB: reset.f8only.001 answer 7 (Integer BASIC calls it)",
    "verify": true,
-   "note": "Line input from buffer index X: keys through the input hook, echoed, stored at $0200+X until Return; returns A = $8D, X at the Return. A stub until reviewed."
+   "note": "Line input from buffer index X: keys through the input hook, echoed, stored at $0200+X until Return; returns A = $8D, X at the Return. GETLN1's loop entered at X; implemented from the owner's description ahead of the lab's measurement (verify stays true).",
+   "target": "GETLNX"
   },
   {
    "name": "CROUT1",
