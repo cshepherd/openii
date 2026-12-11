@@ -328,6 +328,16 @@ With the room:
 MOVE's inline step (3 F8 bytes) is still to do; F8 has 138 bytes free,
 the largest gap 33.
 
+The lab's rerun on 676dd9e (basic.disks.002, basic.disks.timing.001):
+- 38 of the 46 disks give the reference's capture exactly, Guadalcanal
+  among them; the other eight differ only in the cursor cell's flash
+  phase. The INPUT '?' under BASIC.SYSTEM is gone.
+- Guadalcanal is 0.433 s behind (was 0.817), almost all of it MOVE (65
+  cycles a byte against 54). Make402 finishes 0.033 s ahead (was 0.52 s
+  behind).
+- In 80 columns the reference writes 6 text bytes per $FDF0 call where
+  OpenII writes 1; the screens are the same.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
