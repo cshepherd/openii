@@ -1124,6 +1124,23 @@ class TestDosEntries(unittest.TestCase):
         self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xF2, 0x12, 0x34))
         self.assertEqual([c.a for c in r.hook_calls[0xFDED]], [0x8D])
 
+    def test_ed34_text_starts_at_0100(self):                       # basic.bas_ed34.entry.001 answers 1-3
+        # FAC: exponent $9D, mantissa $9E-$A1, sign $A2.
+        for fac, text in (([0x88, 0xC8, 0, 0, 0, 0x00], b"200"),
+                          ([0x82, 0xA0, 0, 0, 0, 0xFF], b"-2.5"),
+                          ([0xA2, 0x95, 0x02, 0xF9, 0x00, 0x00], b"1E+10")):
+            with self.subTest(text=text):
+                m = basic()
+                m.poke(0x9D, fac)
+                r = m.call("BAS_ED34", x=0, trampoline=0x0300)
+                self.assertEqual((r.outcome, r.a, r.y, r.p & 0x01), (RETURNED, 0x00, 0x01, 0x01))
+                self.assertEqual(m.peek(0x0100, len(text) + 1), text + b"\x00")
+
+    def test_print_and_str_after_the_ed34_change(self):
+        s = Session()
+        self.assertEqual(s.out("PRINT 200;-2.5;1E10")[0], "200-2.51E+10")
+        self.assertEqual(s.out("PRINT LEN(STR$(200));STR$(-2.5)")[0], "3-2.5")
+
     def test_make402s_percentage_through_the_entries(self):         # basic.hires.002 answer 5
         # 2 and 13 to the FAC, 2/13, times 10 twice, the integer part, back
         # to a number, to text, printed: "15".

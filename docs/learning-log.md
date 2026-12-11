@@ -224,6 +224,11 @@ Follow-up: the four blank-row contracts are reissued with HOME first
 basic.hcolor.e4.001 asks who writes $E4 and what MAME's RAM holds at
 power-up.
 
+$ED34: FOUT now moves a positive number's text down to $0100 and returns
+A = $00, Y = $01, C set; STR$, which enters FOUTC with the sign at $00FF,
+is unchanged. X is left as FOUTC leaves it ($00 in the measured run; one
+run cannot say whether that is a rule). Every measured contract passes.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

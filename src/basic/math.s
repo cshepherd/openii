@@ -925,7 +925,23 @@ LINPRT      STA   FACHO
             JSR   FOUT
 STROU2      JMP   STROUT                 ; PRINT AND RETURN.
 *@unit
+* OpenII: FOUT ($ED34) leaves the text at $0100, sign or not, and returns
+* A = $00, Y = $01, C set (basic.bas_ed34.entry.001 answers 1-3).  STR$
+* enters FOUTC with Y = 0 and keeps the layout below.
 FOUT        LDY   #$01
+            JSR   FOUTC                  ; A: 0 at "-" ($0100), 1 at a digit
+            BEQ   FOUTP                  ;   (Z from A); X as FOUTC leaves it
+            LDY   #$00
+:down       LDA   {FBUFFR+$01},Y         ; the text down one, with its $00
+            STA   FBUFFR,Y
+            BEQ   FOUTP
+            INY
+            BNE   :down
+FOUTP       LDA   #$00
+            LDY   #$01
+            SEC
+            RTS
+*@unit
 FOUTC       LDA   #$20                   ; PRINT SPACE IF POSITIVE.
             BIT   FACSGN
             BPL   FOUT1

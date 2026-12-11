@@ -288,7 +288,7 @@
    "target": "FOUT",
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
-   "note": "The FAC as decimal text in page 1, ended by $00; returns A (low) and Y (high) pointing at it. OpenII's text starts at $0101 for a positive number (the reference's at $0100); the pointer says where."
+   "note": "The FAC as decimal text at $0100 (no sign position for a positive number), ended by $00; returns A = $00, Y = $01 pointing at it, C set (basic.bas_ed34.entry.001)."
   },
   {
    "name": "BAS_F273",

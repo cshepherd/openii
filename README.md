@@ -38,8 +38,8 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > DOS 3.3 System Master runs a program, lists it, and goes to the Monitor
 > and back.
 > **No compatibility is claimed:** 136 of 143 contracts and 0 corpus images
-> have reference measurements, and 1 of the measured contracts fails:
-> $ED34's number text (being fixed). Five wait on the lab.
+> have reference measurements, and all of the measured contracts pass.
+> Five wait on the lab.
 
 ## Build
 
