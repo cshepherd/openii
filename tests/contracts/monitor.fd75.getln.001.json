@@ -1,7 +1,7 @@
 {
  "id": "monitor.fd75.getln.001",
  "entry": "MON_FD75",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner 2026-12-10 (no public document found); LAB: reset.f8only.001 answer 7 (Integer BASIC calls $FD75); the reference measurement below",
  "description": "$FD75 reads a line into the input buffer from a given index. On the reference (owner's description), with X = the buffer index it reads keys through the input hook, echoes them and stores them at $0200 + X until Return; it returns with $8D stored, A = $8D and X pointing at the Return: X = 2 for \"AB\" started at 0, X = 5 for \"AB\" started at 3. No prompt is printed. Integer BASIC under DOS 3.3 calls it (reset.f8only.001 answer 7). Here X = 0 and the keys are A, B, Return.",
  "setup": {
@@ -27,5 +27,32 @@
   "Line length: what happens as X passes $F8 and wraps past $FF (bell, cancel, or wrap to $0200)?",
   "Zero-page and page-3 locations written (besides the stack), and whether $33 (the prompt) is read or used.",
   "Is $FD75 entered by Integer BASIC with X other than 0 in practice (from reset.f8only.001's INT run: the X values at its 4 calls)?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "8D",
+   "x": "02",
+   "y": "28",
+   "p": "34",
+   "mem": {
+    "0200": "C1C28D"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $8D, X $02, Y $28, P $34. $0200-$0202 = $C1 $C2 $8D (bit 7 set on all three). 'AB' is echoed on row 0, columns 0-1, and the Return moves the cursor to CH 0, CV 1 (BASL $0480). The same in two runs with real key presses.",
+   "2": "X $05. $0200-$0205 = $11 $22 $33 $C1 $C2 $8D: $0200-$0202 are left alone.",
+   "3": "Yes to both. With KSW pointed at a lab routine that supplies keys, it was called once per key (3 times for A, B, Return), and with CSW pointed at a recording hook every key, Return included, was passed to the output hook. Nothing is printed before the first key: no prompt, no carriage return.",
+   "4": "Left arrow (Ctrl-H) rubs out: X goes back one and $88 is passed to the output hook (the cursor moves back). It may go below the starting index: started at X = 3, Ctrl-H then A stores the A at $0202 and returns X $03. A rubbed-out position can keep the $88 in the buffer ($0203 = $88 after ABC, two Ctrl-H, D, Return). Ctrl-H at index 0 cancels the line: $88, then Return and the prompt character from $33 are printed and input starts again at index 0 (no backslash). Ctrl-X cancels the line: $98 is passed to the output hook, then '\\', Return and the prompt from $33 are printed, and input starts again at index 0, also when it was entered with X = 3 (the earlier bytes, including the $98, stay in the buffer after the new line). Right arrow (Ctrl-U) takes the character under the cursor, stored with bit 7 clear: with normal-video 'FXYZ' ($C6 $D8 $D9 $DA) on the row, Ctrl-U Ctrl-U Return stores $46 $58 $8D (the typed Return keeps bit 7) and echoes 'FX'. Escape sequences work: ESC K moves the cursor right and ESC J left without storing anything; escape mode lasts until a key that is not a move, and that key is used up (a Return there does not end the line). After ESC K, Ctrl-U Ctrl-U stored the characters under the moved cursor ($58 $59).",
+   "5": "Lower case is stored as typed: 'ab' gives $E1 $E2. Control characters are stored and passed to the output hook: A, Ctrl-A, B, Ctrl-G, Return gives $C1 $81 $C2 $87 $8D, X $04 (the Ctrl-G rings).",
+   "6": "Every character stored at index $F8 or above is followed by a bell ($87 to the output hook). Return typed when X is $FF still ends the line, with X $FF. The character stored at $02FF (the 256th from 0) is echoed with its bell and then the line is cancelled at once, without reading another key: '\\', Return and the prompt from $33 are printed and input starts again at index 0.",
+   "7": "Zero page $24, $25, $28, $29 (cursor and base address), $2A and $35, and with a real keyboard also $4E-$4F (the random-number bytes counted while waiting for a key). Nothing in page 3. $33 is not read on a normal line (0 reads); it is read once when the prompt is printed again after Ctrl-X or Ctrl-H at index 0.",
+   "8": "No: in that run Integer BASIC called $FD75 4 times (once for each line typed), with X = 0 every time."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). Answers 2-6 used a lab input routine on KSW that hands out keys from a table (so control keys and long lines are exact) and a recording routine on CSW that passes each character on to COUT1. Answer 8 is from the DOS 3.3 January 1983 master run of reset.f8only.001, counting entries at $FD75 by Integer BASIC."
+ }
 }

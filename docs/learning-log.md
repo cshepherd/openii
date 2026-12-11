@@ -86,6 +86,14 @@ matched the lab's reference run step for step: 10 PRINT 2+3, RUN (5,
 *** NO END ERR), LIST, CALL -151, 3D0G, PRINT 7. The card's $F800-$FFFF in
 that run was OpenII's own ROM, copied there by DOS.
 
+The lab then measured $FD75 (monitor.fd75.getln.001). The owner's
+description held; the rest of the line editing differs from OpenII's shared
+GETLN loop: controls are echoed, left arrow at index 0 cancels with no
+backslash, ctrl-X echoes $98 first, right arrow stores bit 7 clear, the bell
+starts at $F8, and Y = $28 with N, Z and C clear on return. Whether GETLN
+itself shares this is asked in monitor.getln.edit.001 before the shared
+loop changes; until then the contract fails on Y and P.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

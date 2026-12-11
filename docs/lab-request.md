@@ -2,18 +2,15 @@
 
 1 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
-## monitor.fd75.getln.001
+## monitor.getln.edit.001
 
-$FD75 reads a line into the input buffer from a given index. On the reference (owner's description), with X = the buffer index it reads keys through the input hook, echoes them and stores them at $0200 + X until Return; it returns with $8D stored, A = $8D and X pointing at the Return: X = 2 for "AB" started at 0, X = 5 for "AB" started at 3. No prompt is printed. Integer BASIC under DOS 3.3 calls it (reset.f8only.001 answer 7). Here X = 0 and the keys are A, B, Return.
+Does the reference's GETLN family share $FD75's line editing? monitor.fd75.getln.001 measured $FD75: control characters stored and echoed through the output hook; left arrow allowed below the starting index, and at index 0 it echoes $88 then prints Return and the prompt with no backslash; ctrl-X echoes $98, then backslash, Return and the prompt, restarting at index 0; right arrow stores the screen character with bit 7 clear; a bell after each character stored at $F8 or above; the 256th character cancels the line; return with A = $8D, X at the Return, Y = $28 and P with N, Z and C clear (40-column window). OpenII's GETLN1 does not echo controls, prints a backslash on left arrow at 0, rings from $F0, and returns Y and P otherwise. Here GETLN1 ($FD6F) reads A, ctrl-A, B, ctrl-G, Return into the buffer from index 0.
 
-- Source: owner 2026-12-10 (no public document found); LAB: reset.f8only.001 answer 7 (Integer BASIC calls $FD75); the reference measurement below
-- Setup: call `MON_FD75` with {"keys": "AB\r", "text_window": true, "x": "00", "y": "00"}
+- Source: LAB: monitor.fd75.getln.001 answers 1-7 (reference-measured, owner-reviewed 2026-12-10); TRM87 p.56 (GETLN); owner request 2026-12-10
+- Setup: call `GETLN1` with {"keys": "A\u0001B\u0007\r", "text_window": true}
 - Questions:
-  1. After the setup: A, X, Y and P on return, the bytes at $0200-$0202 (including bit 7), what is echoed on screen and where the cursor ends.
-  2. The same with X = 3 at entry and $0200-$0202 preset to $11 $22 $33: X on return, the bytes at $0200-$0205, and whether $0200-$0202 are left alone.
-  3. Is the input hook used for each key (KSW at $38-$39), and is each key echoed through the output hook (CSW)? Is anything printed before the first key (a prompt, a carriage return)?
-  4. Editing keys: does left arrow (ctrl-H) rub out (and what happens at the starting index, or at index 0), does ctrl-X cancel the line (what is printed, and does it restart at the original X or at 0), and does right arrow (ctrl-U) take the character under the cursor? Do escape sequences work while it reads?
-  5. Lower-case keys: stored as typed or in capitals? Control characters: stored, and echoed or not?
-  6. Line length: what happens as X passes $F8 and wraps past $FF (bell, cancel, or wrap to $0200)?
-  7. Zero-page and page-3 locations written (besides the stack), and whether $33 (the prompt) is read or used.
-  8. Is $FD75 entered by Integer BASIC with X other than 0 in practice (from reset.f8only.001's INT run: the X values at its 4 calls)?
+  1. After the setup: A, X, Y and P on return, $0200-$0204, and which characters went to the output hook (CSW), in order.
+  2. For GETLN ($FD6A, with the prompt $33 = '>') and GETLN1 ($FD6F), each from index 0: does each behave as $FD75 did in monitor.fd75.getln.001 answers 4-6, item by item (left arrow below the start and at index 0, ctrl-X, right arrow's stored byte, escape moves, the bell from $F8, Return at $FF, the 256th character)? Report only the items that differ, and how.
+  3. Y and P on return from $FD75, GETLN and GETLN1 after 'AB' Return: (a) in the 40-column window as set up; (b) with WNDWDTH = 20 ($21); (c) with the line ending at a different column, 'ABCDEFG' Return; (d) in 80 columns (after PR#3). Is Y always the window width, or something else?
+  4. When Return ends the line with characters already on the row to the right of the cursor (e.g. the row preset to 'XXXXXXXXXX', the cursor at column 0, 'AB' Return), are those characters cleared or left?
+  5. Is $2A or $35 written by GETLN/GETLN1 as by $FD75 (monitor.fd75.getln.001 answer 7), and with what values after the setup?

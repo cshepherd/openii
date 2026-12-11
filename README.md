@@ -37,7 +37,7 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > code there that names an address in $D000-$F7FF). Integer BASIC from the
 > DOS 3.3 System Master runs a program, lists it, and goes to the Monitor
 > and back.
-> **No compatibility is claimed:** 65 of 66 contracts and 0 corpus images
+> **No compatibility is claimed:** 66 of 67 contracts and 0 corpus images
 > have reference measurements.
 
 ## Build
