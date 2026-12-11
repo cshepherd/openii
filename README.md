@@ -39,9 +39,8 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > code there that names an address in $D000-$F7FF). Integer BASIC from the
 > DOS 3.3 System Master runs a program, lists it, and goes to the Monitor
 > and back.
-> **No compatibility is claimed:** 146 of 147 contracts and 0 corpus images
-> have reference measurements (monitor.read.entry.001 was reissued and awaits
-> the lab), and all of the contracts pass.
+> **No compatibility is claimed:** 147 of 147 contracts and 0 corpus images
+> have reference measurements, and all of the measured contracts pass.
 > With no bootable card, power-on shows BASIC's prompt (CALL -151 for the
 > Monitor), and Ctrl-Reset returns to it.
 
