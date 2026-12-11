@@ -114,7 +114,9 @@ class TestStoreMoveVerify(unittest.TestCase):
         self.m.poke(0x300, [1, 2, 3, 4])
         self.m.poke(0x400, [1, 9, 3, 4])
         type_line(self.m, "400<300.303V")
-        self.assertEqual(after(self.m, "400<300.303V")[0], "0301-02 (09)")
+        # a carriage return before each line, also at column 0
+        # (monitor.verify.entry.001 answer 1)
+        self.assertEqual(after(self.m, "400<300.303V")[:2], ["", "0301-02 (09)"])
         type_line(self.m, "300<300.303V")
         self.assertEqual(after(self.m, "300<300.303V")[0], "*", "identical: no output")
 
@@ -152,8 +154,10 @@ class TestGoAndRegisters(unittest.TestCase):
         type_line(self.m, "300:A9 42 00 00")
         type_line(self.m, "300G")
         out = after(self.m, "300G")
-        # BRK at $0302: the saved and shown address is BRK + 2 (reset.brk.save.001 answer 1)
-        self.assertTrue(out[0].startswith("0304-") and "A=42" in out[0], out)
+        # BRK at $0302: the saved and shown address is BRK + 2 (reset.brk.save.001 answer 1),
+        # after a carriage return also at column 0 (monitor.brkdef.entry.001 answer 1)
+        self.assertEqual(out[0], "", out)
+        self.assertTrue(out[1].startswith("0304-") and "A=42" in out[1], out)
         self.assertEqual(self.m.peek(0x3A, 2), b"\x04\x03", "PCL/PCH")
         self.assertEqual(self.m.peek(SAVEA), b"\x42")
 

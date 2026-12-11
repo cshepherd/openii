@@ -79,8 +79,8 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertEqual([e for e in self.assemble() if "E000" in e], [])
 
     def test_packed_unit_that_can_run_off_its_end_is_refused(self):
-        self.edit("src/reset/reset.s", "            JSR   PRREGS\n            JMP   MON_I",
-                  "            JSR   PRREGS\n            JSR   MON_I")
+        self.edit("src/reset/reset.s", "            JSR   BELL_I\n            JMP   MON_I",
+                  "            JSR   BELL_I\n            JSR   MON_I")
         self.assertTrue(any("can run on" in e for e in self.assemble()))
 
     def test_packed_unit_starting_with_a_local_label_is_refused(self):

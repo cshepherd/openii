@@ -8,12 +8,13 @@
 *==============================================================================
 
 *@unit
-* SETKBD: KSW := KEYIN.  Preserves X, Y.
-SETKBD_I    LDA   #<KEYIN
-            STA   KSWL
+* SETKBD: KSW := KEYIN and $3E := 0, returning as OUTPORT does: X = $38,
+* Y/A = KEYIN, Z set, N and C clear (monitor.setkbd.entry.001).
+SETKBD_I    STZ   A2L
+            LDX   #KSWL
+            LDY   #<KEYIN
             LDA   #>KEYIN
-            STA   KSWH
-            RTS
+            JMP   OUTSET
 
 *@unit
 * SETPWRC ($FB6F): the power-up byte $03F4 := $03F3 EOR $A5; returns it in
@@ -23,13 +24,6 @@ SETPWRC_I   LDA   {SOFTEV+$01}
             STA   PWREDUP
             RTS
 
-*@unit
-* SETVID: CSW := COUT1.  Preserves X, Y.
-SETVID_I    LDA   #<COUT1
-            STA   CSWL
-            LDA   #>COUT1
-            STA   CSWH
-            RTS
 
 *@unit
 * BELL: a bell character (ctrl-G) through COUT.
@@ -174,12 +168,12 @@ MOVE_I      LDA   (A1L)
             RTS
 
 *@unit
-* VERIFY: compare A1..A2 with A4..; for each mismatch print
+* VERIFY: compare A1..A2 with A4..; for each mismatch a carriage return and
 * "AAAA-SS (DD)": source address, source byte, destination byte.
 VERIFY_I    LDA   (A1L)
             CMP   (A4L)
             BEQ   :same
-            JSR   NEWOUT
+            JSR   CROUT_I           ; always (monitor.verify.entry.001)
             JSR   PRA1DASH
             LDA   (A1L)
             JSR   PRBYTE_I

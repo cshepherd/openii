@@ -77,11 +77,21 @@ VLINE_I     PHA
 :done       RTS
 
 *@unit
-* CLRSCR: all 48 rows black; CLRTOP: the top 40.  COLOR is unchanged.
-* Clobbers A, Y; preserves X.
-CLRSCR_I    LDA   #46
-            BNE   CLRROWS
-CLRTOP_I    LDA   #38
+* CLRSCR: all 48 rows black; CLRTOP: the top 40.  COLOR := 0; returns
+* A = the bottom row (47 or 39), Y = $FF, N and C set, X kept
+* (monitor.clrscr.entry.001, monitor.clrtop.entry.001).
+CLRSCR_I    LDA   #47
+            BNE   CLRALL
+CLRTOP_I    LDA   #39
+CLRALL      STZ   COLOR
+            PHA
+            DEC
+            JSR   CLRROWS
+            PLA
+            LDY   #$00
+            DEY                     ; Y = $FF: N set, Z clear
+            SEC
+            RTS
 CLRROWS     JSR   GBCALC            ; rows A and A+1 share a byte
             LDY   #39
             PHA

@@ -145,6 +145,17 @@ first, the cursor at the bottom row after OLDRST, COLOR left $00 by
 CLRSCR/CLRTOP, $3E cleared by SETKBD, SETVID and OLDRST, and the
 80-column firmware's screen-hole bytes.
 
+First round, the visible behaviour: VERIFY and BRK print their carriage
+return also at column 0, so a Monitor V or a BRK after G leaves a blank
+row first; BRK rings a bell after the registers; SETTXT (so INIT, TEXT,
+reset and OLDRST) puts the cursor on row 23, and OLDRST then prints a bell
+and a carriage return before the prompt; CLRSCR/CLRTOP leave COLOR 0;
+SETVID is LDA #0 falling into OUTPORT, and SETKBD shares its ending, so
+both clear $3E and return X = the hook's address, Y/A = the routine, Z
+set. Three tests that held the earlier unmeasured choices (SETVID keeping
+X and Y, no blank row before V's and BRK's lines) now hold the
+measurements. 24 still fail.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

@@ -100,7 +100,7 @@ QUITM       STA   M80
             STA   CLR80COL
             STA   CLRALTCHAR
             STA   CLR80STORE
-            JSR   SETVID_I
+            JSR   SETVID
             JSR   SETKBD_I
             LDA   #40
             BRA   SETWIN

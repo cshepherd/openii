@@ -62,8 +62,11 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
 :go         JMP   (CMDTAB,X)
 
 *@unit
-* OLDRST: normal video, text window, default hooks, then the Monitor.
+* OLDRST: normal video, text window (cursor at the bottom), default hooks,
+* a bell and a carriage return, then the Monitor (monitor.oldrst.entry.001).
 OLDRST_I    JSR   INITIO
+            JSR   BELL_I
+            JSR   CROUT_I
             JMP   MON_I
 
 *@unit
@@ -193,7 +196,7 @@ CMD_PR      JSR   SLOTHOOK
             STA   CSWL
             STY   CSWH
             BCC   :done
-            JSR   SETVID_I
+            JSR   SETVID
 :done       LDA   #M_NONE
             RTS
 

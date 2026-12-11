@@ -19,7 +19,7 @@ INITIO      LDA   #$FF
             STA   CLRALTCHAR
             LDA   MIXCLR
             JSR   INIT_I
-            JSR   SETVID_I
+            JSR   SETVID
             JMP   SETKBD_I
 
 *@unit
@@ -43,9 +43,7 @@ RESET_I     CLD
             LDA   SETAN3
             BIT   KBDSTRB
             BIT   CLRROM            ; peripheral $C800 ROMs off
-            JSR   INITIO
-            LDA   #23               ; cursor at the bottom (p.93)
-            JSR   TABV_I
+            JSR   INITIO            ; cursor at the bottom (p.93): SETTXT
             JSR   BELL1_I
             BIT   BUTN0             ; open-apple held: force a cold start
             BMI   COLD
@@ -105,7 +103,11 @@ SLOTBOOT    STZ   LOC0
 * ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is
 * filled with BRK): report it and enter the Monitor.  Reached from the BRK
 * handler (c8.s) with BRK + 2 saved at PCL/PCH and the ROM readable.
-ROMBRK      JSR   INITIO
+ROMBRK      LDA   CV                ; the report stays on the cursor's row
+            PHA                     ;   (INITIO's SETTXT moves it to the bottom)
+            JSR   INITIO
+            PLA
+            JSR   TABV_I
             JSR   NEWOUT
             LDX   #MSG_UNSUP-MSGS
             JSR   PUTMSG
@@ -123,12 +125,14 @@ ROMBRK      JSR   INITIO
             JMP   MON_I
 
 *@unit
-* BRKRPT: what the default BRKV ($FA59, entry BRKDEF) does: the break
-* address and the registers on one line, then the Monitor.
-BRKRPT_I    JSR   NEWOUT
+* BRKRPT: what the default BRKV ($FA59, entry BRKDEF) does: a carriage
+* return, the break address and the registers on one line, a bell, then
+* the Monitor (monitor.brkdef.entry.001 answer 1).
+BRKRPT_I    JSR   CROUT_I
             JSR   PRPCDASH
             LDX   #2
             JSR   PRBL2_I
             JSR   PRREGS
+            JSR   BELL_I
             JMP   MON_I
 

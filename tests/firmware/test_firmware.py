@@ -585,11 +585,14 @@ class TestDiskEntries(unittest.TestCase):
         self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], m.peek(0x28, 2)), (0, 3, bytes([0x85, 0x05])))
         self.assertEqual(m.peek(0x20, 4), bytes([5, 20, 3, 15]))
 
-    def test_setvid_still_keeps_x_and_y(self):
+    def test_setvid_is_outport_0(self):
+        # monitor.setvid.entry.001: X = $36, Y/A = COUT1, $3E := 0, Z set
         m = text_machine()
         m.poke(CSWL, [0x00, 0xC3])
+        m.poke(0x3E, 0x49)
         r = m.call("SETVID", x=0x12, y=0x34)
-        self.assertEqual((r.outcome, r.x, r.y, m.peek(CSWL, 2)), (RETURNED, 0x12, 0x34, bytes([0xF0, 0xFD])))
+        self.assertEqual((r.outcome, r.x, r.y, r.a, m.peek(CSWL, 2)), (RETURNED, 0x36, 0xF0, 0xFD, bytes([0xF0, 0xFD])))
+        self.assertEqual((m.peek(0x3E)[0], r.p & 0x83), (0, 0x02))
 
 
 class TestProdosSignature(unittest.TestCase):

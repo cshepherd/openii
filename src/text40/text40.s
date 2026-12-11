@@ -47,7 +47,9 @@ BASCALC     PHA
 *@unit
 * INIT: page 1, then SETTXT.
 INIT_I      LDA   LOWSCR
-* SETTXT: text mode and a full-screen window, cursor row recomputed.
+* SETTXT: text mode and a full-screen window, the cursor on the bottom row
+* (CV 23; monitor.settxt.entry.001 and monitor.oldrst.entry.001, pending a
+* reissued ticket for the registers).
 SETTXT_I    LDA   TXTSET
             STZ   WNDLFT
             STZ   WNDTOP
@@ -55,6 +57,8 @@ SETTXT_I    LDA   TXTSET
             STA   WNDWDTH
             LDA   #24
             STA   WNDBTM
+            DEC
+            STA   CV
             JMP   VTAB_I
 
 *@unit
