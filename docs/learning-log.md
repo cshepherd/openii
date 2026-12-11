@@ -338,6 +338,11 @@ The lab's rerun on 676dd9e (basic.disks.002, basic.disks.timing.001):
 - In 80 columns the reference writes 6 text bytes per $FDF0 call where
   OpenII writes 1; the screens are the same.
 
+MOVE now steps the destination inline (3 bytes of F8): 53.03 cycles a
+byte over 4,900 bytes, against the reference's 54.0 (monitor.move.entry.001:
+226 cycles against 227). On Guadalcanal's 40,705-byte move that is about
+0.48 s saved, more than its remaining 0.433 s; the lab has not measured it.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

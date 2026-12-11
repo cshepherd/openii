@@ -161,11 +161,14 @@ NXTA4       INC   A4L
 
 * MOVE: copy A1..A2 inclusive to A4, ascending (so a destination inside the
 * source replicates a pattern, as documented).  Leaves A1 = A2+1 and A4 past
-* the copy.
+* the copy.  NXTA4 is inline: 53 cycles a byte against the reference's 54
+* (basic.disks.timing.001 answer 3: 65 with the call).
 MOVE_I      LDA   (A1L)
             STA   (A4L)
-            JSR   NXTA4
-            JSR   NXTA1
+            INC   A4L
+            BNE   :next
+            INC   A4H
+:next       JSR   NXTA1
             BCC   MOVE_I
             RTS
 
