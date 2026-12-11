@@ -1,7 +1,7 @@
 {
  "id": "monitor.prhex.entry.001",
  "entry": "PRHEX",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json PRHEX $FDE3: spec-seed; TRM87",
  "description": "$FDE3 (PRHEX): print A's low nibble as a hex digit.",
  "setup": {
@@ -21,5 +21,32 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "C3",
+   "x": "5A",
+   "y": "A5",
+   "p": "B4",
+   "mem": {
+    "0024": "01",
+    "0400": "C3"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "'C' ($C3) for A = $3C (only the low nibble). For A = $0A: 'A' ($C1). A returns the character printed.",
+   "2": "A $C3, X $5A, Y $A5, P $B4; S after the return is the same as before the call.",
+   "3": "zero page: $35 (YSAV1) $28>$A5, $24 (CH) $00>$01; text page 1: row 0 column 0: $C3 (was $A0); the stack page below the return address as working space: $01EC-$01EE",
+   "4": "$C01F read. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "passed to the output hook: 'C' (bit 7 set on all). After: CH $01, CV $00, BASL/BASH $00 $04",
+   "6": "123 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

@@ -1,7 +1,7 @@
 {
  "id": "monitor.brkdef.entry.001",
  "entry": "BRKDEF",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BRKDEF $FA59: TRM87 Table 4-11 p.97",
  "description": "$FA59: the BRK vector's documented normal value, entered directly by a JSR. ABI note: the documented normal value of the BRK vector $3F0-$3F1; the manuals name no routine here",
  "setup": {
@@ -19,5 +19,27 @@
   "Every byte written below $0800 before it waits (zero page, page 2, page 3, text page 1 by row and column), with the old and new values, and S when it waits.",
   "Every soft switch or I/O location read or written before it waits, in order, and the display and memory switches then.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0024": "0102",
+    "0028": "0005",
+    "0033": "AA"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A carriage return, then 'FF00-    A=FF X=00 Y=FF P=00 S=FF', a bell, a carriage return and the '*' prompt. The display shows whatever is in $3A-$3B and $45-$49 (here power-up memory), not the A $42, X $17, Y $05 it was called with. $3A-$48 when it waits alternate $00 and $FF (power-up memory) from $3A to $3F and from $42 to $48 ($3A $00, $3B $FF, ... $48 $00), except $40-$41, which it wrote: $45 $00.",
+   "2": "It waits for a key at the Monitor's '*' prompt (row 2, cursor at column 1), reading the keyboard; the call's return address is not used. Screen: row 1 the register line, row 2 '*'. S $E4 when waiting (12 below the $F0 before the call).",
+   "3": "zero page: $35 (YSAV1) $28>$00 (37 writes), $24 (CH) $00>$01 (36 writes), $25 (CV) $00>$02 (2 writes), $28 (BASL) $00>$00 (8 writes), $29 (BASH) $04>$05 (2 writes), $2E (MASK) $00>$82, $2A (BAS2L) $0A>$20, $2F (LENGTH) $FF>$02, $40 (A3L) $00>$45, $41 (A3H) $FF>$00, $33 (PROMPT) $DD>$AA, $4E (RNDL) $56>$AF (749145 writes), $4F (RNDH) $E2>$50 (2926 writes); page 2/3: $07F8 (screen hole) $00>$00; text page 1: row 1 columns 0-32: 'FF00-    A=FF X=00 Y=FF P=00 S=FF' (normal video) (was $A0); row 2 columns 0-1: $AA/$FF (was $A0); the stack page below the return address as working space: $01E0-$01EE",
+   "4": "$C01F read, $C000 read, $C015 read, $C007 write, $C01F read, $C006 write, $C01F read x8, $C015 read, $C007 write, $C006 write, $C01F read x26, $C030 read x192, $C01F read, $C000 read, $C015 read, $C007 write, $C01F read, $C006 write, $C01F read, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x749098. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 1, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

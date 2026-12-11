@@ -1,7 +1,7 @@
 {
  "id": "monitor.pread.entry.001",
  "entry": "PREAD",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json PREAD $FB1E: spec-seed; TRM87 p.224; TRM87 pp.65-68, App. B",
  "description": "$FB1E (PREAD): read paddle X; Y = its value.",
  "setup": {
@@ -19,5 +19,28 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "A0",
+   "x": "00",
+   "y": "FF",
+   "p": "B4"
+  },
+  "masks": {},
+  "answers": {
+   "1": "MAME's default machine has no game I/O device: then Y = $FF after 2839 cycles (A $A0, P $B4). With MAME's paddles attached (-gameio paddles) and paddle 0 set to v, Y = v and A $20, P $34; cycles 29 at v = 0, then 11 more per step: 40 (1), 51 (2), 733 (64), 1437 (128), 2823 (254), 2834 (255).",
+   "2": "A $A0, X $00, Y $FF, P $B4; S after the return is the same as before the call.",
+   "3": "zero page: none; text page 1: none",
+   "4": "$C070 read, $C064 read x256. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",
+   "6": "2839 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Answer 1's paddle values used MAME's -gameio paddles with paddle 0 set from Lua. "
+ }
 }

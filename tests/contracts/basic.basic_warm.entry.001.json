@@ -2,7 +2,7 @@
  "id": "basic.basic_warm.entry.001",
  "entry": "BASIC_WARM",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BASIC_WARM $E003: spec-seed; FFIDX",
  "description": "$E003: BASIC's warm start, CALLed with a program and a variable. ABI note: Applesoft warm start (Monitor ctrl-C)",
  "setup": {
@@ -21,5 +21,23 @@
   "Are the program and A kept? Is anything printed by the CALL (a carriage return before the ']')?",
   "What each line prints, and where the cursor and prompt are after the last.",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "5",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Both are kept: LIST shows ' 10  PRINT 7' and PRINT A gives 5. The CALL prints a carriage return and then ']' ($8D, $DD to COUT), so a blank row comes before the prompt.",
+   "2": "'10 PRINT 7' and 'A=5': nothing; 'CALL 57347': a blank row, then ']'; 'LIST': ' 10  PRINT 7'; 'PRINT A': '5', then a blank row and ']', cursor at column 1.",
+   "3": "Changes from the entry's first instruction to BASIC's next wait for a key (KEYIN), so it includes the rest of the line after the CALL: zero page: $24 (CH) $00>$01, $25 (CV) $07>$08, $28 (BASL) $80>$28, $29 (BASH) $07>$04, $35 (YSAV1) $28>$03; page 3: none."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at BASIC's next wait for a key (the entry does not return to the CALL)."
+ }
 }

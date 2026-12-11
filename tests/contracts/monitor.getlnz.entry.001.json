@@ -1,7 +1,7 @@
 {
  "id": "monitor.getlnz.entry.001",
  "entry": "GETLNZ",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json GETLNZ $FD67: REF82 p.218; TRM87",
  "description": "$FD67 (GETLNZ): carriage return, then GETLN.",
  "setup": {
@@ -23,5 +23,36 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "8D",
+   "x": "02",
+   "y": "28",
+   "p": "34",
+   "mem": {
+    "0024": "0002",
+    "0028": "0005",
+    "0200": "C1C2",
+    "0202": "8D",
+    "0480": "BEC1",
+    "0482": "C2"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Row 0 blank (the carriage return moved the cursor from row 0 column 10 to row 1 without blanking); row 1: '>AB'. A $8D, X $02.",
+   "2": "A $8D, X $02, Y $28, P $34; S after the return is the same as before the call.",
+   "3": "zero page: $35 (YSAV1) $28>$28 (5 writes), $24 (CH) $0A>$00 (5 writes), $25 (CV) $00>$02 (2 writes), $28 (BASL) $00>$00 (8 writes), $29 (BASH) $04>$05 (2 writes), $4E (RNDL) $56>$91 (45627 writes), $4F (RNDH) $E2>$94 (178 writes), $2A (BAS2L) $0A>$03; page 2/3: $07F8 (screen hole) $00>$00, $0200 $8C>$C1, $0201 $33>$C2, $0202 $30>$8D; text page 1: row 1 columns 0-39: '>AB                                     ' (normal video) (was $A0); the stack page below the return address as working space: $01E4-$01EE",
+   "4": "$C01F read, $C000 read, $C015 read, $C007 write, $C01F read, $C006 write, $C01F read, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x18544, $C010 write, $C006 write, $C01F read, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x10147, $C010 write, $C006 write, $C01F read, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x16936, $C010 write, $C006 write, $C015 read, $C007 write, $C01E read, $C006 write, $C01F read, $C000 read, $C015 read, $C007 write, $C01F read, $C006 write. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "passed to the output hook: Return ($8D), '>AB', Return ($8D) (bit 7 set on all). After: CH $00, CV $02, BASL/BASH $00 $05",
+   "6": "689557 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Keys were posted to MAME's keyboard, so cycles and the random-number bytes $4E-$4F vary between runs and are left out of observed. "
+ }
 }

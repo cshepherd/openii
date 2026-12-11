@@ -1,7 +1,7 @@
 {
  "id": "text80.xfer.entry.001",
  "entry": "XFER",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json XFER $C314: TRM87 Tables 4-8, 4-10",
  "description": "$C314 (XFER): transfer control to the address in $03ED-$03EE, C clear (main memory), V clear (main zero page and stack). The routine there is an RTS, so the JSR's caller gets control back through it.",
  "setup": {
@@ -24,5 +24,32 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "x": "00",
+   "y": "00",
+   "p": "36",
+   "mem": {
+    "03ED": "4003"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. At $0340: A $00, X $00, Y $00, P $36, S $EE: only the call's own return address is on the stack, nothing is pushed by XFER. The RTS there returns to the caller.",
+   "2": "With C and V clear: RDRAMRD 0, RDRAMWRT 0, RDALTZP 0 at $0340. With C and V set (P $65): RDRAMRD 1, RDRAMWRT 1, RDALTZP 1, P $77, S $EE; $0340 is then fetched from auxiliary memory (which held $00 there), so in that run it did not come back.",
+   "3": "A $00, X $00, Y $00, P $36; S after the return is the same as before the call.",
+   "4": "zero page: none; page 2/3: $03EE $03>$03, $03ED $40>$40; text page 1: none; the stack page below the return address as working space: $01EC-$01EE",
+   "5": "$C002 write, $C004 write, $C008 write. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "6": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",
+   "7": "78 cycles.",
+   "8": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

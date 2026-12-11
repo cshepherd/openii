@@ -1,7 +1,7 @@
 {
  "id": "monitor.write.entry.001",
  "entry": "WRITE",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json WRITE $FECD: REF82 p.221-223; TRM87",
  "description": "$FECD (WRITE): write A1-A2 to cassette. A stub in OpenII. ABI note: cassette",
  "setup": {
@@ -24,5 +24,31 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "87",
+   "x": "00",
+   "y": "2C",
+   "p": "35",
+   "mem": {
+    "003C": "04"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "10696554 cycles in all for the 4 bytes. 16300 accesses to $C020. The gaps between them: first 89 of 402 cycles; then 16128 of about 652 (656 once every 256); then one of 195; then 81 of 249-253 or 500-508 cycles (pairs of short gaps and pairs of long gaps for the bits of the 4 bytes and one more byte). Then a bell ($87 through the output hook, 192 speaker toggles).",
+   "2": "A $87, X $00, Y $2C, P $35; S after the return is the same as before the call.",
+   "3": "zero page: $3C (A1L) $00>$04 (4 writes), $35 (YSAV1) $28>$2C; text page 1: none; the stack page below the return address as working space: $01E6-$01EE",
+   "4": "$C007 write, $C020 read x16300, $C006 write, $C01F read, $C030 read x192. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "passed to the output hook: bell ($87) (bit 7 set on all). After: CH $00, CV $00, BASL/BASH $00 $04",
+   "6": "10696554 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

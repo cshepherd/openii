@@ -1,7 +1,7 @@
 {
  "id": "monitor.oldrst.entry.001",
  "entry": "OLDRST",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json OLDRST $FF59: spec-seed",
  "description": "$FF59 (OLDRST): the old Monitor's reset: text, I/O to screen and keyboard, then the Monitor.",
  "setup": {
@@ -22,5 +22,33 @@
   "Every byte written below $0800 before it waits (zero page, page 2, page 3, text page 1 by row and column), with the old and new values, and S when it waits.",
   "Every soft switch or I/O location read or written before it waits, in order, and the display and memory switches then.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0020": "0028",
+    "0022": "0018",
+    "0024": "0117",
+    "0028": "D007",
+    "0033": "AA",
+    "0036": "F0FD",
+    "0038": "1BFD",
+    "003E": "00",
+    "07D0": "AAFF"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A bell ($87), a carriage return and '*'. It reads $C056, $C054, $C051 (lo-res, page 1, text); CSW = $FDF0, KSW = $FD1B, window $00 $28 $00 $18, INVFLG $FF; afterwards RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, 80-column switches off, RDCXROM 1.",
+   "2": "It waits for a key at the '*' prompt on row 23 (the carriage return there scrolled the screen once), cursor at column 1. S $E4 when waiting (12 below the $F0 before the call).",
+   "3": "zero page: $32 (INVFLG) $FF>$FF, $48 (STATUS) $00>$00, $22 (WNDTOP) $00>$00, $20 (WNDLFT) $00>$00, $21 (WNDWDTH) $28>$28, $23 (WNDBTM) $18>$18, $25 (CV) $00>$17 (3 writes), $29 (BASH) $04>$07 (26 writes), $28 (BASL) $00>$D0 (78 writes), $3E (A2L) $00>$00 (2 writes), $36 (CSWL) $00>$F0, $37 (CSWH) $09>$FD (2 writes), $38 (KSWL) $00>$1B, $39 (KSWH) $09>$FD (2 writes), $35 (YSAV1) $28>$1B (3 writes), $33 (PROMPT) $DD>$AA, $24 (CH) $00>$01 (2 writes), $2A (BAS2L) $0A>$D0 (24 writes), $2B (BAS2H) $FF>$07 (24 writes), $4E (RNDL) $56>$13 (748221 writes), $4F (RNDH) $E2>$4D (2923 writes); page 2/3: $07F8 (screen hole) $00>$00; text page 1: rows 0-22 all 40 columns: $A0 (was $A0); row 23 columns 0-39: $AA/$FF/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0/$A0 (was $A0); the stack page below the return address as working space: $01DF-$01EE",
+   "4": "$C056 read, $C054 read, $C051 read, $C015 read, $C007 write, $C01F read, $C006 write, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C006 write, $C01F read, $C030 read x192, $C01F read, $C000 read, $C015 read, $C007 write, $C01F read x24, $C01E read, $C01F read, $C006 write, $C01F read, $C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x748174. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 1, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

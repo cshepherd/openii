@@ -2,7 +2,7 @@
  "id": "basic.bas_d43c.entry.001",
  "entry": "BAS_D43C",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_D43C $D43C: LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
  "description": "$D43C: the restart DOS 3.3 uses: the prompt, program, variables and ONERR kept. ABI note: Fixed by DOS 3.3's table or code: the prompt; program, variables and ONERR kept.",
  "setup": {
@@ -21,5 +21,24 @@
   "Is a carriage return printed before the ']'? Is A still 5 and the program still listed?",
   "What each line prints, and where the cursor and prompt are after the last.",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    " 10 A = 5",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. The CALL prints a carriage return and then ']' (the characters passed to COUT from the entry until the next key wait: $8D, $DD), so there is a blank row between ']CALL 54332' and the prompt. A is still 5 (PRINT A gives 5) and LIST shows ' 10 A = 5'.",
+   "2": "'10 A=5' and 'RUN' print nothing; 'CALL 54332': a blank row, then the ']' prompt on the row after it; 'PRINT A': '5'; 'LIST': ' 10 A = 5'. Each command's output is followed by a blank row and the ']' prompt in these runs; after LIST the prompt is at column 0 of the second row below ' 10 A = 5', cursor at column 1.",
+   "3": "Changes from the entry's first instruction to BASIC's next wait for a key (KEYIN), so it includes the rest of the line after the CALL: zero page: $24 (CH) $00>$01, $25 (CV) $07>$08, $28 (BASL) $80>$28, $29 (BASH) $07>$04, $35 (YSAV1) $28>$3C; page 3: none."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at BASIC's next wait for a key (the entry does not return to the CALL)."
+ }
 }

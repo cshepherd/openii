@@ -1,7 +1,7 @@
 {
  "id": "monitor.prntyx.entry.001",
  "entry": "PRNTYX",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json PRNTYX $F940: FFIDX",
  "description": "$F940: print Y then X as four hex digits. ABI note: named only by the fileformats.org index; not in either Apple manual",
  "setup": {
@@ -20,5 +20,33 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "B4",
+   "x": "34",
+   "y": "12",
+   "p": "34",
+   "mem": {
+    "0024": "04",
+    "0400": "B1B2",
+    "0402": "B3B4"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "'1234': Y as two hex digits, then X as two; nothing else (no carriage return, no '-').",
+   "2": "A $B4, X $34, Y $12, P $34; S after the return is the same as before the call.",
+   "3": "zero page: $35 (YSAV1) $28>$12 (4 writes), $24 (CH) $00>$04 (4 writes); text page 1: row 0 columns 0-3: '1234' (normal video) (was $A0); the stack page below the return address as working space: $01E7-$01EE",
+   "4": "$C01F read x4. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "passed to the output hook: '1234' (bit 7 set on all). After: CH $04, CV $00, BASL/BASH $00 $04",
+   "6": "521 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

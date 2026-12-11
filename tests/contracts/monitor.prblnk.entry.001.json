@@ -1,7 +1,7 @@
 {
  "id": "monitor.prblnk.entry.001",
  "entry": "PRBLNK",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json PRBLNK $F948: TRM87 p.223; FFIDX",
  "description": "$F948 (PRBLNK): print blanks (three?). ABI note: REF82 OCR gave $F94B; TRM87 and the index give $F948",
  "setup": {
@@ -20,5 +20,31 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "A0",
+   "x": "00",
+   "y": "A5",
+   "p": "36",
+   "mem": {
+    "0024": "03"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Three blanks ($A0 each, through the output hook), CH 0 to 3. X does not matter: with X = 1 the result is the same (three blanks); X is $00 on return in both cases.",
+   "2": "A $A0, X $00, Y $A5, P $36; S after the return is the same as before the call.",
+   "3": "zero page: $35 (YSAV1) $28>$A5 (3 writes), $24 (CH) $00>$03 (3 writes); text page 1: row 0 columns 0-2: $A0 (was $A0); the stack page below the return address as working space: $01EA-$01EE",
+   "4": "$C01F read x3. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "passed to the output hook: '   ' (bit 7 set on all). After: CH $03, CV $00, BASL/BASH $00 $04",
+   "6": "373 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

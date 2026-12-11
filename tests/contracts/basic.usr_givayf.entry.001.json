@@ -2,7 +2,7 @@
  "id": "basic.usr_givayf.entry.001",
  "entry": "USR_GIVAYF",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json USR_GIVAYF $E2F2: Applesoft manual p.45; LAB: basic.hires.002 answer 5 (Make402 calls it; sets $11 to 0)",
  "description": "$E2F2: A (high), Y (low) as a signed integer into the FAC. Here $012C = 300. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: A (high), Y (low) as a signed integer into the FAC, for USR routines",
  "setup": {
@@ -23,5 +23,25 @@
   "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
   "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "137 1 0 180",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "FAC $89 $96 $00 $00 $00 $00 (300 from A = $01 high, Y = $2C low). $AC $00 (unchanged).",
+   "2": "A = $FF, Y = $FF: FAC $81 $80 $00 $00 $00 $FF, which is -1 (A and Y taken as a signed 16-bit number).",
+   "3": "The stub stored A, X, Y and P after the call; the last line prints '137 1 0 180': A $89, X $01, Y $00, P $B4; then a blank row and ']'.",
+   "4": "Changes from the entry's first instruction to its return into the stub: zero page: $9D (FAC) $8A>$89, $9E (FAC+1) $00>$96, $A0 (FAC+3) $03>$00; page 3 outside $0300-$038F: none.",
+   "5": "293 cycles (from the entry's first instruction to the first instruction back in the stub)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at its return to the stub."
+ }
 }

@@ -134,6 +134,17 @@ poll (ISCNTC, once a statement) as waiting for a key. On OpenII now,
 $D820 CALLed from a program gives ?SYNTAX ERROR; the lab will say what
 the reference does.
 
+The lab measured all 70. Imported: 66. Held back: monitor.init,
+monitor.settxt and monitor.setgr (their observed run at $0022 packs $22,
+$23, $25 and $28 together; the lab is reissuing them) and monitor.read
+(READ never returns without cassette input, so nothing is observed; it
+stays pending with its answers). $D820's ?SYNTAX ERROR is the
+reference's too. 30 fail on OpenII: flags on return (13 entries),
+registers on return (10), the carriage return VERIFY and BRK print
+first, the cursor at the bottom row after OLDRST, COLOR left $00 by
+CLRSCR/CLRTOP, $3E cleared by SETKBD, SETVID and OLDRST, and the
+80-column firmware's screen-hole bytes.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

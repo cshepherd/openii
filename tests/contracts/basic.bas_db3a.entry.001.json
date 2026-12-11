@@ -2,7 +2,7 @@
  "id": "basic.bas_db3a.entry.001",
  "entry": "BAS_DB3A",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_DB3A $DB3A: LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
  "description": "$DB3A: print the $00-ended text at A (low) + 256 Y. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count.",
  "setup": {
@@ -23,5 +23,24 @@
   "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
   "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "HI73 0 2 55",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes: 'HI', then the stub's numbers follow on the same row (no carriage return): 'HI73 0 2 55'. With the text as $48 $49 $00 (bit 7 clear) the same 'HI' is printed, and the same registers result.",
+   "2": "The stub stored A, X, Y and P after the call; the last line prints 'HI73 0 2 55': 'HI' from the entry, then A $49, X $00, Y $02, P $37; then a blank row and ']'.",
+   "3": "Changes from the entry's first instruction to its return into the stub: zero page: $0D $FF>$22, $0E $00>$22, $11 $00>$FF, $24 (CH) $00>$02, $35 (YSAV1) $28>$01, $53 $FF>$52, $55 $FF>$02, $56 $00>$90, $57 $FF>$03, $5E $38>$90, $5F $DE>$03, $9D (FAC) $8A>$02, $9E (FAC+1) $00>$90, $9F (FAC+2) $00>$03, $A0 (FAC+3) $03>$55, $AB ($AB) $00>$90, $AC ($AC) $00>$03, $AD $31>$92, $AE $00>$03; page 3 outside $0300-$038F: none.",
+   "4": "681 cycles (from the entry's first instruction to the first instruction back in the stub)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at its return to the stub."
+ }
 }

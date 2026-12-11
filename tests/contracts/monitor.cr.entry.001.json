@@ -1,7 +1,7 @@
 {
  "id": "monitor.cr.entry.001",
  "entry": "CR",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json CR $FC62: FFIDX",
  "description": "$FC62 (CR): carriage return: CH to the window's left, then a line feed.",
  "setup": {
@@ -23,5 +23,32 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "x": "5A",
+   "y": "A5",
+   "p": "34",
+   "mem": {
+    "0024": "0006",
+    "0028": "0007"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "CH $00, CV $06, BASL/BASH $0700 (row 6). From the bottom row (CH $0A, CV $17, with 'X' at row 0, 'Y' at row 1, 'Z' at row 23): it scrolls: afterwards row 0 holds 'Y', row 22 'Z', row 23 is blank, CH $00, CV $17, BASL/BASH $07D0 (18144 cycles).",
+   "2": "A $00, X $5A, Y $A5, P $34; S after the return is the same as before the call.",
+   "3": "zero page: $24 (CH) $0A>$00, $25 (CV) $05>$06, $28 (BASL) $00>$00 (4 writes), $29 (BASH) $04>$07; text page 1: none; the stack page below the return address as working space: $01E9-$01EE",
+   "4": "$C015 read, $C007 write, $C01F read, $C006 write. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "nothing passed to the output hook. After: CH $00, CV $06, BASL/BASH $00 $07",
+   "6": "174 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

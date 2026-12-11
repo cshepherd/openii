@@ -1,7 +1,7 @@
 {
  "id": "monitor.iorts.entry.001",
  "entry": "IORTS",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json IORTS $FF58: public-doc (peripheral slot discovery)",
  "description": "$FF58 (IORTS): an RTS peripheral firmware calls to find its slot. ABI note: peripheral firmware JSRs here to find its slot from the stack; required by Disk II boot (M2)",
  "setup": {
@@ -20,5 +20,28 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "x": "5A",
+   "y": "A5",
+   "p": "34"
+  },
+  "masks": {},
+  "answers": {
+   "1": "12 cycles (the call and the return). Nothing else: no writes, no I/O, registers and flags as they were.",
+   "2": "A $00, X $5A, Y $A5, P $34; S after the return is the same as before the call.",
+   "3": "zero page: none; text page 1: none",
+   "4": "none. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",
+   "6": "12 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. "
+ }
 }

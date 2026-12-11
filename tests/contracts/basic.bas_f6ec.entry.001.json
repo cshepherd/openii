@@ -2,7 +2,7 @@
  "id": "basic.bas_f6ec.entry.001",
  "entry": "BAS_F6EC",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_F6EC $F6EC: LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
  "description": "$F6EC: HCOLOR= X from machine code. Here X = 5. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: HCOLOR= X from machine code: the colour byte to $E4 and A; X, Y kept; X of 8 or more is ?ILLEGAL QUANTITY.",
  "setup": {
@@ -23,5 +23,25 @@
   "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
   "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "170 5 165 180",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "$E4 = $AA (the colour byte for HCOLOR=5).",
+   "2": "With X = 8: it does not return to the stub; a carriage return, '?ILLEGAL QUANTITY ERROR' and a bell are printed, then a carriage return and ']'; the PRINT after the CALL does not run.",
+   "3": "The stub stored A, X, Y and P after the call; the last line prints '170 5 165 180': A $AA, X $05, Y $A5, P $B4; then a blank row and ']'.",
+   "4": "Changes from the entry's first instruction to its return into the stub: zero page: $E4 (HCOLOR1) $00>$AA; page 3 outside $0300-$038F: none.",
+   "5": "17 cycles (from the entry's first instruction to the first instruction back in the stub)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at its return to the stub."
+ }
 }

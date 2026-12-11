@@ -1,7 +1,7 @@
 {
  "id": "monitor.rdchar.entry.001",
  "entry": "RDCHAR",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json RDCHAR $FD35: REF82 p.221; TRM87",
  "description": "$FD35 (RDCHAR): read a key, acting on escape sequences.",
  "setup": {
@@ -21,5 +21,28 @@
   "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
   "Cycles from the JSR to the return.",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "D1",
+   "x": "5A",
+   "y": "00",
+   "p": "35"
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $D1 ('Q' with bit 7 set). With ESC, K, Q (and a fourth key R) supplied through KSW: ESC starts escape mode, K moves the cursor right (CH 0 to 1), Q is not a move, so it ends escape mode and is used up, and the next key is returned: A $D2 ('R'). Four keys were read.",
+   "2": "A $D1, X $5A, Y $00, P $35; S after the return is the same as before the call.",
+   "3": "zero page: $4E (RNDL) $56>$E1 (18571 writes), $4F (RNDH) $E2>$2A (72 writes); page 2/3: $07F8 (screen hole) $00>$00; text page 1: row 0 column 0: $A0 (was $A0); the stack page below the return address as working space: $01E6-$01EE",
+   "4": "$C015 read, $C007 write, $C006 write, $C015 read, $C007 write, $C01F read, $C000 read x18571, $C010 write, $C006 write. After: RDTEXT 1, RDMIXED 0, RDPAGE2 0, RDHIRES 0, RD80COL 0, RD80VID 0, RDALTCHAR 0, RDRAMRD 0, RDRAMWRT 0, RDCXROM 0, RDC3ROM 0, RDALTZP 0, RDLCRAM 0, RDLCBNK2 1",
+   "5": "nothing passed to the output hook. After: CH $00, CV $00, BASL/BASH $00 $04",
+   "6": "279912 cycles.",
+   "7": "Yes. Measured as the contract's text_window setup asks: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0 (screen holes left as they were), then the contract's registers and memory (applied after the window values, so a CV given there does not change BASL). Entered with P = $24 and S = $F0 unless the setup gives P; P values below are as MAME reports them, with bit 4 set."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Keys were posted to MAME's keyboard, so cycles and the random-number bytes $4E-$4F vary between runs and are left out of observed. Answer 1's escape case used a lab input routine on KSW that hands out keys from a table (it does not take down the cursor RDKEY puts up, so row 0 columns 0-1 were left $60 in that run). "
+ }
 }

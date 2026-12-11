@@ -2,7 +2,7 @@
  "id": "basic.bas_d80e.entry.001",
  "entry": "BAS_D80E",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_D80E $D80E: LAB: contract basic.trace.002 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
  "description": "$D80E: TRACE's '#' print, with the return address $D812 on the stack (not an entry for callers). Here a program CALLs it. ABI note: Not an entry for callers: TRACE's '#' is printed here, by a JSR at $D810, so that the return address $D812 is on the stack (above $DB66) as BASIC.SYSTEM expects; BASIC.SYSTEM takes that as its per-statement hook, resets S from $F8 and continues at $D820. Reached by a jump from GONE.",
  "setup": {
@@ -19,5 +19,24 @@
   "What is printed (a '#' and a line number?), and does the program go on after the CALL?",
   "What each line prints, and where the cursor and prompt are after the last.",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "#10 7",
+    "8",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "'#10 ' (a '#', the current line number 10, and a space) with no carriage return; then the program goes on: PRINT 7 prints '7' on the same row, giving '#10 7', and line 20 prints '8'. Characters passed to COUT from the entry to the next key wait: '#', '1', '0', space, '7', carriage return, '8', carriage return, carriage return, ']'.",
+   "2": "Entering lines 10 and 20 prints nothing; 'RUN': '#10 7' on the next row, '8' on the row after, then a blank row and the ']' prompt, cursor at column 1.",
+   "3": "Changes from the entry's first instruction to BASIC's next wait for a key (KEYIN), so it includes the rest of the line after the CALL: zero page: $0D $00>$22, $0E $00>$22, $11 $00>$FF, $24 (CH) $00>$01, $25 (CV) $07>$0A, $28 (BASL) $80>$28, $29 (BASH) $07>$05, $35 (YSAV1) $28>$D3, $53 $FF>$52, $55 $FF>$01, $57 $FF>$01, $5E $38>$00, $5F $08>$01, $60 $00>$0A, $61 $FF>$ED, $75 (CURLIN) $0A>$14, $79 $00>$15, $83 $FF>$24, $99 $00>$F8, $9D (FAC) $90>$01, $9F (FAC+2) $00>$01, $A0 (FAC+3) $D8>$55, $A1 (FAC+4) $0E>$00, $A2 (FAC sign) $00>$2D, $A5 (ARG) $90>$80, $A6 (ARG+1) $D8>$00, $A7 (ARG+2) $0E>$00, $A9 (ARG+4) $00>$02, $AC ($AC) $00>$01, $AD $05>$01, $AE $00>$01, $B8 (TXTPTR) $0B>$15, $F8 $F8>$F6; page 3: none."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at BASIC's next wait for a key (the entry does not return to the CALL)."
+ }
 }

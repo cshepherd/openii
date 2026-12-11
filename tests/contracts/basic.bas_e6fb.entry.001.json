@@ -2,7 +2,7 @@
  "id": "basic.bas_e6fb.entry.001",
  "entry": "BAS_E6FB",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_E6FB $E6FB: LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
  "description": "$E6FB: the FAC's integer part (0-255) into X. Here the FAC holds 200. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: The FAC's integer part (0-255) into X; ?ILLEGAL QUANTITY above 255.",
  "setup": {
@@ -24,5 +24,25 @@
   "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
   "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
   "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "58 200 0 55",
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "X $C8 (200). The FAC after: $88 $00 $00 $00 $C8 $00 (the integer 200 in $A1; $9E-$A0 cleared). A $3A, P $37 as stored.",
+   "2": "FAC = 256 and FAC = -1 both: it does not return to the stub; a carriage return and '?ILLEGAL QUANTITY ERROR' are printed, then ']' on the next row; the PRINT after the CALL does not run.",
+   "3": "The stub stored A, X, Y and P after the call; the last line prints '58 200 0 55': A $3A, X $C8, Y $00, P $37; then a blank row and ']'.",
+   "4": "Changes from the entry's first instruction to its return into the stub: zero page: $9E (FAC+1) $C8>$00, $A1 (FAC+4) $00>$C8; page 3 outside $0300-$038F: none.",
+   "5": "241 cycles (from the entry's first instruction to the first instruction back in the stub)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "Reference only. Lines typed into MAME's keyboard, one by one. In these runs every command's output is followed by a blank row before the next ']' (the same with and without the entry). Entry state and the zero-page and page-3 changes come from a Lua probe that snapshots memory at the entry's first instruction and again at its return to the stub."
+ }
 }
