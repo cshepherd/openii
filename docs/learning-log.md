@@ -219,6 +219,11 @@ from $E4, which that setup never sets: random power-up memory here,
 $00 on the reference, for a reason not yet measured. $ED34 still needs
 the number text at $0100.
 
+Follow-up: the four blank-row contracts are reissued with HOME first
+(back to pending; the earlier measurement stays in git at d5007ef), and
+basic.hcolor.e4.001 asks who writes $E4 and what MAME's RAM holds at
+power-up.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

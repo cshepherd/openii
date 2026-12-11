@@ -2,11 +2,12 @@
  "id": "basic.hires.f411.x.001",
  "entry": "BAS_F411",
  "mode": "basic",
- "status": "measured",
+ "status": "pending_reference_measurement",
  "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: basic.bas_f411.entry.001, basic.bas_f457.entry.001",
- "description": "$F411 and $F457 returned X = $FB for x = 100, y = 50 (basic.bas_f411.entry.001, basic.bas_f457.entry.001). What does X depend on? Here, after HGR, $F411 for x = 0, y = 0 (A = 0, X = 0, Y = 0) through a stub typed in the Monitor that stores A, X, Y, P at $0380-$0383; one direct-mode line CALLs it and prints them.",
+ "description": "$F411 and $F457 returned X = $FB for x = 100, y = 50 (basic.bas_f411.entry.001, basic.bas_f457.entry.001). What does X depend on? Here, after HGR, $F411 for x = 0, y = 0 (A = 0, X = 0, Y = 0) through a stub typed in the Monitor that stores A, X, Y, P at $0380-$0383; one direct-mode line CALLs it and prints them. Reissued 2026-12-11: the setup now starts with HOME. The earlier measurement (in git at d5007ef) matched OpenII's values but not the blank rows above them, which depend on how BASIC was entered (the reference's start path, the harness's ctrl-B from the Monitor on OpenII; basic.hires.switches.001 notes); after HOME both should type from row 1 (basic.hgr.cursor.001 answer 1).",
  "setup": {
   "lines": [
+   "HOME",
    "CALL -151",
    "300:A2 00 A0 00 A9 00 20 11 F4 08 8D 80 03 8E 81 03",
    "310:8C 82 03 68 8D 83 03 60",
@@ -19,34 +20,7 @@
   "outcome": "waits_for_key"
  },
  "questions": [
-  "What the last line prints (A, X, Y and P after the call).",
-  "X after $F411 (y = 0) for x = 0, 1, 6, 7, 8, 13, 14, 100, 255, 256, 262, 279; and for x = 100 with y = 0, 50, 191. The same for $F457 at x = 7 and x = 279: does X follow the same rule?",
-  "Lines typed into MAME's keyboard as for basic.bas_f411.entry.001."
- ],
- "reference": {
-  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
-  "observed": {
-   "prints": [
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "0 249 0 54",
-    ""
-   ]
-  },
-  "masks": {},
-  "answers": {
-   "1": "Eight blank rows (see basic.hgr.cursor.001 on why), then '0 249 0 54': A $00, X $F9, Y $00, P $36; then a blank row and ']'.",
-   "2": "X is $F9 plus the dot's position within its screen byte (x modulo 7), so $F9-$FF, and does not depend on y. Measured with y = 0: x = 0: $F9; 1: $FA; 6: $FF; 7: $F9; 8: $FA; 13: $FF; 14: $F9; 100: $FB; 255: $FC; 256: $FD; 262: $FC; 279: $FF. x = 100 with y = 0, 50 and 191: $FB each time. $F457 follows the same rule: x = 7 gives X $F9, x = 279 X $FF (y = 0). Y after is the byte's column (x divided by 7): 0, 0, 0, 1, 1, 1, 2, $0E, $24, $24, $25, $27 for the x values above.",
-   "3": "Yes, typed in the same way as basic.bas_f411.entry.001."
-  },
-  "reviewer": "cshepherd",
-  "date": "2026-12-11",
-  "notes": "Reference only. The x and y values were set by changing the stub's operand bytes for X, Y and A in the typed '300:' line; $F457 by changing the JSR target."
- }
+  "Only change from the measured version: the HOME line first. What the last line prints, as screen lines from the row after the typed line to the prompt, blank rows included; and the row the typed 'CALL -151' landed on.",
+  "Do A, X, Y and P differ from the earlier measurement? (They should not: HOME is the only change.)"
+ ]
 }
