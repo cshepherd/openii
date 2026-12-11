@@ -6,8 +6,8 @@
 * CXGO: to routine X through CXTAB (the RTS returns to HCALLX).
 CXGO        JMP   (CXTAB,X)
 CXTAB       DA    HCLRC
-            DA    HDOTC
-            DA    HLINC
+            DA    CLEOWC                ; $02: CLEOLZ's 80 columns (cleowc.s)
+            DA    XESCAPE               ; $04: an escape key's action
             DA    HSHPC
             DA    HPOSC
             DA    HPLOTC
@@ -19,6 +19,3 @@ CXTAB       DA    HCLRC
             DA    XPRREGS               ; $16: PRREGS
             DA    XBANNER               ; $18: $FB60's banner
             DA    CXITEM                ; $1A: the Monitor's next command
-            DA    XESCAPE               ; $1C: an escape key's action
-            DA    HLINEC                ; $1E: $F53A's line (hgrcore.s)
-            DA    CLEOWC                ; $20: CLEOLZ's 80 columns (cleowc.s)

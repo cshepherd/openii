@@ -4,8 +4,8 @@ What it models: 64 KiB main + 64 KiB aux RAM; language-card RAM (two 4 KiB
 $D000 banks and $E000-$FFFF, per main/aux); the 16 KiB motherboard ROM at
 $C000-$FFFF; the auxiliary-memory switches (80STORE, RAMRD, RAMWRT, ALTZP),
 INTCXROM, SLOTC3ROM and the internal $C800 latch; display switches; the
-keyboard latch and strobe; buttons; the speaker (as events); and the
-language-card switch sequence.
+keyboard latch and strobe; buttons; the speaker and cassette output (as
+events); a played cassette input signal; and the language-card switch sequence.
 
 Everything here is a HYPOTHESIS about the hardware, written from public
 documentation (spec section 4).  The MAME tier is the arbiter, and tests in
@@ -21,6 +21,7 @@ passing by luck.
 
 from __future__ import annotations
 
+import bisect
 import random
 from dataclasses import dataclass, field
 
@@ -95,6 +96,11 @@ class IIe:
         # plugged in and in MAME's default run (monitor.pread.entry.001: Y $FF).
         self.paddle_cycles: list[int | None] = [None, None, None, None]
         self._ptrig = -10**9
+        # Cassette input ($C060 bit 7, TRM87 p.42): a played signal is a list
+        # of edge times (cycles); the level flips at each.  With nothing
+        # played it reads 0.  NEEDS_MAME: the idle level and the polarity.
+        self.cassette_edges: list[int] = []
+        self.cassette_level0 = False
         self.events: list[Event] = []
         self.trace_io = True
         self.keys: list[int] = []
@@ -121,6 +127,26 @@ class IIe:
 
     def _status(self, flag: bool) -> int:
         return (0x80 if flag else 0) | (self.floating() & 0x7F)
+
+    def play_cassette(self, gaps: list[int], level: bool = False) -> None:
+        """Start a cassette signal now: input at `level`, flipping after each
+        gap (cycles) in turn, then staying where the last flip left it."""
+        t, edges = self.cycle_source(), []
+        for g in gaps:
+            t += g
+            edges.append(t)
+        self.cassette_edges, self.cassette_level0 = edges, level
+
+    def cassette_in(self) -> bool:
+        n = bisect.bisect_right(self.cassette_edges, self.cycle_source())
+        return self.cassette_level0 ^ bool(n & 1)
+
+    def cassette_out_gaps(self, since: int = 0) -> list[int]:
+        """Cycles between consecutive cassette-output ($C020-$C02F) accesses
+        at or after cycle `since`: each access flips the output, so these
+        are the gaps a recording would replay."""
+        ts = [e.cycle for e in self.events if 0xC020 <= e.addr <= 0xC02F and e.cycle >= since]
+        return [b - a for a, b in zip(ts, ts[1:])]
 
     def type_keys(self, text: str | bytes) -> None:
         data = text.encode() if isinstance(text, str) else text
@@ -292,7 +318,7 @@ class IIe:
             if 4 <= n <= 7:
                 pc = self.paddle_cycles[n - 4]
                 return self._status(pc is None or self.cycle_source() - self._ptrig < pc)
-            return self._status(False)    # cassette in
+            return self._status(self.cassette_in())
         if 0x70 <= lo < 0x80:
             self._ptrig = self.cycle_source()
             return self.floating()

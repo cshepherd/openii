@@ -185,6 +185,46 @@ class TestKeyboard(unittest.TestCase):
         self.assertEqual(m.read(0xC000), 0x8D)
 
 
+class TestCassette(unittest.TestCase):
+    """Cassette input and output.  NEEDS_MAME: the input's idle level and
+    polarity (monitor.cassette.001 will give a recorded signal to compare)."""
+
+    def machine(self):
+        m = IIe(ROM, ram_fill=0)
+        self.now = 1000
+        m.cycle_source = lambda: self.now
+        return m
+
+    def test_nothing_played_reads_low(self):
+        m = self.machine()
+        for self.now in (0, 10**6):
+            self.assertFalse(m.read(0xC060) & 0x80)
+
+    def test_played_signal_flips_at_each_gap(self):
+        m = self.machine()
+        m.play_cassette([100, 250])
+        seen = []
+        for self.now in (1000, 1099, 1100, 1349, 1350, 10**6):
+            seen.append(bool(m.read(0xC060) & 0x80))
+        self.assertEqual(seen, [False, False, True, True, False, False])
+
+    def test_starting_level(self):
+        m = self.machine()
+        m.play_cassette([100], level=True)
+        self.assertTrue(m.read(0xC060) & 0x80)
+        self.now = 1100
+        self.assertFalse(m.read(0xC060) & 0x80)
+
+    def test_output_gaps_count_every_access(self):
+        m = self.machine()
+        for self.now, op in ((10, "r"), (60, "w"), (75, "r")):
+            m.read(0xC020) if op == "r" else m.write(0xC020, 0)
+        self.now = 90
+        m.read(0xC030)                      # the speaker is not the cassette
+        self.assertEqual(m.cassette_out_gaps(), [50, 15])
+        self.assertEqual(m.cassette_out_gaps(since=60), [15])
+
+
 class TestScreenDecode(unittest.TestCase):
     def test_decode(self):
         self.assertEqual(decode_char(0xC1), "A")

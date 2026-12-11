@@ -345,6 +345,17 @@ byte over 4,900 bytes, against the reference's 54.0 (monitor.move.entry.001:
 (basic.disks.timing.001): Guadalcanal now finishes 0.050 s ahead of the
 reference and Make402 0.233 s ahead, with fewer ROM cycles on both.
 
+**Getting ready for READ and WRITE (monitor.cassette.001 sent).** Two
+steps that don't wait on the lab's answers:
+- Room: the line (HLINEC and HLINC, 178 bytes) moved from $C400 into
+  BASIC's last large gap, and BASIC now calls it directly. HDOTC folded
+  into BASIC's HDOT. The freed CXTAB slots went to CLEOWC ($02) and
+  XESCAPE ($04). $C400 has 187 bytes free, BASIC's area 24.
+- The simulator plays a cassette signal into $C060 (a list of gaps, the
+  level flipping at each), and `cassette_out_gaps` turns $C020 accesses
+  back into gaps, so a test can replay WRITE's output into READ. Its idle
+  level and polarity need the MAME cross-check.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

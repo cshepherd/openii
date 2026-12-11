@@ -1,6 +1,7 @@
 * hires.s -- BASIC's high-resolution graphics statements: HGR, HGR2,
-* HCOLOR=, HPLOT, DRAW, XDRAW, ROT=, SCALE=.  The drawing itself is in
-* hgrcore.s, in the internal $C400-$C7FF ROM, reached through HCALLX.  Original OpenII code (MIT),
+* HCOLOR=, HPLOT, DRAW, XDRAW, ROT=, SCALE=.  Most of the drawing is in
+* hgrcore.s, in the internal $C400-$C7FF ROM, reached through HCALLX; the
+* line and the routines it shares with hgrcore.s are here.  Original OpenII code (MIT),
 * written from the Applesoft manual (AS pp.87-99, App. L) and the IIe
 * Technical Reference Manual (TRM87 pp.23-37: the display map and dot bits).
 *
@@ -191,8 +192,8 @@ HPENXY      LDA   HMASK
 *@unit
 * HDOT: plot the pen's dot in colour byte A; it becomes the last dot.
 HDOT        STA   HLASTC
-            LDX   #$02
-            JMP   HCALLX
+HDOTB       JSR   HPOSN             ; (HLINC: in HLASTC already)
+            JMP   HPUT
 
 *@unit
 * HLINE53 ($F53A): a line from the plotting position to (A + 256 X, Y) in
@@ -202,8 +203,7 @@ HDOT        STA   HLASTC
 HLINE53     STA   LX2
             STX   {LX2+$01}
             STY   LY2
-            LDX   #$1E
-            JSR   HCALLX
+            JSR   HLINEC
             LDY   HCOLB
             LDX   #$00
             RTS
@@ -218,8 +218,7 @@ HLINTO      STX   LY2
             STA   LX2
             LDA   {LINNUM+$01}
             STA   {LX2+$01}
-            LDX   #$04
-            JMP   HCALLX
+            JMP   HLINC
 
 *@unit
 * DRAW n [AT x,y] and XDRAW n [AT x,y] (AS pp.92-99).  n is 1 to the table's
@@ -402,4 +401,110 @@ HSTEPY      BIT   LSY
             LDA   #192
             STA   HGRY
 :u          DEC   HGRY
+            RTS
+
+*@unit
+* The line (moved from the internal ROM, hgrcore.s, to make room there).
+* HLINC: a line from the pen to (LX2, LY2) in colour byte HLASTC, both ends
+* drawn, the pen ending there.  Each step moves across or down, never both
+* (basic.hires.001 answer 1: 0,0 TO 279,191 lights 279 + 191 + 1 dots).
+* Across while the line at the next column is still within the next row:
+* with the absolute deltas A and B, after i steps across and j down,
+* across iff (i+1)B <= (j+1)A.  LERR keeps 2((i+1)B - (j+1)A),
+* starting at 2(B - A); across adds 2B, down takes 2A.
+* HLINEC ($F53A's core): HLINC in the colour HTMP ($1C) holds for the pen's
+* column: the last dot's, or HCOLOR's after $F411 (basic.hires.f53a.001
+* answer 4).  HCOLADJ undoes its own column adjustment.
+HLINEC      LDA   HTMP
+            JSR   HCOLADJ
+            LDA   HTMP
+            STA   HLASTC
+HLINC       STZ   LSX
+            STZ   LSY
+            SEC                     ; |dX| and the X step
+            LDA   LX2
+            SBC   HGRX
+            STA   LABX
+            LDA   {LX2+$01}
+            SBC   {HGRX+$01}
+            STA   {LABX+$01}
+            BCS   :xpos
+            DEC   LSX
+            SEC
+            LDA   #$00
+            SBC   LABX
+            STA   LABX
+            LDA   #$00
+            SBC   {LABX+$01}
+            STA   {LABX+$01}
+:xpos       SEC                     ; |dY| and the Y step
+            LDA   LY2
+            SBC   HGRY
+            BCS   :ypos
+            DEC   LSY
+            EOR   #$FF
+            ADC   #$01              ; carry was clear
+:ypos       STA   LABY
+            SEC                     ; LERR := 2(B - A)
+            LDA   LABY
+            SBC   LABX
+            STA   LERR
+            LDA   #$00
+            SBC   {LABX+$01}
+            ASL   LERR
+            ROL
+            STA   {LERR+$01}
+            CLC                     ; LCNT := A + B steps
+            LDA   LABX
+            ADC   LABY
+            STA   LCNT
+            LDA   {LABX+$01}
+            ADC   #$00
+            STA   {LCNT+$01}
+            JSR   HPENXY            ; from the plotting position, with the
+                                    ;   deltas from $E0-$E2 (pen.001 answer 4)
+            JSR   HDOTB             ; the first dot is the position itself,
+                                    ;   lit or not (pen.001 answer 4)
+:loop       LDA   LCNT
+            ORA   {LCNT+$01}
+            BEQ   :end
+            LDA   {LERR+$01}
+            BMI   :x
+            ORA   LERR
+            BNE   :y
+:x          JSR   HSTEPX
+            LDX   #$01
+:xa         CLC
+            LDA   LERR
+            ADC   LABY
+            STA   LERR
+            BCC   :xb
+            INC   {LERR+$01}
+:xb         DEX
+            BPL   :xa
+            BRA   :plot
+:y          JSR   HSTEPY
+            LDX   #$01
+:ya         SEC
+            LDA   LERR
+            SBC   LABX
+            STA   LERR
+            LDA   {LERR+$01}
+            SBC   {LABX+$01}
+            STA   {LERR+$01}
+            DEX
+            BPL   :ya
+:plot       JSR   HPOSN
+            JSR   HPUT
+            LDA   LCNT
+            BNE   :dec
+            DEC   {LCNT+$01}
+:dec        DEC   LCNT
+            BRA   :loop
+:end        LDA   LX2               ; $E0-$E2 := the target
+            STA   HGRX
+            LDA   {LX2+$01}
+            STA   {HGRX+$01}
+            LDA   LY2
+            STA   HGRY
             RTS

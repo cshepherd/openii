@@ -80,7 +80,7 @@ SETWND      STA   WNDTOP
 CLEOLZ_I    BIT   RD80VID
             BPL   :narrow
             PHX
-            LDX   #$20              ; CLEOWC: Y := WNDWDTH
+            LDX   #$02              ; CLEOWC: Y := WNDWDTH
             JSR   HCALLX
             PLX
 :narrow     LDA   #CHR_SPACE
@@ -361,7 +361,7 @@ ESCKEY      LDA   KSWH
 :std        JSR   RDKEY
             JSR   UPCASE
             TAY
-            LDX   #$1C              ; XESCAPE (moncx.s)
+            LDX   #$04              ; XESCAPE (moncx.s)
             JMP   HCALLX
 
 *@unit
