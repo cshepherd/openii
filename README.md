@@ -27,9 +27,11 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > characters, escape codes and Pascal 1.1 entries, and the Monitor runs in 80
 > columns. AUXMOVE, XFER and an interrupt handler that saves and restores the
 > memory configuration (auxiliary memory, language card) are in place.
-> 94 of 100 ABI entries are implemented; 3 are stubs that report themselves
-> when called (SETGR, WRITE, READ), and the
-> enhanced-IIe identification bytes are in place. The Monitor's L command
+> All 97 code entries of the ABI are implemented, none a stub; the other 3
+> are the enhanced-IIe identification bytes, which are in place. WRITE and
+> READ use the cassette format and behaviour measured on the reference
+> (monitor.cassette.001); the Monitor's W and R commands are not wired to
+> them yet. The Monitor's L command
 > disassembles; there is no mini-assembler yet. The Monitor and the
 > 40-column display live in $F800-$FFFF and the internal ROM only, so they
 > keep working when a program replaces $D000-$F7FF in the language card,
@@ -37,8 +39,9 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > code there that names an address in $D000-$F7FF). Integer BASIC from the
 > DOS 3.3 System Master runs a program, lists it, and goes to the Monitor
 > and back.
-> **No compatibility is claimed:** 144 of 147 contracts and 0 corpus images
-> have reference measurements, and all of the measured contracts pass.
+> **No compatibility is claimed:** 146 of 147 contracts and 0 corpus images
+> have reference measurements (monitor.read.entry.001 was reissued and awaits
+> the lab), and all of the contracts pass.
 > With no bootable card, power-on shows BASIC's prompt (CALL -151 for the
 > Monitor), and Ctrl-Reset returns to it.
 

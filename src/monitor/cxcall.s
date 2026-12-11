@@ -19,3 +19,5 @@ CXTAB       DA    HCLRC
             DA    XPRREGS               ; $16: PRREGS
             DA    XBANNER               ; $18: $FB60's banner
             DA    CXITEM                ; $1A: the Monitor's next command
+            DA    CASSW                 ; $1C: WRITE (cassette.s)
+            DA    CASSR                 ; $1E: READ (cassette.s)

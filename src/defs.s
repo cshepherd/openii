@@ -31,6 +31,8 @@ KSWH        EQU   $39
 MONIDX      EQU   $34               ; Monitor input-buffer index ("34:n" repeats a line)
 INSLEN      EQU   $2F               ; $F88E leaves an instruction's length less one (basic.disks.001)
 INSMODE     EQU   $2E               ; $F88E: addressing-mode code (monitor.f88e.insds.001)
+CASSCHK     EQU   $2E               ; READ: the running check (monitor.cassette.001 answer 4)
+CASSLVL     EQU   $2F               ; READ: the input as last read at an edge (the same)
 INSOP       EQU   $2A               ; $F88E: the opcode, $80 if undefined (shares BAS2L's byte)
 YSAV1       EQU   $35               ; COUT1 saves Y here (monitor.cout1.print.001 answer 2)
 PCL         EQU   $3A               ; address of the last BRK
@@ -104,6 +106,8 @@ RDPAGE2     EQU   $C01C
 RD80VID     EQU   $C01F
 
 * ---- display, speaker, annunciators, buttons -------------------------------
+TAPEOUT     EQU   $C020             ; cassette output: an access flips it (TRM87 p.42)
+TAPEIN      EQU   $C060             ; cassette input, bit 7
 SPKR        EQU   $C030
 TXTCLR      EQU   $C050
 TXTSET      EQU   $C051

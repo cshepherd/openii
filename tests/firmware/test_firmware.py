@@ -14,6 +14,7 @@ import unittest
 
 from harness.machine import (DEFAULT_SYMS, HOOK_STOP, REPO, RETURNED,
                              TRAP_UNSUPPORTED, WAITING_FOR_KEY, Machine)
+from harness.machine import fill_trap_addr as machine_fill_trap_addr
 
 WNDLFT, WNDWDTH, WNDTOP, WNDBTM, CH, CV, BASL, BASH = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28, 0x29
 INVFLG, PROMPT, CSWL, KSWL, RNDL = 0x32, 0x33, 0x36, 0x38, 0x4E
@@ -170,10 +171,16 @@ class TestReset(unittest.TestCase):
         self.assertEqual(r.pc, 0xC700)
 
 
+def fill_trap_addr(m: Machine) -> int:
+    """An address in an unused stretch of the image: it traps as a stub does."""
+    return machine_fill_trap_addr((REPO / "dist" / "openii-iie-enhanced.rom").read_bytes(), m.syms)
+
+
 class TestUnsupportedIsLoud(unittest.TestCase):
     def test_every_stub_entry_traps(self):
+        # None are left (READ and WRITE were the last, monitor.cassette.001);
+        # this guards any added later.  The fill tests below cover the trap.
         stubs = json.loads(DEFAULT_SYMS.read_text())["stubs"]
-        self.assertTrue(stubs)
         for name in stubs:
             r = Machine().call(name)
             self.assertEqual(r.outcome, TRAP_UNSUPPORTED, name)
@@ -182,20 +189,16 @@ class TestUnsupportedIsLoud(unittest.TestCase):
     def test_fill_traps(self):
         # Any unused stretch of the image: a run of fill bytes past every symbol.
         m = Machine()
-        rom = (REPO / "dist" / "openii-iie-enhanced.rom").read_bytes()
-        used = set(m.syms.values())
-        # (the main ROM is nearly full: a run of 6 is the longest guaranteed)
-        addr = next(0xC000 + i for i in range(0x1000, 0x3FF0)
-                    if rom[i:i + 6] == bytes(6) and not used & set(range(0xC000 + i, 0xC006 + i)))
-        r = m.call(addr + 3)
+        r = m.call(fill_trap_addr(m))
         self.assertEqual(r.outcome, TRAP_UNSUPPORTED)
 
     def test_firmware_reports_unsupported_entry_on_screen(self):
         m = booted()
-        m.cpu.pc = m.syms["READ"]
+        addr = fill_trap_addr(m)
+        m.cpu.pc = addr
         r = m.run(500_000, trap_rom_brk=False, stop_when_waiting=True)
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
-        self.assertTrue(any("UNSUPPORTED ROM ENTRY $FEFD" in ln for ln in m.screen()), m.screen())
+        self.assertTrue(any(f"UNSUPPORTED ROM ENTRY ${addr:04X}" in ln for ln in m.screen()), m.screen())
 
     def test_user_brk_goes_through_brkv(self):
         m = booted()
@@ -509,6 +512,8 @@ class TestStackBalance(unittest.TestCase):
                 continue
             if e["name"] == "BAS_E6FB":    # ends in CHRGOT, BASIC's zero-page code: needs a
                 continue                   #   cold start (test_make402s_percentage_... covers it)
+            if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
+                continue                   #   test_cassette checks both
             m = text_machine()
             m.bus.type_keys("\r")
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY

@@ -3,17 +3,22 @@
  "entry": "READ",
  "status": "pending_reference_measurement",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json READ $FEFD: REF82 p.221-223; TRM87",
- "description": "$FEFD (READ): read cassette data into A1-A2. A stub in OpenII. ABI note: cassette",
+ "description": "$FEFD (READ): read cassette data into A1-A2, here with no cassette signal. Reissued 2026-12-11: the first version asserted a return, and the reference does not return without a signal (answer 1), so its observed was left empty; it now asserts that READ is still running after 2,000,000 cycles and leaves $0300-$0303 alone. The signal cases are in monitor.cassette.001.",
  "setup": {
   "text_window": true,
   "x": "5A",
   "y": "A5",
   "mem": {
-   "003C": "00030303"
+   "003C": "00030303",
+   "0300": "11223344"
   }
  },
  "assert": {
-  "returns": true
+  "outcome": "runs_on",
+  "mem": {
+   "003C": "00030303",
+   "0300": "11223344"
+  }
  },
  "questions": [
   "With no cassette input: does it return, after how many cycles, and with which flags? $0300-$0303 after.",

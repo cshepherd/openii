@@ -33,7 +33,8 @@
       "end": "C3FF",
       "modules": [
         "src/text80/c3page.s",
-        "src/monitor/monc3.s"
+        "src/monitor/monc3.s",
+        "src/monitor/cassedge.s"
       ]
     },
     {
@@ -44,7 +45,8 @@
         "src/text80/c8.s",
         "src/text80/text80.s",
         "src/monitor/cxcall.s",
-        "src/monitor/moncx.s"
+        "src/monitor/moncx.s",
+        "src/monitor/cassin.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
     },
@@ -66,9 +68,10 @@
         "src/monitor/insds.s",
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
-        "src/text80/cleowc.s"
+        "src/text80/cleowc.s",
+        "src/monitor/cassette.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s) and CLEOLZ's 80 columns (cleowc.s), also through HCALLX"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), CLEOLZ's 80 columns (cleowc.s) and the cassette (cassette.s), also through HCALLX"
     }
   ],
   "standalone": {

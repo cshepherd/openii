@@ -1,6 +1,6 @@
 {
   "name": "unsupported_entry",
-  "description": "Running an unimplemented ABI entry (READ) with the Monitor's G reports it by address and returns to the Monitor instead of running on: spec 6.E, never silently succeed. Exercises the BRK path through the IRQ vector on the emulated CPU.",
+  "description": "Running unused ROM (an unimplemented entry is a BRK, as fill is) with the Monitor's G reports it by address and returns to the Monitor instead of running on: spec 6.E, never silently succeed. Exercises the BRK path through the IRQ vector on the emulated CPU. No entry is a stub any more (READ was the example until monitor.cassette.001), so {FILL} names an address in a run of fill bytes in this build.",
   "mame_args": [
     "-sl1",
     "",
@@ -32,7 +32,7 @@
     },
     {
       "op": "type",
-      "text": "CALL -151\nFEFDG\n"
+      "text": "CALL -151\n{FILL}G\n"
     },
     {
       "op": "wait_text",
@@ -52,16 +52,16 @@
     {
       "snapshot": "reported",
       "screen_contains": [
-        "OPENII: UNSUPPORTED ROM ENTRY $FEFD"
+        "OPENII: UNSUPPORTED ROM ENTRY ${FILL}"
       ],
       "row_startswith": {
-        "4": "*FEFDG",
+        "4": "*{FILL}G",
         "6": "*"
       }
     }
   ],
   "echo_ok": [
-    "*FEFDG"
+    "*{FILL}G"
   ],
   "_doc": "CALL -151 first: power-on with no bootable card shows BASIC's prompt (reset.cold.prompt.001 answer 1). echo_ok: row 4 only places the report; the report itself is not typed."
 }

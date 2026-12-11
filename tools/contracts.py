@@ -39,8 +39,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from harness.iie import REFERENCE_RAM  # noqa: E402
-from harness.machine import (HOOK_STOP, RETURNED, STOPPED_AT, TRAP_UNSUPPORTED,  # noqa: E402
-                             WAITING_FOR_KEY, Machine)
+from harness.machine import (HOOK_STOP, RETURNED, STOPPED_AT, TIMEOUT,  # noqa: E402
+                             TRAP_UNSUPPORTED, WAITING_FOR_KEY, Machine)
 
 CONTRACTS = REPO / "tests" / "contracts"
 JOURNAL = REPO / "build" / "results" / "contracts.jsonl"
@@ -48,11 +48,13 @@ JOURNAL = REPO / "build" / "results" / "contracts.jsonl"
 KNOWN = {"id", "entry", "mode", "status", "source", "description", "setup", "hooks",
          "assert", "measure", "reference", "questions"}
 KNOWN_SETUP = {"text_window", "a", "x", "y", "p", "sp", "mem", "keys", "slot_rom", "buttons", "lines",
-               "lc_f8_only", "warm_reset"}
+               "lc_f8_only", "warm_reset", "max_cycles"}
 KNOWN_ASSERT = {"returns", "outcome", "hook_calls", "hook_a", "stack_balanced", "preserves",
                 "a", "x", "y", "sp", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
                 "softev_valid", "switches", "prints", "same_as_rom"}
-OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP,
+# runs_on: still running at setup.max_cycles (default 2,000,000), neither
+# returned nor waiting for a key (READ with no cassette signal)
+OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP, "runs_on": TIMEOUT,
             "stopped_at": STOPPED_AT, "returned": RETURNED}
 STATUSES = {"pending_reference_measurement", "measured", "property_only"}
 LOW_RAM_FIRMWARE_OK = range(0x0100, 0x0300)   # stack page and input buffer
@@ -168,7 +170,7 @@ def execute(m: Machine, c: dict):
         return m.boot(max_cycles=3_000_000, stop_at=stop, stop_when_waiting=True), None, None
     sp0 = hx(s.get("sp", "FF"))
     r = m.call(c["entry"], a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
-               p=hx(s.get("p", "24")), sp=sp0, max_cycles=2_000_000,
+               p=hx(s.get("p", "24")), sp=sp0, max_cycles=int(s.get("max_cycles", 2_000_000)),
                stop_when_waiting=True)
     return r, None, sp0
 

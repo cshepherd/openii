@@ -356,6 +356,31 @@ steps that don't wait on the lab's answers:
   back into gaps, so a test can replay WRITE's output into READ. Its idle
   level and polarity need the MAME cross-check.
 
+**WRITE and READ (monitor.cassette.001).** The lab measured the format on
+the reference: a pair of ~250-cycle gaps is a 0, ~500 a 1, most-significant
+bit first; the check byte is $FF exclusive-ORed with each data byte; the
+tone is X-1 gaps of 402 then 63 x 256 of 652; READ waits for a signal,
+sends its own 21 x 256 tone, finds a half-wave under ~460 cycles as the
+sync, says ERR on a bad check and keeps the bytes as read, and never
+returns from a short recording.
+- Written in the internal ROM (cassette.s at $C400, the byte input at
+  $C800, the edge wait in the $C3 page's last 17 bytes); the F8 entries pass
+  X in Y through HCALLX and ring the bell. WRITE keeps its check in Y, as
+  the reference writes no zero page besides $3C and $35; READ keeps its
+  check in $2E and the last input reading in $2F, as the reference does.
+- In the simulator WRITE gives 16,300 accesses for the contract's 4 bytes
+  like the reference, every half-wave within 5 cycles of its nominal
+  length apart from each byte's last (about 65 long, inside the reference
+  READ's range). WRITE's own recording reads back; a changed bit gives ERR.
+- READ classifies a bit by its two half-waves together, so its tolerance is
+  not the reference's to the cycle; tests cover lengths inside the
+  reference's measured ranges.
+- monitor.read.entry.001 asserted a return, which the reference doesn't do
+  without a signal, so its observed was empty: reissued with a new outcome,
+  `runs_on`. With no stubs left, the unsupported-entry tests and smoke
+  scenario use unused ROM ({FILL} in a scenario), which traps the same way.
+- The Monitor's W and R commands still report unsupported.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

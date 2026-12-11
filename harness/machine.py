@@ -230,3 +230,14 @@ class Machine:
         r = self.run(max_cycles, sentinel=trampoline + 3, **kw)
         r.cycles = cpu.cycles - start
         return r
+
+
+def fill_trap_addr(rom: bytes, syms: dict[str, int]) -> int:
+    """An address inside an unused stretch of a 16 KiB $C000-$FFFF image (a
+    run of six fill bytes, $00, past every symbol): it traps as a stub entry
+    does.  The main ROM is nearly full, so six is the longest guaranteed."""
+    used = set(syms.values())
+    for i in range(0x1000, 0x3FF0):
+        if rom[i:i + 6] == bytes(6) and not used & set(range(0xC000 + i, 0xC006 + i)):
+            return 0xC000 + i + 3
+    raise ValueError("no run of fill bytes in the image")

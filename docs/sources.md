@@ -53,8 +53,8 @@ review against a second source.
 
 These are OpenII's own, each with a pending contract in `tests/contracts/`:
 
-- The Monitor's parse state between commands lives at $2E (documented as the
-  Monitor's cassette checksum byte, so already Monitor workspace).
+- The Monitor's parse state between commands lives at $31 (MODE, OA2FS zero
+  page; it was at $2E, which READ uses for its check, monitor.cassette.001).
   Contract `monitor.mode.scratch.001`.
 - The BRK display line is `AAAA-  A=.. X=.. Y=.. P=.. S=..`. The documents
   give the register line's format (Ctrl-E) but not the break line.

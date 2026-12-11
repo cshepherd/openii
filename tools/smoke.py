@@ -22,6 +22,10 @@ Manifest:
    "expect": [{"snapshot": "end", "screen_contains": [...], "screen_lacks": [...],
                "row_startswith": {"1": "*"}}],
    "echo_ok": [...]}                       needles that may also be typed; say why
+
+  {FILL} in any string becomes, as four hex digits, an address in an unused
+  stretch of this build's image (harness.machine.fill_trap_addr): it moves
+  between builds, and traps as an unimplemented entry does.
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ sys.path.insert(0, str(REPO))
 
 from harness import bootdisk, mame  # noqa: E402
 from harness.iie import decode_char  # noqa: E402
-from harness.machine import TRAP_UNDEFINED, Machine  # noqa: E402
+from harness.machine import TRAP_UNDEFINED, Machine, fill_trap_addr  # noqa: E402
 
 SMOKE_DIR = REPO / "tests" / "smoke"
 JOURNAL = REPO / "build" / "results" / "smoke.jsonl"
@@ -60,9 +64,24 @@ RETIRED_OPS = {
 
 
 # --------------------------------------------------------------- manifests
+PLACEHOLDERS = {"{FILL}"}
+
+
+def substitute(scn, rom: bytes, syms: dict[str, int]):
+    """The scenario with {FILL} replaced (see the manifest notes)."""
+    fill = f"{fill_trap_addr(rom, syms):04X}"
+    if isinstance(scn, dict):
+        return {k: substitute(v, rom, syms) for k, v in scn.items()}
+    if isinstance(scn, list):
+        return [substitute(v, rom, syms) for v in scn]
+    return scn.replace("{FILL}", fill) if isinstance(scn, str) else scn
+
+
 def lint(scn: dict) -> list[str]:
     """Refuse manifests that could pass without testing anything."""
     errs = []
+    for ph in sorted(set(re.findall(r"\{[A-Z_]+\}", json.dumps(scn))) - PLACEHOLDERS):
+        errs.append(f"unknown placeholder {ph} (it would be typed as it stands)")
     for k in scn:
         if k not in KNOWN_KEYS:
             errs.append(f"unknown key {k!r} (misspelt keys are silently ignored elsewhere; not here)")
@@ -247,6 +266,8 @@ def main() -> int:
         return 1
 
     rom = ROM.read_bytes()
+    syms = {k: int(v, 16) for k, v in json.loads(ROM.with_name("openii.sym.json").read_text())["symbols"].items()}
+    scns = [substitute(s, rom, syms) for s in scns]
     target = json.loads(TARGET.read_text())
     have_mame, why = (False, "--sim-only") if a.sim_only else mame.availability()
     mame_bin = why if have_mame else None

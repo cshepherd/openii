@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from harness import mame
+from harness.machine import TRAP_UNSUPPORTED, Machine
 from tools import smoke
 
 REPO = Path(__file__).resolve().parents[2]
@@ -28,6 +29,18 @@ class TestSmokeLint(unittest.TestCase):
         s = copy.deepcopy(SCN)
         s["expcet"] = []
         self.assertTrue(any("unknown key" in e for e in smoke.lint(s)))
+
+    def test_unknown_placeholder_is_refused_and_fill_is_replaced(self):
+        s = json.loads(json.dumps(SCN))
+        s["steps"].append({"op": "type", "text": "{FILLL}G\n"})
+        self.assertTrue(any("unknown placeholder {FILLL}" in e for e in smoke.lint(s)))
+        s["steps"][-1]["text"] = "{FILL}G\n"
+        self.assertEqual(smoke.lint(s), [])
+        rom = smoke.ROM.read_bytes()
+        m = Machine()
+        out = smoke.substitute(s, rom, m.syms)
+        addr = int(out["steps"][-1]["text"][:4], 16)
+        self.assertEqual(m.call(addr).outcome, TRAP_UNSUPPORTED)
 
     def test_typed_needle_is_vacuous(self):
         s = copy.deepcopy(SCN)
@@ -223,6 +236,14 @@ class TestContractRunner(unittest.TestCase):
                 self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
                 c["assert"][reg] = got[reg]
 
+    def test_runs_on_fails_when_the_call_returns(self):
+        c = copy.deepcopy(self.base)
+        c["assert"] = {"outcome": "runs_on"}
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
+        c = json.loads((REPO / "tests/contracts/monitor.read.entry.001.json").read_text())
+        self.assertEqual(c["assert"].get("outcome"), "runs_on")
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS", "READ with no signal")
+
     def test_malformed_contract_is_an_error(self):
         for mutate in (lambda c: c.update(status="done"),
                        lambda c: c["assert"].update(retruns=True),
@@ -316,8 +337,9 @@ class TestContractRunner(unittest.TestCase):
         self.assertEqual(m.peek(0x0801, 4)[2:], b"\x0a\x00", "line 10 kept through the reset")
 
     def test_stub_entry_is_unsupported_not_pass(self):
+        from tests.firmware.test_firmware import fill_trap_addr   # traps as a stub does
         c = copy.deepcopy(self.base)
-        c["entry"] = "READ"
+        c["entry"] = f"${fill_trap_addr(self.contracts.Machine()):04X}"
         self.assertEqual(self.contracts.run_one(c)["verdict"], "UNSUPPORTED")
 
 

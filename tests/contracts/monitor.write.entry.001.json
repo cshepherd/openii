@@ -6,6 +6,7 @@
  "description": "$FECD (WRITE): write A1-A2 to cassette. A stub in OpenII. ABI note: cassette",
  "setup": {
   "text_window": true,
+  "max_cycles": 12000000,
   "x": "5A",
   "y": "A5",
   "mem": {
