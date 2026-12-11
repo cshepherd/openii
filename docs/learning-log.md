@@ -171,6 +171,15 @@ VERIFY's X = 2, $F411/$F457's X = $FB, and the one blank row more before
 the output after HGR and TEXT. $ED34 needs the number text at $0100 (the
 formatter's sign position). Left: the 80-column screen holes.
 
+The simulator's paddles are now open by default, as with nothing plugged
+in and in MAME's default run: PREAD returns Y = $FF (only its A, the
+floating bus, still differs). Follow-up contracts for the cases one
+measurement could not decide: monitor.cleolz.carry.001,
+monitor.verify.x.001, basic.hires.f411.x.001, basic.hgr.cursor.001 (on
+OpenII HGR leaves WNDTOP 0 and the cursor where it was). The lab is asked
+to reissue monitor.bell1.entry.001 and monitor.pread.entry.001 with A
+masked: it is the floating bus there.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

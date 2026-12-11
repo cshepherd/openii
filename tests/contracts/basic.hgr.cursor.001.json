@@ -1,0 +1,23 @@
+{
+ "id": "basic.hgr.cursor.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: basic.bas_f3f6.entry.001 answer 3, basic.bas_f411.entry.001 answer 3",
+ "description": "After HGR, a line 'CALL 768: TEXT: PRINT ...' printed its output after seven blank rows on the reference (basic.bas_f3f6.entry.001) and after eight on OpenII. Where does HGR leave the cursor and the window, and where does TEXT then print? Here HGR, then CH, CV and WNDTOP printed in the mixed-mode window, then the same after TEXT.",
+ "setup": {
+  "lines": [
+   "HOME",
+   "HGR",
+   "PRINT PEEK(36);\" \";PEEK(37);\" \";PEEK(34)",
+   "TEXT: PRINT PEEK(36);\" \";PEEK(37);\" \";PEEK(34)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "What each line prints, and on which screen row each typed line and each output line is (rows 0-23 of text page 1 after the last line, row by row).",
+  "CH, CV, WNDTOP, WNDBTM and BASL/BASH right after HGR (before anything is typed), and right after TEXT.",
+  "For the run of basic.bas_f3f6.entry.001: text page 1 rows 0-23 after its last line, row by row."
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "id": "basic.hires.f411.x.001",
+ "entry": "BAS_F411",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (round 2 of the entry tickets left these undecided by one measurement); LAB: basic.bas_f411.entry.001, basic.bas_f457.entry.001",
+ "description": "$F411 and $F457 returned X = $FB for x = 100, y = 50 (basic.bas_f411.entry.001, basic.bas_f457.entry.001). What does X depend on? Here, after HGR, $F411 for x = 0, y = 0 (A = 0, X = 0, Y = 0) through a stub typed in the Monitor that stores A, X, Y, P at $0380-$0383; one direct-mode line CALLs it and prints them.",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A2 00 A0 00 A9 00 20 11 F4 08 8D 80 03 8E 81 03",
+   "310:8C 82 03 68 8D 83 03 60",
+   "\u0003",
+   "HGR",
+   "CALL 768: TEXT: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "What the last line prints (A, X, Y and P after the call).",
+  "X after $F411 (y = 0) for x = 0, 1, 6, 7, 8, 13, 14, 100, 255, 256, 262, 279; and for x = 100 with y = 0, 50, 191. The same for $F457 at x = 7 and x = 279: does X follow the same rule?",
+  "Lines typed into MAME's keyboard as for basic.bas_f411.entry.001."
+ ]
+}

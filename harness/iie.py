@@ -79,8 +79,9 @@ class IIe:
         self.cycle_source = lambda: 0
         # Paddles: each input stays high for paddle_cycles[n] cycles after a
         # $C07x access (TRM87 p.42: about 3 ms full scale).  An open input
-        # (None) never falls.
-        self.paddle_cycles: list[int | None] = [0, 0, 0, 0]
+        # (None) never falls.  Open by default, as on a machine with nothing
+        # plugged in and in MAME's default run (monitor.pread.entry.001: Y $FF).
+        self.paddle_cycles: list[int | None] = [None, None, None, None]
         self._ptrig = -10**9
         self.events: list[Event] = []
         self.trace_io = True
