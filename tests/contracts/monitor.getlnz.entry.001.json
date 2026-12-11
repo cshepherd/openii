@@ -1,0 +1,27 @@
+{
+ "id": "monitor.getlnz.entry.001",
+ "entry": "GETLNZ",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json GETLNZ $FD67: REF82 p.218; TRM87",
+ "description": "$FD67 (GETLNZ): carriage return, then GETLN.",
+ "setup": {
+  "text_window": true,
+  "keys": "AB\r",
+  "mem": {
+   "0033": "BE",
+   "0024": "0A"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "The screen rows 0-1 after, and A, X.",
+  "On return: A, X, Y and P, and S relative to its value before the JSR.",
+  "Every byte written below $0800 during the call (zero page, page 2, page 3 and text page 1 by row and column; the stack page only if outside the return address), with the old and new values.",
+  "Every soft switch or I/O location ($C000-$C0FF) read or written, in order, and the display and memory switches after (RDTEXT, RDMIXED, RDPAGE2, RDHIRES, RD80COL, RD80VID, RDALTCHAR, RDRAMRD, RDRAMWRT, RDCXROM, RDC3ROM).",
+  "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
+  "Cycles from the JSR to the return.",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
+ ]
+}

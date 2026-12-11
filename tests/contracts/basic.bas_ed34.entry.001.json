@@ -1,0 +1,28 @@
+{
+ "id": "basic.bas_ed34.entry.001",
+ "entry": "BAS_ED34",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_ED34 $ED34: LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$ED34: the FAC as decimal text in page 1, ended by $00; A (low), Y (high) point at it. Here the FAC holds 200. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: The FAC as decimal text in page 1, ended by $00; returns A (low) and Y (high) pointing at it. OpenII's text starts at $0101 for a positive number (the reference's at $0100); the pointer says where.",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A9 88 85 9D A9 C8 85 9E A9 00 85 9F A9 00 85 A0",
+   "310:A9 00 85 A1 A9 00 85 A2 A2 00 A0 00 A9 00 20 34",
+   "320:ED 08 8D 80 03 8E 81 03 8C 82 03 68 8D 83 03 60",
+   "\u0003",
+   "CALL 768: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "The bytes from $0100 to the $00 after it, and where A/Y point.",
+  "With the FAC = -2.5 and 1E10: the text and pointer.",
+  "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
+  "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
+ ]
+}

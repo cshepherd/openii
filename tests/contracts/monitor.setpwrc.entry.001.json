@@ -1,0 +1,27 @@
+{
+ "id": "monitor.setpwrc.entry.001",
+ "entry": "SETPWRC",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json SETPWRC $FB6F: LAB: contract basic.disks.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$FB6F (SETPWRC): the power-up byte from the reset vector. ABI note: Street Scenes calls it: $03F4 := $03F3 EOR $A5, returned in A with flags from A; X, Y kept.",
+ "setup": {
+  "text_window": true,
+  "x": "5A",
+  "y": "A5",
+  "mem": {
+   "03F2": "3412"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$03F4 after.",
+  "On return: A, X, Y and P, and S relative to its value before the JSR.",
+  "Every byte written below $0800 during the call (zero page, page 2, page 3 and text page 1 by row and column; the stack page only if outside the return address), with the old and new values.",
+  "Every soft switch or I/O location ($C000-$C0FF) read or written, in order, and the display and memory switches after (RDTEXT, RDMIXED, RDPAGE2, RDHIRES, RD80COL, RD80VID, RDALTCHAR, RDRAMRD, RDRAMWRT, RDCXROM, RDC3ROM).",
+  "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
+  "Cycles from the JSR to the return.",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
+ ]
+}

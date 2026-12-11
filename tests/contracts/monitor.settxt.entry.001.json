@@ -1,0 +1,27 @@
+{
+ "id": "monitor.settxt.entry.001",
+ "entry": "SETTXT",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json SETTXT $FB39: spec-seed; FFIDX",
+ "description": "$FB39 (SETTXT): text mode, full window, cursor to the bottom row.",
+ "setup": {
+  "text_window": true,
+  "x": "5A",
+  "y": "A5",
+  "mem": {
+   "0020": "0514020A"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$20-$23, CH, CV after.",
+  "On return: A, X, Y and P, and S relative to its value before the JSR.",
+  "Every byte written below $0800 during the call (zero page, page 2, page 3 and text page 1 by row and column; the stack page only if outside the return address), with the old and new values.",
+  "Every soft switch or I/O location ($C000-$C0FF) read or written, in order, and the display and memory switches after (RDTEXT, RDMIXED, RDPAGE2, RDHIRES, RD80COL, RD80VID, RDALTCHAR, RDRAMRD, RDRAMWRT, RDCXROM, RDC3ROM).",
+  "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
+  "Cycles from the JSR to the return.",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
+ ]
+}

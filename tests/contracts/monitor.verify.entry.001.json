@@ -1,0 +1,30 @@
+{
+ "id": "monitor.verify.entry.001",
+ "entry": "VERIFY",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json VERIFY $FE36: REF82 p.223; TRM87",
+ "description": "$FE36 (VERIFY): compare A1-A2 with A4, printing differences. Here $0300-$0303 against $0310 with one byte different.",
+ "setup": {
+  "text_window": true,
+  "y": "00",
+  "x": "5A",
+  "mem": {
+   "003C": "00030303",
+   "0042": "1003",
+   "0300": "11223344",
+   "0310": "11225544"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "What is printed, exactly?",
+  "On return: A, X, Y and P, and S relative to its value before the JSR.",
+  "Every byte written below $0800 during the call (zero page, page 2, page 3 and text page 1 by row and column; the stack page only if outside the return address), with the old and new values.",
+  "Every soft switch or I/O location ($C000-$C0FF) read or written, in order, and the display and memory switches after (RDTEXT, RDMIXED, RDPAGE2, RDHIRES, RD80COL, RD80VID, RDALTCHAR, RDRAMRD, RDRAMWRT, RDCXROM, RDC3ROM).",
+  "Anything passed to the output hook (CSW), in order, and CH, CV, BASL/BASH after.",
+  "Cycles from the JSR to the return.",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
+ ]
+}

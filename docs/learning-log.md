@@ -119,6 +119,21 @@ $E0-$E2 do not depend on it.
 
 The lab's 46-disk rerun (basic.disks.002) on a4cd40f was clean.
 
+**A contract for every entry (owner request 2026-12-11).** 70 pending
+contracts, `<area>.<entry>.entry.001`: one for each code entry in
+abi/entries.json without a contract of its own (67) and for the three
+stubs (SETGR, WRITE, READ). Data entries ($FB09, $FBB3, $FBC0, $C30B) have
+none: measuring them would mean asking for ROM bytes. Asserts are minimal
+(returns, or back at a prompt); the questions ask for registers, memory
+and switches written, output and cycles, so the imported observations
+carry the checks. Entries inside BASIC run from BASIC: a stub typed at
+$0300 in the Monitor sets the registers, JSRs the entry and stores A, X, Y
+and P at $0380-$0383, then one direct-mode line CALLs it and prints them.
+A POKE loop would not do: the harness takes a program's 65th keyboard
+poll (ISCNTC, once a statement) as waiting for a key. On OpenII now,
+$D820 CALLed from a program gives ?SYNTAX ERROR; the lab will say what
+the reference does.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

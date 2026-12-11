@@ -1,0 +1,24 @@
+{
+ "id": "basic.basic_cold.entry.001",
+ "entry": "BASIC_COLD",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BASIC_COLD $E000: spec-seed; FFIDX",
+ "description": "$E000: BASIC's cold start, CALLed with a program in memory. ABI note: Applesoft cold start: DOS 3.3 enters here (docs/learning-log.md, M2 corpus)",
+ "setup": {
+  "lines": [
+   "10 PRINT 7",
+   "CALL 57344",
+   "LIST",
+   "PRINT PEEK(103)+PEEK(104)*256;\" \";PEEK(115)+PEEK(116)*256"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Is the program gone? What do TXTTAB and MEMSIZ hold after (the last line)? Is anything printed by the CALL?",
+  "What each line prints, and where the cursor and prompt are after the last.",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
+ ]
+}

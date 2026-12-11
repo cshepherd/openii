@@ -1,0 +1,27 @@
+{
+ "id": "basic.bas_db3a.entry.001",
+ "entry": "BAS_DB3A",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_DB3A $DB3A: LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$DB3A: print the $00-ended text at A (low) + 256 Y. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count.",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A2 5A A0 03 A9 90 20 3A DB 08 8D 80 03 8E 81 03",
+   "310:8C 82 03 68 8D 83 03 60",
+   "390:C8 C9 00",
+   "\u0003",
+   "CALL 768: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Is 'HI' printed? With bit 7 clear in the text ($48 $49), what is printed?",
+  "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
+  "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
+ ]
+}

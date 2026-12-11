@@ -1,0 +1,28 @@
+{
+ "id": "basic.usr_ayint.entry.001",
+ "entry": "USR_AYINT",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json USR_AYINT $E10C: Applesoft manual p.45",
+ "description": "$E10C: the FAC to a signed 16-bit integer at $A0 (high), $A1 (low). Here the FAC holds 300. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: FAC to a signed 16-bit integer at $A0 (high), $A1 (low), for USR routines",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A9 89 85 9D A9 96 85 9E A9 00 85 9F A9 00 85 A0",
+   "310:A9 00 85 A1 A9 00 85 A2 A2 00 A0 00 A9 00 20 0C",
+   "320:E1 08 8D 80 03 8E 81 03 8C 82 03 68 8D 83 03 60",
+   "\u0003",
+   "CALL 768: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "$A0-$A1 after (and the rest of the FAC, $9D-$A2).",
+  "With the FAC = -300, 32767.5, 32768 and -32769: $A0-$A1, or the error printed.",
+  "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
+  "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
+ ]
+}

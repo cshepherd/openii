@@ -1,0 +1,23 @@
+{
+ "id": "monitor.brkdef.entry.001",
+ "entry": "BRKDEF",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BRKDEF $FA59: TRM87 Table 4-11 p.97",
+ "description": "$FA59: the BRK vector's documented normal value, entered directly by a JSR. ABI note: the documented normal value of the BRK vector $3F0-$3F1; the manuals name no routine here",
+ "setup": {
+  "text_window": true,
+  "a": "42",
+  "x": "17",
+  "y": "05"
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "What is printed (a register display?), and the bytes $3A-$48 when it waits.",
+  "Where does it end up (waiting for a key at a prompt, running on, stopped), and what is on the screen then?",
+  "Every byte written below $0800 before it waits (zero page, page 2, page 3, text page 1 by row and column), with the old and new values, and S when it waits.",
+  "Every soft switch or I/O location read or written before it waits, in order, and the display and memory switches then.",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup."
+ ]
+}

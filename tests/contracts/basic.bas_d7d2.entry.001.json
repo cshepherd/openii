@@ -1,0 +1,22 @@
+{
+ "id": "basic.bas_d7d2.entry.001",
+ "entry": "BAS_D7D2",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_D7D2 $D7D2: LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
+ "description": "$D7D2: run statements from TXTPTR (DOS 3.3 enters here). Here it is CALLed in a direct-mode line with statements after it. ABI note: Fixed by DOS 3.3's table or code: run statements from TXTPTR.",
+ "setup": {
+  "lines": [
+   "CALL 55250: PRINT 7",
+   "PRINT 8"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Does the PRINT 7 after the CALL run, once or twice, or not at all? Any error?",
+  "What each line prints, and where the cursor and prompt are after the last.",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
+ ]
+}

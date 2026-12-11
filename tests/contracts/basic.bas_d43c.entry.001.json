@@ -1,0 +1,25 @@
+{
+ "id": "basic.bas_d43c.entry.001",
+ "entry": "BAS_D43C",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_D43C $D43C: LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
+ "description": "$D43C: the restart DOS 3.3 uses: the prompt, program, variables and ONERR kept. ABI note: Fixed by DOS 3.3's table or code: the prompt; program, variables and ONERR kept.",
+ "setup": {
+  "lines": [
+   "10 A=5",
+   "RUN",
+   "CALL 54332",
+   "PRINT A",
+   "LIST"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Is a carriage return printed before the ']'? Is A still 5 and the program still listed?",
+  "What each line prints, and where the cursor and prompt are after the last.",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
+ ]
+}

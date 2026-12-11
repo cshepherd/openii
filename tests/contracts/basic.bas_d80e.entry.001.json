@@ -1,0 +1,23 @@
+{
+ "id": "basic.bas_d80e.entry.001",
+ "entry": "BAS_D80E",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_D80E $D80E: LAB: contract basic.trace.002 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$D80E: TRACE's '#' print, with the return address $D812 on the stack (not an entry for callers). Here a program CALLs it. ABI note: Not an entry for callers: TRACE's '#' is printed here, by a JSR at $D810, so that the return address $D812 is on the stack (above $DB66) as BASIC.SYSTEM expects; BASIC.SYSTEM takes that as its per-statement hook, resets S from $F8 and continues at $D820. Reached by a jump from GONE.",
+ "setup": {
+  "lines": [
+   "10 CALL 55310: PRINT 7",
+   "20 PRINT 8",
+   "RUN"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "What is printed (a '#' and a line number?), and does the program go on after the CALL?",
+  "What each line prints, and where the cursor and prompt are after the last.",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "id": "basic.bas_e301.entry.001",
+ "entry": "BAS_E301",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_E301 $E301: LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$E301: Y (0-255) into the FAC. Here Y = $C8. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: Y (0-255) into the FAC as a number.",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A2 5A A0 C8 A9 11 20 01 E3 08 8D 80 03 8E 81 03",
+   "310:8C 82 03 68 8D 83 03 60",
+   "\u0003",
+   "CALL 768: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "The FAC ($9D-$A2) after.",
+  "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
+  "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
+ ]
+}

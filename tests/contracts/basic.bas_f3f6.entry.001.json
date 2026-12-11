@@ -1,0 +1,28 @@
+{
+ "id": "basic.bas_f3f6.entry.001",
+ "entry": "BAS_F3F6",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BAS_F3F6 $F3F6: LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+ "description": "$F3F6: fill hi-res page $E6 with the colour pattern in $1C. Here after HGR, with $1C = $2A. Here a stub typed at $0300 in the Monitor sets the registers (and any zero page named), JSRs the entry, and stores A, X, Y and P at $0380-$0383; back in BASIC (Monitor ctrl-C) one line CALLs it and prints them. ABI note: Fills the hi-res page $E6 with the colour pattern in $1C (odd byte columns adjusted); A ignored; returns A = 0, Y = 0, X kept.",
+ "setup": {
+  "lines": [
+   "CALL -151",
+   "300:A9 2A 85 1C A2 5A A0 A5 A9 11 20 F6 F3 08 8D 80",
+   "310:03 8E 81 03 8C 82 03 68 8D 83 03 60",
+   "\u0003",
+   "HGR",
+   "CALL 768: TEXT: PRINT PEEK(896);\" \";PEEK(897);\" \";PEEK(898);\" \";PEEK(899)"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "The first 8 bytes of hi-res page 1 ($2000-$2007) and of a row's odd columns, after.",
+  "Which bytes of $2000-$3FFF are written (the screen holes too?).",
+  "What the program prints, line by line, through the final PRINT of $0380-$0383 (A, X, Y and P as the stub stored them after the call; P from PHP, so bit 4 set).",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3 except $0300-$038F.",
+  "Cycles inside the entry (from its first instruction to the RTS back into the stub)."
+ ]
+}

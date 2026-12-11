@@ -1,0 +1,25 @@
+{
+ "id": "basic.basic_warm.entry.001",
+ "entry": "BASIC_WARM",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BASIC_WARM $E003: spec-seed; FFIDX",
+ "description": "$E003: BASIC's warm start, CALLed with a program and a variable. ABI note: Applesoft warm start (Monitor ctrl-C)",
+ "setup": {
+  "lines": [
+   "10 PRINT 7",
+   "A=5",
+   "CALL 57347",
+   "LIST",
+   "PRINT A"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "Are the program and A kept? Is anything printed by the CALL (a carriage return before the ']')?",
+  "What each line prints, and where the cursor and prompt are after the last.",
+  "Zero page before and after the CALL: every byte the entry changed, with old and new values; and page 3."
+ ]
+}
