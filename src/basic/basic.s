@@ -2144,7 +2144,13 @@ INPUT
             JSR   INPSET
             JSR   INLIN                  ; NO "?"
             BRA   INPGOT
-NOTQTI      JSR   INPSET
+* OpenII: "?" goes out before the direct-mode check (direct INPUT shows
+* "?" and then the error), and before the line is read with $80 as the
+* prompt (basic.input.prefix.001 answers 1-3, the stand-in observation).
+NOTQTI      JSR   OUTQST
+            JSR   INPSET
+            JSR   QIN80
+            BRA   INPGOT
 GETAGN      JSR   QINLIN                 ; TYPE "?" AND INPUT A LINE OF TEXT.
 INPGOT      LDA   BUF
             CMP   #$03                   ; CTRL-C?
@@ -2156,7 +2162,10 @@ INPSET      JSR   ERRDIR                 ; USE COMMON ROUTINE SINCE DEF DIRECT
             LDA   #$2C                   ; GET COMMA.
             STA   {BUF-$01}
             RTS
-QINLIN      LDA   #$BF                   ; "?"
+* OpenII: "?" through OUTDO, then the line with the prompt $80: what
+* BASIC.SYSTEM's hooks see (basic.input.prefix.001 answer 2).
+QINLIN      JSR   OUTQST                 ; "?"
+QIN80       LDA   #$80
             JMP   INLINP
 READST      LDX   DATPTR                 ; GET LAST DATA LOCATION.
             LDY   {DATPTR+$01}

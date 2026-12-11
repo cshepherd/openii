@@ -284,6 +284,26 @@ about 36 bytes the internal ROM does not have. Before freeing room,
 basic.disks.timing.001 asks which ROM entries Guadalcanal and Make402
 spend their cycles in on each ROM (the owner approved the candidate run).
 
+The answers: Guadalcanal is 0.82 s behind (the 2.5 s was the sampling
+step), all of it ROM time. MOVE ($FE2C, 40,705 bytes) costs 65 cycles a
+byte against 54 (448k), HOME ($FC58) 36k/121k against 16k/34k in 40/80
+columns (298k), the 80-column init 122k against 34k, an 80-column COUT
+about 480 cycles against 310. Make402 (0.52 s, half in its own code)
+loses most in 80-column COUT and two clears through it; OpenII's $F88E is
+twice as fast there. MOVE's gap is a subroutine call a byte for the
+destination step (3 bytes inline). None of the speed fixes fit F8 yet:
+they wait on making room.
+
+INPUT (basic.input.prefix.001): the reference sends '?' through the
+output hook itself, then reads with $80 as the prompt character, which
+GETLN sends too; after PREFIX, BASIC.SYSTEM swallows both and answers the
+read itself. OpenII prompted with '?' as GETLN's prompt character, so no
+$80 went out and BASIC.SYSTEM let the '?' through. Now the hooks see
+'?', $80, then the read, and $33 is left $80. The stand-in found one more:
+in direct mode the reference shows '?' and then ?ILLEGAL DIRECT ERROR, so
+'?' now goes out before the direct-mode check. DOS 3.3's READ through
+INPUT shows no '?' before and after the change.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

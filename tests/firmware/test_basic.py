@@ -228,6 +228,23 @@ class TestInput(unittest.TestCase):
         cv = s.m.peek(CV)[0]
         self.assertEqual(scr[cv - 6:cv], ["?X", "?REENTER", "?1", "??2", "3", ""])   # AS pp.66-67
 
+    def test_input_sends_question_mark_then_prompts_with_80(self):  # basic.input.prefix.001
+        s = Session()
+        s.type("10 INPUT A$")
+        m = s.m
+        m.poke(0x0300, [0x4C, 0xF0, 0xFD])                       # CSW, KSW: through RAM
+        m.poke(0x0310, [0x4C, 0x1B, 0xFD])
+        log = []
+        m.hook(0x0300, lambda mm, c: log.append(("out", c.a)))
+        m.hook(0x0310, lambda mm, c: log.append(("in", c.a)))
+        s.type("POKE 54,0: POKE 55,3: POKE 56,16: POKE 57,3: RUN")
+        self.assertEqual(log[:3], [("out", 0xBF), ("out", 0x80), ("in", 0xA0)])   # answer 2
+        self.assertEqual(m.peek(0x33)[0], 0x80)                                    # answer 3
+        self.assertIn("?", s.screen())
+
+    def test_direct_input_shows_question_mark_then_the_error(self):  # stand-in observation
+        self.assertEqual(Session().out("INPUT A$")[:2], ["?", "?ILLEGAL DIRECT ERROR"])
+
     def test_extra_ignored(self):
         s = Session()
         s.type("10 INPUT A: PRINT A")

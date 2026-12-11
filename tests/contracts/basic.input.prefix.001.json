@@ -1,7 +1,7 @@
 {
  "id": "basic.input.prefix.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11; LAB: basic.disks.002 answer 1 (rerun on cb4b95c)",
  "description": "INPUT after a BASIC.SYSTEM command that answers through input: on a ProDOS 1.1.1 + BASIC.SYSTEM disk, 10 PRINT CHR$(4);\"PREFIX\" / 20 INPUT A$ / 30 PRINT \"<\";A$;\">\" leaves the row where INPUT would prompt blank on the reference; OpenII shows '?' there, and BASIC.SYSTEM re-installs its hooks ($36-$39) once more on OpenII. What INPUT passes to the hooks, and when, decides it; OpenII will not infer it from BASIC.SYSTEM's code. The local run is only a stand-in without a disk (INPUT waits at its prompt); the questions are the measurement.",
  "setup": {
@@ -17,5 +17,24 @@
   "The same with line 10 removed (INPUT with nothing pending from BASIC.SYSTEM): the same list. Which characters does INPUT send through the output hook before it reads, and does '?' go through the hook in both runs?",
   "Between the two runs, does anything else INPUT reads or writes differ: $33 (the prompt character) before and after, and any zero-page byte INPUT changes?",
   "What the screen shows after RUN in both runs, row by row (blank rows included), and what line 30 prints."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "?",
+    "?ILLEGAL DIRECT ERROR"
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "Same ProDOS 1.1.1 + BASIC.SYSTEM disk as basic.disks.002; window from the moment the current line number ($75-$76) becomes 20 to the moment it becomes 30; run twice, identical. Before every call below the hooks held $36-$37 = $B7F1 and $38-$39 = $B7F4 (BASIC.SYSTEM's handlers), except call 6. In order: (1) output hook, to $B7F1, A=$A3; (2) output hook, to $B7F1, A=$BF ('?'); (3) output hook, to $B7F1, A=$80; (4) input hook, to $B7F4, A=$A0; (5) output hook, to $B7F1, A=$8D; (6) output hook, to $FDF0 (COUT1), A=$8D, made while BASIC.SYSTEM had set $36-$39 to $FDF0 / $FD1B; right after it BASIC.SYSTEM set them back to $B7F1 / $B7F4. Nothing else went through either hook. Call 1 is not INPUT's: under BASIC.SYSTEM PEEK(242) (Applesoft's TRACE flag) reads 165, and at the start of every statement of a running program the reference sends $A3 ('#') through the output hook, with no line number after it and nothing on the screen (seen at every statement of a separate test program). INPUT's own calls are 2 to 6. The whole PREFIX answer came back from the one input-hook call (4): there were no further input calls and none of its characters were echoed through the output hook, yet A$ held '/EXAMPLES/'. Of INPUT's output, BASIC.SYSTEM passed only the final $8D on to the screen routine; '?' and $80 went no further than $B7F1.",
+   "2": "Same window and disk, with HELLO typed. Before every first-level call the hooks held $36-$37 = $B7F1 and $38-$39 = $B7F4 (BASIC.SYSTEM's handlers). (1) output, to $B7F1, A=$A3 (the statement-start '#', not passed on); (2) output, to $B7F1, A=$BF, then (3) output, to $FDF0, A=$BF; (4) output, to $B7F1, A=$80, then (5) output, to $FDF0, A=$80; (6) input, to $B7F4, A=$A0, then (7) input, to $FD1B (KEYIN), A=$A0; then for each typed key, an output pair to $B7F1 then $FDF0 with the key ($C8, $C5, $CC, $CC, $CF), each followed by an input pair to $B7F4 then $FD1B with A=$A0; last, an output pair with A=$8D (to $B7F1, then $FDF0). Every second call of a pair is made while BASIC.SYSTEM has set $36-$39 to $FDF0 / $FD1B, and after each it sets them back to $B7F1 / $B7F4. Before it reads, INPUT sends '?' ($BF) and then $80 (the prompt character it has put in $33) through the output hook, the same two characters in both runs, after the statement-start $A3. Yes, '?' goes through the output hook in both runs. The difference is what BASIC.SYSTEM does with it: after PREFIX it passes neither '?' nor $80 on to the screen and answers the input call itself; without PREFIX it passes both to COUT1 and the input call to KEYIN.",
+   "3": "$33: with PREFIX, $00 at the start of line 20 and $80 at the start of line 30; without, $FF at the start and $80 at the end. Other zero page changed during line 20: changed in only one run are $4E-$4F (advanced while waiting for the keys), $11 (00 to FF), $7F (0A to 05) and $A0 (00 to 55) in the run without PREFIX,, and $9C and $AD only in the run with it. Changed in both runs to the same value: $0D, $0E, $57, $5E, $5F, $70, $71, $72, $81, $82, $84, $86, $88, $9F, $AB, $AC, $AE. Changed in both to different values, which follow from where the program and the string sit and how long A$ is: $13, $55, $56, $6B, $6D, $6F, $79, $83, $85, $87, $94, $96, $9B, $9D, $9E, $B8. The hooks themselves were the same at the start and end of line 20 in both runs ($B7F1 / $B7F4).",
+   "4": "With PREFIX, rows after ']RUN': a blank row, a blank row (where INPUT's '?' would be), '</EXAMPLES/>', a blank row, then the ']' prompt. Line 30 prints '</EXAMPLES/>'. Without PREFIX (HELLO typed): a blank row, '?HELLO', '<HELLO>', a blank row, then ']'. Line 30 prints '<HELLO>'."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "observed: the contract's setup line INPUT A$ typed at the ']' prompt after a cold start (no disk) does not wait on the reference: it prints a row with '?' and then '?ILLEGAL DIRECT ERROR', and returns to the ']' prompt. The contract's assert (waits_for_key) and its description ('INPUT waits at its prompt') expect otherwise. A$ = '/EXAMPLES/' in answer 1 is the disk's volume prefix. The hook calls were found by watching reads of $36-$39 by the Monitor's output and input entry points; the target is the address held in the hook at that moment."
+ }
 }
