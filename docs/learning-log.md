@@ -341,7 +341,9 @@ The lab's rerun on 676dd9e (basic.disks.002, basic.disks.timing.001):
 MOVE now steps the destination inline (3 bytes of F8): 53.03 cycles a
 byte over 4,900 bytes, against the reference's 54.0 (monitor.move.entry.001:
 226 cycles against 227). On Guadalcanal's 40,705-byte move that is about
-0.48 s saved, more than its remaining 0.433 s; the lab has not measured it.
+0.48 s saved, more than its remaining 0.433 s. The lab's rerun on 164c456
+(basic.disks.timing.001): Guadalcanal now finishes 0.050 s ahead of the
+reference and Make402 0.233 s ahead, with fewer ROM cycles on both.
 
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
