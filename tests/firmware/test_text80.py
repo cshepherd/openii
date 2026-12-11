@@ -305,9 +305,21 @@ class TestHoles(unittest.TestCase):
         self.assertNotEqual(r.outcome, RETURNED)
         self.assertEqual(m.peek(M80)[0], 0x09)
         self.assertEqual(m.peek(0x067B)[0], 0xA0, "the caller's A, at entry")
+        m = activated()                  # a fresh call: the one above never ended
         m.bus.type_keys(b"q")
         r = m.call("BASICIN", a=0xA0, max_cycles=2_000_000)
         self.assertEqual((r.outcome, m.peek(M80)[0]), (RETURNED, 0x01))
+
+    def test_04fb_after_basic_calls_while_inactive(self):
+        # text80.basicin.entry.001: input puts back the value from before ($FF);
+        # text80.basicout.entry.001: output clears b3 ($FF -> $F7)
+        m = text_machine()
+        m.poke(M80, 0xFF)
+        m.bus.type_keys(b"q")
+        r = m.call("BASICIN", a=0xA0, y=0xA5, max_cycles=2_000_000)
+        self.assertEqual((r.outcome, m.peek(M80)[0], r.y, r.p & 0xC3), (RETURNED, 0xFF, 0x00, 0x03))
+        r = m.call("BASICOUT", a=0xC1, y=0xA5, max_cycles=200_000)
+        self.assertEqual((r.outcome, m.peek(M80)[0], r.y), (RETURNED, 0xF7, 0xA5))
 
     def test_pascal_init_and_write(self):
         m = text_machine()

@@ -180,6 +180,16 @@ OpenII HGR leaves WNDTOP 0 and the cursor where it was). The lab is asked
 to reissue monitor.bell1.entry.001 and monitor.pread.entry.001 with A
 masked: it is the floating bus there.
 
+Third round, the 80-column BASIC entries: input saves $04FB and puts it
+back after the key (the reference rewrote $FF as $FF), rather than
+clearing b3; BASIC output clears b3 first ($FF becomes $F7, which also
+explains '$F7 after ctrl-U'; an active $01 stays). Input returns C set and
+Y = CH with N and Z from it, V clear; output and $C300 keep A's flags. The
+BASICIN and BASICOUT contracts now set $04FB = $FF, the value the lab's
+run started with (power-up memory, not set by the text_window setup). A
+test that called BASICIN again after an abandoned wait now starts fresh;
+a new one checks $04FB after BASIC calls while the firmware is off.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

@@ -108,7 +108,14 @@ QUITM       STA   M80
 * ---- output (BASICOUT) -------------------------------------------------------
 
 * OUT80: A through the firmware.  Returns A unchanged.
+* BASIC output clears b3 of $04FB first: $FF (reset, ESC ctrl-Q) becomes
+* $F7, an active $01 stays (text80.basicout.entry.001 answer 3).
 OUT80       PHA
+            LDA   M80
+            AND   #$F7
+            STA   M80
+            PLA
+            PHA
             JSR   OUT80A
             PLA
             RTS
@@ -216,8 +223,9 @@ IN80        BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
             LDY   CH
             JSR   STORECELL
 IN80K       LDA   #$20              ; inverse space
-            JMP   GETKEY80          ; ESC too: escape mode is RDCHAR's
-                                    ;   (text80.esc.end.001 answer 1)
+            JSR   GETKEY80          ; ESC too: escape mode is RDCHAR's
+            SEC                     ;   (text80.esc.end.001 answer 1); C set
+            RTS                     ;   (text80.basicin.entry.001 answer 2)
 
 * ESCK80: one key of escape mode, for RDCHAR (through ESC3): the '+'
 * cursor, the key, its action.  C=1 if escape mode continues.
@@ -234,15 +242,15 @@ GETKEY80    TAX                     ; the cursor code
             TXA
             JSR   STORECELL
             LDA   M80               ; b3 while waiting ($09 at a prompt,
-            ORA   #$08              ;   text80.holes.002 answer 2)
-            STA   M80
+            PHA                     ;   text80.holes.002 answer 2), then
+            ORA   #$08              ;   the value from before: $FF stays $FF
+            STA   M80               ;   (text80.basicin.entry.001 answer 3)
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
 :poll       LDA   KBD
             BPL   :wait
-            LDA   M80
-            AND   #$F7
+            PLA
             STA   M80
             PLA
             LDY   CH

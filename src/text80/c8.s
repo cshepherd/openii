@@ -54,11 +54,26 @@ WRAP80      PHA                     ; the function code
             PLA                     ; the language-card code (keeps C)
             PHP
             JSR   ROMOUT
+            TSX                     ; stack: P, Y, X, code, A' (X is pulled below)
+            LDA   $0104,X
+            CMP   #F_IN
+            BEQ   :in
             PLP
             PLY
             PLX
             PLA                     ; the function code
+            PLA                     ; A': N and Z from it, C the call's
+            RTS                     ;   (text80.c3init.entry.001, .basicout)
+:in         LDA   CH                ; input returns Y = CH, N and Z from
+            STA   $0102,X           ;   it, V clear, C set
+            PLP                     ;   (text80.basicin.entry.001 answer 2)
+            PLY
+            PLX
+            PLA                     ; the function code
             PLA                     ; A'
+            PHY
+            PLY
+            CLV
             RTS
 :call       JMP   (F80TAB,X)
 

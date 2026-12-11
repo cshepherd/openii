@@ -3,12 +3,15 @@
  "entry": "BASICIN",
  "status": "measured",
  "source": "owner request 2026-12-11 (a contract for every ABI entry); abi/entries.json BASICIN $C305: TRM87 Table 3-1, p.149 ($C305 = $38)",
- "description": "$C305, the 80-column firmware's input entry (Pascal-style table offset at $C305).",
+ "description": "$C305, the 80-column firmware's input entry (Pascal-style table offset at $C305). Setup $04FB = $FF added after import: the lab's run started with $FF there (power-up memory; answer 3 lists it as $FF before), which the text_window setup does not set.",
  "setup": {
   "text_window": true,
   "keys": "Q",
   "x": "5A",
-  "y": "A5"
+  "y": "A5",
+  "mem": {
+   "04FB": "FF"
+  }
  },
  "assert": {
   "returns": true
