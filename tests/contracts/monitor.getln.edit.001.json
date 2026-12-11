@@ -1,7 +1,7 @@
 {
  "id": "monitor.getln.edit.001",
  "entry": "GETLN1",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: monitor.fd75.getln.001 answers 1-7 (reference-measured, owner-reviewed 2026-12-10); TRM87 p.56 (GETLN); owner request 2026-12-10",
  "description": "Does the reference's GETLN family share $FD75's line editing? monitor.fd75.getln.001 measured $FD75: control characters stored and echoed through the output hook; left arrow allowed below the starting index, and at index 0 it echoes $88 then prints Return and the prompt with no backslash; ctrl-X echoes $98, then backslash, Return and the prompt, restarting at index 0; right arrow stores the screen character with bit 7 clear; a bell after each character stored at $F8 or above; the 256th character cancels the line; return with A = $8D, X at the Return, Y = $28 and P with N, Z and C clear (40-column window). OpenII's GETLN1 does not echo controls, prints a backslash on left arrow at 0, rings from $F0, and returns Y and P otherwise. Here GETLN1 ($FD6F) reads A, ctrl-A, B, ctrl-G, Return into the buffer from index 0.",
  "setup": {
@@ -22,5 +22,29 @@
   "Y and P on return from $FD75, GETLN and GETLN1 after 'AB' Return: (a) in the 40-column window as set up; (b) with WNDWDTH = 20 ($21); (c) with the line ending at a different column, 'ABCDEFG' Return; (d) in 80 columns (after PR#3). Is Y always the window width, or something else?",
   "When Return ends the line with characters already on the row to the right of the cursor (e.g. the row preset to 'XXXXXXXXXX', the cursor at column 0, 'AB' Return), are those characters cleared or left?",
   "Is $2A or $35 written by GETLN/GETLN1 as by $FD75 (monitor.fd75.getln.001 answer 7), and with what values after the setup?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "8D",
+   "x": "04",
+   "y": "28",
+   "p": "34",
+   "mem": {
+    "0200": "C181C2878D"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "A $8D, X $04, Y $28, P $34. $0200-$0204 = $C1 $81 $C2 $87 $8D. The output hook received, in order: A, $81, B, $87 (the bell rings), $8D. GETLN1 prints nothing before the first key.",
+   "2": "GETLN1: no item differs from $FD75; every case gave the same registers, buffer and output. GETLN first prints the prompt from $33 ('>') at the cursor; after that no item differs either (left arrow, left arrow at index 0, Ctrl-X, the bell from $F8 with 7 bells for a 255-character line, Return at $FF, the 256th character, the reprinted prompt after a cancel). The only visible effect is that the cursor starts one column to the right, after the prompt: with 'FXYZ' at columns 0-3, Ctrl-U Ctrl-U Return stores $58 $59, and ESC K Return Ctrl-U Ctrl-U Return stores $59 $5A.",
+   "3": "The same for $FD75, GETLN and GETLN1. (a) Y $28, P $34. (b) WNDWDTH $14: Y $14, P $34. (c) 'ABCDEFG' Return: Y $28, P $34. (d) After PR#3, using the 80-column firmware's own hooks, real key presses and the window it sets (WNDWDTH $50): Y $28, P $B4 (N set), in two runs each. So in the 40-column window Y equals WNDWDTH, but in 80 columns it is $28, not the window width.",
+   "4": "Cleared. With 'XXXXXXXXXX' at columns 0-9 of the row, the cursor at column 0 and 'AB' Return, the row reads 'AB' and blanks after it ('>AB' and blanks for GETLN). The same for all three entries.",
+   "5": "Yes, both write $2A and $35, as $FD75 does. After the setup (GETLN1), $2A = $02 and $35 = $28. In every case $2A ended as the cursor's column when Return was typed (GETLN 'AB' Return: $03, after the prompt; 'ABCDEFG' Return: $07; control characters do not move it), and $35 ended equal to the Y returned ($14 with WNDWDTH $14)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-10",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). $33 was set to '>' for all three entries. Answers 1-5 used a lab input routine on KSW that hands out keys from a table and a recording routine on CSW that passes each character on to COUT1, as in monitor.fd75.getln.001. Answer 3(d) instead used real key presses with KSW and CSW left as PR#3 set them."
+ }
 }

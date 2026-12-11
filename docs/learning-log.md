@@ -94,6 +94,19 @@ starts at $F8, and Y = $28 with N, Z and C clear on return. Whether GETLN
 itself shares this is asked in monitor.getln.edit.001 before the shared
 loop changes; until then the contract fails on Y and P.
 
+The lab's answer (monitor.getln.edit.001): GETLN and GETLN1 share every
+item; Return clears the rest of the row; Y is the window's width in 40
+columns (and $28 in 80, which OpenII does not match), with $35 the same.
+The shared loop now stores every key first, echoes controls, and ends
+through CROUT1 with N, Z and C clear. Three old line-input tests had
+encoded OpenII's earlier unmeasured choices (backslash on left arrow at 0,
+bit 7 kept by right arrow, the bell from $F0) and were changed to the
+measurements.
+
+$F53A (owner: the hi-res line-drawing entry) was missing: a call there ran
+into packed BASIC code. OA2FS does not list it, so it is a verify stub with
+contract basic.hires.f53a.001 asking the lab for its interface.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

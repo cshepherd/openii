@@ -285,52 +285,57 @@ RDCHAR_I    JSR   RDKEY
 *@unit
 * GETLN1: read a line into INBUF through RDCHAR, echoing, with no prompt.
 * (GETLN is inline: COUT the PROMPT, falling in.  GETLNZ: CROUT first.)
-*   left arrow   rub out; with nothing to rub out, cancel the line
-*   right arrow  take the character under the cursor
-*   ctrl-X       cancel: backslash, return, prompt again
-*   controls are stored but not echoed; past 240 characters each key rings
-*   the bell; a 256th character cancels.
-* Returns X = length, INBUF,X = CR.
+* Every key is stored first, then acted on and echoed through COUT, controls
+* included (monitor.fd75.getln.001 answers 4-6; GETLN and GETLN1 alike,
+* monitor.getln.edit.001 answer 2):
+*   left arrow   echoed, back one, below the starting index too; from index
+*                0 it cancels: return, prompt again, no backslash
+*   right arrow  the character under the cursor, bit 7 clear
+*   ctrl-X       echoed, then backslash, return, prompt again from index 0
+*   a bell after each character stored at $F8 or above; the 256th cancels.
+* Return clears the rest of the row (answer 4) and ends the line: X at it,
+* A = $8D, Y = the cleared row's end (the window's width in 40 columns) and
+* N, Z, C clear (answer 3).
 GETLN1_I    LDX   #0
-* GETLNX ($FD75): the same from buffer index X, with no prompt: keys go to
-* $0200 + X on, and it returns at Return with $8D stored there, A = $8D and
-* X at it (owner 2026-12-10, contract monitor.fd75.getln.001, pending the
-* lab: editing keys and wrap past $FF are GETLN1's until it answers).
-* Integer BASIC reads its lines here (reset.f8only.001 answer 7).
+* GETLNX ($FD75): the same from buffer index X, with no prompt
+* (monitor.fd75.getln.001).  Integer BASIC reads its lines here
+* (reset.f8only.001 answer 7).
 GETLNX      JSR   RDCHAR_I
             LSR   MSLOT             ; each key shifts $07F8 right one bit
 *                                     (text40.scroll.wide.001 answer 1)
-            CMP   #CHR_BS
-            BEQ   :back
-            CMP   #CHR_CANCEL
-            BEQ   :cancel
             CMP   #CHR_FWD
             BNE   :store
             JSR   CURCOL            ; the 80-column display: COL80
             TAY
             JSR   LOADCELL
             JSR   SCR2ASC
+            AND   #$7F
 :store      STA   INBUF,X
             CMP   #CHR_CR
             BEQ   :done
-            PHA
-            AND   #$7F
-            CMP   #$20
-            PLA
-            BCC   :quiet
+            CMP   #CHR_BS
+            BEQ   :back
+            CMP   #CHR_CANCEL
+            BEQ   :cancel
             JSR   COUT
-:quiet      CPX   #240
+            CPX   #$F8
             BCC   :more
             JSR   BELL_I
 :more       INX
             BNE   GETLNX
-:cancel     LDA   #"\"
-            JSR   COUT
-            JSR   CROUT_I
+            LDA   #"\"              ; the 256th character: cancel
+            BRA   :bsl
+:cancel     JSR   COUT              ; the ctrl-X itself
+            LDA   #"\"
+:bsl        JSR   COUT
+:redo       JSR   CROUT_I
             JMP   GETLN
-:back       CPX   #0
-            BEQ   :cancel
+:back       JSR   COUT              ; the left arrow itself
+            TXA
+            BEQ   :redo
             DEX
-            JSR   COUT
             BRA   GETLNX
-:done       JMP   CROUT_I
+:done       JSR   CROUT1            ; the rest of the row, then Return
+            CPY   #$00              ; N, Z from Y; C clear
+            CLC
+            RTS

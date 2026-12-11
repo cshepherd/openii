@@ -296,27 +296,68 @@ class TestLineInput(unittest.TestCase):
         self.m.bus.type_keys(keys)
         return self.m.call("GETLN", max_cycles=3_000_000)
 
-    def test_controls_are_stored_not_echoed(self):
+    def test_controls_are_stored_and_print_nothing_visible(self):
         r = self.getln(b"A\x07B\r")
         self.assertEqual(r.x, 3)
         self.assertEqual(self.m.peek(0x200, 3), b"\xC1\x87\xC2")
         self.assertTrue(self.m.screen()[0].startswith(">AB "))
 
     def test_left_arrow_with_nothing_to_rub_out_cancels(self):
+        # monitor.fd75.getln.001 answer 4: from index 0 left arrow cancels
+        # with no backslash: return, prompt, start again at 0
         r = self.getln(b"\x08OK\r")
         self.assertEqual(r.x, 2)
-        self.assertTrue(self.m.screen()[0].startswith(">\\"))
+        self.assertEqual(self.m.screen()[0].rstrip(), ">")
+        self.assertTrue(self.m.screen()[1].startswith(">OK"))
+
+    def test_rubbed_out_keys_stay_in_the_buffer(self):
+        # answer 4: ABC, two left arrows, D, Return: $0203 keeps the $88
+        r = self.getln(b"ABC\x08\x08D\r")
+        self.assertEqual(r.x, 2)
+        self.assertEqual(self.m.peek(0x200, 4), b"\xC1\xC4\x8D\x88")
+
+    def test_ctrl_x_echoes_then_cancels(self):
+        # answer 4: $98 to the output hook, then backslash, return, prompt
+        r = self.getln(b"AB\x18OK\r")
+        self.assertEqual(r.x, 2)
+        self.assertTrue(self.m.screen()[0].startswith(">AB"))
+        self.assertTrue(self.m.screen()[1].startswith(">OK"))
+        self.assertEqual(self.m.peek(0x200, 3), b"\xCF\xCB\x8D")
+
+    def test_controls_are_stored_and_echoed(self):
+        # answer 5: A, ctrl-A, B, ctrl-G, Return; the bell rings
+        self.m.bus.events.clear()
+        r = self.getln(b"A\x01B\x07\r")
+        self.assertEqual(r.x, 4)
+        self.assertEqual(self.m.peek(0x200, 5), b"\xC1\x81\xC2\x87\x8D")
+        self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events))
+
+    def test_return_clears_the_row_and_sets_y_and_flags(self):
+        # monitor.getln.edit.001 answers 3, 4: the rest of the row blanked;
+        # Y the window's width, $35 the same, N Z C clear
+        self.m.poke(row_base(0), [0xD8] * 10)
+        r = self.getln(b"AB\r")
+        self.assertEqual(self.m.screen()[0].rstrip(), ">AB")
+        self.assertEqual(r.y, 40)
+        self.assertEqual(self.m.peek(0x35)[0], 40)
+        self.assertEqual(r.p & 0x83, 0)
 
     def test_right_arrow_picks_up_the_screen(self):
         self.m.poke(row_base(0), [0xA0, 0xD8, 0xD9])     # " XY" after the prompt
         r = self.getln(b"\x15\x15\r")
         self.assertEqual(r.x, 2)
-        self.assertEqual(self.m.peek(0x200, 2), b"\xD8\xD9")
+        # stored with bit 7 clear (monitor.fd75.getln.001 answer 4)
+        self.assertEqual(self.m.peek(0x200, 2), b"\x58\x59")
 
-    def test_bell_after_240_characters_and_cancel_at_256(self):
+    def test_bell_from_f8_and_cancel_at_256(self):
+        # monitor.fd75.getln.001 answer 6: a bell after each character
+        # stored at $F8 or above; none before
         self.m.bus.events.clear()
-        r = self.getln(b"A" * 241 + b"\r")
-        self.assertEqual((r.outcome, r.x), (RETURNED, 241))
+        r = self.getln(b"A" * 248 + b"\r")
+        self.assertEqual((r.outcome, r.x), (RETURNED, 248))
+        self.assertFalse(any(e.addr == 0xC030 for e in self.m.bus.events))
+        r = self.getln(b"A" * 249 + b"\r")
+        self.assertEqual((r.outcome, r.x), (RETURNED, 249))
         self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events))
         r = self.getln(b"B" * 256 + b"OK\r")
         self.assertEqual(r.x, 2, "a 256-character line is cancelled")
