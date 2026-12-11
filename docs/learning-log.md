@@ -261,6 +261,18 @@ sets its own vector, as DOS 3.3 does; where the reference writes it is not
 measured. The reset also leaves MIXED alone now (answer 6); a test had
 held OpenII's own unmeasured MIXCLR.
 
+**The 46 disks on cb4b95c (basic.disks.002 rerun).** The lab's build
+matched ours (CD 646834e8 / EF 5e5d3250). Nothing regressed: every disk
+gives the captures of the previous build, and every end state is the
+reference's. Six capture differences are the cursor's blink phase; the
+seventh is timing (Guadalcanal reaches the same screens about 2.5 s later;
+Make402 runs about 0.25 s behind). One visible difference: after
+PRINT CHR$(4);"PREFIX" under BASIC.SYSTEM, the reference's INPUT shows no
+'?', OpenII's does, and BASIC.SYSTEM re-installs its hooks once more.
+basic.input.prefix.001 asks what INPUT passes through the hooks, and when.
+The local corpus (9 images, candidate only, 15 and 60 s) also matches the
+previous run.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

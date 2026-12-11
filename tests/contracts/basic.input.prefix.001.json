@@ -1,0 +1,21 @@
+{
+ "id": "basic.input.prefix.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11; LAB: basic.disks.002 answer 1 (rerun on cb4b95c)",
+ "description": "INPUT after a BASIC.SYSTEM command that answers through input: on a ProDOS 1.1.1 + BASIC.SYSTEM disk, 10 PRINT CHR$(4);\"PREFIX\" / 20 INPUT A$ / 30 PRINT \"<\";A$;\">\" leaves the row where INPUT would prompt blank on the reference; OpenII shows '?' there, and BASIC.SYSTEM re-installs its hooks ($36-$39) once more on OpenII. What INPUT passes to the hooks, and when, decides it; OpenII will not infer it from BASIC.SYSTEM's code. The local run is only a stand-in without a disk (INPUT waits at its prompt); the questions are the measurement.",
+ "setup": {
+  "lines": [
+   "INPUT A$"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "On the reference, booted from a ProDOS 1.1.1 + BASIC.SYSTEM disk, RUN the three-line program above. During line 20 (from the first instruction of INPUT to the start of line 30), every call made through the output hook ($36-$37) and the input hook ($38-$39), in order: for each, which hook, the address it jumped to, and A (the character) on entry; and the value of $36-$39 before each call.",
+  "The same with line 10 removed (INPUT with nothing pending from BASIC.SYSTEM): the same list. Which characters does INPUT send through the output hook before it reads, and does '?' go through the hook in both runs?",
+  "Between the two runs, does anything else INPUT reads or writes differ: $33 (the prompt character) before and after, and any zero-page byte INPUT changes?",
+  "What the screen shows after RUN in both runs, row by row (blank rows included), and what line 30 prints."
+ ]
+}
