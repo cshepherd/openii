@@ -1,0 +1,26 @@
+{
+ "id": "basic.tape.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (add BASIC's tape statements); LAB: monitor.cassette.001 and monitor.cassette.cmd.001 (the tape format, WRITE $FECD and READ $FEFD); AS names SAVE, LOAD, SHLOAD, STORE and RECALL; their record layout here is the measurement",
+ "description": "Applesoft's cassette statements: SAVE, LOAD, SHLOAD, STORE, RECALL. OpenII reports ?UNSUPPORTED ERROR for all five. The tape format and the routines that write and read it are measured (monitor.cassette.001); what BASIC puts on the tape around them is not. The lab can trace the calls to WRITE ($FECD) and READ ($FEFD) and their A1-A2 ranges; no code needs reading. Here: a one-line program saved.",
+ "setup": {
+  "lines": [
+   "10 PRINT 1",
+   "SAVE"
+  ]
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "SAVE of the setup's program (10 PRINT 1): every call to WRITE ($FECD): A, X, Y, P (carry), A1 ($3C-$3D) and A2 ($3E-$3F) at the call, and the bytes in A1..A2 then. Where each range lies (in zero page, the program, elsewhere) and what any bytes not from the program mean (a length, a flag): give their values for this program and for a two-line program (10 PRINT 1 / 20 PRINT 2). The screen and the characters through the output hook during SAVE, and the cycles from the line's Return to the next prompt.",
+  "LOAD: with the reference's recording of question 1's SAVE playing (recorded and played as in monitor.cassette.001 answer 4) and a different program in memory first (5 REM X): every call to READ ($FEFD) with A, X, Y, P, A1 and A2; the program afterwards (LIST), the bytes of $67-$70, $73-$74, $AF-$B0 and any other zero page LOAD changes (old and new), the screen, and the output-hook characters.",
+  "LOAD with a bad check in the second record (one data bit changed, as in monitor.cassette.001 answer 5), and separately in the first record: what is shown (ERR, ?SYNTAX ERROR, a bell, nothing), whether LOAD returns to the prompt, and what is left in memory and the zero page of question 2. With ONERR GOTO in effect (a program 10 ONERR GOTO 100 / 20 LOAD / 100 PRINT PEEK (222)), does the error go to line 100 and with which code?",
+  "SHLOAD with a recording of a small shape table (lab's choice, e.g. two shapes, as the Applesoft manual's example): every call to READ with A1-A2; where the table lands and what HIMEM ($73-$74) and the shape-table pointer ($E8-$E9) are afterwards; the screen. How the recording was made (which bytes, in which records).",
+  "STORE A, for DIM A(3) with A(0..3) = 1, 2, 3, 4: every call to WRITE with A1-A2 and the bytes; then RECALL A with that recording into DIM A(3) set to zeros: every call to READ, and A(0..3) afterwards. Then RECALL into an array of another size (DIM A(5)) and into another name (DIM B(3), RECALL B): what happens (an error and its text, or a copy and how much).",
+  "STORE and RECALL of a two-dimensional and an integer array (DIM C%(1,2) with values of your choice): the same lists as question 5, briefly.",
+  "For each statement: is a carriage return, a bell or any text sent to the output hook before the tape, after it, or on success, apart from errors? Does CTRL-C or RESET during a SAVE or LOAD have any effect worth recording (where it lands)?",
+  "Measured from a BASIC cold start (power-on with no bootable card, reset.cold.prompt.001 answer 1), each line typed at the prompt; say which cassette images were used and how they were made."
+ ]
+}

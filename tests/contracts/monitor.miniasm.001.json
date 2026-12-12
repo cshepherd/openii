@@ -1,0 +1,24 @@
+{
+ "id": "monitor.miniasm.001",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (add the mini-assembler); the command letter '!' is in OpenII's command list from the manuals' command summary; the mini-assembler's behaviour here is the measurement, not taken from any document or from memory",
+ "description": "The Monitor's '!' command, the mini-assembler. OpenII reports ?UNSUPPORTED MONITOR COMMAND. Here the Monitor types '!', then '300:LDA #01', ' STA 0400', ' BNE 0300', a line with a mnemonic that does not exist (' XYZ'), and an empty line. If the reference wants another syntax, the lab says what it accepts and runs the nearest equivalent.",
+ "setup": {
+  "text_window": true,
+  "keys": "!\r300:LDA #01\r STA 0400\r BNE 0300\r XYZ\r\r"
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "After the setup: the screen rows from the '!' line to the last prompt, as text, row by row (blank rows included), and every character through the output hook, in order. Which prompt character does the mini-assembler use, and where does the cursor wait at the end?",
+  "The bytes stored: $0300-$0306 after the setup, and every other byte written below $0800 (old and new values, stack page only outside the return address). Is anything stored for the bad line (' XYZ')?",
+  "How each accepted line is shown back: the exact text of the line(s) it prints for '300:LDA #01', ' STA 0400' and ' BNE 0300' (is it the L command's format, on the same row or a new one), and whether the typed line stays on screen.",
+  "Errors: what the bad mnemonic shows (text, a bell, a marker under the line, where the cursor goes) and whether the address advances. Also, separately: an operand that does not fit the mnemonic (' LDA (00),X' is valid, try ' STA #01'), and a branch out of range (' BNE 0400' typed at $0300): the same.",
+  "Operand forms: is the '$' before hex accepted or required, how many hex digits are taken, and are all of these accepted: 'LDA 01', 'LDA 0001' (which opcode: zero page or absolute), 'LDA 01,X', 'LDA (01),Y', 'LDA (01,X)', 'LDA (01)', 'JMP (0300)', 'JMP (0300,X)', 'ASL', 'ASL A', 'BBR', 'STZ 01'? For each: accepted or not, and the bytes stored.",
+  "Leaving and moving: does the empty line leave the mini-assembler, or what does; does a line starting with '$' run a Monitor command (e.g. '$300L') and then return to it; does 'addr:' with no instruction just move the address?",
+  "Registers and state afterwards at the Monitor prompt: $3A-$3B (the last address), $3C-$3F, $2E, $2F, $31, $33 (the prompt character), $34; and whether the Monitor's own commands work again at once ('300.306' after leaving).",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup; the Monitor entered at MON ($FF69) and the keys typed at its prompt."
+ ]
+}

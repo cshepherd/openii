@@ -1,0 +1,21 @@
+{
+ "id": "monitor.cmd.s.001",
+ "entry": "MON",
+ "status": "pending_reference_measurement",
+ "source": "owner request 2026-12-11 (add the Monitor's remaining commands); the command letter S is in OpenII's command list from the manuals' command summary, its action is not taken from any document or from memory",
+ "description": "The Monitor's S command. OpenII reports ?UNSUPPORTED MONITOR COMMAND for it and does not know what it does on the reference: these questions are the whole specification. Here the Monitor deposits three NOPs and a BRK at $0300 and types '300S'.",
+ "setup": {
+  "text_window": true,
+  "keys": "300:EA EA EA 00\r300S\r"
+ },
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "After the setup ('300S'): what S does. The screen rows from '*300S' to the next prompt, as text; every character through the output hook, in order; every byte written below $0800 (old and new values, stack page only outside the return address); any code run at $0300-$0303, and A, X, Y, P, S and $3A-$3B afterwards.",
+  "S with no address ('S'), and typed again right after question 1 ('S' twice in a row): the same list. Does it continue from where the last S left off?",
+  "Does S read or write any soft switch or I/O location ($C000-$C0FF) apart from the keyboard and the output it prints? Which, in order.",
+  "If S takes other forms (a range 'A1.A2S', a count, or a key while it runs), what they do; and how S ends (by itself, or a key).",
+  "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup; the Monitor entered at MON ($FF69) and the keys typed at its prompt."
+ ]
+}
