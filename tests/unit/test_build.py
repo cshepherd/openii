@@ -359,11 +359,11 @@ class TestMemoryLayoutDoc(unittest.TestCase):
         t = copy.deepcopy(self.target)
         regs = {r["name"]: r for r in t["regions"]}
         regs["c3"]["modules"].remove("src/monitor/cassin.s")
-        regs["c1"]["modules"].append("src/monitor/cassin.s")
+        regs["c8"]["modules"].append("src/monitor/cassin.s")
         text = self.layout.render(t, self.entries, self.tmp / "asm")
         self.assertNotEqual(text, self.layout.DOC.read_text())
-        c1 = text[text.index("### `c1`"):text.index("### `c3`")]
-        self.assertIn("`src/monitor/cassin.s` | $C2E3", c1)
+        c8 = text[text.index("### `c8`"):text.index("## Packs")]
+        self.assertIn("| `src/monitor/cassin.s` | $CF", c8)
 
 
 if __name__ == "__main__":

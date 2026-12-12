@@ -181,6 +181,15 @@
    "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged. The JSR to COUT is at $DB64: BASIC.SYSTEM reads the return address $DB66 under a trace's '#'."
   },
   {
+   "name": "BAS_DD7B",
+   "addr": "DD7B",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: tools/corpus.py run --failed --entries, 2026-12-12: entered from RAM by JSR in 63 titles of the development partition",
+   "verify": true,
+   "note": "What the reference does here is a lab question (contract basic.corpus.001, which also asks about the other 15 addresses the corpus run found); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+  },
+  {
    "name": "BASIC_COLD",
    "addr": "E000",
    "kind": "nonreturning",

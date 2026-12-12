@@ -56,7 +56,8 @@
       "end": "C2FF",
       "modules": [
         "src/monitor/distab.s",
-        "src/basic/tape.s"
+        "src/basic/tape.s",
+        "src/basic/tio.s"
       ],
       "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s), through HCALLX"
     },

@@ -4,6 +4,20 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — lab questions from the corpus (basic.corpus.001)
+
+The contract asks what the reference does at the 16 undocumented ROM
+addresses that 3 or more failing titles enter from RAM. The 23 entered by
+fewer titles are listed as lower priority. Its runnable entry is one stub,
+`BAS_DD7B`, the address 63 titles call. The SSI titles now stop with a named
+trap instead of `?OVERFLOW ERROR`.
+
+Sixteen stubs did not fit. Twelve fall in BASIC's span, 24 bytes against 18
+free, and the fixed points broke packing even after `TIO` (29 bytes, run
+only under HCALLX) moved to $C100, which it fills exactly. CLAUDE.md allows
+a question or a verify entry, so the other 15 are questions. Each will need
+room once the lab says what it must do.
+
 ## 2026-12-12 — the corpus at scale: first development run
 
 **Scanner.** The owner's corpus folder held 115 plain images. Most of the

@@ -1,7 +1,7 @@
 *==============================================================================
-* tapeio.s -- the records of BASIC's tape statements (tape.s), in BASIC's
-* ROM for room.  Run only from tape.s, through HCALLX, so the internal ROM
-* (CASSW, CASSR, XPUTMSG) is in sight.  Original OpenII code.
+* tapeio.s -- the second record of BASIC's tape statements (tape.s), in
+* BASIC's ROM for room; the record I/O itself (TIO) is in tio.s, in $C100.
+* Run only from tape.s, through HCALLX.  Original OpenII code.
 *==============================================================================
 
 * TBODY: the second record, ARYPNT to LOWTR + LINNUM, lead 0, the carry set
@@ -22,17 +22,4 @@ TBODY       LDA   #TEMPST
             STA   A2H
             LDY   #0
             CPY   TSTMT             ; C: SAVE ($00)
-* TIO: A1..A2 to tape, or from it (TSTMT bit 7), lead Y, carry C; then "ERR"
-* if a read's check failed, and the bell.  SHLOAD's reads are quiet.
-TIO         BIT   TSTMT
-            BVS   :quiet
-            BMI   :read
-            JSR   CASSW
-            BRA   :bell
-:read       JSR   CASSR
-            BCC   :bell
-            LDY   #MSG_ERR-MSGS
-            JSR   XPUTMSG
-:bell       LDA   #CHR_BELL
-            JMP   XCOUT
-:quiet      JMP   CASSR
+            JMP   TIO               ; (tio.s, in $C100)
