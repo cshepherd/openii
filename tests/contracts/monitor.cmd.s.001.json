@@ -1,7 +1,7 @@
 {
  "id": "monitor.cmd.s.001",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (add the Monitor's remaining commands); the command letter S is in OpenII's command list from the manuals' command summary, its action is not taken from any document or from memory",
  "description": "The Monitor's S command. OpenII reports ?UNSUPPORTED MONITOR COMMAND for it and does not know what it does on the reference: these questions are the whole specification. Here the Monitor deposits three NOPs and a BRK at $0300 and types '300S'.",
  "setup": {
@@ -17,5 +17,26 @@
   "Does S read or write any soft switch or I/O location ($C000-$C0FF) apart from the keyboard and the output it prints? Which, in order.",
   "If S takes other forms (a range 'A1.A2S', a count, or a key while it runs), what they do; and how S ends (by itself, or a key).",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup; the Monitor entered at MON ($FF69) and the keys typed at its prompt."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "003C": "0103",
+    "0300": "EAEAEA00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "S searches memory for a two-byte value, the bytes at $42 and $43 (A4): an address matches when its byte equals $42's and the next byte equals $43's. With '300S' it checks one address, $0300; there is no match ($EA $EA there), so it prints nothing. Rows: '*300S', a blank row, '*'. Through the output hook after the line's carriage return: $8D (the line's own), then $8D and $AA for the next prompt; nothing from S. Written by S itself: only $3C (A1 low, $00 to $01), so A1 ends at $0301, one past the address checked. The other writes during the line are the ones every Monitor line makes as it is parsed and the prompt printed (as for a line '300' up to its command): $24-$25, $28-$29, $31, $33 (rewritten with $AA), $34, $35, $3D, $3E-$3F, $40-$41, $01E4-$01EE of the stack as working space, and the prompt's row of text page 1; nothing else below $0800. No code runs at $0300-$0303: no instruction is fetched there. S does not show or save registers: $45-$49 are not written. $3A-$3B stay $00 $FF, as before the line. From the hook receiving the line's $8D to it receiving the next prompt's $8D: 1,372 cycles. When there is a match, S sends $8D, then the address as four hex digits and '-' (a row such as '0310-'), with nothing after it, for each matching address in order. The next prompt's '*' comes on the row below the last one. In the setup, $42-$43 held $00 $FF from power-on memory; the setup does not set them.",
+   "2": "'S' alone, typed after the deposit line: it checks one address, A1 as the deposit line left it ($0300); there is no match; A1 ends at $0301. Rows: '*S', a blank row, '*'. Writes as in question 1 ($3C $00 to $01), except that with no number typed $3D and $40-$41 are not written; 865 cycles from the line's $8D to the next prompt's. 'S' typed right after '300S': it checks $0301, A1 as the first S left it, and A1 ends at $0302; nothing printed. Rows: '*300S', blank, '*S', blank, '*'. So yes: with no address, S goes on from A1, which each S leaves one past the last address it checked, and the value in $42-$43 stays.",
+   "3": "No. S itself reads and writes nothing in $C000-$C0FF. The only I/O during the line comes from printing. Each carriage return sent to the output hook reads $C01F, $C000 and $C015, writes $C007, reads $C01F and writes $C006. Each other character sent reads $C01F. This is the same as for any Monitor output. With no match, that is only the line's own carriage return.",
+   "4": "'A1.A2S' checks every address from A1 to A2 in order, and A1 ends at A2+1. With '300.303S' it read $0301-$0304, the byte after each address, so the pair starting at A2 is checked too. 'V<A1.A2S' sets the value first: V goes to A4, its low byte to $42 and its high byte to $43. So '2211<310.31FS' over $11 $22 $33 $44 $00 $FF $22 $11 $44 $33 printed '0310-', and '3344<310.31FS' printed '0318-'. With $00 $FF in $42-$43, '310.31FS' over $00 $FF repeated printed every even address from $0310 to $031E. Over $00 $FF $00 $FE $01 $FF $00 $00 $FF $00 $FF $FF $00 $FF it printed '0310-', '0317-', '0319-' and '031C-'. 'A1S' checks one address, 'S' alone checks A1, and with A2 below A1 it checks one address. No count form was tried. S ends by itself after A2. It does not read the keyboard apart from the output path's read on each carriage return, and keys do not stop or pause it. During '800.BFFES', which printed a row for every second address, three Ctrl-C or one Ctrl-S typed at once made no difference: S had reached the same address ($0ABE) after the same time. Each printed row scrolls the screen, so an S with many matches runs for seconds.",
+   "5": "Yes. Window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0, registers A = X = Y = $00. MON ($FF69) entered by JSR from a lab stub with P $24 and S $F0. MAME typed the keys at the prompt. Cycle counts are bus accesses."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "observed: after the line the Monitor waits at its prompt; $3C-$3D = $0301 (A1); $0300-$0303 as deposited. S's search value is in $42-$43, which the contract's setup does not set: the reference had $00 $FF there from power-on memory. A test that relies on a match must set them, for example with 'V<' as in answer 4. Reference only."
+ }
 }

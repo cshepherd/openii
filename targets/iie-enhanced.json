@@ -46,7 +46,7 @@
         "src/text80/text80.s",
         "src/monitor/cxcall.s",
         "src/monitor/moncx.s",
-        "src/monitor/cassin.s"
+        "src/monitor/cassin.s", "src/monitor/search.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
     },

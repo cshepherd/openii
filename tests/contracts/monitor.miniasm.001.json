@@ -1,7 +1,7 @@
 {
  "id": "monitor.miniasm.001",
  "entry": "MON",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-11 (add the mini-assembler); the command letter '!' is in OpenII's command list from the manuals' command summary; the mini-assembler's behaviour here is the measurement, not taken from any document or from memory",
  "description": "The Monitor's '!' command, the mini-assembler. OpenII reports ?UNSUPPORTED MONITOR COMMAND. Here the Monitor types '!', then '300:LDA #01', ' STA 0400', ' BNE 0300', a line with a mnemonic that does not exist (' XYZ'), and an empty line. If the reference wants another syntax, the lab says what it accepts and runs the nearest equivalent.",
  "setup": {
@@ -20,5 +20,29 @@
   "Leaving and moving: does the empty line leave the mini-assembler, or what does; does a line starting with '$' run a Monitor command (e.g. '$300L') and then return to it; does 'addr:' with no instruction just move the address?",
   "Registers and state afterwards at the Monitor prompt: $3A-$3B (the last address), $3C-$3F, $2E, $2F, $31, $33 (the prompt character), $34; and whether the Monitor's own commands work again at once ('300.306' after leaving).",
   "Measured from I's text_window setup: window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW = COUT1, KSW = KEYIN, text page 1 blank, and the registers and memory in the setup; the Monitor entered at MON ($FF69) and the keys typed at its prompt."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0300": "A9018D0004D0F9",
+    "003A": "0703"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Rows from the '!' line, by row number: 1 '*!'; 2 blank; 3 the row for $0300: '0300-   A9 01', the mnemonic LDA at column 20 and the operand '#$01' at column 26; 4 the row for $0302: '0302-   8D 00 04', STA, operand '$0400'; 5 the row for $0305: '0305-   D0 F9', BNE, operand '$0300'; 6 '! XYZ'; 7 '    ^' (the caret at column 4); 8 '!'; 9 blank; 10 '*'. The cursor waits on row 10 at column 1, after the Monitor's '*'. The mini-assembler's prompt is '!' ($A1, also written to $33 while it runs). Through the output hook, in order: the '!' line's $8D; $8D; '!'; then for each accepted line its typed characters, its $8D, three spaces, $8D, the row's text, $8D, and '!'. For ' XYZ': its characters, $8D, four spaces, '^', $87, $8D, '!'. For the empty line: its $8D, then $8D and '*'.",
+   "2": "$0300-$0306 = $A9 $01 $8D $00 $04 $D0 $F9. Nothing is stored for ' XYZ': page 3 is written only for the three accepted lines, and with an error the address does not move. Other writes below $0800 from the '!' line to the end, as value before, then at the end: $24 $02 then $01; $25 $01 then $0A; $28-$29 $80 $04 then $28 $05; $2A $02 then $01; $2C-$2D $00 $FF then $00 $00; $2E $00 then $59; $2F $FF then $01; $31 $FF then $00; $33 $AA, $A1 while in the mini-assembler, $AA at the end; $34 $00 then $FF; $35 $01 then $00; $3A-$3B $00 $FF then $07 $03; $3C-$3D $00 $FF then $00 $00; $3E-$3F $00 $FF then $00 $00; $40-$41 $00 $FF then $00 $03; $42-$44 $00 $FF $00 then $B6 $CE $01. Also the input buffer $0200-$020B (the typed lines), $01D5-$01EE of the stack as working space, and the screen rows of text page 1.",
+   "3": "Each accepted line is replaced on screen by the L command's row for it (monitor.list.disasm.001 answers 1 and 2), on the same row as the typed line. The typed line does not stay. After the line's $8D (the cursor now on the row below), it sends three spaces there. It then moves the cursor up two rows without sending anything (CV written directly), sends $8D so that the cursor is at column 0 of the typed line's row, and then sends the row's text and $8D. A row with no operand ($EA was tried) is sent with three spaces after the mnemonic, before its $8D.",
+   "4": "A line that is not accepted stays on screen as typed. The next row has spaces up to a caret '^', then the bell ($87) through the hook, then $8D and a new '!' prompt on the row after. Nothing is stored and the address does not move: an accepted line after four bad ones was stored at $0302, right after the first line's two bytes. Caret columns, counted from 0 on the typed row, which starts with '!': ' XYZ' 4 (under the Z); STA with '#01' 8 (under the last character); BNE with '0400', typed at $0302, 9 (under the last character); LDA with '(00),X' 9 (under the ')'). That last form is not accepted.",
+   "5": "The '$' is accepted but not needed. Up to four hex digits are kept, the last four typed: '12345' gave $2345. A value below $0100 gives the zero-page form even if typed with four digits. Typed after the mnemonic LDA, and stored in order from $0300: '01' gave $A5 $01; '0001' gave $A5 $01; '01,X' gave $B5 $01; '(01),Y' gave $B1 $01; '(01,X)' gave $A1 $01; '$01' gave $A5 $01; '#$01' gave $A9 $01; '1' gave $A5 $01; '123' gave $AD $23 $01; '12345' gave $AD $45 $23; '0001,X' gave $B5 $01; '01,Y' gave $B9 $01 $00 (no zero-page form with Y for this mnemonic). '(01)' is not accepted (caret at column 9). JMP with '(0300)' gave $6C $00 $03; JMP with '(0300,X)' is not accepted (caret at column 13). 'ASL' alone gave $0A. 'ASL A' gave $06 $0A: the A is read as the hex number $0A, so it is a zero-page shift of $0A. 'BBR' is not accepted (caret at column 4). STZ with '01' is not accepted (caret at column 7, under the last character). Each accepted line's row is shown as in question 3.",
+   "6": "The empty line leaves: it sends $8D, then $8D and '*', and the Monitor's prompt follows with a blank row before it. A line starting with '$' is not accepted: '$300L' gave a caret at column 1 (under the '$') and the bell; the listing was not shown, the mini-assembler stayed, and the next line was stored at the address it had reached ($0302). 'addr:' with no instruction ('310:') gave a caret at column 5 (one past the ':') and the bell, but it does move the address: the next line was stored at $0310.",
+   "7": "At the Monitor prompt after the setup: $3A-$3B = $07 $03 (the address after the last instruction stored, low byte first); $3C-$3F = $00 $00 $00 $00; $2E = $59; $2F = $01; $31 = $00; $33 = $AA (the Monitor's '*'; $A1 while in the mini-assembler); $34 = $FF. The Monitor's commands work at once: after leaving, '300.312' showed the usual memory rows from $0300, including the stored bytes.",
+   "8": "Yes. Window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, CSW $FDF0, KSW $FD1B, every visible cell of text page 1 set to $A0, registers A = X = Y = $00. MON ($FF69) entered by JSR from a lab stub with P $24 and S $F0. MAME typed the keys at the prompt. The extra lines of questions 4-6 were typed in the same way in separate runs."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-11",
+  "notes": "For review: the rows the mini-assembler prints are disassembly text: a mnemonic followed by its operand, as in L's rows. The importer refuses such text, so the rows are given here by field (address and bytes as printed, mnemonic, operand), and the typed forms are written with the mnemonic apart from the operand. The rows match L's format, which monitor.list.disasm.001 already describes. observed: outcome, the seven stored bytes, and $3A-$3B. Reference only."
+ }
 }

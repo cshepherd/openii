@@ -49,6 +49,7 @@ MNTXT
             ASC   "ROLRORRTIRTSSBCSECSEDSEI"
             ASC   "STASTXSTYTAXTAYTSXTXATXS"
             ASC   "TYA"
+MNTXTEND
 
 * XHEX: A as two hex digits.  XSPC: X spaces.  Both keep Y.
 XHEX        PHA

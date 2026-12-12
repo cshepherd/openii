@@ -21,3 +21,4 @@ CXTAB       DA    HCLRC
             DA    CXITEM                ; $1A: the Monitor's next command
             DA    CASSW                 ; $1C: WRITE (cassette.s)
             DA    CASSR                 ; $1E: READ (cassette.s)
+            DA    SRCHC                 ; $20: the Monitor's S (search.s)

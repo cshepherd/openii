@@ -235,9 +235,52 @@ class TestOtherCommands(unittest.TestCase):
         self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events), "bell")
 
     def test_documented_unimplemented_commands_say_so(self):
-        for cmd in ("S", "!"):
+        for cmd in ("!",):
             type_line(self.m, cmd)
             self.assertEqual(after(self.m, cmd)[0], "?UNSUPPORTED MONITOR COMMAND", cmd)
+
+
+class TestSearch(unittest.TestCase):
+    """S: rows "AAAA-" where the byte and the next are $42, $43; A1 ends one
+    past the last address checked (monitor.cmd.s.001)."""
+
+    def test_no_match_and_continuing(self):
+        m = monitor()
+        m.poke(0x42, [0x11, 0x22])
+        type_line(m, "300:EA EA EA 00")
+        type_line(m, "300S")
+        self.assertEqual(after(m, "300S")[:1], [""], "nothing printed; the usual blank row")
+        self.assertEqual(m.peek(0x3C, 2), b"\x01\x03")
+        type_line(m, "S")
+        self.assertEqual(m.peek(0x3C, 2), b"\x02\x03", "S alone goes on from A1")
+        self.assertEqual(m.peek(0x42, 2), b"\x11\x22", "the value stays")
+
+    def test_value_from_v_and_the_range(self):
+        m = monitor()
+        type_line(m, "310:11 22 33 44 00 FF 22 11 44 33")
+        type_line(m, "2211<310.31FS")
+        self.assertEqual(after(m, "2211<310.31FS")[:2], ["", "0310-"], "S sends $8D before each row")
+        self.assertEqual(m.peek(0x42, 2), b"\x11\x22")
+        self.assertEqual(m.peek(0x3C, 2), b"\x20\x03", "A1 = A2 + 1")
+        type_line(m, "3344<310.31FS")
+        self.assertEqual(after(m, "3344<310.31FS")[1], "0318-")
+
+    def test_every_match_in_order_and_the_pair_at_a2(self):
+        m = monitor()
+        m.poke(0x42, [0x00, 0xFF])
+        type_line(m, "310:00 FF 00 FE 01 FF 00 00 FF 00 FF FF 00 FF")
+        type_line(m, "310.31CS")
+        out = after(m, "310.31CS")
+        self.assertEqual(out[:5], ["", "0310-", "0317-", "0319-", "031C-"])
+        self.assertEqual(lines(m)[m.peek(CV)[0]], "*", "the prompt right below the last row")
+
+    def test_a1_s_checks_one_address(self):
+        m = monitor()
+        m.poke(0x42, [0x00, 0xFF])
+        type_line(m, "310:00 FF 00 FF")
+        type_line(m, "312S")
+        self.assertEqual(after(m, "312S")[1], "0312-")
+        self.assertEqual(m.peek(0x3C, 2), b"\x13\x03")
 
 
 class TestList(unittest.TestCase):

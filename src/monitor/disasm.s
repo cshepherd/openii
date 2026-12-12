@@ -14,7 +14,8 @@
 *==============================================================================
 
 LISTC       LDA   #20
-            PHA
+* LISTN: A rows (the mini-assembler's one, miniasm.s).
+LISTN       PHA
 :row        LDA   #$8D
             JSR   XCOUT
             LDA   PCH

@@ -25,7 +25,9 @@
 *   n ctrl-P/K     output / input to slot n (0: screen / keyboard)
 *   ctrl-Y         JSR to the user vector at $3F8
 *   ctrl-B/ctrl-C  BASIC cold / warm entry
-*   L S W R !      documented, not implemented: says so, abandons the line
+*   A1.A2S         search A1..A2 for the two bytes in A4 (V<A1.A2S)
+*   L, W, R        list; write, read cassette
+*   !              documented, not implemented: says so, abandons the line
 * Anything else rings the bell and abandons the rest of the line.
 *==============================================================================
 
@@ -207,6 +209,20 @@ CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
             RTS
 
 *@unit
+* S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
+CMD_SRCH    LDX   #$20
+            JSR   HCALLX
+            LDA   #M_NONE
+            RTS
+
+*@unit
+* XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
+XLDA1Y      STA   SETSLOTCX
+            LDA   (A1L),Y
+            STA   SETINTCX
+            RTS
+
+*@unit
 * Documented commands not implemented yet: say so, abandon the line.
 CMD_TODO    JSR   NEWOUT
             LDX   #MSG_TODO-MSGS
@@ -221,6 +237,6 @@ CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
             DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
             DA    CMD_REGS,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-P, K: CXPRIN
-            DA    CMD_LIST,CMD_TODO,CMD_WRITE,CMD_READ,CMD_TODO  ; L S W R !
+            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_TODO  ; L S W R !
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 
