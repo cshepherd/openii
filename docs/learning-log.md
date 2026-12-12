@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — the SSI group from basic.corpus.001
+
+The ticket answered all 16 addresses and 16 of the 23 minor ones. The
+first five implemented are the ones the SSI wargames call at boot: $DD7B
+(evaluate), $D64B (new), $DEC0 and $DEBE (check a character, a comma) and
+$E752 (FAC to 16 bits). Four are jumps to routines BASIC already had; $DEBE
+is two bytes, `LDA #$2C`, falling into $DEC0. Merlin32 will not take
+`#","` as an operand. Twelve bytes in all, and BASIC still packed.
+
+The tests (`tests/firmware/test_corpus_entries.py`) are the ticket's
+examples. Each wrong target caught but one: `GETAD1` for `GETADR` agrees on
+every value the ticket gave, because two's complement already maps -n to
+65536-n. The inputs where they differ (negative fractions, -65536) are
+questions in basic.corpus.002, not guesses.
+
+The contract's assertion was wrong: the reference's bare call does not
+return. Typed as `CALL 56699`, the expression is empty and the reference
+gives ?SYNTAX ERROR. The contract asserts only the outcome, since the
+lab's notes give the message but not the exact lines printed.
+
+Unblocked, the SSI titles go one step further and call $DD6C, which the
+lab had not logged because the contract did not list it. It is now a stub
+and a question (basic.corpus.002), as $DD7B was.
+
 ## 2026-12-12 — lab questions from the corpus (basic.corpus.001)
 
 The contract asks what the reference does at the 16 undocumented ROM

@@ -103,6 +103,16 @@
    "note": "Fixed by DOS 3.3's table or code: after DOS loads a program: reset, PRGEND, relink, prompt; at most 6 bytes pushed before the prompt's first CR."
   },
   {
+   "name": "BAS_D64B",
+   "addr": "D64B",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SCRTCH",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Empties the program and clears the variables; returns with S $F8 under the return address, A $00, X $F8, Z and C set. SSI titles at boot."
+  },
+  {
    "name": "BAS_D665",
    "addr": "D665",
    "kind": "call",
@@ -181,13 +191,43 @@
    "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged. The JSR to COUT is at $DB64: BASIC.SYSTEM reads the return address $DB66 under a trace's '#'."
   },
   {
+   "name": "BAS_DD6C",
+   "addr": "DD6C",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: tools/corpus.py run --entries, 2026-12-12: the SSI titles (AIRCOMBT, ALT2, ANTIETA2) call it from RAM right after $DD7B, once $DD7B was implemented (basic.corpus.001)",
+   "verify": true,
+   "note": "What the reference does here is a lab question (contract basic.corpus.002); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+  },
+  {
    "name": "BAS_DD7B",
    "addr": "DD7B",
    "kind": "call",
-   "impl": "stub",
-   "source": "CORPUS: tools/corpus.py run --failed --entries, 2026-12-12: entered from RAM by JSR in 63 titles of the development partition",
-   "verify": true,
-   "note": "What the reference does here is a lab question (contract basic.corpus.001, which also asks about the other 15 addresses the corpus run found); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+   "impl": "jump",
+   "target": "FRMEVL",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Evaluates one expression from the current character (TXTPTR on its first character); returns VALTYP, the FAC or a string descriptor at $A0-$A1, A $9D, X $00, Y $FF, carry clear. Called by SSI titles at boot, MECC Writer and others."
+  },
+  {
+   "name": "BAS_DEBE",
+   "addr": "DEBE",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_DEC0",
+   "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "$DEC0 with A a comma: past the comma, or ?SYNTAX ERROR."
+  },
+  {
+   "name": "BAS_DEC0",
+   "addr": "DEC0",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SYNCHR",
+   "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "A must be the current character: then CHRGET's next character and flags, Y $00, X kept; else ?SYNTAX ERROR."
   },
   {
    "name": "BASIC_COLD",
@@ -248,6 +288,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "The FAC's integer part (0-255) into X; ?ILLEGAL QUANTITY above 255."
+  },
+  {
+   "name": "BAS_E752",
+   "addr": "E752",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GETADR",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "The FAC to 16 bits in LINNUM, A high, Y low, $A0-$A1 high/low; -65535..65535 (negative n: 65536-n), else ?ILLEGAL QUANTITY; X $9D; carry clear."
   },
   {
    "name": "BAS_EA39",

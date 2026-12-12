@@ -510,6 +510,10 @@ class TestStackBalance(unittest.TestCase):
                 continue
             if e["name"] == "BAS_D665":    # resets the stack by design (basic.dos.001)
                 continue
+            if e["name"] == "BAS_D64B":    # returns with S $F8 by design (basic.corpus.001
+                continue                   #   answer 1; test_corpus_entries.TestScratch)
+            if e["name"] in ("BAS_DD7B", "BAS_DEBE", "BAS_DEC0"):  # CHRGET: need a cold
+                continue                   #   start; test_corpus_entries checks their S
             if e["name"] == "BAS_E6FB":    # ends in CHRGOT, BASIC's zero-page code: needs a
                 continue                   #   cold start (test_make402s_percentage_... covers it)
             if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
