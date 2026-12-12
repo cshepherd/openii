@@ -107,6 +107,17 @@ class TestWrite(unittest.TestCase):
             ok = all(66 <= v <= 376 for v in pair) or all(386 <= v <= 1138 for v in pair)
             self.assertTrue(ok, (i, pair))
 
+    def test_carry_set_makes_the_lead_gaps_652(self):
+        # monitor.cassette.cmd.001 answer 1: with C set the X-1 gaps are 652
+        m = text_machine()
+        m.poke(A1L, [0x00, 0x03, 0x00, 0x03])
+        t0 = m.cpu.cycles
+        m.call("WRITE", x=0x05, p=0x25, max_cycles=20_000)
+        g = m.bus.cassette_out_gaps(since=t0)
+        self.assertGreater(len(g), 10)
+        self.assertFalse(any(abs(v - LEAD) <= 4 for v in g))
+        self.assertTrue(all(abs(v - TONE) <= 4 for v in g), g)
+
     def test_lead_count_for_x_zero_and_one(self):
         # answer 3: X = 0 gives 255 gaps of 402, X = 1 none
         for x, want in ((0x00, 255), (0x01, 0)):
@@ -187,7 +198,7 @@ class TestRead(unittest.TestCase):
 
 class TestMonitorCommands(unittest.TestCase):
     """W and R: "300.303W" writes A1..A2 through WRITE, "300.303R" reads it back
-    through READ (monitor.cassette.cmd.001 asks what the reference shows)."""
+    through READ, called with X = 1 and C set (monitor.cassette.cmd.001)."""
 
     @classmethod
     def setUpClass(cls):
@@ -204,13 +215,19 @@ class TestMonitorCommands(unittest.TestCase):
     def test_w_writes_the_range_and_comes_back_to_the_prompt(self):
         from harness.machine import WAITING_FOR_KEY
         self.assertEqual(self.r.outcome, WAITING_FOR_KEY)
+        # answer 1: X = 1 (no lead gaps) and C set (64 x 256 tone gaps)
         g = self.gaps
-        lead = sum(1 for v in g[:300] if abs(v - LEAD) <= 4)
-        self.assertEqual(lead, 0x28 - 1, "X is W's command index")
-        self.assertEqual(decode(g[lead + 16130:]), [0x00, 0x01, 0x80, 0xFF, 0x81])
+        self.assertFalse(any(abs(v - LEAD) <= 4 for v in g[:300]), "no 402-cycle lead")
+        tone = g[:16384]
+        self.assertTrue(all(abs(v - TONE) <= 4 for v in tone))
+        self.assertEqual(sum(1 for v in tone if v >= 655), 64)
+        self.assertTrue(abs(g[16384] - 195) <= 6, g[16384:16386])
+        self.assertEqual(decode(g[16386:]), [0x00, 0x01, 0x80, 0xFF, 0x81])
         self.assertEqual(self.a1, b"\x04\x03")
+        # answer 2: nothing before the tape; the prompt's own blank row
         rows = self.rows
-        self.assertEqual(rows[rows.index("*300.303W") + 2], "*")
+        i = rows.index("*300.303W")
+        self.assertEqual(rows[i + 1:i + 3], ["", "*"])
 
     def read_line(self, gaps, line="300.303R"):
         m = self.m
@@ -224,14 +241,17 @@ class TestMonitorCommands(unittest.TestCase):
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
         self.assertEqual(self.m.peek(0x0300, 4), b"\x00\x01\x80\xFF")
         rows = [ln.rstrip() for ln in self.m.screen(hide_cursor=True)]
-        self.assertNotIn("ERR", " ".join(rows[rows.index("*300.303R"):]))
+        i = max(k for k, r in enumerate(rows) if r == "*300.303R")
+        self.assertEqual(rows[i + 1:i + 3], ["", "*"], "answer 3: no ERR")
 
     def test_r_says_err_on_a_bad_check(self):
         bad = signal([0x00, 0x00, 0x80, 0xFF], check=check_byte([0x00, 0x01, 0x80, 0xFF]))
         self.read_line(bad[:-4])
         self.assertEqual(self.m.peek(0x0300, 4), b"\x00\x00\x80\xFF")
+        # answer 4: ERR on the row below the line, the prompt right after it
         rows = [ln.rstrip() for ln in self.m.screen(hide_cursor=True)]
-        self.assertIn("ERR", " ".join(rows[rows.index("*300.303R"):]))
+        i = max(k for k, r in enumerate(rows) if r == "*300.303R")
+        self.assertEqual(rows[i + 1:i + 3], ["ERR", "*"])
 
 
 if __name__ == "__main__":

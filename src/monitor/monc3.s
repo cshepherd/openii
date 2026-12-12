@@ -63,7 +63,7 @@ ICMD_DOT
             BCC   :mode
             CMP   #M_LT
             BEQ   :source
-            JSR   XOPENA2
+            JMP   XOPENQ            ; opened, shown at the end (moncx.s)
 :mode       LDA   #M_DOT
             RTS
 :source     JSR   A2TOA1

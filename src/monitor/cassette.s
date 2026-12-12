@@ -5,7 +5,9 @@
 * description (monitor.cassette.001): every access to TAPEOUT flips the
 * output, so a recording is the gaps between accesses.
 *   tone:  X-1 gaps of 402 cycles (none for X = 1, 255 for X = 0), then
-*          63 x 256 of 652 (656 every 256th); READ sends 21 x 256 (answer 4)
+*          63 x 256 of 652 (656 every 256th); READ sends 21 x 256 (answer 4).
+*          With C set at entry the X-1 gaps are 652 and there is one round
+*          more (monitor.cassette.cmd.001 answer 1; the Monitor's W and R)
 *   sync:  195, then 250
 *   data:  each byte most-significant bit first, a bit as two gaps, about
 *          250 each for a 0 and 500 for a 1; then the check byte, $FF
@@ -13,7 +15,7 @@
 * Original OpenII code.
 *==============================================================================
 
-* CASSW: A1..A2 out, with Y = the lead count (WRITE's X).  The check is kept
+* CASSW: A1..A2 out, with Y = the lead count (WRITE's X) and C as at entry.  The check is kept
 * in Y: the reference's WRITE writes no zero page but A1L and, through COUT1,
 * YSAV1 (monitor.write.entry.001 answer 3).  Returns C clear, X = 0, Y = $2C.
 CASSW       LDA   #63
@@ -30,12 +32,17 @@ CASSW       LDA   #63
             CLC
             RTS
 
-* CTONE: the tone (Y-1 gaps of 402, A x 256 of 652) and the sync.
-CTONE       PHA
+* CTONE: the tone (Y-1 gaps of 402, A x 256 of 652; with C set, 652 and
+* A + 1 rounds) and the sync.
+CTONE       LDX   #76               ; a lead gap: 402
+            BCC   :c
+            LDX   #126              ;   or 652
+:c          ADC   #$00              ; a round more with C set
+            PHA
             DEY
             BEQ   :tone
-:lead       BIT   TAPEOUT           ; 402 a pass
-            LDA   #76
+:lead       BIT   TAPEOUT           ; 402 (652) a pass
+            TXA
             JSR   CDELAY
             DEY
             BNE   :lead

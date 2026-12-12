@@ -36,6 +36,7 @@ M_PLUS      EQU   3
 M_MINUS     EQU   4
 M_LT        EQU   5
 M_LTDOT     EQU   6
+M_DOTOPEN   EQU   7                 ; "300." : A1 opened, shown at the line's end
 
 * MON: the Monitor.  Does not return.
 MON_I       CLD
@@ -189,14 +190,20 @@ CMD_CONT    JMP   BASIC_WARM
 
 *@unit
 * W and R: A1..A2 to and from cassette ("300.303W": A1 from the dot, A2 the
-* number before the letter, as for M and V), through WRITE and READ
-* (monitor.cassette.001; READ says ERR on a bad check).  The rest of the
-* line goes on.  X is the command's CMDTAB index, which sets WRITE's lead
-* tone (monitor.cassette.cmd.001 asks what the reference passes).
-CMD_WRITE   JSR   WRITE
-            BRA   CMDRWX
-CMD_READ    JSR   READ
-CMDRWX      LDA   #M_NONE
+* number before the letter, as for M and V), through WRITE and READ's work
+* (CASSGO, READ.s; READ says ERR on a bad check).  The rest of the line goes
+* on.  Called as the reference's Monitor calls them: X = 1 after a number,
+* 0 with none, and C set (monitor.cassette.cmd.001 answers 1, 3, 5).
+CMD_WRITE   LDA   #$1C              ; CASSW
+            BRA   CMDCASS
+CMD_READ    LDA   #$1E              ; CASSR
+CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
+            BCC   :none
+            INY                     ;   1 after one
+:none       TAX
+            SEC
+            JSR   CASSGO
+            LDA   #M_NONE
             RTS
 
 *@unit

@@ -89,7 +89,9 @@ ICMD_END
             JSR   XDUMPTO
             LDA   #M_NONE
 :keep       RTS
-:number     CMP   #M_DOT
+:number     CMP   #M_DOTOPEN
+            BEQ   :open
+            CMP   #M_DOT
             BEQ   :dump
             CMP   #M_COLON
             BEQ   :store
@@ -100,6 +102,7 @@ ICMD_END
             JSR   XOPENA2
             LDA   #M_NONE
             RTS
+:open       JSR   XSHOWA1           ; "300.303": the opened line first
 :dump       JSR   XDUMPTO
             LDA   #M_NONE
             RTS
@@ -178,9 +181,16 @@ XDUMPTO     LDA   A1L
             STA   A3H
             RTS
 
+* XOPENQ: the dot after a number: open A2 without showing it, so that a
+* command ending the range ("300.303W") shows nothing first
+* (monitor.cassette.cmd.001 answer 2); a dump shows it at the line's end.
+XOPENQ      JSR   A2TOA1
+            LDA   #M_DOTOPEN
+            RTS
+
 * XOPENA2: open A2 and show it: "AAAA- XX" on a fresh line.
 XOPENA2     JSR   A2TOA1
-            JSR   XNEWOUT
+XSHOWA1     JSR   XNEWOUT
             JSR   XPRA1D
 * XPRBA1: " XX", the byte at A1.
 XPRBA1      LDA   #CHR_SPACE

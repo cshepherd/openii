@@ -397,6 +397,23 @@ holds the command's table index, so W's lead tone has 39 gaps; and the
 dot opens A1 when a number precedes it, so "0300- 00" appears on its own
 line before the tape starts. S and ! still report unsupported.
 
+The lab's answers (monitor.cassette.cmd.001) settled both, and corrected
+monitor.cassette.001:
+- The carry at entry changes WRITE's tone: with C set the X-1 opening gaps
+  are 652 cycles, not 402, and there are 64 x 256 tone gaps, not 63 x 256.
+  The first ticket's runs all had C clear. CTONE now does both; READ's
+  own tone follows the same rule (the lab saw 22 x 256 from the Monitor,
+  but didn't call READ directly with C set).
+- The reference's Monitor calls WRITE and READ with C set, X = 1 after an
+  address and X = 0 with none; W and R now do the same.
+- Nothing is shown before the tape. The dot after a number now opens A1
+  quietly (a new mode, M_DOTOPEN) and the line's end shows it when it
+  dumps, so "300.303" and the like look as before. ERR lands on the row
+  below the line, and the rest of the line goes on after it.
+- In the Monitor run two data half-waves were a few cycles shorter than in
+  a direct call on the reference, for a reason the lab didn't find; left as
+  it is.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner
