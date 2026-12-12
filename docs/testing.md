@@ -6,6 +6,7 @@
 |---|---|---|---|
 | build checks | `tools/build.py` | <1 s | overruns, misplaced entries, non-65C02 opcodes, undeclared zero-page/page-3 use, bad vectors, a reference CRC, image/listing disagreement |
 | unit + firmware | `python3 -m unittest discover -s tests -t .` | ~3 s | CPU and bus model regressions; firmware properties from public docs (every screen cell, every PRBYTE value, the WAIT formula, window-bounded scroll, screen holes untouched, stack balance) |
+| memory layout | `tools/layout.py` (`--check`) | ~1 s | `docs/memory-layout.md` out of step with the build: rerun it after any change that moves or resizes code (the unit tests compare it) |
 | contracts | `tools/contracts.py` | <1 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
 | CPU conformance | `tools/cpu_conformance.py` | ~40 s | the simulator's 65C02 against Klaus Dormann's published suites; the gate runs it only when `harness/cpu65c02.py` changed |
 | smoke | `tools/smoke.py` | ~5 s | scenarios on the simulator **and** MAME; screens must agree between tiers |

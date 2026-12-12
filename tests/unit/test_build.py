@@ -338,5 +338,33 @@ class TestReproducible(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class TestMemoryLayoutDoc(unittest.TestCase):
+    """docs/memory-layout.md is written by tools/layout.py from the build:
+    the committed file must be what the tool writes now."""
+
+    def setUp(self):
+        from tools import layout
+        self.layout = layout
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.target = build.load_json(build.REPO / "targets/iie-enhanced.json")
+        e = build.load_json(build.REPO / "abi/entries.json")
+        self.entries = e.get("entries", e) if isinstance(e, dict) else e
+
+    def test_committed_layout_is_current(self):
+        self.assertEqual(self.layout.DOC.read_text(), self.layout.current(self.tmp / "asm"),
+                         "docs/memory-layout.md is stale: python3 tools/layout.py")
+
+    def test_a_moved_module_makes_it_stale(self):
+        t = copy.deepcopy(self.target)
+        regs = {r["name"]: r for r in t["regions"]}
+        regs["c3"]["modules"].remove("src/monitor/cassin.s")
+        regs["c1"]["modules"].append("src/monitor/cassin.s")
+        text = self.layout.render(t, self.entries, self.tmp / "asm")
+        self.assertNotEqual(text, self.layout.DOC.read_text())
+        c1 = text[text.index("### `c1`"):text.index("### `c3`")]
+        self.assertIn("`src/monitor/cassin.s` | $C2E3", c1)
+
+
 if __name__ == "__main__":
     unittest.main()
