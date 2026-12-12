@@ -518,7 +518,7 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   need a cold start; test_corpus_entries checks their S
             if e["name"] == "BAS_D3C3":    # a block copy through $94-$97, X pages: with any
                 continue                   #   registers it overwrites RAM (test_corpus_entries)
-            if e["name"] == "BAS_E6FB":    # ends in CHRGOT, BASIC's zero-page code: needs a
+            if e["name"] in ("BAS_E6FB", "BAS_E6FE"):  # end in CHRGOT, BASIC's zero-page code: need a
                 continue                   #   cold start (test_make402s_percentage_... covers it)
             if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
                 continue                   #   test_cassette checks both

@@ -115,11 +115,11 @@
   {
    "name": "BAS_D566",
    "addr": "D566",
-   "kind": "call",
-   "impl": "stub",
-   "source": "CORPUS: tools/corpus.py run --seconds 60 --entries, 2026-12-12: the SSI titles (ALT2, TIGERS, from $B449) jump to it from RAM after $D66C (basic.corpus.003)",
-   "verify": true,
-   "note": "What the reference does here is a lab question (contract basic.corpus.005); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+   "kind": "nonreturning",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.005 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "RUN without a line number: the variables cleared (as $D66C), the program run from its first line with S $F8; never returns. With no program, the prompt with TXTPTR = TXTTAB-1. The SSI titles jump to it after $D66C."
   },
   {
    "name": "BAS_D64B",
@@ -179,6 +179,16 @@
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by BASIC.SYSTEM's calls: one statement from TXTPTR (A = its first byte, flags as CHRGET leaves them), then on through the program."
+  },
+  {
+   "name": "BAS_D823",
+   "addr": "D823",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "NEWSTT",
+   "source": "LAB: contract basic.corpus.005 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Goes on with the next statement from TXTPTR: the rest of the line at ':', the next line (CURLIN updated) at a program line's end, the prompt at a typed line's end, ?SYNTAX ERROR at anything else; the caller's stack kept. DOS and the SSI titles' RAM code enter it."
   },
   {
    "name": "BAS_D865",
@@ -377,6 +387,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "The FAC's integer part (0-255) into X; ?ILLEGAL QUANTITY above 255."
+  },
+  {
+   "name": "BAS_E6FE",
+   "addr": "E6FE",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CONINB",
+   "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11",
+   "verify": false,
+   "note": "CONINT after its POSINT: $A0 must be 0 (else ?ILLEGAL QUANTITY ERROR); X := $A1; returns the current character with CHRGOT's flags, Y and the FAC kept. AnAppleADay1, MatheMagic, MindProberA."
   },
   {
    "name": "BAS_E752",
@@ -1140,9 +1160,19 @@
    "name": "SETKBD",
    "addr": "FE89",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "spec-seed; FFIDX",
-   "verify": false
+   "verify": false,
+   "falls_into": "MON_FE8B"
+  },
+  {
+   "name": "MON_FE8B",
+   "addr": "FE8B",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11",
+   "verify": false,
+   "note": "KSW := the input routine of slot A: $Cn00, or KEYIN for A = 0. MECC Writer, HFSAssembler."
   },
   {
    "name": "SETVID",

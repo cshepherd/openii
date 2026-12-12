@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.005: $D566, $D823; $FE8B
+
+$D566 is `JSR RUNC` then `JMP NEWSTT`. RUNC's STKINI resets S to $F8 and
+keeps only the return address, so the program runs as after a typed RUN,
+and the caller's stack is gone, as measured. $D823 is NEWSTT. It can't be
+placed there, because FOR's NXTCON falls into it; it is a JMP right after
+$D820's.
+
+$FE8B, answered in basic.corpus.001 and never implemented, sets KSW for
+slot A. SETKBD ($FE89) was a 3-byte JMP running over it. It is now
+`LDA #0` falling into $FE8B, as SETVID falls into OUTPORT. $FE8B sends
+slot 0 to SETKBD_I, which keeps the contract's returns, and other slots
+into OUTPORT's $Cn00 path with X = KSWL.
+
+The reference's note asks the owner about a further point: under BASIC's
+statements its stack holds $D822, and ALT2's RAM routine returns through
+that word. On OpenII the word is GONEGO's own return address, which also
+goes on with the next statement. Pushing $D822 itself would need the
+statement loop rebuilt around $D823.
+
+This layout broke four titles that call $E6FE: AnAppleADay1, MatheMagic,
+MindProberA and mindprober2. basic.corpus.001 answered it as CONINT after
+its POSINT, but it was never implemented; earlier layouts put something
+harmless there. It is now a jump to that point (CONINB).
+
 ## 2026-12-12 — space: routines placed at their entries
 
 Tightening BASIC's code had little to give. Only two JMPs in $D000-$F7FF

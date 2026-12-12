@@ -729,5 +729,95 @@ class TestCorpus004(Entries):
 
 
 
+class TestCorpus005(Entries):
+    """$D566 and $D823 (basic.corpus.005 answers 1-3), and $FE8B (basic.corpus.001
+    answer 3)."""
+
+    def test_d566_runs_the_program_afresh(self):
+        s = self.s
+        s.type("10 PRINT 7;A")
+        s.type("A = 5")
+        self.assertEqual(s.out("CALL 54630"), ["70"])
+
+    def test_d566_never_returns_to_its_caller(self):
+        s = self.s
+        s.type("10 PRINT 7;A")
+        s.type("A = 5")
+        self.assertEqual(s.out("CALL 54630:PRINT 9"), ["70"])
+        self.assertEqual(s.out("FOR I = 1 TO 3:CALL 54630:NEXT"), ["70"])
+
+    def test_d566_reads_data_from_the_start(self):
+        s = self.s
+        s.type("10 READ X:PRINT X")
+        s.type("20 DATA 4,6")
+        s.type("RUN")
+        self.assertEqual(s.out("CALL 54630"), ["4"])
+
+    def test_d566_without_a_program(self):
+        s, m = self.s, self.m
+        self.assertEqual(s.out("CALL 54630"), [])
+        self.assertEqual(word(m, TXTPTR), word(m, TXTTAB) - 1)
+
+    def test_d566_ignores_txtptr_and_a(self):
+        m = self.m
+        self.s.type("10 PRINT 7")
+        self.text(b"20")
+        r = self.call("BAS_D566", a=0x32)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertIn("]7", self.s.screen())             # printed on the prompt's row
+
+    def test_d823_runs_the_rest_of_the_line(self):
+        self.assertEqual(self.s.out("CALL 55331:PRINT 9"), ["9"])
+        self.assertEqual(self.s.out("CALL 55331:PRINT 5:PRINT 6"), ["5", "6"])
+
+    def test_d823_goes_on_with_the_next_line(self):
+        s, m = self.s, self.m
+        s.type("10 PRINT 1")
+        s.type("20 PRINT 2")
+        txttab = word(m, TXTTAB)
+        line20 = word(m, txttab)                       # line 10's link
+        m.poke(TXTPTR, [(line20 - 1) & 0xFF, (line20 - 1) >> 8])   # line 10's end
+        m.poke(0x75, [10, 0])                          # CURLIN 10
+        r = self.call("BAS_D823")
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertIn("]2", s.screen())                  # on the prompt's row: line 20 only
+        self.assertNotIn("]1", s.screen())
+
+    def test_d823_reports_anything_else(self):
+        self.text(b"X")
+        self.error(self.call("BAS_D823"), "?SYNTAX ERROR")
+
+    def test_fe8b_sets_the_input_hook(self):
+        m = self.m
+        keyin = m.syms["KEYIN"]
+        for a, want in ((0x00, keyin), (0x03, 0xC300), (0x06, 0xC600)):
+            with self.subTest(a=a):
+                m.poke(0x38, [0x11, 0x22])
+                csw = m.peek(0x36, 2)
+                r = self.call("MON_FE8B", a=a)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, 0x38), want)
+                self.assertEqual(m.peek(0x36, 2), csw, "the output hook is left alone")
+
+
+class TestConintTail(Entries):
+    """$E6FE: CONINT after its POSINT (basic.corpus.001 answer 3)."""
+
+    def test_byte_in_x_and_the_current_character(self):
+        m = self.m
+        self.text(b",5")
+        m.poke(0x9D, [0x88, 0x00, 0x00, 0x00, 0x2A, 0x00])   # FAC $A0 $00, $A1 $2A
+        r = self.call("BAS_E6FE", y=0x37)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.cpu.x, m.cpu.a, m.cpu.y), (0x2A, 0x2C, 0x37))
+        self.assertEqual(list(m.peek(0x9D, 6)), [0x88, 0x00, 0x00, 0x00, 0x2A, 0x00], "FAC kept")
+        self.assertFalse(self.flags()["z"])
+
+    def test_more_than_a_byte_is_refused(self):
+        self.text(b",5")
+        self.m.poke(0x9D, [0x90, 0x00, 0x00, 0x01, 0x2A, 0x00])   # $A0 $01
+        self.error(self.call("BAS_E6FE"), "?ILLEGAL QUANTITY ERROR")
+
+
 if __name__ == "__main__":
     unittest.main()

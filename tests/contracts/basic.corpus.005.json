@@ -2,21 +2,42 @@
  "id": "basic.corpus.005",
  "entry": "BAS_D566",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS: tools/corpus.py run --seconds 60 --entries (2026-12-12), after basic.corpus.003's $D66C was implemented.",
- "description": "With $D66C implemented, the SSI titles get one step further and, on OpenII, jump from RAM (at $B449) to $D566, then end at BASIC's prompt on a blank screen instead of their menus (basic.corpus.003 answer 5). Each contract so far has uncovered the next address, because the lab logs only the addresses a contract lists. This one asks for the whole path instead. $D566 is a stub (BAS_D566) as this contract's runnable entry. This setup: CALL 54630 typed at the prompt; its outcome on the reference is asked.",
+ "description": "With $D66C implemented, the SSI titles get one step further and, on OpenII, jump from RAM (at $B449) to $D566, then end at BASIC's prompt on a blank screen instead of their menus (basic.corpus.003 answer 5). Each contract so far has uncovered the next address, because the lab logs only the addresses a contract lists. This one asks for the whole path instead. $D566 is a stub (BAS_D566) as this contract's runnable entry. This setup: CALL 54630 typed at the prompt; with no program the reference prints only the blank row and waits at the prompt (answer 3).",
  "setup": {
   "lines": [
    "CALL 54630"
   ]
  },
  "assert": {
-  "returns": true
+  "outcome": "waits_for_key",
+  "prints": [
+   ""
+  ]
  },
  "questions": [
   "$D566, as the SSI titles (ALT2, TIGERS on OpenII; the others of basic.corpus.003 answer 5 likely too) jump to it from RAM after $D66C: what the reference does there as they use it, as basic.corpus.001 answer 1 states the others (what it reads, what it returns or changes, whether it reports an error, where control goes after it). State it as an interface.",
   "For ALT2 and TIGERS, every transfer of control from RAM into $D000-$FFFF from boot until the first menu (basic.corpus.003 answer 5), in order of first use, with the address, call or jump, and how many times. For each address not already answered in basic.corpus.001-004, the interface as in question 1. (OpenII's documented entries are listed in abi/entries.json; the corpus run on OpenII sees $FE89, $FE93, $FB2F, $FCA8, $E000, $E003, $D64B, $DD7B, $DD6C, $D4F2, $D66C, $D566.)",
   "With CALL 54630 typed at the prompt (this contract's setup): the outcome and the rows printed.",
   "By the project owner's standing decision (as for basic.corpus.001-004) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "$D566 is BASIC's RUN with no line number: clear the variables, then run the program from its first line. ALT2 and TIGERS each jump to it twice from RAM at $B449, right after $D66C has returned there (A $00, X $F8, Y $48, S $F8). Interface: it reads TXTTAB $67-$68. TXTPTR, A and the flags on entry make no difference (with TXTPTR at the text '20' and A $32, Z clear or set, it still started at line 10). It clears the variables as $D66C does (basic.corpus.003 answer 1): after A = 5, CALL 54630 ran '10 PRINT 7;A' and printed 70; strings, arrays and integer variables came back empty; DATA starts again at the first item (after RUN had read 4, CALL 54630 read 4 again). The caller's stack is dropped: the program's statements run with S $F8 (REMSTK $F8 afterwards), and GOSUB/RETURN work as usual. It never returns to its caller: control stays in BASIC, and at the program's end comes the prompt, as after RUN. 'CALL 54630:PRINT 9' prints 70 and the prompt: the ':PRINT 9' is never run, and a FOR loop around the CALL is dropped. STOP and CONT work as usual in the program it runs. It reports no error of its own. With no program it goes straight to the prompt, with no message, and leaves TXTPTR at TXTTAB-1. In the titles it starts the BASIC program that DOS has just loaded, which draws their menus.",
+   "2": "Both titles were logged for 60 seconds from power-on: ALT2 from f_alternate_scenarios, and TIGERS. Both had reached the menus of basic.corpus.003 answer 5 by then, and the counts include time spent at the menu. The same sequence in both, in order of first use: (a) Calls from RAM at $083F-$0845 (the DOS boot): $FE89 twice, $FE93 twice, $FB2F once; Monitor SETKBD, SETVID, INIT. (b) $FCA8 (WAIT), jumped to from RAM at $BD5E: 188 times in ALT2, 44 in TIGERS. Each returns to the jumper's own caller through the stack. (c) $E000 jumped to once (BASIC cold start), $D64B called once, then $E003 jumped to once (BASIC warm start). (d) $DD7B called 3 times, $DD6C called 3 times. (e) $D4F2 jumped to twice (from $B3DF), $D66C jumped to twice ($B3EA), $D566 jumped to twice ($B449). (f) $D823 jumped to once, from $B445. (g) ALT2 only: a routine in RAM at $0300-$03FF, which BASIC had called, returns to $D823 once. Then $DEBE, $DD67 and $E752 are called once each from RAM at $B823-$B829 (all three answered in basic.corpus.001-002). (h) $EFAE and $E764: 2,698 times each in ALT2, 3,139 and 3,138 in TIGERS. These are not the titles' code. BASIC reaches them itself, by a jump from zero page $90-$92, with a return address in ROM on the stack, when the titles' BASIC programs evaluate RND ($EFAE) and PEEK ($E764). Typing PRINT RND(1) or PRINT PEEK(0) does the same; every other function goes through $90 to its own address. Implementing RND and PEEK is all they need. Not entries: the reference also comes back into ROM, from DOS's input and output handlers at $B79C and $B7E3, at $DB67, $FD6F, $FD38, $FD4A, $D533, $FD6A and $FF70. These are the ROM's own calls through CSW and KSW returning to the code that made them. New interfaces: $D4F2 (54514): re-links the program and goes to the prompt. It reads TXTTAB, VARTAB and the program. It rewrites each line's link, from TXTTAB to the end of the program, as the address of the next line: a wrong link $1234 in the first line became $0808. It sets ARYTAB, STREND and PRGEND to VARTAB's value; with VARTAB $0900 and a program ending at $0811, all three became $0900 and VARTAB was not changed. It also clears as $D66C does (FRETOP to MEMSIZ, TEMPPT $55, SUBFLG $00, DATPTR to TXTTAB-1) and sets TXTPTR to TXTTAB-1. It does not return: it prints a carriage return and the ']' prompt through CSW (a test hook received $8D then $DD) and waits for a line. The program is kept (LIST shows it), CURLIN is not changed, and there is no message. The titles jump to it after DOS has loaded their program; DOS's output hook then takes control at that prompt and goes on to $D66C and $D566. $D823 (55331): goes on with the next statement, from TXTPTR. If TXTPTR is at a ':', it runs the rest of the line: with ':PRINT 5:PRINT 6' it printed 5 and 6. If it is at a line's end in a program (CURLIN not $FFxx), it goes on with the next line and updates CURLIN: TXTPTR at the end of line 10, CURLIN 10, printed line 20's output. At the end of a typed line it goes to the prompt. At anything else it reports ?SYNTAX ERROR. It keeps the caller's stack as it is (statements ran at the caller's depth) and does not return. 'CALL 55331:PRINT 9' prints 9. It is where BASIC carries on after a statement: the stack held $D822 when the titles entered $D4F2, and the ALT2 routine in RAM returned to $D823.",
+   "3": "With no program, CALL 54630 typed at the prompt prints no message: one blank row, then the prompt. With a program in memory it runs the program instead, as answer 1 says.",
+   "4": "Yes: everything here comes from black-box runs, with the titles booted on the reference and the addresses called with chosen inputs. No title's code, no ROM listing and no book was read."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "observed: the setup line CALL 54630 (no program) prints only the blank row that follows every command in these runs, then the prompt. Answer 2 (d) and (g): the stack word $D822 under BASIC's statements is what makes a routine that BASIC calls, and DOS's jump to $D823, carry on with the next statement. Software reaches $D823 both ways, so the address is an interoperability point for review. Reference only."
+ }
 }

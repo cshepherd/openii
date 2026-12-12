@@ -7,7 +7,7 @@
             LDX   #CSWL
             TAY
             BEQ   :scr
-            ORA   #$C0
+OUTPN       ORA   #$C0              ; ($FE8B joins here for KSW)
             LDY   #$00
             BRA   OUTSET
 :scr        LDY   #<COUT1

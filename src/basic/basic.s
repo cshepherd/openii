@@ -3899,7 +3899,7 @@ GOFUC       JMP   FCERR                  ; YES.
 GTBYTC      JSR   CHRGET
 GETBYT      JSR   FRMNUM                 ; READ FORMULA INTO FAC.
 CONINT      JSR   POSINT                 ; CONVERT THE FAC TO A SINGLE BYTE INT.
-            LDX   FACMO
+CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answer 3)
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
