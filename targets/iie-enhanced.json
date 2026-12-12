@@ -119,7 +119,8 @@
         "src/reset/reset.s",
         "src/monitor/io.s",
         "src/monitor/lores.s",
-        "src/text40/text40.s"
+        "src/text40/text40.s",
+        "src/text40/settx36.s"
       ],
       "order": "size"
     },

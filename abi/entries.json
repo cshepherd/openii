@@ -200,6 +200,16 @@
    "note": "Called by programs (Street Scenes' STREET.SYSTEM, the Mathe disks' machine code) with ROM selected: prints A (bit 7 not needed, lower case kept, $8D a carriage return) and returns A with bit 7 clear, X, Y and S unchanged. The JSR to COUT is at $DB64: BASIC.SYSTEM reads the return address $DB66 under a trace's '#'."
   },
   {
+   "name": "BAS_DD67",
+   "addr": "DD67",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FRMNUM",
+   "source": "LAB: contract basic.corpus.001 answers 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "$DD7B, then ?TYPE MISMATCH ERROR for a string; a number returns as from $DD7B with Z set, N and C clear (CHKNUM's BIT VALTYP). ProGolf, StoneOfSysyphus, The Main Idea."
+  },
+  {
    "name": "BAS_DD6C",
    "addr": "DD6C",
    "kind": "call",
@@ -258,6 +268,16 @@
    "verify": true,
    "target": "WARMST",
    "note": "Applesoft warm start (Monitor ctrl-C)"
+  },
+  {
+   "name": "BAS_E105",
+   "addr": "E105",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INTEVL",
+   "source": "LAB: contract basic.corpus.001 answers 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "A numeric expression from the current character to 0..32767 in $A0 (high), $A1 (low); negative or larger: ?ILLEGAL QUANTITY; a string: ?TYPE MISMATCH; Z set. David's Midnight Magic, Eliminator, Pest Patrol."
   },
   {
    "name": "USR_AYINT",
@@ -368,6 +388,16 @@
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by BASIC.SYSTEM's calls: normal text (INVFLG $FF, $F3 zero); returns A=$FF, X=0, Y kept."
+  },
+  {
+   "name": "BAS_F399",
+   "addr": "F399",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INITP1",
+   "source": "LAB: contract basic.corpus.001 answers 2 and 3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Reads $C054, $C051, then as $FB3C. AnAppleADay1, MatheMagic."
   },
   {
    "name": "BAS_F3F6",
@@ -578,6 +608,26 @@
    "impl": "jump",
    "source": "FFIDX",
    "verify": false
+  },
+  {
+   "name": "MON_FB33",
+   "addr": "FB33",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INITLR",
+   "source": "LAB: contract basic.corpus.001 answers 2 and 3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Reads $C056, $C054, $C051, then as $FB3C."
+  },
+  {
+   "name": "MON_FB36",
+   "addr": "FB36",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SETTX36",
+   "source": "LAB: contract basic.corpus.001 answers 2 and 3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Reads $C054, $C051, $C058, $C05A, $C05D, $C05F, writes $C055, $C054, reads $C054, $C051, then as $FB3C. DazzleDraw 2, Electric Crayon, Printographer."
   },
   {
    "name": "SETTXT",

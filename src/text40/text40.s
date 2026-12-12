@@ -50,8 +50,10 @@ BASCALC     PHA
 *@unit
 * INIT: $48 := 0, lo-res, page 1, then SETTXT (monitor.init.entry.001).
 INIT_I      STZ   SAVEP
-            LDA   LORES
-            LDA   LOWSCR
+* INITLR ($FB33's target) and INITP1 ($F399's, and $FB36's tail): INIT
+* without its first steps (basic.corpus.001 answers 2, 3).
+INITLR      LDA   LORES
+INITP1      LDA   LOWSCR
 * SETTXT: text mode and a full-screen window, the cursor on the bottom row.
 * Returns A = BASL, Y = BASH, Z set, N and C clear; X kept
 * (monitor.settxt.entry.001).

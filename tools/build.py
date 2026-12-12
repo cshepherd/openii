@@ -193,16 +193,19 @@ PACK_SEARCH_STEPS = 2_000_000
 def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]]:
     """Best fit, largest unit first: each unit goes to the gap it leaves the
     least room in (the lowest such gap on a tie).  When that strands a unit
-    (the room is there, but in pieces), a backtracking search over the same
+    (the room is there, but in pieces), pack_fill fills the gaps smallest
+    first; if that strands one too, a backtracking search over the same
     order (best fit tried first, one gap per distinct room left) finds a fit
-    if there is one within PACK_SEARCH_STEPS.  Deterministic either way."""
+    if there is one within PACK_SEARCH_STEPS.  Deterministic each way."""
     order = sorted(units, key=lambda u: (-u.size, u.name))
     room = [[lo, hi, lo] for lo, hi in gaps]          # next free, end, gap start
     placed: dict[int, list[Unit]] = {}
     for u in order:
         fits = [g for g in room if g[1] - g[0] + 1 >= u.size]
         if not fits:
-            got = pack_search(order, gaps)
+            got = pack_fill(order, gaps)
+            if got is None:
+                got = pack_search(order, gaps)
             if got is not None:
                 return got
             free = sum(g[1] - g[0] + 1 for g in room)
@@ -212,6 +215,30 @@ def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]
         placed.setdefault(g[2], []).append(u)
         g[0] += u.size
     return placed
+
+
+def pack_fill(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:
+    """pack()'s first fallback: the gaps smallest first, each filled as full
+    as the units still unplaced allow (a subset sum; among equal sums, the
+    first found taking units in `order`).  Fixed entries leave many small
+    gaps, and best fit, largest first, leaves the small units that could
+    have filled them stranded (2026-12-12: pack 0 with $FB33-$FB36, where
+    the search found nothing in 20M steps).  None when a unit is left over."""
+    left = list(order)
+    placed: dict[int, list[Unit]] = {}
+    for lo, hi in sorted(gaps, key=lambda g: (g[1] - g[0], g[0])):
+        cap = hi - lo + 1
+        sums: dict[int, tuple[int, ...]] = {0: ()}
+        for i, u in enumerate(left):
+            for got in sorted(sums, reverse=True):
+                t = got + u.size
+                if t <= cap and t not in sums:
+                    sums[t] = sums[got] + (i,)
+        best = sums[max(sums)]
+        if best:
+            placed[lo] = [left[i] for i in best]
+            left = [u for i, u in enumerate(left) if i not in best]
+    return None if left else placed
 
 
 def pack_search(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:

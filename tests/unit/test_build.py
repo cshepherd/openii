@@ -264,12 +264,21 @@ class TestPlacement(unittest.TestCase):
         placed = build.pack_in_order(self.units(90, 50, 10), [(0, 99), (200, 299)])
         self.assertEqual({a: [u.name for u in us] for a, us in placed.items()}, {0: ["U0"], 200: ["U1", "U2"]})
 
-    def test_size_order_searches_when_best_fit_strands_a_unit(self):
+    def test_size_order_fills_small_gaps_first_when_best_fit_strands_a_unit(self):
         # Best fit puts 6 in the 10 (4 left) and the 5s in the 11 (6, 1 left):
-        # the last 5 is stranded.  6+5 and 5+5 fill both exactly.
+        # the last 5 is stranded.  Filling the 10 first: 5+5, then 6+5.
         placed = build.pack(self.units(6, 5, 5, 5), [(0, 9), (100, 110)])
         self.assertEqual({a: [u.name for u in us] for a, us in placed.items()},
-                         {100: ["U0", "U1"], 0: ["U2", "U3"]})
+                         {0: ["U1", "U2"], 100: ["U0", "U3"]})
+
+    def test_size_order_searches_when_filling_strands_a_unit_too(self):
+        # 20 bytes into 6, 7, 8.  Best fit: 5 in the 6, 5 in the 7, 4 in the 8,
+        # then 3 in the 8 and the last 3 stranded.  Filling the 6 first takes
+        # 3+3 and the 7 then holds only one 5.  The search finds 5 | 4+3 | 5+3.
+        units, gaps = self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)]
+        self.assertIsNone(build.pack_fill(units, gaps))
+        placed = build.pack(units, gaps)
+        self.assertEqual(sorted(sum(u.size for u in us) for us in placed.values()), [5, 7, 8])
 
     def test_size_order_refuses_room_that_only_adds_up(self):
         # 20 bytes into two gaps of 10, but no two of 7, 7, 6 share one.
@@ -279,7 +288,7 @@ class TestPlacement(unittest.TestCase):
     def test_size_order_search_gives_up_after_its_step_limit(self):
         with mock.patch.object(build, "PACK_SEARCH_STEPS", 3):
             with self.assertRaisesRegex(build.BuildError, "fits no gap"):
-                build.pack(self.units(6, 5, 5, 5), [(0, 9), (100, 110)])
+                build.pack(self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)])
 
     def test_source_order_overflow_is_refused(self):
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):

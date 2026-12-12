@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — $DD67, $E105, the $FB3C variants, and a packer that fills small gaps
+
+These entries reuse code that was already there. $DD67 is `FRMNUM`: CHKNUM's
+`BIT VALTYP` gives exactly the flags the lab measured. $E105 is the
+subscript conversion entered after its CHRGET (a new label, `INTEVL`). The
+lab's "a missing variable is not created" already held, since evaluation
+never creates one. $FB33 and $F399 enter `INIT` part-way, after its first
+step and after its first two (`INITLR`, `INITP1`). $FB36's ten accesses
+are new code, `settx36.s`, that ends at `INITP1`. The simulator keeps
+switch state but not the order of accesses, so its tests check the end
+state, and a test needs `bus.read` to make an access, as before.
+
+Pack 0 then would not pack, with 64 bytes free. Best fit, largest first,
+strands small units beside the many small gaps the fixed entries leave
+around $FB2F-$FB40, $FBC1 and $FC1A. The backtracking search found nothing
+in 20 million steps. Splitting units by hand moved the failure from unit
+to unit. Moving `MSKIP` and `XSPC` out made it worse, because they were the
+small units filling those gaps. The fix is a second strategy, `pack_fill`:
+take the gaps smallest first and fill each as full as the units left allow
+(a subset sum). It packs both packs at once. The search stays as a last
+resort, and the tests show a case for each of the three strategies.
+
 ## 2026-12-12 — $DD6C, the Monitor group, and basic.corpus.003
 
 $DD6C (basic.corpus.002) is BASIC's string check, `CHKSTR`. The lab's

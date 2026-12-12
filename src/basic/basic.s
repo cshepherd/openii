@@ -2929,7 +2929,7 @@ N32768      DB    $90,$80,$00,$00        ; -32768.
 * LEAVING THE RESULT IN FACMO&LO. NEGATIVE ARGUMENTS
 * ARE NOT ALLOWED.
 INTIDX      JSR   CHRGET
-            JSR   FRMEVL                 ; GET A NUMBER
+INTEVL      JSR   FRMEVL                 ; GET A NUMBER (OpenII: $E105'S TARGET)
 POSINT      JSR   CHKNUM
             LDA   FACSGN
             BMI   NONONO                 ; IF NEGATIVE, BLOW HIM OUT.

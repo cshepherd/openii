@@ -329,5 +329,93 @@ class TestMonitorGroup(Entries):
         self.assertFalse(m.bus.sw.text, "no soft switch is touched")
 
 
+class TestEvaluateNumber(Entries):
+    """$DD67: $DD7B, then a number is required (basic.corpus.001 answers 1, 2)."""
+
+    def test_a_number(self):
+        self.text(b"12" + bytes([PLUSTK]) + b"3")
+        r = self.call("BAS_DD67", p=0xA5)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        m = self.m
+        self.assertEqual((m.peek(0x9D)[0], m.peek(0x9E)[0], m.peek(VALTYP)[0]), (0x84, 0xF0, 0x00))
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, word(m, TXTPTR)), (0x84, 0x00, 0xFF, TXT + 4))
+        f = self.flags()
+        self.assertEqual((f["n"], f["z"], f["c"]), (False, True, False))
+
+    def test_a_string_is_a_type_mismatch(self):
+        self.text(b'"AB"')
+        self.error(self.call("BAS_DD67"), "?TYPE MISMATCH ERROR")
+
+
+class TestEvaluateInteger(Entries):
+    """$E105: a numeric expression to 0..32767 in $A0 (high), $A1 (low)
+    (basic.corpus.001 answers 1, 2)."""
+
+    def integer(self, text, **kw):
+        self.text(text)
+        return self.call("BAS_E105", **kw)
+
+    def test_values(self):
+        for text, want in ((b"2.5", 2), (b"300", 0x012C), (b"32767", 0x7FFF), (b"0", 0)):
+            with self.subTest(text=text):
+                r = self.integer(text, a=0x77)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                m = self.m
+                self.assertEqual((m.peek(0xA0)[0], m.peek(0xA1)[0]), (want >> 8, want & 0xFF))
+                self.assertEqual((m.peek(VALTYP)[0], word(m, TXTPTR)), (0x00, TXT + len(text)))
+                self.assertTrue(self.flags()["z"])
+
+    def test_an_expression_with_a_variable(self):
+        self.s.type("A = 5")
+        r = self.integer(b"A" + bytes([PLUSTK]) + b"1")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(self.m.peek(0xA1)[0], 6)
+
+    def test_a_missing_variable_is_zero_and_not_created(self):
+        vartab = word(self.m, VARTAB)
+        r = self.integer(b"QZ")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((self.m.peek(0xA0)[0], self.m.peek(0xA1)[0]), (0, 0))
+        self.assertEqual(word(self.m, ARYTAB), vartab, "no variable created")
+
+    def test_out_of_range(self):
+        for text in (b"32768", bytes([0xC9]) + b"1"):         # 32768; -1 (minus token)
+            with self.subTest(text=text):
+                self.setUp()
+                self.error(self.integer(text), "?ILLEGAL QUANTITY ERROR")
+
+    def test_a_string_is_a_type_mismatch(self):
+        self.error(self.integer(b'"AB"'), "?TYPE MISMATCH ERROR")
+
+
+class TestScreenVariants(Entries):
+    """$FB33, $FB36, $F399: soft switches, then as $FB3C (basic.corpus.001
+    answers 2, 3).  The simulator keeps switch state, not the order of the
+    accesses, so the end state is what is checked."""
+
+    WNDLFT, BASL = 0x20, 0x28
+
+    def run_variant(self, name):
+        m = self.m
+        for a in (0xC050, 0xC053, 0xC055, 0xC057, 0xC059, 0xC05B, 0xC05C, 0xC05E):
+            m.bus.read(a)                       # graphics, mixed, page 2, hi-res; AN0, AN1 on, AN2, AN3 off
+        m.poke(self.WNDLFT, [5, 20, 3, 10, 9, 4])
+        r = self.call(name, x=0x66)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(self.WNDLFT, 6)), [0, 40, 0, 24, 9, 23])
+        self.assertEqual((word(m, self.BASL), m.cpu.x), (0x07D0, 0x66))
+        sw = m.bus.sw
+        return (sw.text, sw.mixed, sw.page2, sw.hires, list(sw.an))
+
+    def test_fb33_lo_res_page_1_text(self):
+        self.assertEqual(self.run_variant("MON_FB33"), (True, True, False, False, [True, True, False, False]))
+
+    def test_f399_page_1_text(self):
+        self.assertEqual(self.run_variant("BAS_F399"), (True, True, False, True, [True, True, False, False]))
+
+    def test_fb36_annunciators_and_page_1_text(self):
+        self.assertEqual(self.run_variant("MON_FB36"), (True, True, False, True, [False, False, True, True]))
+
+
 if __name__ == "__main__":
     unittest.main()
