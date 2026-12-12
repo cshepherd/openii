@@ -119,7 +119,8 @@ PSYNCOUT    PHP
             RTS
 
 * ROMIN: if language-card RAM is being read, read the ROM instead (same
-* bank).  Returns A = 0 nothing changed, 1 bank 1 RAM was read, 2 bank 2.
+* bank).  Returns A = 0 nothing changed, 4 bank 1 RAM was read, 2 bank 2:
+* MSTATE's bits for them.
 ROMIN       BIT   RDLCRAM
             BPL   :none
             BIT   RDLCBNK2
@@ -128,16 +129,16 @@ ROMIN       BIT   RDLCRAM
             LDA   #2
             RTS
 :b1         BIT   LCROMBK1
-            LDA   #1
+            LDA   #4
             RTS
 :none       LDA   #0
             RTS
 
 * ROMOUT: undo ROMIN (A = its code).  The write-enable state cannot be read
 * back; RAM is restored readable AND writable.  Contract text80.lcstate.
-ROMOUT      CMP   #1
+ROMOUT      CMP   #2
             BCC   :none
-            BEQ   :b1
+            BNE   :b1
             BIT   LCRAMWBK2
             BIT   LCRAMWBK2
             RTS
@@ -203,19 +204,17 @@ BRK80       TYA
             STY   MEMST
             STX   SAVES             ; the frame base, while copying
             LDY   #5
-:copy       LDA   SAVES
-            CLC
-            ADC   KOFF80,Y
+:copy       TYA                     ; the frame's byte Y + 1
+            SEC
+            ADC   SAVES
             TAX
             JSR   AUXRD
             LDX   KDEST80,Y
             STA   PCL,X
             DEY
             BPL   :copy
-            LDA   SAVES
-            CLC
-            ADC   #2
-            STA   SAVES             ; S after the BRK's three pushes, less one
+            INC   SAVES
+            INC   SAVES             ; S after the BRK's three pushes, less one
             LDA   PCL               ; PCL/PCH keep the stacked PC, the BRK's
             CMP   #2                ;   address + 2 (reset.brk.save.001
             LDA   PCH               ;   answers 1, 2); A := the BRK's page
@@ -238,7 +237,6 @@ BRK80       TYA
             LDY   SAVEY
             JMP   (BRKV)
 
-KOFF80      DB    1,2,3,4,5,6
 KDEST80     DB    SAVEY-PCL,SAVEX-PCL,SAVEA-PCL,SAVEP-PCL,0,1
 
 * AUXRD: A <- page 1 byte X of the interrupted stack's bank (MEMST bit 7).
@@ -306,18 +304,10 @@ RESTATE     TYA
             LSR
             BCC   :lc
             STA   SETINTCX
-:lc         TYA
-            AND   #$08
-            BEQ   :w
+:lc         TYA                     ; the language card's bank, as ROMOUT
+            AND   #$06              ;   takes it
+            JSR   ROMOUT
             TYA
-            AND   #$02
-            BEQ   :b1
-            BIT   LCRAMWBK2
-            BIT   LCRAMWBK2
-            BRA   :w
-:b1         BIT   LCRAMWBK1
-            BIT   LCRAMWBK1
-:w          TYA
             AND   #$10
             BEQ   :r
             STA   WRAUXRAM

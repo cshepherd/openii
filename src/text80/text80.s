@@ -29,16 +29,16 @@ F80TAB      DA    OUT80,IN80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80,ESCK80
 * $C300, output of A otherwise.
 INIT80      PHA
             LDA   KSWH
-            CMP   #$C3
-            BNE   :out
-            LDA   KSWL
-            BNE   :out
+            EOR   #$C3
+            ORA   KSWL              ; 0: KSW was $C300
+            PHA
             JSR   ACT80
             PLA
-            JMP   IN80
-:out        JSR   ACT80
+            BEQ   :in
             PLA
             JMP   OUT80
+:in         PLA                     ; IN80 uses A (40 columns)
+            JMP   IN80
 
 * ACT80: firmware on, hooks to BASICIN/BASICOUT, 80 columns.
 ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.001)
@@ -75,20 +75,19 @@ SET40       LDX   #23
             STA   CLR80COL
             STA   CLR80STORE
             LDA   #40
-            STA   WNDWDTH
-            STZ   WNDLFT
-            STZ   WNDTOP
-            LDA   #24
-            STA   WNDBTM
+            JSR   WIN
             STZ   CH
             STZ   COL80
             JMP   VTAB_I
-SETWIN      STA   WNDWDTH
+SETWIN      JSR   WIN
+            JMP   HOME_I
+* WIN: a full window A columns wide.
+WIN         STA   WNDWDTH
             STZ   WNDLFT
             STZ   WNDTOP
             LDA   #24
             STA   WNDBTM
-            JMP   HOME_I
+            RTS
 
 * QUIT80: firmware off: 40 columns, primary character set, hooks to COUT1
 * and KEYIN.  $04FB: $F7 after ctrl-U, $FF after ESC ctrl-Q
@@ -130,9 +129,8 @@ FOUT80      PHX
             BCC   :colok
             LDA   #$00
 :colok      STA   CH
-            LDA   M80               ; OUT80
-            AND   #$F7
-            STA   M80
+            LDA   #$08              ; OUT80: b3 of $04FB off
+            TRB   M80
             LDA   $0104,X
             LDX   #F_OUT*2          ; X as WRAP80 leaves it for the call
             JSR   OUT80A
@@ -160,9 +158,8 @@ FOUT80      PHX
 * BASIC output clears b3 of $04FB first: $FF (reset, ESC ctrl-Q) becomes
 * $F7, an active $01 stays (text80.basicout.entry.001 answer 3).
 OUT80       PHA
-            LDA   M80
-            AND   #$F7
-            STA   M80
+            LDA   #$08
+            TRB   M80
             PLA
             PHA
             JSR   OUT80A
@@ -179,7 +176,7 @@ OUT80A      ORA   #$80
             BPL   :find
             RTS                     ; not a control the firmware knows
 :hit        CPX   #4                ; the first four act even when
-            BCC   :go               ;   ESC ctrl-D has turned controls off
+            BCC   C80GO             ;   ESC ctrl-D has turned controls off
             PHA
             LDA   M80
             AND   #$02
@@ -187,7 +184,7 @@ OUT80A      ORA   #$80
             PLA
             RTS
 :on         PLA
-:go         TXA
+C80GO       TXA
             ASL
             TAX
             JMP   (C80TAB,X)
@@ -213,12 +210,24 @@ SCRCODE     BIT   INVFLG
             AND   #$3F
 :done       RTS
 
-C80CHARS    DB    $8D,$8A,$88,$87
-            DB    $8B,$8C,$8E,$8F,$91,$92,$95,$96,$97,$98,$99,$9A,$9B,$9C,$9D,$9F
+* The controls of both rule sets, one table.  BASIC output searches entries
+* 19 down to 0; Pascal's PWRITE 28 down to P80LOW, so it meets its own
+* entries first (its CR, and ctrl-V/W the other way round) and never the
+* BASIC-only ones.  Index 0 stays $8D: an unknown control's C is from the
+* compare with it.
+C80CHARS    DB    $8D,$8A,$88,$87                     ; 0-3: act even when off
+            DB    $91,$92,$95,$98,$9B                 ; 4-8: BASIC only
+            DB    $8B,$8C,$8E,$8F,$99,$9A,$9C,$9D,$9F ; 9-17: both
+            DB    $96,$97                             ; 18-19: BASIC's
+            DB    $85,$86,$8D,$96,$97,$9E,$87,$88,$8A ; 20-28: Pascal's
 C80COUNT    EQU   20
+P80TOP      EQU   28
+P80LOW      EQU   9
 C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
-            DA    CLREOP_I,HOME_I,NORM80,INV80,SET40,SET80,QUIT80,SCRDN80
-            DA    SCRUP80,MTOFF80,HOMECUR,CLRLINE,MTON80,ADVANCE,CLREOL,UPLINE
+            DA    SET40,SET80,QUIT80,MTOFF80,MTON80
+            DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRLINE,ADVANCE,CLREOL,UPLINE
+            DA    SCRDN80,SCRUP80
+            DA    PCURSHOW,PCURHIDE,PCR,SCRUP80,SCRDN80,PGOTO,BELL1_I,BACKSP,LINEFEED
 
 * CR80: return; a ctrl-S waiting at the keyboard stops output until the next
 * key (Table 3-3b).  A ctrl-C that ends the stop stays for the program.
@@ -235,21 +244,17 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
             BIT   KBDSTRB
 :cr         JMP   NEWLINE
 
-NORM80      LDA   INVFLG
-            ORA   #$80
-            STA   INVFLG
+NORM80      LDA   #$80
+            TSB   INVFLG
             RTS
-INV80       LDA   INVFLG
-            AND   #$7F
-            STA   INVFLG
+INV80       LDA   #$80
+            TRB   INVFLG
             RTS
-MTOFF80     LDA   M80
-            ORA   #$01
-            STA   M80
+MTOFF80     LDA   #$01
+            TSB   M80
             RTS
-MTON80      LDA   M80
-            AND   #$FE
-            STA   M80
+MTON80      LDA   #$01
+            TRB   M80
             RTS
 SCRDN80     JSR   SCROLLDN
             JMP   VTAB_I
@@ -318,7 +323,11 @@ ESC80       LDX   #E80COUNT-1
             RTS
 :hit        PHX
             TXA
-            ASL
+            CPX   #E80STAY          ; a move key: entry (X AND 3) + 1, the
+            BCC   :tab              ;   ESC A-D action it shares
+            AND   #$03
+            INC
+:tab        ASL
             TAX
             JSR   :go
             PLX
@@ -330,22 +339,18 @@ ESC80       LDX   #E80COUNT-1
 * from E80STAY on keep it.
 E80CHARS    ASC   "@ABCDEF"
             DB    $B4,$B8,$91,$84,$85     ; 4 8 ctrl-Q ctrl-D ctrl-E
-            ASC   "IJKM"
-            DB    $8B,$88,$95,$8A         ; up, left, right, down arrows
+            ASC   "KJMI"                  ; right, left, down, up
+            DB    $95,$88,$8A,$8B         ; the arrows, the same order
 E80COUNT    EQU   20
 E80STAY     EQU   12
 E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
             DA    SET40,SET80,ESCQ80,CTLOFF80,CTLON80
-            DA    UPLINE,BACKSP,ADVANCE,LINEFEED
-            DA    UPLINE,BACKSP,ADVANCE,LINEFEED
 
-CTLOFF80    LDA   M80
-            ORA   #$02
-            STA   M80
+CTLOFF80    LDA   #$02
+            TSB   M80
             RTS
-CTLON80     LDA   M80
-            AND   #$FD
-            STA   M80
+CTLON80     LDA   #$02
+            TRB   M80
             RTS
 
 * ---- Pascal 1.1 entries (Tables 3-9, 3-10, 6-7) --------------------------------
@@ -373,9 +378,8 @@ PREAD80     LDA   KBD
 
 * PSTATUS: A=0 "ready for output?" (always), A=1 "input waiting?".
 PSTAT80     LDX   #0
-            CMP   #0
-            BEQ   :yes
             CMP   #1
+            BCC   :yes              ; 0
             BNE   :bad
             BIT   KBD
             BMI   :yes
@@ -412,9 +416,8 @@ PWRITE1     ORA   #$80
             EOR   #$18              ; x done, y next
             STA   M80
             RTS
-:gety       LDA   M80
-            AND   #$E7
-            STA   M80
+:gety       LDA   #$18
+            TRB   M80
             TYA
             SEC
             SBC   #$A0
@@ -439,36 +442,25 @@ PWRITE1     ORA   #$80
             BCC   :done
             STZ   CH
             RTS
-:ctrl       LDX   #P80COUNT-1
-:find       CMP   P80CHARS,X
+:ctrl       LDX   #P80TOP           ; C80CHARS (above)
+:find       CMP   C80CHARS,X
             BEQ   :hit
             DEX
-            BPL   :find
+            CPX   #P80LOW
+            BCS   :find
             RTS
-:hit        TXA
-            ASL
-            TAX
-            JMP   (P80TAB,X)
-
-P80CHARS    DB    $85,$86,$87,$88,$8A,$8B,$8C,$8D,$8E,$8F
-            DB    $96,$97,$99,$9A,$9C,$9D,$9E,$9F
-P80COUNT    EQU   18
-P80TAB      DA    PCURSHOW,PCURHIDE,BELL1_I,BACKSP,LINEFEED,CLREOP_I,HOME_I,PCR,NORM80,INV80
-            DA    SCRUP80,SCRDN80,HOMECUR,CLRLINE,ADVANCE,CLREOL,PGOTO,UPLINE
+:hit        JMP   C80GO
 
 PCR         STZ   CH
             RTS
-PGOTO       LDA   M80
-            ORA   #$08
-            STA   M80
+PGOTO       LDA   #$08
+            TSB   M80
             RTS
-PCURSHOW    LDA   M80
-            AND   #$FB
-            STA   M80
+PCURSHOW    LDA   #$04
+            TRB   M80
             RTS
-PCURHIDE    LDA   M80
-            ORA   #$04
-            STA   M80
+PCURHIDE    LDA   #$04
+            TSB   M80
             RTS
 
 * PCURON / PCUROFF: the Pascal cursor, shown between writes unless ctrl-F
@@ -478,20 +470,15 @@ PCURON      LDA   M80
             AND   #$24
             CMP   #$20
             BNE   :done             ; off (b2), or already shown (b5 clear)
-            JSR   PCTOG
-            LDA   M80
-            AND   #$DF
-            STA   M80
+            LDA   #$20
+            TRB   M80
+            JMP   PCTOG
 :done       RTS
 
-PCUROFF     LDA   M80
-            AND   #$20
-            BNE   :done
-            JSR   PCTOG
-            LDA   M80
-            ORA   #$20
-            STA   M80
-:done       RTS
+PCUROFF     LDA   #$20              ; b5 on; Z: it was off, so the cursor
+            TSB   M80               ;   is on the screen
+            BEQ   PCTOG
+            RTS
 
 * PCTOG: the cell at CH between its normal and inverse forms, an exchange
 * that undoes itself: $20-$3F/$A0-$BF and $60-$7F/$E0-$FF by bit 7,

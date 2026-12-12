@@ -422,6 +422,16 @@ opcode's pattern aaabbbcc: a 32-byte map by bbbcc picks one of nine
 all in the $C100 ROM where the mini-assembler can share the tables;
 $F88E's own table (INSTAB) is untouched, as programs call it in loops.
 
+Second cut, 122 bytes in the $C800 ROM (the 80-column firmware): the BASIC
+and Pascal control tables are one, Pascal searching from the top through
+its own entries (its CR, ctrl-V/W reversed) and stopping above the
+BASIC-only ones; escape I J K M and the arrows share ESC A-D's entries;
+single-bit changes to $04FB and INVFLG use TSB/TRB (C and V untouched, so
+what FOUT80 returns is unchanged); RESTATE uses ROMOUT, ROMIN now giving
+MSTATE's bank bits. Two gaps the mutations found, now tested: Pascal's
+ctrl-V/W direction and BASIC-only controls under Pascal, and $C300 taking
+input only for KSW = $C300 exactly.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

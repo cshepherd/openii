@@ -108,6 +108,15 @@ class TestActivation(unittest.TestCase):
         self.assertTrue(m.bus.sw.col80)
         self.assertEqual(m.peek(KSW, 2), b"\x05\xC3")
 
+    def test_c300_is_input_only_for_ksw_c300(self):
+        # only KSW = $C300 exactly makes the call input; $C305 (the
+        # firmware's own input, already hooked) means output of A
+        m = text_machine()
+        m.poke(KSW, [0x05, 0xC3])
+        r = m.call("C3INIT", a=0xC1, max_cycles=2_000_000)
+        self.assertEqual(r.outcome, RETURNED, "no key wait")
+        self.assertEqual(screen80(m)[0], "A")
+
     def test_registers_kept_by_basicout(self):
         m = activated()
         r = m.call("BASICOUT", a=0xC2, x=0x5A, y=0xA5)
@@ -380,6 +389,27 @@ class TestPascal(unittest.TestCase):
                 self.assertNotEqual(m.bus.aux[row_base(0)], cell)
                 self.pcall(m, "PWRITE3", a=0x06)
                 self.assertEqual(m.bus.aux[row_base(0)], cell)
+
+    def test_pascal_controls_are_its_own(self):
+        # TRM87 Table 3-10: ctrl-V scrolls up, ctrl-W down (the BASIC rules'
+        # other way round); the BASIC-only controls (ctrl-Q, R, U, X, ])
+        # do nothing here.  They share one table with BASIC's (text80.s).
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        for b in b"\x06\x1e" + bytes([32 + 3, 32 + 5]) + b"X":   # cursor off, X at (3,5)
+            self.pcall(m, "PWRITE3", a=b)
+        self.assertEqual(screen80(m)[5], "   X")
+        self.pcall(m, "PWRITE3", a=0x17)                          # ctrl-W
+        self.assertEqual(screen80(m)[6], "   X", "ctrl-W scrolls down")
+        self.pcall(m, "PWRITE3", a=0x16)
+        self.pcall(m, "PWRITE3", a=0x16)                          # ctrl-V twice
+        self.assertEqual(screen80(m)[4], "   X", "ctrl-V scrolls up")
+        before = (screen80(m), m.peek(0x04FB)[0], m.peek(0x32)[0], m.peek(0x21)[0])
+        for b in (0x11, 0x12, 0x15, 0x18, 0x1B):
+            self.pcall(m, "PWRITE3", a=b)
+            self.assertTrue(m.bus.sw.col80, f"${b:02X}: still 80 columns")
+            self.assertEqual((screen80(m), m.peek(0x04FB)[0], m.peek(0x32)[0], m.peek(0x21)[0]),
+                             before, f"${b:02X} does nothing under Pascal")
 
     def test_cursor_shown_between_writes(self):
         m = text_machine()
