@@ -48,8 +48,6 @@ MSG_BANNER  ASC   "OPENII ROM - M4"
             DB    0
 MSG_UNSUP   ASC   "OPENII: UNSUPPORTED ROM ENTRY $"
             DB    0
-MSG_TODO    ASC   "?UNSUPPORTED MONITOR COMMAND"
-            DB    0
 MSG_ERR     ASC   "ERR"
             DB    0
 

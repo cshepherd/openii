@@ -16,30 +16,22 @@
 LISTC       LDA   #20
 * LISTN: A rows (the mini-assembler's one, miniasm.s).
 LISTN       PHA
-:row        LDA   #$8D
-            JSR   XCOUT
-            LDA   PCH
-            JSR   XHEX
-            LDA   PCL
-            JSR   XHEX
-            LDA   #$AD              ; '-'
-            JSR   XCOUT
+:row        LDX   #PCL              ; a CR, "AAAA-"
+            JSR   XCRXD
             LDX   #3
             JSR   XSPC
             JSR   XLDPC0            ; the opcode, as the user's memory has it
             STA   INSOP
             JSR   INSDSC            ; INSLEN, INSMODE; X = the mode's number
-            PHX
-            LDY   #$00              ; the bytes field: 3 x (two digits or
-:byte       CPY   INSLEN            ;   two spaces, then a space), then 3
-            BEQ   :hex              ;   more spaces: 12 columns
-            BCS   :none
+            PHX                     ; (INSDSC leaves Y = 0)
+:byte       CPY   INSLEN            ; the bytes field: 3 x (two digits and
+            BEQ   :hex              ;   a space, or three spaces), then 3
+            BCS   :none             ;   more spaces: 12 columns
 :hex        JSR   XLDPC
             JSR   XHEX
-            BRA   :sep
-:none       LDX   #2
-            JSR   XSPC
-:sep        LDX   #1
+            LDX   #1
+            DB    $2C               ; (skips the LDX: BIT $03A2, RAM)
+:none       LDX   #3
             JSR   XSPC
             INY
             CPY   #3
@@ -60,7 +52,7 @@ LISTN       PHA
             LDX   #3
             JSR   XSPC
             PLX
-            LDA   OPPRE-2,X         ; '#', '(' or nothing
+            LDA   OPPRE,X           ; '#', '(' or nothing
             BEQ   :dol
             JSR   XCOUT
 :dol        LDA   #$A4              ; '$'
@@ -73,31 +65,25 @@ LISTN       PHA
             DEY
             BNE   :val
             BRA   :suf
-:rel        LDY   #1                ; target = PC + 2 + the signed offset
-            JSR   XLDPC
-            PHA
-            CLC
-            LDA   PCL
-            ADC   #2
-            STA   INSMODE           ; (scratch: low byte of the target)
-            LDA   PCH
-            ADC   #0
-            TAY
-            PLA
-            BPL   :fwd
+:rel        LDY   #1                ; target = PC + 2 + the signed offset:
+            JSR   XLDPC             ;   Y the high byte
+            LDY   PCH
+            CMP   #$80
+            BCC   :fwd
             DEY
-:fwd        CLC
-            ADC   INSMODE
+:fwd        SEC                     ; PCL + offset + 1
+            ADC   PCL
             BCC   :nc
             INY
-:nc         PHA
+:nc         INC                     ; + 1
+            BNE   :hi
+            INY
+:hi         PHA
             TYA
             JSR   XHEX
             PLA
             JSR   XHEX
-            LDA   #$9D              ; leave $2E as $F88E gave it
-            STA   INSMODE
-:suf        LDY   OPSUF-2,X         ; the suffix: ,X  ,Y  ,X)  ),Y  )
+:suf        LDY   OPSUF-1,X         ; the suffix: ,X  ,Y  ,X)  ),Y  )
 :sc         LDA   SUFS,Y
             BEQ   :next
             JSR   XCOUT
@@ -111,8 +97,7 @@ LISTN       PHA
             INC   PCH
 :pc         PLA
             DEC
-            PHA
             BEQ   :done
+            PHA
             JMP   :row
-:done       PLA
-            RTS
+:done       RTS

@@ -1,6 +1,7 @@
 *==============================================================================
-* tapeio.s -- the records of BASIC's tape statements (tape.s), in the
-* internal $C800 ROM for room.  Original OpenII code.
+* tapeio.s -- the records of BASIC's tape statements (tape.s), in BASIC's
+* ROM for room.  Run only from tape.s, through HCALLX, so the internal ROM
+* (CASSW, CASSR, XPUTMSG) is in sight.  Original OpenII code.
 *==============================================================================
 
 * TBODY: the second record, ARYPNT to LOWTR + LINNUM, lead 0, the carry set

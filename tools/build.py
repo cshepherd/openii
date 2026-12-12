@@ -405,6 +405,7 @@ def check_units(rows, syms: dict, units: list[Unit]) -> list[str]:
 
 
 _LOCAL_ON_GLOBAL = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s+[A-Za-z]{3}\s+([^;\s\"']*:[A-Za-z_])")
+_LABEL = re.compile(r"^([:A-Za-z_][A-Za-z0-9_]*)(?:\s|$)")
 
 
 def lint_sources(src: Path) -> list[str]:
@@ -413,14 +414,31 @@ def lint_sources(src: Path) -> list[str]:
     A global label and an instruction naming a :local on the same line: the
     local resolves in the PREVIOUS global's scope (`CMD_COLON BCC :mode`
     branched to the :mode of the routine above).  Put the label on its own line.
+
+    A :local defined twice in one global's scope: every reference takes the
+    first (BRK80's copy loop branched back to the handler's start).  A
+    global label of any kind (EQU too) starts a new scope here, so this can
+    miss a duplicate but never refuses a sound file.
     """
     errs = []
     for f in sorted(src.rglob("*.s")):
+        seen: dict[str, int] = {}
         for n, line in enumerate(f.read_text().splitlines(), 1):
             m = _LOCAL_ON_GLOBAL.match(line)
             if m:
                 errs.append(f"{f.relative_to(src.parent)}:{n}: {m.group(1)} and a :local operand on one line "
                             "(Merlin32 resolves it in the previous label's scope): put the label on its own line")
+            lab = _LABEL.match(line)
+            if not lab:
+                continue
+            name = lab.group(1)
+            if not name.startswith(":"):
+                seen = {}
+            elif name in seen:
+                errs.append(f"{f.relative_to(src.parent)}:{n}: {name} defined twice in one scope (first at line "
+                            f"{seen[name]}; Merlin32 sends every reference to the first): rename one")
+            else:
+                seen[name] = n
     return errs
 
 

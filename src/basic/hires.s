@@ -278,38 +278,30 @@ HDRAWM      PHA
 * HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG.
 HPOSN       LDA   HGRY
             AND   #$C0              ; 64 * (Y div 64)
-            LSR                     ; 32 *, carry clear
             STA   HBASL
             LSR
-            LSR                     ; 8 *
-            ADC   HBASL             ; 40 * (Y div 64), below $80
+            LSR                     ; 16 *, carry clear
+            ADC   HBASL             ; 80 * (Y div 64), at most $A0
             STA   HBASL
             LDA   HGRY
-            AND   #$08              ; (Y div 8) odd: + $80
-            BEQ   :even
-            LDA   #$80
-            ORA   HBASL
-            STA   HBASL
-:even       LDA   HGRY
             AND   #$07
             ASL
             ASL                     ; 4 * (Y mod 8): $400 steps
+            ORA   HPAG
             STA   HBASH
             LDA   HGRY
             LSR
             LSR
             LSR
-            LSR
+            LSR                     ; C: (Y div 8) odd
+            ROR   HBASL             ; 40 * (Y div 64), + $80 if odd; C clear
             AND   #$03              ; ((Y div 8) mod 8) div 2: $100 steps
-            ORA   HBASH
-            ORA   HPAG
-            STA   HBASH
+            TSB   HBASH
             LDY   #$00              ; column = X div 7, dot = X mod 7
             LDA   HGRX
             LDX   {HGRX+$01}
             BEQ   :div
-            LDY   #36               ; 256 = 36 * 7 + 4
-            CLC
+            LDY   #36               ; 256 = 36 * 7 + 4 (C clear)
             ADC   #$04
 :div        CMP   #$07
             BCC   :got

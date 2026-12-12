@@ -18,8 +18,8 @@ CXCMD       TYA
             STA   MODE
             RTS
 :go         JMP   (ICMDTAB,X)
-ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_COLON,ICMD_PLUS
-            DA    ICMD_MINUS,ICMD_LT
+ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_SET,ICMD_SET
+            DA    ICMD_SET,ICMD_LT
 
 * MGETNUM: hex digits at INBUF,Y into A2 (the last four count).  C=1 if there
 * was at least one.  Returns Y past them.  Clobbers A, X.
@@ -34,24 +34,22 @@ MGETNUM     LDX   #0
             BCC   :end
             CMP   #$C7
             BCS   :end
-            SBC   #$B6
-            BRA   :nibble
-:dec        AND   #$0F
-:nibble     CPX   #0
+            ADC   #$09              ; (C clear) A-F: $CA-$CF, the nibble low
+:dec        CPX   #0
             BNE   :shift
             STZ   A2L
             STZ   A2H
-:shift      ASL   A2L
+:shift      ASL                     ; the nibble high, then a marker bit:
+            ASL                     ;   exactly four bits go into A2
+            ASL
+            ASL
+            ORA   #$08
+:bit        ASL
+            BEQ   :next
+            ROL   A2L
             ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ASL   A2L
-            ROL   A2H
-            ORA   A2L
-            STA   A2L
-            INX
+            BRA   :bit
+:next       INX
             INY
             BRA   :digit
 :end        CPX   #1
@@ -59,40 +57,35 @@ MGETNUM     LDX   #0
 
 * ---- the mode-setting handlers: in A = MODE, C = a number came first -----
 
-ICMD_DOT
-            BCC   :mode
-            CMP   #M_LT
-            BEQ   :source
-            JMP   XOPENQ            ; opened, shown at the end (moncx.s)
-:mode       LDA   #M_DOT
-            RTS
-:source     JSR   A2TOA1
-            LDA   #M_LTDOT
-            RTS
-
-ICMD_COLON
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_COLON
-            RTS
-
-ICMD_PLUS
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_PLUS
-            RTS
-
-ICMD_MINUS
-            BCC   :mode
-            JSR   A2TOA1
-:mode       LDA   #M_MINUS
-            RTS
-
-ICMD_LT
-            BCC   :mode
+* The mode each sets is its CMDTAB index X over 2, less 1 ('.' 4, ':' 6,
+* '+' 8, '-' 10, '<' 12: M_DOT to M_LT).  Y is free (MONITEM reloads it).
+            ERR   M_DOT-1
+            ERR   M_COLON-2
+            ERR   M_PLUS-3
+            ERR   M_MINUS-4
+            ERR   M_LT-5
+            ERR   M_DOTOPEN-M_LTDOT-1
+ICMD_SET    BCC   ICMDMODE          ; ':' '+' '-': a number before opens it
+            JSR   A2TOA1            ;   (keeps X)
+            BRA   ICMDMODE
+ICMD_LT     BCC   ICMDMODE
             LDA   A2L
             STA   A4L
             LDA   A2H
             STA   A4H
-:mode       LDA   #M_LT
+ICMDMODE    TXA
+            LSR
+            DEC
+            RTS
+* '.': after "n<" the source (M_LTDOT); after a number it is opened without
+* being shown, so that a command ending the range ("300.303W") shows
+* nothing first (monitor.cassette.cmd.001 answer 2), a dump shows it at
+* the line's end (M_DOTOPEN).
+ICMD_DOT    BCC   ICMDMODE
+            LDY   #M_LTDOT
+            CMP   #M_LT
+            BEQ   :src
+            INY                     ; M_DOTOPEN
+:src        JSR   A2TOA1
+            TYA
             RTS

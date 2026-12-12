@@ -123,6 +123,10 @@ existing scenario's snapshot (free) over a new boot. Name every slot in
   when the global label is on the same line** (`CMD_COLON BCC :mode` branched
   to the `:mode` of the routine above, silently). `tools/build.py`
   `lint_sources` refuses that shape: put the label on its own line.
+- **Merlin32 accepts a `:local` defined twice in one global's scope** and
+  sends every reference to the first (an inlined helper's `:main` made
+  BRK80's copy loop branch back to the handler's start). `lint_sources`
+  refuses it.
 - MAME's frame notifier fires mid-instruction. Writing PC from Lua lands inside
   whatever instruction is in flight, so the result depends on timing. The smoke
   op `set_pc` is retired and the lint refuses it. Enter code with the Monitor's

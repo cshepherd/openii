@@ -59,8 +59,7 @@ COLD        LDA   #<BASIC_WARM
             STA   SOFTEV
             LDA   #>BASIC_WARM
             STA   SOFTEV+1
-            EOR   #$A5
-            STA   PWREDUP
+            JSR   SETPWRC_I
             LDA   #<BRKDEF          ; the documented normal value, $FA59
             STA   BRKV
             LDA   #>BRKDEF
@@ -84,25 +83,23 @@ SLOTBOOT    STZ   LOC0
             LDA   #$C7
 :slot       STA   LOC1
             STA   MSLOT
-            LDY   #5
-            LDA   (LOC0),Y
-            CMP   #$03
+            LDX   #$FD              ; $Cn05 = $03, $Cn03 = $00, $Cn01 = $20,
+            LDY   #5                ;   read in that order
+:sig        LDA   (LOC0),Y
+            CMP   SLOTSIG-$FD,X
             BNE   :next
-            LDY   #3
-            LDA   (LOC0),Y
-            BNE   :next
-            LDY   #1
-            LDA   (LOC0),Y
-            CMP   #$20
-            BNE   :next
-            LDX   #$00              ; enter with A $20, X $00, Y $FF; N and C
-            LDY   #$FF              ;   set, Z clear (reset.slotboot.001)
-            JMP   (LOC0)
+            INX
+            DEY
+            DEY
+            BPL   :sig
+            JMP   (LOC0)            ; enter with A $20, X $00, Y $FF; N and C
+*                                     set, Z clear (reset.slotboot.001)
 :next       LDA   LOC1
             DEC
             CMP   #$C0
             BNE   :slot
             RTS
+SLOTSIG     DB    $03,$00,$20
 
 *@unit
 * ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is
@@ -119,12 +116,10 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
             LDA   PCL               ; the BRK's address: PCL/PCH less 2
             SEC
             SBC   #2
-            PHA
+            TAX
             LDA   PCH
             SBC   #0
-            JSR   PRBYTE_I
-            PLA
-            JSR   PRBYTE_I
+            JSR   PRNTAX_I
             LDX   #$FF
             TXS
             JMP   MON_I
@@ -138,6 +133,5 @@ BRKRPT_I    JSR   CROUT_I
             LDX   #2
             JSR   PRBL2_I
             JSR   PRREGS
-            JSR   BELL_I
-            JMP   MON_I
+            JMP   OLDBELL           ; the bell, the Monitor (OLDRST)
 

@@ -142,6 +142,14 @@ LOADCELL    BIT   RD80VID
             RTS
 
 *@unit
+* HOME: blank the window and put the cursor at its top left: the cursor
+* there, then CLREOP.  Preserves X; returns A = BASL's low byte, Y = 0.
+HOME_I      LDA   WNDTOP
+            JSR   TABV_I
+            STZ   CH
+            BIT   RD80VID           ; the 80-column display: its column too
+            BPL   CLREOP_I          ;   (CH alone would not move it)
+            STZ   COL80
 * CLREOP: blank from the cursor to the end of the window.  The cursor stays.
 * Preserves X.
 CLREOP_I    LDA   CV
@@ -166,24 +174,6 @@ VTABAY      JSR   VTAB_I
             LDA   BASL
             RTS
 
-* HOME: blank the window and put the cursor at its top left.  Preserves X;
-* returns A = BASL's low byte, Y = 0.
-HOME_I      LDA   WNDTOP
-            STA   CV
-:row        JSR   VTAB_I
-            LDY   #0
-            JSR   CLEOLZ_I
-            INC   CV
-            LDA   CV
-            CMP   WNDBTM
-            BCC   :row
-            LDA   WNDTOP
-            STA   CV
-            STZ   CH
-            BIT   RD80VID           ; the 80-column display: its column too
-            BPL   :vt               ;   (CH alone would not move it)
-            STZ   COL80
-:vt         BRA   VTABAY
 
 *@unit
 * SCROLL: move window rows up one and blank the bottom row.
@@ -203,7 +193,7 @@ SCROLL      LDX   WNDTOP
 :last       DEX
             TXA
             JSR   BASCALC
-            LDY   #0
+CLRROW0     LDY   #0                ; (also text80.s's ctrl-Q)
             JMP   CLEOLZ_I
 
 *@unit
@@ -311,10 +301,10 @@ NEWLINE     STZ   CH
 LINEFEED    INC   CV
             LDA   CV
             CMP   WNDBTM
-            BCC   :vtab
+            BCC   LFVTAB
             DEC   CV
-            JSR   SCROLL
-:vtab       JMP   VTAB_I
+SCRLVT      JSR   SCROLL            ; (also text80.s's ctrl-W)
+LFVTAB      JMP   VTAB_I
 
 * UPLINE: cursor up a line, stopping at the window top.
 UPLINE      LDA   CV
@@ -330,7 +320,7 @@ BACKSP      DEC   CH
             LDA   WNDWDTH
             DEC
             STA   CH
-            JMP   UPLINE
+            BRA   UPLINE
 :done       RTS
 
 * BELL1: about a tenth of a second of 1 kHz tone.  Preserves X; returns

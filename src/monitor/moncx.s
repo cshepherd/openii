@@ -11,8 +11,8 @@
 *==============================================================================
 
 * CXITEM: the next command on the line (MONITEM, monitor.s): its number
-* into A2, then its character looked up.  Returns X = its CMDTAB index ($FF
-* if none), C = a number came first; MONIDX past it.
+* into A2, then its character looked up.  Returns X = its CMDTAB index ($FE
+* if none: negative), C = a number came first; MONIDX past it.
 CXITEM      LDY   MONIDX
             JSR   MGETNUM
             PHP
@@ -24,9 +24,7 @@ CXITEM      LDY   MONIDX
 :find       CMP   CMDCHARS,X
             BEQ   :found
             DEX
-            BPL   :find
-            PLP
-            RTS
+            BPL   :find             ; none: X = $FE below
 :found      TXA
             ASL
             TAX
@@ -67,16 +65,15 @@ ESCTAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
 * ---- the examine/dump/store/arithmetic handler: in A = MODE, C = a number
 * preceded the command (dispatched by CXCMD, monc3.s) ----------------------
 
-* RETURN and space end a number: what it means depends on the mode.
+* RETURN (X = 0) and space (X = 2) end a number: what it means depends on
+* the mode.
 ICMD_END
             BCS   :number
-            CMP   #M_NONE
+            TXA                     ; RETURN alone on the line (index 0,
+            ORA   MODE              ;   no mode): dump on
             BNE   :keep
-            LDX   MONIDX            ; RETURN alone on the line: dump on
-            CPX   #1
-            BNE   :keep
-            LDA   INBUF
-            CMP   #CHR_CR
+            LDY   MONIDX
+            DEY
             BNE   :keep
             LDA   A1L
             CLC
@@ -86,25 +83,23 @@ ICMD_END
             LDA   A1H
             ADC   #0
             STA   A2H
-            JSR   XDUMPTO
-            LDA   #M_NONE
-:keep       RTS
-:number     CMP   #M_DOTOPEN
-            BEQ   :open
-            CMP   #M_DOT
-            BEQ   :dump
-            CMP   #M_COLON
-            BEQ   :store
-            CMP   #M_PLUS
-            BEQ   :plus
-            CMP   #M_MINUS
-            BEQ   :minus
-            JSR   XOPENA2
-            LDA   #M_NONE
+            BRA   :dump
+:keep       LDA   MODE
             RTS
-:open       JSR   XSHOWA1           ; "300.303": the opened line first
-:dump       JSR   XDUMPTO
-            LDA   #M_NONE
+:number     CMP   #M_DOTOPEN        ; (C clear below M_DOTOPEN)
+            BEQ   :open
+            DEC                     ; M_DOT .. M_MINUS: 1 .. 4
+            BEQ   :dump
+            DEC
+            BEQ   :store
+            DEC
+            BEQ   :plus
+            DEC
+            BEQ   :minus
+            JSR   A2TOA1            ; else open A2 and show it (the dump
+:open       JSR   XSHOWA1           ;   then shows nothing more); "300.303":
+:dump       JSR   XDUMPTO           ;   the opened line first
+:none       LDA   #M_NONE
             RTS
 :store      LDA   A2L
             JSR   XSTA3
@@ -113,8 +108,7 @@ ICMD_END
             INC   A3H
 :stored     LDA   #M_COLON
             RTS
-:plus       LDA   A1L
-            CLC
+:plus       LDA   A1L               ; (C clear)
             ADC   A2L
             BRA   :sum
 :minus      LDA   A1L
@@ -126,8 +120,7 @@ ICMD_END
             JSR   XCOUT
             PLA
             JSR   XHEX
-            LDA   #M_NONE
-            RTS
+            BRA   :none
 
 * CXPRIN: ctrl-P (X = 26) / ctrl-K (X = 28): output / input to slot n, the
 * number's low three bits (none: 0).  Slot n hooks $Cn00; slot 0 is the
@@ -172,7 +165,8 @@ XDUMPTO     LDA   A1L
             AND   #$07
             BNE   :byte
 :addr       JSR   XNEWOUT
-            JSR   XPRA1D
+            LDX   #A1L
+            JSR   XPRXD
 :byte       JSR   XPRBA1
             BRA   XDUMPTO
 :done       LDA   A1L
@@ -181,42 +175,13 @@ XDUMPTO     LDA   A1L
             STA   A3H
             RTS
 
-* XOPENQ: the dot after a number: open A2 without showing it, so that a
-* command ending the range ("300.303W") shows nothing first
-* (monitor.cassette.cmd.001 answer 2); a dump shows it at the line's end.
-XOPENQ      JSR   A2TOA1
-            LDA   #M_DOTOPEN
-            RTS
-
-* XOPENA2: open A2 and show it: "AAAA- XX" on a fresh line.
-XOPENA2     JSR   A2TOA1
+* XSHOWA1: A1 shown, "AAAA- XX" on a fresh line.
 XSHOWA1     JSR   XNEWOUT
-            JSR   XPRA1D
+            LDX   #A1L
+            JSR   XPRXD
 * XPRBA1: " XX", the byte at A1.
 XPRBA1      LDA   #CHR_SPACE
             JSR   XCOUT
             JSR   XLDA1
             JMP   XHEX
 
-* XPRA1D: A1 as four hex digits and a dash.
-XPRA1D      LDA   A1H
-            JSR   XHEX
-            LDA   A1L
-            JSR   XHEX
-            LDA   #"-"
-            JMP   XCOUT
-
-* XNEWOUT: a carriage return unless the cursor is already at the left.
-XNEWOUT     JSR   CURCOL
-            BEQ   :done
-            LDA   #CHR_CR
-            JMP   XCOUT
-:done       RTS
-
-* XSPC: X spaces, through XCOUT; keeps Y.  For L (disasm.s); here for room
-* in $C100-$C2FF.
-XSPC        LDA   #$A0
-            JSR   XCOUT
-            DEX
-            BNE   XSPC
-            RTS

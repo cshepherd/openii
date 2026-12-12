@@ -66,8 +66,8 @@ COLDST      LDX   #$FF
             STA   TXTTAB
             STY   {TXTTAB+$01}
             JSR   SCRTCH            ; NEW
-            JSR   CRDO              ; a CR, then the prompt's own CR: two
-            JMP   READY             ; blank rows from column 0 (basic.start.002)
+            JMP   GRODY             ; a CR, then the prompt's own CR: two
+*                                     blank rows from column 0 (basic.start.002)
 
 * WARMST: BASIC_WARM ($E003): the program and variables kept.
 WARMST      JSR   STKINI
@@ -140,9 +140,7 @@ ONERRH      STX   ERRNUM
             STA   TXTPTR            ; GONE: TRACE would show the erring
             LDA   {ONERRP+$01}      ; line again)
             STA   {TXTPTR+$01}
-            JSR   CHRGOT            ; the line number's first digit
-            JSR   GOTO
-            JMP   NEWSTT
+            JMP   RUNC2             ; the line number's first digit, GOTO
 
 * ONERR GOTO n (AS p.81): set the flag; $F4-$F5 := the address of n's first
 * digit, $F6-$F7 := ONERR's own line; the rest of the line is not run
@@ -325,7 +323,7 @@ TFIND
 * Text statements (AS pp.50-53, 84).
 TEXTS       LDA   LOWSCR            ; page 1 (after HGR2)
             JSR   SETTXT            ; text, full window (AS p.84)
-            LDA   #23
+TABV23      LDA   #23
             JMP   TABV              ; and the cursor on the last line
 
 HOMES       JMP   HOME
@@ -447,67 +445,59 @@ GRS         LDA   TXTCLR
             LDA   MIXSET
             LDA   LORES
             LDA   LOWSCR
-            LDA   #$00
-            JSR   SETCOL
-            JSR   CLRTOP
+            JSR   CLRTOP            ; (COLOR := 0 too)
             LDA   #20
             STA   WNDTOP
-            LDA   #23
-            JMP   TABV
+            JMP   TABV23
 
 COLORS      JSR   GETBYT            ; 0-255, modulo 16 (AS p.85)
             TXA
             JMP   SETCOL
 
 * PLOT x,y: x 0-39, y 0-47.
-PLOTS       JSR   GETBYT
-            CPX   #40
-            BCS   FCERRD
+PLOTS       JSR   G40
             STX   H2
-            JSR   COMBYT
-            CPX   #48
-            BCS   FCERRD
+            JSR   CM48
             TXA
             LDY   H2
             JMP   PLOT
 
 * HLIN x1,x2 AT y.
-HLINS       JSR   GETBYT
-            CPX   #40
-            BCS   FCERRD
+HLINS       JSR   G40
             STX   V2                ; x1, for now
-            JSR   COMBYT
-            CPX   #40
-            BCS   FCERRD
+            JSR   CM40
             STX   H2
             LDA   #ATTK
             JSR   SYNCHR
-            JSR   GETBYT
-            CPX   #48
-            BCS   FCERRD
+            JSR   G48
             TXA
             LDY   V2
             JMP   HLINE
 
 * VLIN y1,y2 AT x.
-VLINS       JSR   GETBYT
-            CPX   #48
-            BCS   FCERRD
+VLINS       JSR   G48
             STX   H2                ; y1, for now
-            JSR   COMBYT
-            CPX   #48
-            BCS   FCERRD
+            JSR   CM48
             STX   V2
             LDA   #ATTK
             JSR   SYNCHR
-            JSR   GETBYT
-            CPX   #40
-            BCS   FCERRD
+            JSR   G40
             TXA
             TAY
             LDA   H2
             JMP   VLINE
 
+* G48 / G40: a byte below 48 / 40 into X, else ?ILLEGAL QUANTITY; CM48 /
+* CM40: a comma first (COMBYT is CHKCOM then GETBYT).
+CM48        JSR   CHKCOM
+G48         JSR   GETBYT
+            CPX   #48
+            BRA   GCHK
+CM40        JSR   CHKCOM
+G40         JSR   GETBYT
+            CPX   #40
+GCHK        BCS   FCERRD
+            RTS
 FCERRD      JMP   FCERR
 
 *@unit
@@ -517,9 +507,7 @@ SCRNF       JSR   GTBYTC
             CPX   #48
             BCS   FCERRC
             STX   H2
-            JSR   COMBYT
-            CPX   #48
-            BCS   FCERRC
+            JSR   CM48
             JSR   CHKCLS
             TXA
             LDY   H2
@@ -540,35 +528,28 @@ FCERRC      JMP   FCERR
 * HIMEM: a (AS p.43): not below the storage in use.  Strings start again
 * below it.
 HIMEMS      JSR   FRMNUM
-            JSR   GETADR
-            LDA   POKER
-            CMP   STREND
-            LDA   {POKER+$01}
+            JSR   GETADR            ; A high, Y low (also in POKER)
+            CPY   STREND
             SBC   {STREND+$01}
             BCC   OMERRA
-            LDA   POKER
-            LDY   {POKER+$01}
-            STA   MEMSIZ
-            STY   {MEMSIZ+$01}
-            STA   FRETOP
-            STY   {FRETOP+$01}
+            LDA   {POKER+$01}
+            STY   MEMSIZ
+            STA   {MEMSIZ+$01}
+            STY   FRETOP
+            STA   {FRETOP+$01}
             RTS
 
 * LOMEM: a (AS pp.44-45): only up, never past HIMEM:.  Variables cleared.
 LOMEMS      JSR   FRMNUM
-            JSR   GETADR
-            LDA   POKER
-            CMP   VARTAB
-            LDA   {POKER+$01}
+            JSR   GETADR            ; A high, Y low (also in POKER)
+            CPY   VARTAB
             SBC   {VARTAB+$01}
             BCC   OMERRA
-            LDA   POKER
-            CMP   MEMSIZ
+            CPY   MEMSIZ
             LDA   {POKER+$01}
             SBC   {MEMSIZ+$01}
             BCS   OMERRA
-            LDA   POKER
-            STA   VARTAB
+            STY   VARTAB
             LDA   {POKER+$01}
             STA   {VARTAB+$01}
             JMP   CLEARC

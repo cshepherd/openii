@@ -17,34 +17,46 @@
 WRAP80      PHA                     ; the function code
             PHX
             PHY
-            ASL
-            TAX
+            ASL                     ; C: Pascal (kept to the BCS below:
+            TAX                     ;   ROMIN keeps C)
             LDA   #$C3              ; this space's owner, for interrupts and
             STA   MSLOT             ;   for cards (TRM87 p.134)
             JSR   ROMIN
             PHA                     ; stack: A, code, X, Y, language-card code
             PHX
             TSX
-            LDA   $0105,X           ; the function code
-            ASL                     ; C: Pascal
             LDA   $0106,X           ; the caller's A
             PLX
-            BCS   :pin
+            PHA
+            BCS   :pin              ; the column in (below)
             STA   R80A
-            JSR   SYNCIN
-            BRA   :go
-:pin        JSR   PSYNCIN
-:go         JSR   :call
+            LDA   CH
+            CMP   CHSEEN
+            BNE   :col
+:pin        LDA   COL80             ; Pascal: the column is COL80's
+:col        CMP   WNDWDTH
+            BCC   :set
+            LDA   #$00
+:set        STA   CH
+            PLA
+            JSR   :call
             PHP                     ; stack: X', A', P', language-card code,
             PHA                     ;   Y, X, code, A
             PHX
+            LDA   CH                ; the column out (below)
+            STA   COL80
+            BIT   RD80VID
+            BPL   :keep             ; 40 columns: CH keeps the column
+            STZ   CH
+:keep       LDA   CV
+            STA   ROW80
             TSX
             LDA   $0107,X
             BMI   :pout
-            JSR   SYNCOUT
+            LDA   CH                ; BASIC: CHSEEN
+            STA   CHSEEN
             BRA   :back
-:pout       JSR   PSYNCOUT
-            LDA   $0101,X           ; Pascal: X' replaces the caller's X
+:pout       LDA   $0101,X           ; Pascal: X' replaces the caller's X
             STA   $0106,X
 :back       LDA   $0102,X           ; A' replaces the caller's A
             STA   $0108,X
@@ -77,50 +89,18 @@ WRAP80      PHA                     ; the function code
             RTS
 :call       JMP   (F80TAB,X)
 
-* SYNCIN / SYNCOUT: the firmware's column lives in COL80 ($057B), the row
-* in CV with a copy in ROW80; on the 80-column display CH is left 0.  A CH
-* that differs from CHSEEN, the value the firmware last left there (HTAB,
-* POKE 36), moves the cursor to it; otherwise COL80 holds (text80.cursor.001
-* answer 5).  A column at or past the window's width is column 0 of the
-* same row (text80.cursor.002 answer 4).  Inside the call CH is the column.
-* Preserve A, X, Y (and P).
-SYNCIN      PHA
-            LDA   CH
-            CMP   CHSEEN
-            BNE   SYNCSET
-            BRA   SYNCCOL
-PSYNCIN     PHA                     ; Pascal: the column is COL80's
-SYNCCOL     LDA   COL80
-SYNCSET     CMP   WNDWDTH
-            BCC   :set
-            LDA   #$00
-:set        STA   CH
-            PLA
-            RTS
-
-SYNCOUT     JSR   PSYNCOUT
-            PHA
-            LDA   CH
-            STA   CHSEEN
-            PLA
-            RTS
-
-PSYNCOUT    PHP
-            PHA
-            LDA   CH
-            STA   COL80
-            BIT   RD80VID
-            BPL   :keep             ; 40 columns: CH keeps the column
-            STZ   CH
-:keep       LDA   CV
-            STA   ROW80
-            PLA
-            PLP
-            RTS
+* The column in and out (inline above, where SYNCIN and SYNCOUT were): the
+* firmware's column lives in COL80 ($057B), the row in CV with a copy in
+* ROW80; on the 80-column display CH is left 0.  A CH that differs from
+* CHSEEN, the value the firmware last left there (HTAB, POKE 36), moves the
+* cursor to it; otherwise COL80 holds (text80.cursor.001 answer 5).  A
+* column at or past the window's width is column 0 of the same row
+* (text80.cursor.002 answer 4).  Inside the call CH is the column; Pascal
+* calls take COL80 and leave CHSEEN alone.
 
 * ROMIN: if language-card RAM is being read, read the ROM instead (same
 * bank).  Returns A = 0 nothing changed, 4 bank 1 RAM was read, 2 bank 2:
-* MSTATE's bits for them.
+* MSTATE's bits for them.  Keeps C (WRAP80 relies on it).
 ROMIN       BIT   RDLCRAM
             BPL   :none
             BIT   RDLCBNK2
@@ -208,8 +188,14 @@ BRK80       TYA
             SEC
             ADC   SAVES
             TAX
-            JSR   AUXRD
-            LDX   KDEST80,Y
+            BIT   MEMST             ; page 1 byte X of the interrupted
+            BPL   :std              ;   stack's bank (MEMST bit 7)
+            STA   SETALTZP
+            LDA   $0100,X
+            STA   SETSTDZP
+            BRA   :got
+:std        LDA   $0100,X
+:got        LDX   KDEST80,Y
             STA   PCL,X
             DEY
             BPL   :copy
@@ -238,16 +224,6 @@ BRK80       TYA
             JMP   (BRKV)
 
 KDEST80     DB    SAVEY-PCL,SAVEX-PCL,SAVEA-PCL,SAVEP-PCL,0,1
-
-* AUXRD: A <- page 1 byte X of the interrupted stack's bank (MEMST bit 7).
-AUXRD       BIT   MEMST
-            BPL   :main
-            STA   SETALTZP
-            LDA   $0100,X
-            STA   SETSTDZP
-            RTS
-:main       LDA   $0100,X
-            RTS
 
 * MSTATE: A <- the memory state, encoded as TRM87 Table 6-10.  Keeps X, Y.
 MSTATE      LDA   #0

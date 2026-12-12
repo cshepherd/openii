@@ -888,7 +888,7 @@ MLEX10      ASL                          ; MULT BY 2 TWICE
             SEC
             SBC   #$30
 MLEXMI      STA   TENEXP                 ; SAVE RESULT.
-            JMP   FINEC
+            BRA   FINEC
 *@unit
 
 *----------------------------------------------------------------------
@@ -1286,8 +1286,7 @@ EXP1        JSR   INT
             CLC
             ADC   #$81
             BEQ   GOMLDV                 ; OVERFLOW OR OVERFLOW !!
-            SEC
-            SBC   #$01                   ; SUBTRACT 1.
+            DEC                          ; SUBTRACT 1.  (OpenII: DEC; FSUBT takes no carry)
             PHA                          ; SAVE A WHILE.
             LDX   #{$04+ADDPRC}          ; PREP TO SWAP FAC AND ARG.
 SWAPLP      LDA   ARGEXP,X

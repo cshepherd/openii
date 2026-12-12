@@ -1,5 +1,5 @@
 *==============================================================================
-* search.s -- the Monitor's S, in the internal $C800 ROM, reached through
+* search.s -- the Monitor's S, in the internal $C400 ROM, reached through
 * HCALLX from CMD_SRCH (monitor.s).  Original OpenII code.
 *
 * S looks for the two bytes in A4 ($42-$43, set by "V<"): for each address
@@ -30,9 +30,8 @@ SRCHC
             JSR   XLDA1Y
             CMP   A4H
             BNE   :next
-            LDA   #CHR_CR
-            JSR   XCOUT
-            JSR   XPRA1D
+            LDX   #A1L              ; a CR, "AAAA-"
+            JSR   XCRXD
 :next       JSR   NXTA1
             BCC   :scan
             RTS

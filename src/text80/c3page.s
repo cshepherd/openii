@@ -13,28 +13,28 @@ C3MAIN      PHA
             BCS   :in
             JMP   FOUT80            ; output: its own path (text80.s)
 :in         LDA   #F_IN
-            JMP   WRAP80
-:init       LDA   #F_INIT
-            JMP   WRAP80
+            DB    $2C               ; (skips the LDA: BIT $02A9, RAM; input
+:init       LDA   #F_INIT           ;   ends with V clear)
+C3WRAP      JMP   WRAP80
 
 * Pascal 1.1 entries: $C300 + the offsets at $C30D-$C310.
 PINIT3      PHA
             LDA   #F_PINIT
-            JMP   WRAP80
+            BRA   C3WRAP
 PREAD3      PHA
             LDA   #F_PREAD
-            JMP   WRAP80
+            BRA   C3WRAP
 PWRITE3     PHA
             LDA   #F_PWRITE
-            JMP   WRAP80
+            BRA   C3WRAP
 PSTAT3      PHA
             LDA   #F_PSTATUS
-            JMP   WRAP80
+            BRA   C3WRAP
 
 * ESC3: RDCHAR's escape key while the firmware has the keyboard.
 ESC3        PHA
             LDA   #F_ESC
-            JMP   WRAP80
+            BRA   C3WRAP
 
 * IRQ3: the CPU's IRQ/BRK vector.  The enhanced IIe's vector points into the
 * $C3 page (TRM87 p.156) because programs copy $FFFE into language-card RAM

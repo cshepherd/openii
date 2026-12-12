@@ -70,12 +70,11 @@ HFILLC      LDA   #$01              ; the odd columns' byte, into HMASK
 * is skipped when it and every later one in the byte are zero; a zero byte
 * ends the shape (AS p.92).  In A and B, bit 2 means plot before moving;
 * C only moves.  Directions: 0 up, 1 right, 2 down, 3 left.
-HSHPC       LDA   HGRX
-            STA   DSAVX
-            LDA   {HGRX+$01}
-            STA   {DSAVX+$01}
-            LDA   HGRY
-            STA   DSAVY
+HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
+:save       LDA   HGRX,X            ;   on in the same order)
+            STA   DSAVX,X
+            DEX
+            BPL   :save
             LDA   HGRHC
             STA   HLASTC
             STZ   HCOLL
@@ -88,38 +87,27 @@ HSHPC       LDA   HGRX
             LSR
             AND   #$03
             STA   DQ
-:byte       LDY   #$00
-            LDA   (SPTR),Y
+:byte       LDA   (SPTR)
             BEQ   :end
-            STA   SBYTE
-            AND   #$07
+:sec        STA   SBYTE             ; A, then B and C while what is left
+            AND   #$07              ;   is not zero (C: 1-3, no plot bit)
             JSR   HVEC
             LDA   SBYTE
             LSR
             LSR
             LSR
-            STA   SBYTE
-            BEQ   :next
-            AND   #$07
-            JSR   HVEC
-            LDA   SBYTE
-            LSR
-            LSR
-            LSR
-            BEQ   :next
-            JSR   HVEC              ; C: 1-3, no plot bit
-:next       INC   SPTR
+            BNE   :sec
+            INC   SPTR
             BNE   :byte
             INC   {SPTR+$01}
             BRA   :byte
 :end        JSR   HPOSC             ; the position: where the last move left
                                     ;   it (basic.hires.pen.001 answers 1, 3)
-            LDA   DSAVX             ; $E0-$E2 keep the start
-            STA   HGRX
-            LDA   {DSAVX+$01}
-            STA   {HGRX+$01}
-            LDA   DSAVY
-            STA   HGRY
+            LDX   #2                ; $E0-$E2 keep the start
+:back       LDA   DSAVX,X
+            STA   HGRX,X
+            DEX
+            BPL   :back
             RTS
 
 * HVEC: one section (A = 0-7), SCALE times (0 means 256): plot if bit 2,
@@ -131,21 +119,18 @@ HVEC        STA   DSEC
             AND   #$04
             BEQ   :move
             JSR   HSDOT
-:move       STZ   LSX
-            STZ   LSY
-            LDA   DSEC
-            CLC
-            ADC   DQ
-            AND   #$03
-            BEQ   :up
-            CMP   #$02
-            BEQ   :down
-            BCC   :right
-            DEC   LSX               ; left
-:right      JSR   HSTEPX
+:move       LDA   DSEC              ; (direction + 1) & 3: 1 up, 2 right,
+            SEC                     ;   3 down, 0 left; halved, C is
+            ADC   DQ                ;   vertical and A - 1 the step's
+            AND   #$03              ;   sign for HSTEPX/HSTEPY ($FF up or
+            LSR                     ;   left)
+            DEC
+            STA   LSX
+            STA   LSY
+            BCS   :v
+            JSR   HSTEPX
             BRA   :again
-:up         DEC   LSY
-:down       JSR   HSTEPY
+:v          JSR   HSTEPY
 :again      DEC   DCNT
             BNE   :rep
             RTS

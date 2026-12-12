@@ -51,34 +51,20 @@ MNTXT
             ASC   "TYA"
 MNTXTEND
 
-* XHEX: A as two hex digits, through XCOUT; keeps Y.  (XSPC is in moncx.s,
-* for room.)
-XHEX        PHA
-            LSR
-            LSR
-            LSR
-            LSR
-            JSR   :dig
-            PLA
-            AND   #$0F
-:dig        ORA   #$B0
-            CMP   #$BA
-            BCC   :out
-            ADC   #$06
-:out        JMP   XCOUT
-
-* By mode number 2-12: imm zp zpx zpy abs absx absy izx izy ind rel.
-OPPRE       DB    $A3,0,0,0,0,0,0,$A8,$A8,$A8,0      ; '#', '('
-OPSUF       DB    S0-SUFS,S0-SUFS,SX-SUFS,SY-SUFS,S0-SUFS,SX-SUFS,SY-SUFS
+* By mode number: 0 undefined, 1 implied, 2-12 imm zp zpx zpy abs absx absy
+* izx izy ind rel.  OPPRE: the prefix ('#', '('); $01 never matches and $FF
+* is no operand, for the mini-assembler (miniasm.s).  OPSUF from mode 1.
+OPPRE       DB    $01,$FF,$A3,0,0,0,0,0,0,$A8,$A8,$A8,0
+OPSUF       DB    S0-SUFS
+            DB    S0-SUFS,S0-SUFS,SX-SUFS,SY-SUFS,S0-SUFS,SX-SUFS,SY-SUFS
             DB    SXP-SUFS,SPY-SUFS,SP-SUFS,S0-SUFS
 SUFS
 SX          ASC   ",X"
 S0          DB    0
-SY          ASC   ",Y"
-            DB    0
 SXP         ASC   ",X)"
             DB    0
 SPY         ASC   "),Y"
             DB    0
-SP          ASC   ")"
-            DB    0
+SP          EQU   SXP+2             ; ")": the tails of the others
+SY          EQU   SPY+1             ; ",Y"  (read up to the 0: disasm.s,
+*                                     miniasm.s)

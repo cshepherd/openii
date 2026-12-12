@@ -234,11 +234,6 @@ class TestOtherCommands(unittest.TestCase):
         self.assertNotIn("0301- 22", out)
         self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events), "bell")
 
-    def test_documented_unimplemented_commands_say_so(self):
-        for cmd in ("!",):
-            type_line(self.m, cmd)
-            self.assertEqual(after(self.m, cmd)[0], "?UNSUPPORTED MONITOR COMMAND", cmd)
-
 
 class TestSearch(unittest.TestCase):
     """S: rows "AAAA-" where the byte and the next are $42, $43; A1 ends one
@@ -644,3 +639,108 @@ class TestGetlnFromIndex(unittest.TestCase):
     def test_echoes_without_a_prompt(self):
         m, _ = self.run_fd75(0, "AB\r")
         self.assertEqual(m.screen()[0][:3], "AB ")
+
+
+class TestMiniAssembler(unittest.TestCase):
+    """'!' (monitor.miniasm.001): "addr:instr" or " instr" a line; an
+    accepted line becomes L's row for it, a refused one gets a caret and the
+    bell; an empty line goes back to the Monitor."""
+
+    def mini(self, *typed, end=True, hook=False):
+        m = monitor()
+        m.poke(0x0300, [0x55] * 0x40)  # nothing past an instruction is written
+        out = []
+        if hook:                       # the output hook's characters, then the screen
+            m.poke(0x0900, [0x4C, m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8])
+            m.poke(0x36, [0x00, 0x09])
+            m.hook(0x0900, lambda mm, c: out.append(c.a))
+        keys = "!\r" + "".join(t + "\r" for t in typed) + ("\r" if end else "")
+        m.bus.type_keys(keys.encode())
+        r = m.run(20_000_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, (r.outcome, r.detail))
+        self.assertFalse(m.bus.sw.intcxrom)
+        return m, out
+
+    def caret(self, m, typed):
+        """The caret's column under the last row showing '!' + typed."""
+        ls = lines(m)
+        i = max(k for k, ln in enumerate(ls) if ln == "!" + typed)
+        self.assertEqual(ls[i + 1].strip(), "^", ls[i + 1])
+        return ls[i + 1].index("^")
+
+    def test_the_contract_session(self):
+        m, out = self.mini("300:LDA #01", " STA 0400", " BNE 0300", " XYZ", hook=True)
+        self.assertEqual(m.peek(0x0300, 7), bytes.fromhex("A9018D0004D0F9"))
+        self.assertEqual(m.peek(0x3A, 2), b"\x07\x03", "past the last instruction stored")
+        self.assertEqual(m.peek(0x33)[0], 0xAA, "the Monitor's prompt again")
+        ls = lines(m)
+        i = ls.index("*!")
+        self.assertEqual(ls[i:i + 10], [
+            "*!", "",
+            "0300-   A9 01       LDA   #$01",
+            "0302-   8D 00 04    STA   $0400",
+            "0305-   D0 F9       BNE   $0300",
+            "! XYZ", "    ^", "!", "", "*"])
+        self.assertEqual(m.peek(CV)[0], i + 9)
+        text = bytes(c & 0x7F for c in out).decode()
+        self.assertEqual(text[text.index("!"):], (
+            "!\r\r!"
+            "300:LDA #01\r   \r0300-   A9 01       LDA   #$01\r!"
+            " STA 0400\r   \r0302-   8D 00 04    STA   $0400\r!"
+            " BNE 0300\r   \r0305-   D0 F9       BNE   $0300\r!"
+            " XYZ\r    ^\x07\r!"
+            "\r\r*"))
+
+    def test_no_operand_row_ends_with_three_spaces(self):
+        m, out = self.mini("300:NOP", hook=True)
+        self.assertEqual(m.peek(0x0300, 2), b"\xEA\x55")
+        text = bytes(c & 0x7F for c in out).decode()
+        self.assertIn("\r0300-   EA          NOP   \r!", text)
+
+    def test_operand_forms(self):
+        # answer 5, each after LDA, stored in order from $0300
+        forms = [("01", "A501"), ("0001", "A501"), ("01,X", "B501"), ("(01),Y", "B101"),
+                 ("(01,X)", "A101"), ("$01", "A501"), ("#$01", "A901"), ("1", "A501"),
+                 ("123", "AD2301"), ("12345", "AD4523"), ("0001,X", "B501"), ("01,Y", "B90100")]
+        typed = ["300:LDA " + forms[0][0]] + [" LDA " + f for f, _ in forms[1:]]
+        typed += [" JMP (0300)", " ASL", " ASL A", " ldx 10,y", " BEQ 0300"]
+        m, _ = self.mini(*typed)
+        want = bytes.fromhex("".join(b for _, b in forms) + "6C0003" + "0A" + "060A" + "B610")
+        self.assertEqual(m.peek(0x0300, len(want)), want)
+        end = 0x0300 + len(want)
+        self.assertEqual(m.peek(end, 2), bytes([0xF0, (0x0300 - end - 2) & 0xFF]), "a branch back")
+
+    def test_refused_lines_store_nothing_and_keep_the_address(self):
+        m, _ = self.mini("300:LDA #01", " STA #01", " LDA (00),X", " BBR", " STZ 01", " INX")
+        self.assertEqual(m.peek(0x0300, 4), b"\xA9\x01\xE8\x55")
+        self.assertEqual(self.caret(m, " STA #01"), 8, "a form STA lacks: the last character")
+        self.assertEqual(self.caret(m, " LDA (00),X"), 9, "no such form: after the number")
+        self.assertEqual(self.caret(m, " BBR"), 4, "a 65C02 mnemonic is unknown")
+        self.assertEqual(self.caret(m, " STZ 01"), 7)
+
+    def test_more_carets(self):
+        m, _ = self.mini("300:LDA #01", " BNE 0400", " LDA (01)", " JMP (0300,X)", "$300L")
+        self.assertEqual(self.caret(m, " BNE 0400"), 9, "out of reach")
+        self.assertEqual(self.caret(m, " LDA (01)"), 9)
+        self.assertEqual(self.caret(m, " JMP (0300,X)"), 13)
+        self.assertEqual(self.caret(m, "$300L"), 1, "not a command: under the $")
+        self.assertEqual(m.peek(0x3A, 2), b"\x02\x03")
+
+    def test_branch_reach(self):
+        # +127 and -128 from the next instruction fit, one more does not;
+        # a target one past the branch is offset $FF (the low byte borrows)
+        m, _ = self.mini("300:BNE 0381", " BNE 0385", " BNE 0303", " BNE 0286", " BNE 0287")
+        self.assertEqual(m.peek(0x0300, 7), bytes.fromhex("D07FD0FFD08055"))
+        self.assertEqual(self.caret(m, " BNE 0385"), 9, "+128: out of reach")
+        self.assertEqual(self.caret(m, " BNE 0287"), 9, "-129: out of reach")
+        self.assertEqual(m.peek(0x3A, 2), b"\x06\x03")
+
+    def test_address_alone_moves_the_address(self):
+        m, _ = self.mini("310:", " RTS")
+        self.assertEqual(self.caret(m, "310:"), 5)
+        self.assertEqual(m.peek(0x0310, 1), b"\x60")
+
+    def test_the_monitor_works_after(self):
+        m, _ = self.mini("300:LDA #01")
+        type_line(m, "300.301")
+        self.assertEqual(after(m, "300.301")[0], "0300- A9 01")

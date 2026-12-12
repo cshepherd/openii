@@ -80,8 +80,8 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertEqual([e for e in self.assemble() if "E000" in e], [])
 
     def test_packed_unit_that_can_run_off_its_end_is_refused(self):
-        self.edit("src/reset/reset.s", "            JSR   BELL_I\n            JMP   MON_I",
-                  "            JSR   BELL_I\n            JSR   MON_I")
+        self.edit("src/reset/reset.s", "            JSR   PRREGS\n            JMP   OLDBELL",
+                  "            JSR   PRREGS\n            JSR   OLDBELL")
         self.assertTrue(any("can run on" in e for e in self.assemble()))
 
     def test_packed_unit_starting_with_a_local_label_is_refused(self):
@@ -143,6 +143,14 @@ class TestBuildChecksFail(unittest.TestCase):
                   "CLEOLZ_I    BPL   :narrow\n            BIT   RD80VID")
         errs = build.lint_sources(self.tmp / "src")
         self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
+
+    def test_local_label_defined_twice_in_one_scope_is_refused(self):
+        # Merlin32 takes the first definition for every reference, silently
+        # (BRK80's copy loop once branched back to the handler's own :main).
+        self.assertEqual(build.lint_sources(self.tmp / "src"), [])
+        self.edit("src/text80/c8.s", ":std        LDA   $0100,X", ":main       LDA   $0100,X")
+        errs = build.lint_sources(self.tmp / "src")
+        self.assertTrue(any("c8.s" in e and ":main" in e and "twice" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
         self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        STA   $D7\n            LDA   #$20")

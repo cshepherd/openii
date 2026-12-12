@@ -1,5 +1,5 @@
 *==============================================================================
-* cxcall.s -- HCALLX's dispatch, in the internal $C800 ROM (visible with
+* cxcall.s -- HCALLX's dispatch, in the internal $C400 ROM (visible with
 * INTCXROM on, as HCALLX leaves it).  Original OpenII code.
 *==============================================================================
 
@@ -23,3 +23,4 @@ CXTAB       DA    HCLRC
             DA    CASSR                 ; $1E: READ (cassette.s)
             DA    SRCHC                 ; $20: the Monitor's S (search.s)
             DA    TAPEC                 ; $22: BASIC's tape statements (tape.s)
+            DA    MINIC                 ; $24: a line of the Monitor's '!' (miniasm.s)

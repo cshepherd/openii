@@ -4,6 +4,53 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — the mini-assembler, and room for it
+
+**'!'.** Written from monitor.miniasm.001's answers alone. One pass over the
+256 opcodes reuses L's decoder (INSDSC) and its tables; two small tables
+were added: each form's prefix (OPPRE) and the start of its suffix text
+(OPSUF). The first opcode whose mnemonic, form and size fit wins, so a value
+below $100 takes the zero-page form. The code is 295 bytes, in $C800.
+Thirteen mutations were run against its eight tests. Two survived, both at
+the edges of a branch's reach (+127, and a target one past the branch,
+where the low byte borrows), and a reach test now catches them.
+
+**Room.** The mini-assembler needed about 300 bytes, with every region
+nearly full. The space came from:
+- Rewrites, behaviour and register outputs kept:
+  - HOME sets the cursor and falls into CLREOP;
+  - GBCALC and HPOSN build the odd-row $80 with ROR;
+  - SLOTBOOT checks the slot signature from a table;
+  - HIMEM: and LOMEM: compare GETADR's registers directly;
+  - the lo-res statements share four "byte below 40 or 48" entries;
+  - the shape loop handles all three sections with one path;
+  - each shape step's direction is computed, not branched on.
+- Small shared routines moved into F8 (XNEWOUT, XSPC, MSKIP).
+- Six-byte command handlers split into their own units: the packer then
+  fills F8's small gaps, which had blocked it more often than missing bytes.
+- Whole modules moved: cassin.s to the $C3 page, search.s and cxcall.s
+  to $C400, and tapeio.s into BASIC's ROM. tapeio.s runs only under HCALLX,
+  so the internal ROM stays in sight for its calls.
+
+One saving was wrong, and the tests caught it. Inlining AUXRD into BRK80's
+copy loop brought its `:main` label into a scope that already had one.
+Merlin32 said nothing and sent the loop's branch to the handler's start, so
+every BRK hung (nine tests timed out). `lint_sources` now refuses a local
+label defined twice in one scope; a self-test shows it fails.
+
+MGETNUM did not fit in F8: its 36 bytes left a 15-byte unit with no gap,
+so it stayed in the $C3 page. Image now 15,946 bytes used. Free bytes per
+place:
+
+| Place | Free |
+|---|---|
+| F8 | 83 |
+| BASIC | 20 |
+| $C3 page | 18 |
+| $C800 | 24 |
+| $C100 | 29 |
+| $C400 | 7 |
+
 ## 2026-12-12 — Monitor S, BASIC's tape statements, the ROM full
 
 **S.** monitor.cmd.s.001 imported with monitor.miniasm.001 and

@@ -24,33 +24,17 @@ F_ESC       EQU   7                 ; RDCHAR's escape key (ESC3)
 
 F80TAB      DA    OUT80,IN80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80,ESCK80
 
-* INIT80: the $C300 entry (PR#3 / IN#3, or a program's JSR $C300).  Turns the
-* firmware on, then does what the call was for: input if KSW pointed at
-* $C300, output of A otherwise.
-INIT80      PHA
-            LDA   KSWH
-            EOR   #$C3
-            ORA   KSWL              ; 0: KSW was $C300
-            PHA
-            JSR   ACT80
-            PLA
-            BEQ   :in
-            PLA
-            JMP   OUT80
-:in         PLA                     ; IN80 uses A (40 columns)
-            JMP   IN80
-
 * ACT80: firmware on, hooks to BASICIN/BASICOUT, 80 columns.
 ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.001)
             STA   M80
             LDA   #<BASICOUT
             STA   CSWL
-            LDA   #>BASICOUT
-            STA   CSWH
             LDA   #<BASICIN
             STA   KSWL
-            LDA   #>BASICIN
+            LDA   #>BASICOUT        ; (both in the $C3 page)
+            STA   CSWH
             STA   KSWH
+            ERR   {BASICOUT/$0100}-{BASICIN/$0100}
 * SET80: the 80-column display, a full window, cleared.
 SET80       STA   SET80STORE
             STA   SETALTCHAR
@@ -154,11 +138,25 @@ FOUT80      PHX
             PLA                     ; the caller's A: N and Z from it
             RTS
 
+* INIT80: the $C300 entry (PR#3 / IN#3, or a program's JSR $C300).  Turns the
+* firmware on, then does what the call was for: input if KSW pointed at
+* $C300, output of A otherwise (into OUT80 with A already stacked).
+INIT80      PHA
+            LDA   KSWH
+            EOR   #$C3
+            ORA   KSWL              ; 0: KSW was $C300
+            PHA
+            JSR   ACT80
+            PLA
+            BNE   OUT80S
+            PLA                     ; IN80 uses A (40 columns)
+            JMP   IN80
+
 * OUT80: A through the firmware.  Returns A unchanged.
 * BASIC output clears b3 of $04FB first: $FF (reset, ESC ctrl-Q) becomes
 * $F7, an active $01 stays (text80.basicout.entry.001 answer 3).
 OUT80       PHA
-            LDA   #$08
+OUT80S      LDA   #$08
             TRB   M80
             PLA
             PHA
@@ -174,16 +172,12 @@ OUT80A      ORA   #$80
             BEQ   :hit
             DEX
             BPL   :find
-            RTS                     ; not a control the firmware knows
+:none       RTS                     ; not a control the firmware knows
 :hit        CPX   #4                ; the first four act even when
             BCC   C80GO             ;   ESC ctrl-D has turned controls off
-            PHA
-            LDA   M80
+            LDA   M80               ; (the callers keep A; C stays 1)
             AND   #$02
-            BEQ   :on
-            PLA
-            RTS
-:on         PLA
+            BNE   :none
 C80GO       TXA
             ASL
             TAX
@@ -225,9 +219,9 @@ P80TOP      EQU   28
 P80LOW      EQU   9
 C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
             DA    SET40,SET80,QUIT80,MTOFF80,MTON80
-            DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRLINE,ADVANCE,CLREOL,UPLINE
-            DA    SCRDN80,SCRUP80
-            DA    PCURSHOW,PCURHIDE,PCR,SCRUP80,SCRDN80,PGOTO,BELL1_I,BACKSP,LINEFEED
+            DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
+            DA    SCROLLDN,SCRLVT
+            DA    PCURSHOW,PCURHIDE,PCR,SCRLVT,SCROLLDN,PGOTO,BELL1_I,BACKSP,LINEFEED
 
 * CR80: return; a ctrl-S waiting at the keyboard stops output until the next
 * key (Table 3-3b).  A ctrl-C that ends the stop stays for the program.
@@ -250,22 +244,11 @@ NORM80      LDA   #$80
 INV80       LDA   #$80
             TRB   INVFLG
             RTS
-MTOFF80     LDA   #$01
-            TSB   M80
-            RTS
-MTON80      LDA   #$01
-            TRB   M80
-            RTS
-SCRDN80     JSR   SCROLLDN
-            JMP   VTAB_I
-SCRUP80     JSR   SCROLL
-            JMP   VTAB_I
+* (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
+* the M80 bits: M80SET, M80CLR below)
 HOMECUR     STZ   CH
             LDA   WNDTOP
-            STA   CV
-            JMP   VTAB_I
-CLRLINE     LDY   #0
-            JMP   CLEOLZ_I
+            JMP   TABV_I
 
 * ---- input (BASICIN) ---------------------------------------------------------
 
@@ -306,12 +289,7 @@ GETKEY80    TAX                     ; the cursor code
             BPL   :wait
             PLA
             STA   M80
-            PLA
-            LDY   CH
-            JSR   STORECELL
-            LDA   KBD
-            BIT   KBDSTRB
-            RTS
+            JMP   KEYGOT            ; the cell back, the key (io.s)
 
 * ESC80: act on escape code A.  C=1 if escape mode continues.
 ESC80       LDX   #E80COUNT-1
@@ -345,13 +323,6 @@ E80COUNT    EQU   20
 E80STAY     EQU   12
 E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
             DA    SET40,SET80,ESCQ80,CTLOFF80,CTLON80
-
-CTLOFF80    LDA   #$02
-            TSB   M80
-            RTS
-CTLON80     LDA   #$02
-            TRB   M80
-            RTS
 
 * ---- Pascal 1.1 entries (Tables 3-9, 3-10, 6-7) --------------------------------
 * In: A.  Out: A, X = error code (0), C for PSTATUS.
@@ -453,32 +424,36 @@ PWRITE1     ORA   #$80
 
 PCR         STZ   CH
             RTS
+* M80's bits on (M80SET) and off (M80CLR); BRA keeps the flags.
+MTOFF80     LDA   #$01
+            BRA   M80SET
+CTLOFF80    LDA   #$02
+            BRA   M80SET
 PGOTO       LDA   #$08
-            TSB   M80
-            RTS
-PCURSHOW    LDA   #$04
-            TRB   M80
-            RTS
+            BRA   M80SET
 PCURHIDE    LDA   #$04
-            TSB   M80
+M80SET      TSB   M80
+            RTS
+MTON80      LDA   #$01
+            BRA   M80CLR
+CTLON80     LDA   #$02
+            BRA   M80CLR
+PCURSHOW    LDA   #$04
+M80CLR      TRB   M80
             RTS
 
 * PCURON / PCUROFF: the Pascal cursor, shown between writes unless ctrl-F
 * turned it off: the cell toggled between normal and inverse (PCTOG), so
 * nothing needs saving.  b5 of $04FB is set while it is not on the screen.
-PCURON      LDA   M80
-            AND   #$24
-            CMP   #$20
-            BNE   :done             ; off (b2), or already shown (b5 clear)
-            LDA   #$20
-            TRB   M80
-            BRA   PCTOG
-:done       RTS
-
 PCUROFF     LDA   #$20              ; b5 on; Z: it was off, so the cursor
             TSB   M80               ;   is on the screen
             BEQ   PCTOG
-            RTS
+PCNONE      RTS
+PCURON      LDA   M80
+            AND   #$24
+            CMP   #$20              ; (A = $20 if equal)
+            BNE   PCNONE            ; off (b2), or already shown (b5 clear)
+            TRB   M80
 
 * PCTOG: the cell at CH between its normal and inverse forms, an exchange
 * that undoes itself: $20-$3F/$A0-$BF and $60-$7F/$E0-$FF by bit 7,

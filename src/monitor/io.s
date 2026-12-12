@@ -94,19 +94,14 @@ PUTMSG      TXA
             LDX   #$14
             JMP   HCALLX
 
-* PRA1DASH: A1 as four hex digits and a dash.
-PRA1DASH    LDA   A1H
+* PRA1DASH / PRPCDASH: A1 / the saved break address (PCL/PCH) as four hex
+* digits and a dash; PRXDASH: the pair at $00,X (low first).  Clobber A, X.
+PRPCDASH    LDX   #PCL
+            DB    $2C               ; (skips the LDX: BIT $3CA2, RAM)
+PRA1DASH    LDX   #A1L
+PRXDASH     LDA   $01,X
             JSR   PRBYTE_I
-            LDA   A1L
-            JSR   PRBYTE_I
-            LDA   #"-"
-            JMP   COUT
-
-*@unit
-* PRPCDASH: the saved break address (PCH/PCL) the same way.
-PRPCDASH    LDA   PCH
-            JSR   PRBYTE_I
-            LDA   PCL
+            LDA   $00,X
             JSR   PRBYTE_I
             LDA   #"-"
             JMP   COUT
@@ -153,15 +148,9 @@ NXTA1       LDA   A1L
             INC   A1H
 :done       RTS
 
-* NXTA4: A4 := A4 + 1.
-NXTA4       INC   A4L
-            BNE   :done
-            INC   A4H
-:done       RTS
-
 * MOVE: copy A1..A2 inclusive to A4, ascending (so a destination inside the
 * source replicates a pattern, as documented).  Leaves A1 = A2+1 and A4 past
-* the copy.  NXTA4 is inline: 53 cycles a byte against the reference's 54
+* the copy.  A4's step is inline: 53 cycles a byte against the reference's 54
 * (basic.disks.timing.001 answer 3: 65 with the call).
 MOVE_I      LDA   (A1L)
             STA   (A4L)
@@ -191,8 +180,10 @@ VERIFY_I    LDA   (A1L)
             LDA   #")"
             JSR   COUT
             LDX   A1L               ; X: the last difference's low byte
-:same       JSR   NXTA4             ;   (monitor.verify.x.001 answer 2)
-            JSR   NXTA1
+:same       INC   A4L               ;   (monitor.verify.x.001 answer 2)
+            BNE   :nx
+            INC   A4H
+:nx         JSR   NXTA1
             BCC   VERIFY_I
             RTS
 
@@ -222,12 +213,13 @@ RDKEYH      JMP   (KSWL)
 KEYIN_I     PHA                     ; the cell's character
 :on         LDA   #$FF              ; the cursor: the cell alternates between
             JSR   KEYWAIT           ;   $FF and A, about four times a second
-            BCS   :key              ;   (monitor.keyin.key.001 answers 2, 3)
+            BCS   KEYGOT            ;   (monitor.keyin.key.001 answers 2, 3)
             PLA
             PHA
             JSR   KEYWAIT
             BCC   :on
-:key        PLA                     ; A stays in the cell; Y = CH
+* KEYGOT: also the end of text80.s's key wait.
+KEYGOT      PLA                     ; A stays in the cell; Y = CH
             LDY   CH
             JSR   STORECELL
             LDA   KBD
@@ -324,11 +316,10 @@ GETLNX      JSR   RDCHAR_I
             JSR   BELL_I
 :more       INX
             BNE   GETLNX
-            LDA   #"\"              ; the 256th character: cancel
-            BRA   :bsl
+            BRA   :bsl              ; the 256th character: cancel
 :cancel     JSR   COUT              ; the ctrl-X itself
-            LDA   #"\"
-:bsl        JSR   COUT
+:bsl        LDA   #"\"
+            JSR   COUT
 :redo       JSR   CROUT_I
             JMP   GETLN
 :back       JSR   COUT              ; the left arrow itself

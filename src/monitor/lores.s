@@ -15,27 +15,23 @@
 *@unit
 * GBCALC: A = block row 0-47 -> GBASL/GBASH = the base of its text line, no
 * window offset.  Returns A unchanged; preserves X, Y.
+* The text line L is A>>1: GBASL = (L&$18)*5, + $80 if L is odd; GBASH =
+* $04 + (L>>1)&3.  Exit C and V clear, N and Z from A, as before.
 GBCALC      PHA
-            LSR                     ; the text line L
+            AND   #$30              ; (L&$18)*2
+            STA   GBASL
+            ASL
+            ASL
+            ADC   GBASL             ; (L&$18)*10, carry clear, V clear
+            STA   GBASL
+            PLA
             PHA
             LSR
+            LSR                     ; C: L odd
+            ROR   GBASL             ; (L&$18)*5 + $80 if odd; C clear
             AND   #$03
             ORA   #$04
-            STA   GBASH             ; $04 + (L>>1)&3
-            PLA
-            PHA
-            AND   #$18
-            STA   GBASL
-            ASL
-            ASL
-            ADC   GBASL             ; (L&$18)*5, carry clear
-            STA   GBASL
-            PLA
-            LSR                     ; L odd: +$80
-            LDA   #$00
-            ROR
-            ORA   GBASL
-            STA   GBASL
+            STA   GBASH
             PLA
             RTS
 
@@ -89,11 +85,9 @@ CLRSCR_I    LDA   #47
 CLRTOP_I    LDA   #39
 CLRALL      STZ   COLOR
             PHA
-            DEC
-            JSR   CLRROWS
+            JSR   CLRROWS           ; (GBCALC takes rows in pairs: 47 is 46)
             PLA
-            LDY   #$00
-            DEY                     ; Y = $FF: N set, Z clear
+            LDY   #$FF              ; N set, Z clear
             SEC
             RTS
 CLRROWS     JSR   GBCALC            ; rows A and A+1 share a byte
@@ -104,9 +98,9 @@ CLRROWS     JSR   GBCALC            ; rows A and A+1 share a byte
             DEY
             BPL   :col
             PLA
-            SEC
-            SBC   #2
-            BCS   CLRROWS
+            DEC
+            DEC
+            BPL   CLRROWS
             RTS
 
 *@unit

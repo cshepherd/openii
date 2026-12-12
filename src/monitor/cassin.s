@@ -1,7 +1,7 @@
 *==============================================================================
-* cassin.s -- READ's byte input, in the internal $C800 ROM (cassette.s has
-* the rest, in $C400, which has no room for it; the edge wait is in
-* cassedge.s, in the $C3 page; HCALLX switches the whole internal ROM in).
+* cassin.s -- READ's byte input, in the $C3 page's internal tail after the
+* edge wait (cassedge.s); cassette.s has the rest, in $C400, which has no
+* room for it.  HCALLX switches the whole internal ROM in.
 * Original OpenII code.
 *==============================================================================
 

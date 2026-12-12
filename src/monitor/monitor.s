@@ -108,9 +108,12 @@ CMD_LIST
             LDA   A2H
             STA   PCH
 :cont       LDX   #$10
-            JSR   HCALLX
+CMDHC       JSR   HCALLX
             LDA   #M_NONE
             RTS
+* S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
+CMD_SRCH    LDX   #$20
+            BRA   CMDHC
 
 *@unit
 * INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on
@@ -136,11 +139,53 @@ HCALLX      LDA   RDCXROM
 :keep       RTS
 
 *@unit
+* XNEWOUT: for code in the internal ROM, a carriage return through XCOUT
+* unless the cursor is already at the left.
+XNEWOUT     JSR   CURCOL
+            BEQ   XCOUTX
+            LDA   #CHR_CR
 * XCOUT: COUT for code in the internal $C100-$CFFF ROM: the slot ROMs back
 * in for the call, the internal ROM again after (HCALLX restores the
 * caller's setting at the end).
 XCOUT       STA   SETSLOTCX
             JSR   COUT
+            STA   SETINTCX
+XCOUTX      RTS
+
+*@unit
+* XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
+* keeps Y.  In this ROM for room.
+XSPC        LDA   #$A0
+            JSR   XCOUT
+            DEX
+            BNE   XSPC
+            RTS
+
+*@unit
+* MSKIP: Y past spaces in INBUF; A = the character there.  For '!'
+* (miniasm.s), in this ROM for room.
+MSKIP       LDA   INBUF,Y
+            CMP   #CHR_SPACE
+            BNE   :r
+            INY
+            BRA   MSKIP
+:r          RTS
+
+*@unit
+* XHEX: PRBYTE the same way (A as two hex digits; keeps X and Y).
+XHEX        STA   SETSLOTCX
+            JSR   PRBYTE_I
+            STA   SETINTCX
+            RTS
+
+*@unit
+* XPRXD: PRXDASH (io.s) the same way, the pair at $00,X; XCRXD: a carriage
+* return first.  Clobber A, X.
+XCRXD       STA   SETSLOTCX
+            JSR   CROUT_I
+            BRA   :pr
+XPRXD       STA   SETSLOTCX
+:pr         JSR   PRXDASH
             STA   SETINTCX
             RTS
 
@@ -162,18 +207,27 @@ XINTCX      STA   SETINTCX
             RTS
 
 *@unit
+* (Each its own small unit: they fill the packer's small gaps.)
 CMD_MOVE    JSR   MOVE_I
-            BRA   CMDNONE
+            LDA   #M_NONE
+            RTS
 
+*@unit
 CMD_VERIFY  JSR   VERIFY_I
-            BRA   CMDNONE
+            LDA   #M_NONE
+            RTS
 
+*@unit
 CMD_INV     JSR   SETINV
-            BRA   CMDNONE
+            LDA   #M_NONE
+            RTS
 
+*@unit
 CMD_USER    JSR   USRADR
-            BRA   CMDNONE
+            LDA   #M_NONE
+            RTS
 
+*@unit
 CMD_REGS    JSR   NEWOUT
             JSR   PRREGS
             LDA   #<SAVEA
@@ -188,6 +242,7 @@ CMDNONE     LDA   #M_NONE
 *@unit
 CMD_BASIC   JMP   BASIC_COLD
 
+*@unit
 CMD_CONT    JMP   BASIC_WARM
 
 *@unit
@@ -209,13 +264,6 @@ CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
             RTS
 
 *@unit
-* S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
-CMD_SRCH    LDX   #$20
-            JSR   HCALLX
-            LDA   #M_NONE
-            RTS
-
-*@unit
 * XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
 XLDA1Y      STA   SETSLOTCX
             LDA   (A1L),Y
@@ -223,20 +271,24 @@ XLDA1Y      STA   SETSLOTCX
             RTS
 
 *@unit
-* Documented commands not implemented yet: say so, abandon the line.
-CMD_TODO    JSR   NEWOUT
-            LDX   #MSG_TODO-MSGS
-            JSR   PUTMSG
-            JSR   BELL_I
+* !: the mini-assembler (monitor.miniasm.001): a prompt '!' and a line at
+* a time to MINIC (miniasm.s) through HCALLX, until an empty line; then the
+* Monitor again, its prompt after a CR (answers 1, 6).
+CMD_MINI    LDA   #"!"
+            STA   PROMPT
+:line       JSR   GETLNZ
+            LDX   #$24
+            JSR   HCALLX
+            BCC   :line
             PLA
             PLA
-            JMP   MONLINE
+            JMP   MON_I
 
 *@unit
 CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
             DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
             DA    CMD_REGS,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-P, K: CXPRIN
-            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_TODO  ; L S W R !
+            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI  ; L S W R !
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 
