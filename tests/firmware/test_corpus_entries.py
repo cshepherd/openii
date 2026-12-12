@@ -648,5 +648,29 @@ class TestQuestionAndBell(Entries):
         self.assertEqual((f["n"], f["z"], f["c"]), (False, True, True))
 
 
+class TestCorpus004(Entries):
+    """$FC70 (basic.corpus.004 answer 4)."""
+
+    def test_fc70_scrolls_the_window(self):
+        m = self.m
+        m.poke(0x20, [4, 10, 5, 10, 7, 3])                 # WNDLFT 4, WIDTH 10, TOP 5, BTM 10, CH 7, CV 3
+        for row in range(24):
+            base = 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28
+            m.poke(base, [0xC1 + row] * 40)
+        r = self.call("MON_FC70", x=0x5A)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        def row(n):
+            return m.peek(0x400 + (n & 7) * 0x80 + (n >> 3) * 0x28, 40)
+        for n in range(5, 9):
+            self.assertEqual(row(n)[4:14], bytes([0xC1 + n + 1]) * 10, f"row {n}")
+            self.assertEqual(row(n)[:4] + row(n)[14:], bytes([0xC1 + n]) * 30, f"row {n} outside")
+        self.assertEqual(row(9)[4:14], bytes([0xA0]) * 10)
+        self.assertEqual(row(4), bytes([0xC1 + 4]) * 40)
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0]), (7, 3), "CH, CV unchanged")
+        self.assertEqual((word(m, 0x28), word(m, 0x2A)), (0x04AC, 0x04AC))
+        self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x), (0xAC, 10, 0x5A))
+
+
+
 if __name__ == "__main__":
     unittest.main()

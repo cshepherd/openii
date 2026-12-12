@@ -901,6 +901,15 @@
    "target": "LINEFEED"
   },
   {
+   "name": "MON_FC70",
+   "addr": "FC70",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.004 answer 4, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Scrolls the text window up one row (window columns only), the bottom row blanked; CV, CH, X kept; returns BASL and $2A-$2B on the bottom row, A = BASL, Y = WNDWDTH. ShiftySam."
+  },
+  {
    "name": "CLREOL",
    "addr": "FC9C",
    "kind": "call",

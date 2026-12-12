@@ -198,6 +198,12 @@ class TestOtherCommands(unittest.TestCase):
         type_line(self.m, b"0\x10")
         self.assertEqual(self.m.peek(0x36, 2), bytes([self.m.syms["COUT1"] & 0xFF, self.m.syms["COUT1"] >> 8]))
 
+    def test_ctrl_p_leaves_no_mode(self):
+        # what follows on the line starts afresh: "300" opens and shows $300
+        self.m.poke(0x300, 0xA5)
+        type_line(self.m, b"0\x10300")
+        self.assertEqual(after(self.m, "0300")[:2], ["0300- A5", "*"])   # ctrl-P not shown
+
     def test_ctrl_k_takes_input_from_the_slot(self):
         self.m.hook(0xC500, lambda mm, c: "stop")
         r = type_line(self.m, b"5\x0b")

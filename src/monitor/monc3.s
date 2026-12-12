@@ -10,16 +10,16 @@
 * return goes to MODE, which CMDCX hands back.
 CXCMD       TYA
             TAX
-            AND   #$10              ; ctrl-P, ctrl-K (26, 28; the table's
-            BEQ   :tab              ;   are below 16): moncx.s.  C kept
-            JMP   CXPRIN
-:tab        LDA   MODE
+            LDA   MODE
             JSR   :go
             STA   MODE
             RTS
 :go         JMP   (ICMDTAB,X)
 ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_SET,ICMD_SET
             DA    ICMD_SET,ICMD_LT
+            DA    ICMD_END,ICMD_END,ICMD_END  ; G M V: not through CMDCX
+            DA    XINVCMD,XNORMCMD,XREGCMD    ; I N ctrl-E (monmsg.s)
+            DA    CXPRIN,CXPRIN               ; ctrl-P ctrl-K (moncx.s)
 
 * MGETNUM: hex digits at INBUF,Y into A2 (the last four count).  C=1 if there
 * was at least one.  Returns Y past them.  Clobbers A, X.

@@ -1,5 +1,6 @@
 *==============================================================================
-* hgrcore.s -- part of the hi-res drawing core (clear, fill, plot, shapes),
+* hgrcore.s -- part of the hi-res drawing core (fill, plot, shapes; the clear is
+* $F3F2's, hclr.s),
 * in the motherboard's internal $C400-$C7FF ROM; the line and the leaf
 * routines are in hires.s, to make room here.  Original OpenII code (MIT);
 * the statements that use it, and the sources, are in hires.s.
@@ -11,22 +12,6 @@
 * is raised here.  BASIC's $D000-$FFFF
 * ROM stays visible throughout.
 *==============================================================================
-
-* HCLRC: black the page HPAG (its high byte).  The plotting position in
-* $26-$27 stays (basic.hires.pen.001 answer 5: HGR and HGR2 keep it).
-HCLRC       LDA   HPAG
-            STA   {HFP+$01}
-            LDY   #$00
-            STY   HFP
-            TYA
-            LDX   #$20              ; 8 KiB
-:page       STA   (HFP),Y
-            INY
-            BNE   :page
-            INC   {HFP+$01}
-            DEX
-            BNE   :page
-            RTS
 
 * HPOSC ($F411's core): position the pen's dot; HTMP := HCOLOR's pattern
 * for its column.  HPLOTC ($F457's): the same, then plot it in that pattern.

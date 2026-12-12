@@ -13,6 +13,22 @@ XPUTMSG     LDA   MSGS,Y
             BNE   XPUTMSG
 :done       RTS
 
+* The Monitor's I, N and ctrl-E, from CXCMD (monc3.s), in the internal ROM
+* for pack 0's room; each returns A = M_NONE.  XREGCMD: a fresh line, the
+* registers shown, A3 := SAVEA to open them.  (CXTAB's slot $00 too, which
+* nothing else uses.)
+XINVCMD     JSR   SETINV
+            BRA   XNONE
+XNORMCMD    JSR   SETNORM
+            BRA   XNONE
+XREGCMD     JSR   NEWOUT
+            JSR   XPRREGS
+            LDA   #<SAVEA
+            STA   A3L
+            STZ   A3H
+XNONE       LDA   #M_NONE
+            RTS
+
 * XPRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area (PRREGS).
 XPRREGS     LDX   #0
 :reg        LDA   REGNAMES,X

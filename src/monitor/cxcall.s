@@ -5,7 +5,7 @@
 
 * CXGO: to routine X through CXTAB (the RTS returns to HCALLX).
 CXGO        JMP   (CXTAB,X)
-CXTAB       DA    HCLRC
+CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
             DA    CLEOWC                ; $02: CLEOLZ's 80 columns (cleowc.s)
             DA    XESCAPE               ; $04: an escape key's action
             DA    HSHPC

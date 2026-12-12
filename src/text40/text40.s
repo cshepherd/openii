@@ -180,26 +180,7 @@ VTABAY      JSR   VTAB_I
             RTS
 
 
-*@unit
-* SCROLL: move window rows up one and blank the bottom row.
-* Clobbers A, X, Y; leaves BASL at the bottom row.
-SCROLL      LDX   WNDTOP
-:row        INX
-            CPX   WNDBTM
-            BCS   :last
-            TXA
-            JSR   BAS2CALC
-            DEX
-            TXA
-            JSR   BASCALC
-            JSR   COPYROW
-            INX
-            BNE   :row
-:last       DEX
-            TXA
-            JSR   BASCALC
-CLRROW0     LDY   #0                ; (also text80.s's ctrl-Q)
-            JMP   CLEOLZ_I
+* SCROLL and CLRROW0 are at $FC70 (src/entries/MON_FC70.s).
 
 *@unit
 * SCROLLDN: move window rows down one and blank the top row.  The cursor

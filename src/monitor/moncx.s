@@ -124,7 +124,7 @@ ICMD_END
 
 * CXPRIN: ctrl-P (X = 26) / ctrl-K (X = 28): output / input to slot n, the
 * number's low three bits (none: 0).  Slot n hooks $Cn00; slot 0 is the
-* built-in output (SETVID) or input (SETKBD).  MODE := M_NONE.
+* built-in output (SETVID) or input (SETKBD).  Returns A = M_NONE.
 CXPRIN      LDY   #0
             BCC   :have
             LDA   A2L
@@ -145,7 +145,7 @@ CXPRIN      LDY   #0
             JSR   SETVID
             BRA   :done
 :kbd        JSR   SETKBD_I
-:done       STZ   MODE              ; M_NONE
+:done       LDA   #M_NONE
             RTS
 
 * XDUMPTO: show A1+1 .. A2.  A line starts "AAAA-" at multiples of eight,

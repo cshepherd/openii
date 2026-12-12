@@ -200,9 +200,6 @@ CMD_VERIFY  JSR   VERIFY_I
             RTS
 
 *@unit
-CMD_INV     JSR   SETINV
-            LDA   #M_NONE
-            RTS
 
 *@unit
 CMD_USER    JSR   USRADR
@@ -210,16 +207,6 @@ CMD_USER    JSR   USRADR
             RTS
 
 *@unit
-CMD_REGS    JSR   NEWOUT
-            JSR   PRREGS
-            LDA   #<SAVEA
-            STA   A3L
-            STZ   A3H
-            BRA   CMDNONE
-
-CMD_NORM    JSR   SETNORM
-CMDNONE     LDA   #M_NONE
-            RTS
 
 *@unit
 CMD_BASIC   JMP   BASIC_COLD
@@ -269,8 +256,8 @@ CMD_MINI    LDA   #"!"
 *@unit
 CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
             DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
-            DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
-            DA    CMD_REGS,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-P, K: CXPRIN
+            DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMDCX,CMDCX  ; I N: moncx.s too
+            DA    CMDCX,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-E, P, K
             DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI  ; L S W R !
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 

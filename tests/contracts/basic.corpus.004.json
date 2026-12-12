@@ -1,7 +1,7 @@
 {
  "id": "basic.corpus.004",
  "entry": "BAS_F3F2",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS and implementation follow-ups (2026-12-12): implementing basic.corpus.001's $F3F2, $F3E2 and $F3D8, and the corpus run after it.",
  "description": "Questions left by implementing basic.corpus.001's hi-res clears, and one address a title enters on OpenII. OpenII's $F3F2 clears the page through a pointer at $1A-$1B, so it sets $1A to $00; the answer gave $1B and $1C but not $1A. OpenII's HGR and HGR2 statements now run $F3E2 and $F3D8, so the display switches before the page clears (OpenII cleared first before); whether the reference's statements do the same was not measured. ComputerCrosswords-Dell calls $EB2B from RAM on OpenII; basic.corpus.001 answer 4 lists the addresses it enters among those asked, and $EB2B was not asked. ShiftySam jumped to $FC70 on an earlier build, and ProGolf and StoneOfSysyphus call $D3C3; neither was asked. This setup: $F3F2 called with HPAG $20 and $1A $55 (question 1).",
  "setup": {
@@ -20,5 +20,30 @@
   "$FC70, which ShiftySam (both images in the corpus) jumped to from RAM on an earlier OpenII build, when it got as far as its COPYRIGHT screen; on the current build it stops earlier, at a BREAK in RAM at $495A. Does the reference title enter $FC70, and if so, what does the reference do there as it uses it? And what does ShiftySam show on the reference after 15 seconds?",
   "$D3C3, which ProGolf and StoneOfSysyphus call from RAM on OpenII (basic.corpus.001 answer 4 lists their $DEC0 and $E752; $D3C3 was not asked): does the reference enter it, and if so what does it do there as they use it?",
   "By the project owner's standing decision (as for basic.corpus.001-003) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "00",
+   "y": "00",
+   "mem": {
+    "001A": "00",
+    "001B": "40",
+    "001C": "00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$1A is $00 on return from $F3F2, $F3E2 and $F3D8 (entered as $55). With $9D-$A2 set to $11 $22 $33 $44 $55 $66 and $1A-$1C to $55 $77 $99, the only zero-page changes were $1A ($00), $1B ($40 for page 1, $60 for page 2), $1C ($00), and HPAG $E6 for $F3E2 ($20) and $F3D8 ($40). The FAC and everything else in zero page were unchanged. With this contract's setup (HPAG $20, $1A $55): returns, A $00, Y $00, $1A $00, $1B $40, $1C $00.",
+   "2": "HGR typed at the prompt: reads $C054, $C053, $C057, $C050, and only then writes $2000-$3FFF (8,192 writes). After it: HPAG $20, $1A $00, $1B $40, $1C $00. HGR2: reads $C055, $C052, $C057, $C050, then writes $4000-$5FFF (8,192 writes); after it HPAG $40, $1A $00, $1B $60, $1C $00. These are the same accesses in the same order as calling $F3E2 and $F3D8 (basic.corpus.001 answer 1 and 3), so: switches first, then the clear, as OpenII now does. There was no other access to $C050-$C057 between the line's entry and the prompt.",
+   "3": "Yes, both, many times: in 90 seconds the reference title entered $EB2B 45,055 times and $E7BE 11,538 times from RAM, called and also jumped to (then returning to the address on top of the stack). Every entry returned. $EB2B: stores the FAC as a five-byte packed number at the address X (low), Y (high): the exponent, then the four mantissa bytes with the sign in bit 7 of the first ($84 $A0 $12 $34 $56 with sign $00 is stored $84 $20 $12 $34 $56; with sign $FF, $84 $A0 $12 $34 $56). The FAC is rounded first by its extra byte $AC: with $AC $90 the last byte became $57 (in the FAC as well), and $AC is left $00. INDEX $5E-$5F = the address. Returns A = the exponent, Y $00, X unchanged. The title stores to $79xx-$7Axx. $E7BE: adds the five-byte packed number at the address A (low), Y (high) to the FAC: FAC 10 plus 5 gives 15, 10 plus -3 gives 7, 0 plus 5 gives 5. The memory value is left unpacked in ARG $A5-$AA; INDEX $5E-$5F = the address. Returns with the sum in the FAC; A, X and Y not meaningful.",
+   "4": "Yes. Both images (shifty_sam.dsk.gz and ShiftySam.dsk.gz) jump to $FC70 twice in their first 15 seconds, with A $00, X $FF, Y $28 and the whole screen as the window; each time it returns to the address on top of the stack (S $EE before, $F0 after) after about 16,850 cycles, having written every text row. Interface, from direct calls: it scrolls the text window up by one row. Each row from WNDTOP+1 to WNDBTM-1 is copied into the row above it, only in the window's columns (WNDLFT for WNDWDTH characters), and the window's bottom row is filled with spaces ($A0) in those columns. With WNDTOP 5, WNDBTM 10, WNDLFT 4, WNDWDTH 10, rows 5-8 got rows 6-9 in columns 4-13, row 9 became spaces there, and columns outside were untouched. CV and CH are not changed. On return BASL/BASH $28-$29 and $2A-$2B both hold the address of the window's bottom row plus WNDLFT ($07D0 whole-screen; $04AC in the example); A = that low byte, Y = WNDWDTH, X unchanged. After 15 seconds both images show 'COPYRIGHT (C) 1983 BY RANDOM HOUSE, INC.' and nothing else; by 60 seconds 'PRESS RETURN TO CONTINUE.' follows (ShiftySam.dsk.gz also shows two lines of credits from whoever copied it).",
+   "5": "Yes: each enters $D3C3 once at boot, called from RAM, and it returns. ProGolf entered with A $41, X $02, Y $2D; StoneOfSysyphus with A $40, X $01, Y $C3. Interface, from direct calls: it copies memory. $94-$95 point to the destination and $96-$97 to the source. First Y+1 bytes are copied, from the source pointer plus 0 to Y to the destination pointer plus 0 to Y; then, while X counts down to zero, the high bytes of both pointers go down by one and a further 256 bytes are copied the same way, X-1 pages in all. With $94-$95 $3000, $96-$97 $1000, X 1, Y $0F: $1000-$100F went to $3000-$300F and nothing else changed. With $3100 and $1100, X 2, Y $05: $1100-$1105 to $3100-$3105, then $1000-$10FF to $3000-$30FF. On return both pointers' high bytes are X lower than on entry, the low bytes unchanged; A, X and Y are $00, Z set. A on entry is not used. StoneOfSysyphus copied 196 bytes from $0800 to $404C; ProGolf 302 bytes to $4000-$412D.",
+   "6": "Yes: all from black-box runs, the titles booted on the reference and the addresses called with chosen inputs. No title's code, ROM listing or book was read."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "observed: this contract's setup ($F3F2 with HPAG $20 and $1A $55): returns with A $00, Y $00, $1A $00, $1B $40, $1C $00. X is unchanged by $F3F2, so it is left out. Reference only."
+ }
 }

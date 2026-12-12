@@ -4,6 +4,29 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.004: $FC70, and the image is full
+
+$FC70 scrolls the text window up a row. It is SCROLL itself, placed at
+$FC70 as an inline entry and changed to keep X and return A = BASL, as
+measured. A 3-byte jump to a wrapper cost more room than that.
+
+$EB2B (MOVMF), $E7BE (FADD) and $D3C3 (BLTU's copy loop) are answered and
+tested, but not in this commit. Three more 3-byte jumps leave BASIC's
+$D000-$F7FF unable to pack: 16,049 of the 16,128 bytes in $C100-$FFFF
+were in use, and the free space is in pieces too small for the units. No
+arrangement was found by the build's search, a randomized subset-sum fill
+of 60,000 orders, or an exact search cut off after 51 million nodes.
+Moving BASIC code into $F800 then left that pack unable to pack instead.
+
+To make room: the Monitor's I, N and ctrl-E now run in the internal ROM.
+CXCMD's table covers indices up to ctrl-K, so the special test for ctrl-P
+and ctrl-K went, and the dead HCLRC (the old HGR clear) paid for the rest.
+M and V stay in $F800: with the internal ROM switched in, they would read
+it instead of a card's ROM at $C100-$CFFF. G stays too, because the user's
+program must run with the slots as they were. Next: a space-recovery pass
+on BASIC, before basic.corpus.005's $D566 and $D823, which need 6 more
+bytes there.
+
 ## 2026-12-12 — basic.corpus.003: $D66C, $DB5A, $FBE2
 
 $D66C is `CLEARC`: the variables cleared and the program kept, returning to
