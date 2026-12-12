@@ -513,7 +513,8 @@ class TestStackBalance(unittest.TestCase):
             if e["name"] == "BAS_D64B":    # returns with S $F8 by design (basic.corpus.001
                 continue                   #   answer 1; test_corpus_entries.TestScratch)
             if e["name"] in ("BAS_DD7B", "BAS_DEBE", "BAS_DEC0",  # CHRGET, or BASIC's
-                             "BAS_DD6C", "BAS_DD67", "BAS_E105"):  #   error handler:
+                             "BAS_DD6C", "BAS_DD67", "BAS_E105",
+                             "BAS_E5FD", "BAS_E484"):  # (and BASIC's tables)  #   error handler:
                 continue                   #   need a cold start; test_corpus_entries checks their S
             if e["name"] == "BAS_E6FB":    # ends in CHRGOT, BASIC's zero-page code: needs a
                 continue                   #   cold start (test_make402s_percentage_... covers it)

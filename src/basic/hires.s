@@ -15,27 +15,8 @@
 * are skipped; the collision counter counts dots a shape lands on that were
 * already lit; after DRAW the pen is back where the shape started.
 
-*@unit
-* HGR2: full screen, page 2.  HGR: four text lines, page 1 (AS pp.87-88).
-* Clear first, then switch the display, so the old picture never shows.
-HGR2S       LDA   #$40
-            JSR   HCLEAR
-            LDA   MIXCLR
-            LDA   HISCR
-            BRA   HSHOW
-HGRS        LDA   #$20
-            JSR   HCLEAR
-            LDA   MIXSET
-            LDA   LOWSCR
-HSHOW       LDA   HIRES
-            LDA   TXTCLR
-            RTS
-
-*@unit
-* HCLEAR: A = the page's high byte; it becomes the drawing page, blacked.
-HCLEAR      STA   HPAG
-            LDX   #$00
-            JMP   HCALLX
+* HGR and HGR2 (AS pp.87-88) are $F3E2 and $F3D8 (basic.corpus.001 answers 1
+* and 3): the display switched, then the page cleared (hclr.s).
 
 *@unit
 * HCOLOR= 0-7 (AS p.89).  The byte is the pattern for an even byte column:

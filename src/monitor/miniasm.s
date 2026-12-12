@@ -179,3 +179,12 @@ MASM        JSR   MSKIP
             BPL   :s
             SEC
             RTS
+
+* MSKIP: Y past spaces in INBUF; A = the character there.  Here since
+* basic.corpus.001's $FB36 needed its room in $F800.
+MSKIP       LDA   INBUF,Y
+            CMP   #CHR_SPACE
+            BNE   :r
+            INY
+            BRA   MSKIP
+:r          RTS

@@ -95,6 +95,7 @@ CLEOLZ_I    BIT   RD80VID
             BNE   :loop
 :done       CLC                     ; Y = WNDWDTH, Z set, C clear
             RTS
+*@unit
 * CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
 CLREOLX     JSR   CLEOLZ_I
             SEC
@@ -271,6 +272,7 @@ COUT1_I     STY   YSAV1
             LDY   YSAV1
             RTS
 
+*@unit
 * PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
 * $80-$9F are controls; $A0-$FF print masked by INVFLG; $00-$7F are stored
 * as they are, screen codes (monitor.cout1.print.001 answers 2, 3).

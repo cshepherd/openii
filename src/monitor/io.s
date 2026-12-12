@@ -61,6 +61,7 @@ PRHEX_I     AND   #$0F
             ADC   #$06
 :out        JMP   COUT
 
+*@unit
 * PRBL2: X blanks through COUT; X = 0 gives 256.  (PRBLNK is inline: X = 3.)
 PRBL2_I     LDA   #CHR_SPACE
             JSR   COUT
@@ -85,6 +86,7 @@ PUTMSG      TXA
             LDX   #$14
             JMP   HCALLX
 
+*@unit
 * PRA1DASH / PRPCDASH: A1 / the saved break address (PCL/PCH) as four hex
 * digits and a dash; PRXDASH: the pair at $00,X (low first).  Clobber A, X.
 PRPCDASH    LDX   #PCL
@@ -139,6 +141,7 @@ NXTA1       LDA   A1L
             INC   A1H
 :done       RTS
 
+*@unit
 * MOVE: copy A1..A2 inclusive to A4, ascending (so a destination inside the
 * source replicates a pattern, as documented).  Leaves A1 = A2+1 and A4 past
 * the copy.  A4's step is inline: 53 cycles a byte against the reference's 54
@@ -217,6 +220,7 @@ KEYGOT      PLA                     ; A stays in the cell; Y = CH
             BIT   KBDSTRB
             RTS
 
+*@unit
 * KEYWAIT: A into the cell at CH, then wait for a key (C=1) or for 64
 * carries out of RNDL, about a quarter of a second (C=0).  Stirs RNDL/RNDH.
 KEYWAIT     LDY   CH
@@ -243,6 +247,7 @@ UPCASE      CMP   #$E1
             AND   #$DF
 :done       RTS
 
+*@unit
 * SCR2ASC: a screen code to the character code that would print it.
 SCR2ASC     CMP   #$80
             BCS   :done
@@ -253,6 +258,7 @@ SCR2ASC     CMP   #$80
 :high       ORA   #$80
 :done       RTS
 
+*@unit
 * RDCHAR: a key through RDKEY with escape sequences acted on, not returned.
 * ESC @ A B C D E F act once; ESC I J K M stay in escape mode until another
 * key, which ends it and is discarded.

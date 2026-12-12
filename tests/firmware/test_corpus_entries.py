@@ -417,5 +417,158 @@ class TestScreenVariants(Entries):
         self.assertEqual(self.run_variant("MON_FB36"), (True, True, False, True, [False, False, True, True]))
 
 
+class TestHiresClear(Entries):
+    """$F3F2, $F3E2, $F3D8 (basic.corpus.001 answer 1, answer 3 for $F3D8)."""
+
+    HPAG = 0xE6
+
+    def page(self, hi):
+        return self.m.bus.main[hi << 8:(hi + 0x20) << 8]
+
+    def dirty(self):
+        for hi in (0x20, 0x40):
+            self.m.poke(hi << 8, [0xAA] * 0x2000)
+        self.m.poke(0x1C, 0x77)
+
+    def test_f3f2_clears_the_page_hpag_selects(self):
+        m = self.m
+        for hpag, end in ((0x20, 0x40), (0x40, 0x60)):
+            with self.subTest(hpag=hpag):
+                self.dirty()
+                m.poke(self.HPAG, hpag)
+                sw = (m.bus.sw.text, m.bus.sw.hires, m.bus.sw.page2)
+                r = self.call("BAS_F3F2", a=0x12, x=0x5A, y=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.page(hpag), bytes(0x2000))
+                other = 0x60 - hpag
+                self.assertEqual(self.page(other), bytes([0xAA]) * 0x2000, "the other page untouched")
+                self.assertEqual((m.peek(0x1C)[0], m.peek(0x1B)[0]), (0x00, end))
+                self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x), (0x00, 0x00, 0x5A))
+                self.assertTrue(self.flags()["z"])
+                self.assertEqual((m.bus.sw.text, m.bus.sw.hires, m.bus.sw.page2), sw, "no soft switch")
+
+    def test_f3e2_page_1_mixed(self):
+        m = self.m
+        self.dirty()
+        m.poke(self.HPAG, 0x40)                            # makes no difference
+        r = self.call("BAS_F3E2", x=0x5A)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(self.page(0x20), bytes(0x2000))
+        self.assertEqual(self.page(0x40), bytes([0xAA]) * 0x2000)
+        self.assertEqual((m.peek(self.HPAG)[0], m.peek(0x1B)[0], m.cpu.x), (0x20, 0x40, 0x5A))
+        sw = m.bus.sw
+        self.assertEqual((sw.text, sw.mixed, sw.page2, sw.hires), (False, True, False, True))
+
+    def test_f3d8_page_2_full(self):
+        m = self.m
+        self.dirty()
+        m.bus.read(0xC053)                                 # mixed, to see it cleared
+        r = self.call("BAS_F3D8", x=0x5A)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(self.page(0x40), bytes(0x2000))
+        self.assertEqual(self.page(0x20), bytes([0xAA]) * 0x2000)
+        self.assertEqual((m.peek(self.HPAG)[0], m.peek(0x1B)[0], m.cpu.x), (0x40, 0x60, 0x5A))
+        sw = m.bus.sw
+        self.assertEqual((sw.text, sw.mixed, sw.page2, sw.hires), (False, False, True, True))
+
+
+class TestOtherAnswered(Entries):
+    """$EAF9, $DB02 (basic.corpus.001 answer 3) and $FD18 (answer 3)."""
+
+    def test_eaf9_loads_the_fac_from_memory(self):
+        m = self.m
+        m.poke(0x1234, [0x84, 0x40, 0x00, 0x00, 0x00])     # 12, packed: sign in the mantissa's top bit
+        m.poke(0xAC, 0x55)
+        r = self.call("BAS_EAF9", a=0x34, y=0x12, x=0x77)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x9D, 5)), [0x84, 0xC0, 0, 0, 0])
+        self.assertFalse(m.peek(0xA2)[0] & 0x80, "positive")
+        self.assertEqual((word(m, 0x5E), m.peek(0xAC)[0]), (0x1234, 0x00))
+        self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x), (0x84, 0x00, 0x77))
+
+    def test_eaf9_negative(self):
+        m = self.m
+        m.poke(0x1234, [0x84, 0xC0, 0x00, 0x00, 0x00])     # -12
+        self.assertEqual(self.call("BAS_EAF9", a=0x34, y=0x12).outcome, RETURNED)
+        self.assertEqual((m.peek(0x9E)[0], bool(m.peek(0xA2)[0] & 0x80)), (0xC0, True))
+
+    def test_db02_returns_at_once_changing_nothing(self):
+        m = self.m
+        zp = m.peek(0, 0x100)
+        for p in (0x24, 0xE7):
+            with self.subTest(p=p):
+                r = self.call("BAS_DB02", a=0x12, x=0x34, y=0x56, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.get_p() & 0xCF), (0x12, 0x34, 0x56, p & 0xCF))
+                self.assertEqual(m.peek(0, 0x100), zp)
+
+    def test_fd18_reads_through_ksw(self):
+        m = self.m
+        m.poke(0x0310, [0xA9, 0xC1, 0x60])                 # LDA #$C1; RTS
+        m.poke(0x38, [0x10, 0x03])
+        r = self.call("MON_FD18")
+        self.assertEqual((r.outcome, m.cpu.a), (RETURNED, 0xC1), r.detail)
+
+    def test_fd18_built_in_keyboard(self):
+        m = self.m
+        m.poke(0x38, [m.syms["KEYIN"] & 0xFF, m.syms["KEYIN"] >> 8])
+        m.bus.type_keys("K")
+        r = self.call("MON_FD18", stop_when_waiting=False)
+        self.assertEqual((r.outcome, m.cpu.a), (RETURNED, 0xCB), r.detail)
+
+
+class TestFreeString(Entries):
+    """$E5FD: the string whose descriptor $A0-$A1 points at, freed if it is
+    the top temporary (basic.corpus.001 answer 1)."""
+
+    def test_a_temporary_on_top_is_freed(self):
+        m = self.m
+        fretop = word(m, FRETOP)
+        m.poke(0x0210, list(b'"AB"') + [0])                # page 2: copied to string space
+        m.poke(TXTPTR, [0x10, 0x02])
+        self.assertEqual(self.call("BAS_DD7B").outcome, RETURNED)
+        self.assertEqual((m.peek(TEMPPT)[0], word(m, FRETOP)), (0x58, fretop - 2))
+        r = self.call("BAS_E5FD", x=0x99)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        addr = fretop - 2
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (2, addr & 0xFF, addr >> 8))
+        self.assertEqual(word(m, 0x5E), addr)
+        self.assertEqual((m.peek(TEMPPT)[0], m.peek(LASTPT)[0]), (0x55, 0x52))
+        self.assertEqual(word(m, FRETOP), fretop, "it started at FRETOP")
+
+    def test_a_variable_is_left_as_it_is(self):
+        m = self.s.m
+        self.s.type('B$ = "HI"')
+        self.text(b"B$")
+        self.assertEqual(self.call("BAS_DD7B").outcome, RETURNED)
+        tp, fretop = m.peek(TEMPPT)[0], word(m, FRETOP)
+        r = self.call("BAS_E5FD")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(m.cpu.a, 2)
+        self.assertEqual((m.peek(TEMPPT)[0], word(m, FRETOP)), (tp, fretop))
+
+    def test_a_number_is_a_type_mismatch(self):
+        self.m.poke(VALTYP, 0x00)
+        self.error(self.call("BAS_E5FD"), "?TYPE MISMATCH ERROR")
+
+
+class TestCompactStrings(Entries):
+    """$E484: string space compacted, the strings in use moved up toward
+    MEMSIZ with their descriptors, FRETOP raised (basic.corpus.001 answer 3)."""
+
+    def test_garbage_is_reclaimed(self):
+        s, m = self.s, self.m
+        s.type('A$ = "HELLO"')
+        s.type('A$ = A$ + "X"')                            # "HELLO" is garbage now
+        before = word(m, FRETOP)
+        r = self.call("BAS_E484")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(word(m, FRETOP), word(m, MEMSIZ) - 6, "only HELLOX left")
+        self.assertGreater(word(m, FRETOP), before)
+        d = m.peek(0x0805, 3)                              # A$, the first variable
+        self.assertEqual((d[0], d[1] | d[2] << 8), (6, word(m, FRETOP)))
+        self.assertEqual(m.peek(word(m, FRETOP), 6), b"HELLOX")
+
+
 if __name__ == "__main__":
     unittest.main()

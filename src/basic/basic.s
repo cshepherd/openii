@@ -568,8 +568,8 @@ STMDSP      DA    {END-$01}
             DA    {PLOTS-$01}
             DA    {HLINS-$01}
             DA    {VLINS-$01}
-            DA    {HGR2S-$01}
-            DA    {HGRS-$01}
+            DA    {BAS_F3D8-$01}   
+            DA    {BAS_F3E2-$01}   
             DA    {HCOLS-$01}
             DA    {HPLOTS-$01}
             DA    {DRAWS-$01}

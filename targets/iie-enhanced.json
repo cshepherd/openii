@@ -120,7 +120,8 @@
         "src/monitor/io.s",
         "src/monitor/lores.s",
         "src/text40/text40.s",
-        "src/text40/settx36.s"
+        "src/text40/settx36.s",
+        "src/basic/hclr.s"
       ],
       "order": "size"
     },

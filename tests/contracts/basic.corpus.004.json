@@ -1,0 +1,24 @@
+{
+ "id": "basic.corpus.004",
+ "entry": "BAS_F3F2",
+ "status": "pending_reference_measurement",
+ "source": "CORPUS and implementation follow-ups (2026-12-12): implementing basic.corpus.001's $F3F2, $F3E2 and $F3D8, and the corpus run after it.",
+ "description": "Questions left by implementing basic.corpus.001's hi-res clears, and one address a title enters on OpenII. OpenII's $F3F2 clears the page through a pointer at $1A-$1B, so it sets $1A to $00; the answer gave $1B and $1C but not $1A. OpenII's HGR and HGR2 statements now run $F3E2 and $F3D8, so the display switches before the page clears (OpenII cleared first before); whether the reference's statements do the same was not measured. ComputerCrosswords-Dell calls $EB2B from RAM on OpenII; basic.corpus.001 answer 4 lists the addresses it enters among those asked, and $EB2B was not asked. ShiftySam jumped to $FC70 on an earlier build, and ProGolf and StoneOfSysyphus call $D3C3; neither was asked. This setup: $F3F2 called with HPAG $20 and $1A $55 (question 1).",
+ "setup": {
+  "mem": {
+   "00E6": "20",
+   "001A": "55"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$F3F2 (and $F3E2, $F3D8, which end the same way): the value of $1A on return, with $1A $55 on entry. Are FAC $9D-$A2 and anything else in zero page changed, beyond $1B, $1C (and $E6 for $F3E2, $F3D8)?",
+  "BASIC's HGR and HGR2 statements, typed at the prompt: the order of the soft-switch accesses relative to the clearing (OpenII: as $F3E2 and $F3D8, switches first), HPAG, and $1A, $1B, $1C after. Are they the same as calling $F3E2 and $F3D8?",
+  "$EB2B and $E7BE, as ComputerCrosswords-Dell calls them from RAM on OpenII (it also jumps to $EB2B): does the reference title enter it (the lab's earlier logs covered only the addresses asked)? If so, what it does there, as basic.corpus.001 answer 1 states the others: what it reads, what it returns or changes, whether it returns.",
+  "$FC70, which ShiftySam (both images in the corpus) jumped to from RAM on an earlier OpenII build, when it got as far as its COPYRIGHT screen; on the current build it stops earlier, at a BREAK in RAM at $495A. Does the reference title enter $FC70, and if so, what does the reference do there as it uses it? And what does ShiftySam show on the reference after 15 seconds?",
+  "$D3C3, which ProGolf and StoneOfSysyphus call from RAM on OpenII (basic.corpus.001 answer 4 lists their $DEC0 and $E752; $D3C3 was not asked): does the reference enter it, and if so what does it do there as they use it?",
+  "By the project owner's standing decision (as for basic.corpus.001-003) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
+ ]
+}

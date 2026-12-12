@@ -99,6 +99,7 @@ SLOTBOOT    STZ   LOC0
             CMP   #$C0
             BNE   :slot
             RTS
+*@unit
 SLOTSIG     DB    $03,$00,$20
 
 *@unit

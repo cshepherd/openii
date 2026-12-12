@@ -63,16 +63,16 @@ class TestBuildChecksFail(unittest.TestCase):
     def test_monitor_naming_basic_code_is_refused(self):
         # reset.f8only.001: $F800-$FFFF and the internal ROM stand alone.
         self.edit("src/monitor/io.s", "BELL_I      LDA   #CHR_BELL\n            JMP   COUT",
-                  "BELL_I      LDA   #CHR_BELL\n            JMP   HGRS")
-        self.assertTrue(any("must not depend on" in e and "BELL_I" not in e and "HGRS" in e
+                  "BELL_I      LDA   #CHR_BELL\n            JMP   HCOLS")
+        self.assertTrue(any("must not depend on" in e and "BELL_I" not in e and "HCOLS" in e
                             for e in self.assemble()), self.assemble())
 
     def test_monitor_table_naming_basic_code_is_refused(self):
-        self.edit("src/monitor/cxcall.s", "DA    CXITEM", "DA    HGRS")
+        self.edit("src/monitor/cxcall.s", "DA    CXITEM", "DA    HCOLS")
         self.assertTrue(any("must not depend on" in e for e in self.assemble()))
 
     def test_internal_rom_naming_basic_code_is_refused(self):
-        self.edit("src/monitor/monmsg.s", "XBANNER     JSR   HOME_I", "XBANNER     JSR   HGRS")
+        self.edit("src/monitor/monmsg.s", "XBANNER     JSR   HOME_I", "XBANNER     JSR   HCOLS")
         self.assertTrue(any("must not depend on" in e for e in self.assemble()))
 
     def test_abi_entries_below_f800_may_be_named(self):
@@ -122,14 +122,14 @@ class TestBuildChecksFail(unittest.TestCase):
             self.assemble(target=t)
 
     def test_65816_opcode_is_refused(self):
-        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        XBA\n            LDA   #$20")
+        self.edit("src/basic/hclr.s", "HCLRZ       LDA   HPAG", "HCLRZ       XBA\n            LDA   HPAG")
         errs = self.assemble()
         self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
 
     def test_rockwell_bit_opcode_is_refused(self):
-        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        HEX   07\n            LDA   #$20")
+        self.edit("src/basic/hclr.s", "HCLRZ       LDA   HPAG", "HCLRZ       HEX   07\n            LDA   HPAG")
         # HEX is Data to the assembler: the check reads Code lines, so emit it as code
-        self.edit("src/basic/hires.s", "HEX   07", "SMB0  $10")
+        self.edit("src/basic/hclr.s", "HEX   07", "SMB0  $10")
         try:
             errs = self.assemble()
         except build.BuildError:
@@ -153,12 +153,12 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("c8.s" in e and ":main" in e and "twice" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        STA   $D7\n            LDA   #$20")
+        self.edit("src/basic/hclr.s", "HCLRZ       LDA   HPAG", "HCLRZ       STA   $D7\n            LDA   HPAG")
         errs = self.assemble()
         self.assertTrue(any("$00D7" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
-        self.edit("src/basic/hires.s", "HGRS        LDA   #$20", "HGRS        STA   $0300\n            LDA   #$20")
+        self.edit("src/basic/hclr.s", "HCLRZ       LDA   HPAG", "HCLRZ       STA   $0300\n            LDA   HPAG")
         errs = self.assemble()
         self.assertTrue(any("$0300" in e for e in errs), errs)
 
@@ -368,11 +368,11 @@ class TestMemoryLayoutDoc(unittest.TestCase):
         t = copy.deepcopy(self.target)
         regs = {r["name"]: r for r in t["regions"]}
         regs["c3"]["modules"].remove("src/monitor/cassin.s")
-        regs["c8"]["modules"].append("src/monitor/cassin.s")
+        regs["c3"]["modules"].insert(0, "src/monitor/cassin.s")
         text = self.layout.render(t, self.entries, self.tmp / "asm")
         self.assertNotEqual(text, self.layout.DOC.read_text())
-        c8 = text[text.index("### `c8`"):text.index("## Packs")]
-        self.assertIn("| `src/monitor/cassin.s` | $CF", c8)
+        c3 = text[text.index("### `c3`"):text.index("### `cx`")]
+        self.assertIn("| `src/monitor/cassin.s` | $C317", c3)
 
 
 if __name__ == "__main__":

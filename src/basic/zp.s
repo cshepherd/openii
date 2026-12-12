@@ -174,6 +174,7 @@ HBASL       EQU   $26    ; row base pointer (GBASL, shared with lo-res)  bytes 2
 HBASH       EQU   $27
 HMASK       EQU   $30    ; the dot's bit, plus bit 7 (shared with lo-res COLOR)  bytes 1
 HCOLB       EQU   $E5    ; the dot's byte column, 0-39  bytes 1
+HCLP        EQU   $1A    ; $F3F2's page pointer; its high byte ends at the page's end (basic.corpus.001 answer 1; $1A: basic.corpus.004)  bytes 2
 HTMP        EQU   $1C    ; the colour pattern for that column  bytes 1
 HLASTC      EQU   $D0    ; colour byte of the last dot plotted (HPLOT TO, AS p.89; App. L $D0-$D5 hi-res scratch)  bytes 1
 HGRX        EQU   $E0    ; pen X, 0-279 (App. L $E0-$E2)  bytes 2

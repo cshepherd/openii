@@ -4,6 +4,46 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — the hi-res clears, HGR through them, and $EAF9, $DB02, $FD18
+
+$F3E2 and $F3D8 read exactly the switches the manual gives for HGR and HGR2
+and then clear page $20 or $40. $F3E2's reads and its `HPAG := $20` take
+exactly the 16 bytes before $F3F2, so the entry runs straight into $F3F2.
+The clear could not reuse `HFILLE`, which goes through `HCALLX`, touching
+switches the ticket says $F3F2 leaves alone, and does not set $1B. It is
+new code, `HCLRZ`, with a pointer at $1A-$1B. $1A is not in the ticket, so
+basic.corpus.004 asks about it. HGR and HGR2 now dispatch to the two
+entries. That freed about 38 bytes of their old code, and the old order,
+clearing first so the old picture never showed, gave way to the measured
+routine's. Whether the reference's statements behave the same is
+basic.corpus.004's second question.
+
+Room was the work. Pack 1 ended 12 bytes over, so `HCLRZ` (zero page only)
+went to pack 0, and then pack 0 would not pack with 36 bytes free. It has
+six 7-byte gaps and a dozen of 10-12, against a few units that small. No
+fill variant solved it (gap order and unit order, both ways, plus a
+leftover-first repair). Ten free unit splits did: points after an RTS,
+JMP or BRA that no branch crosses, found by a script. One the script
+passed broke a BRA. `MSKIP` and `XSPC` went back to the internal ROM.
+Several build-check tests anchored on `HGRS`; they now edit `HCLRZ`,
+since pack 1 can no longer absorb even a three-byte insertion. That is
+the number to watch: pack 1 has about 12 bytes free.
+
+The corpus rerun showed MECC Writer had broken: it calls $E5FD, which the
+lab had answered but OpenII never implemented, and the code that happened
+to be there had moved. $E5FD is `FRESTR`. Adding even its three bytes broke
+pack 1. The way out was a better layout, not more room. In $F3E2,
+`HPAG := $20` can come before the last two switch reads, since a
+zero-page write is not a switch access. Then $F3D8's ten bytes hold its
+two reads, `LDA #$40` and a `BRA` into $F3E2's tail, and `HGR2T`'s 13
+bytes are gone. Every rebuild moves code, so titles that ran on whatever
+OpenII had at an unimplemented address can break with no code change of
+their own. ShiftySam is one ($FC70); it is a question in basic.corpus.004.
+The same rerun showed ManagingForSuccess 1-3 and video_vegas broken the same
+way, through $E484, which the lab had also answered. It is `GARBA2`, the
+collector's returning part; `GARBAG` is the out-of-space retry, which pulls
+from the stack.
+
 ## 2026-12-12 — $DD67, $E105, the $FB3C variants, and a packer that fills small gaps
 
 These entries reuse code that was already there. $DD67 is `FRMNUM`: CHKNUM's

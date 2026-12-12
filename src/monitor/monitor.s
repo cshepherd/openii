@@ -154,25 +154,6 @@ XCOUT       STA   SETSLOTCX
 XCOUTX      RTS
 
 *@unit
-* XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
-* keeps Y.  In this ROM for room.
-XSPC        LDA   #$A0
-            JSR   XCOUT
-            DEX
-            BNE   XSPC
-            RTS
-
-*@unit
-* MSKIP: Y past spaces in INBUF; A = the character there.  For '!'
-* (miniasm.s), in this ROM for room.
-MSKIP       LDA   INBUF,Y
-            CMP   #CHR_SPACE
-            BNE   :r
-            INY
-            BRA   MSKIP
-:r          RTS
-
-*@unit
 * XHEX: PRBYTE the same way (A as two hex digits; keeps X and Y).
 XHEX        STA   SETSLOTCX
             JSR   PRBYTE_I

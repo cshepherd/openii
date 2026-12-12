@@ -90,6 +90,7 @@ CLRALL      STZ   COLOR
             LDY   #$FF              ; N set, Z clear
             SEC
             RTS
+*@unit
 CLRROWS     JSR   GBCALC            ; rows A and A+1 share a byte
             LDY   #39
             PHA
