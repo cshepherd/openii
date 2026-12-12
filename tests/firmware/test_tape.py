@@ -163,14 +163,73 @@ class TestRecall(unittest.TestCase):
         self.assertEqual(s.out("RECALL A")[-1], "?OUT OF MEMORY ERROR")
         self.assertEqual(s.out("PRINT A(0);A(1)"), ["00"])
 
-    def test_no_such_array(self):
-        # not measured: OpenII's choice, ?OUT OF MEMORY ERROR before the tape
-        s = Session()
-        t0 = s.m.cpu.cycles
-        self.assertEqual(s.out("STORE Z")[-1], "?OUT OF MEMORY ERROR")
-        self.assertEqual(s.m.bus.cassette_out_gaps(since=t0), [])
-        self.assertEqual(word(s.m, ARYTAB), word(s.m, VARTAB), "no variable made")
 
+
+class TestNoSuchArray(unittest.TestCase):
+    """basic.tape.002: STORE or RECALL of a name with no array is ?OUT OF
+    DATA ERROR (42) at once: no WRITE or READ, nothing made, and ONERR
+    takes it like any error."""
+
+    def session(self, *lines):
+        s = Session()
+        for ln in lines:
+            s.type(ln)
+        calls = []
+        for name in ("CASSW", "CASSR"):
+            s.m.hook(s.m.syms[name], lambda mm, c, n=name: calls.append(n))
+        return s, calls
+
+    def mem(self, s):
+        return [word(s.m, a) for a in (VARTAB, ARYTAB, STREND)]
+
+    def test_store_with_no_array(self):
+        # answer 1: the error, nothing made, A1-A2 and $DE untouched
+        s, calls = self.session("DIM A(3)")
+        before, a1a2, de = self.mem(s), s.m.peek(0x3C, 4), s.m.peek(0xDE)[0]
+        t0 = s.m.cpu.cycles
+        self.assertEqual(s.out("STORE Z"), ["", "?OUT OF DATA ERROR"])
+        self.assertEqual(calls, [])
+        self.assertEqual(s.m.bus.cassette_out_gaps(since=t0), [])
+        self.assertEqual(self.mem(s), before)
+        self.assertEqual(before, [0x0803, 0x0803, 0x081E])
+        self.assertEqual(s.m.peek(0x3C, 4), a1a2)
+        self.assertEqual(s.m.peek(0xDE)[0], de, "direct mode, no ONERR: $DE not set")
+
+    def test_store_of_a_simple_variable(self):
+        # answer 2: a simple Z is not an array
+        s, calls = self.session("Z = 5")
+        before = self.mem(s)
+        self.assertEqual(s.out("STORE Z"), ["", "?OUT OF DATA ERROR"])
+        self.assertEqual((calls, self.mem(s)), ([], before))
+        self.assertEqual(s.out("PRINT Z"), ["5"])
+
+    def test_recall_with_no_array_never_reads(self):
+        # answer 3: the tape is not read and no array is made
+        s, calls = self.session("DIM A(3)")
+        s.m.bus.play_cassette(tape([0x13, 0x00, 0x55], ELEMENTS))
+        before = self.mem(s)
+        self.assertEqual(s.out("RECALL Z"), ["", "?OUT OF DATA ERROR"])
+        self.assertEqual((calls, self.mem(s)), ([], before))
+        self.assertEqual(s.out("PRINT Z(0);Z(3)"), ["00"])
+
+    def test_integer_and_string_names(self):
+        # answer 4: the same for Z% and Z$
+        for line in ("STORE Z%", "RECALL Z$"):
+            with self.subTest(line=line):
+                s, calls = self.session("DIM A(3)")
+                self.assertEqual(s.out(line), ["", "?OUT OF DATA ERROR"])
+                self.assertEqual((calls, self.mem(s)), ([], [0x0803, 0x0803, 0x081E]))
+
+    def test_onerr_takes_it_as_42(self):
+        # answers 1-3: ONERR goes to its line, $DE 42, the line in $DA-$DB
+        for stmt, made in (("STORE Z", "DIM A(3)"), ("RECALL Z", "DIM A(3)"), ("STORE Z", "Z = 5")):
+            with self.subTest(stmt=stmt, made=made):
+                s, calls = self.session("10 ONERR GOTO 100", "20 " + made, "30 " + stmt,
+                                        "100 PRINT PEEK (222)")
+                self.assertEqual(s.out("RUN"), ["42"])
+                m = s.m
+                self.assertEqual((m.peek(0xDE)[0], word(m, 0xDA), m.peek(0xD8)[0]), (42, 30, 0x80))
+                self.assertEqual(calls, [])
 
 class TestShload(unittest.TestCase):
     TABLE = [0x02, 0x00, 0x06, 0x00, 0x0A, 0x00, 0x12, 0x3F, 0x20, 0x00, 0x2D, 0x36, 0x1E, 0x00]

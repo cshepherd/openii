@@ -4,6 +4,16 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — STORE and RECALL of a missing array (basic.tape.002)
+
+The lab measured what OpenII had guessed: a name with no array (even with
+a simple variable of that name, or a `%` or `$` name) is ?OUT OF DATA
+ERROR, code 42, before any tape I/O; nothing is made, and ONERR takes it.
+OpenII had reported ?OUT OF MEMORY. The fix is two bytes in TFIND, and five
+tests failed before it. The ticket's "$DE stays $00" is MAME's power-on RAM:
+the simulator's reads 76, and neither firmware sets it in direct mode, so
+the test checks only that it does not change.
+
 ## 2026-12-12 — the mini-assembler, and room for it
 
 **'!'.** Written from monitor.miniasm.001's answers alone. One pass over the

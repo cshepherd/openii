@@ -283,7 +283,8 @@ SHLDST      LDY   #$40
 * element.  PTRGET returns through the evaluator's tail (ISVRET), which
 * makes it read the name without making a variable of it (NOTFNS).  The
 * name is not checked against the tape (basic.tape.001 answer 5).  No such
-* array: ?OUT OF MEMORY, as for one too small (not measured).
+* array, a simple variable of the name or not: ?OUT OF DATA (42), before
+* any tape I/O, nothing made (basic.tape.002).
 TFIND
             JSR   :name
             LDX   ARYTAB
@@ -312,7 +313,8 @@ TFIND
             LDA   (LOWTR),Y
             ADC   {LOWTR+$01}
             BRA   :next
-:none       JMP   OMERR
+:none       LDX   #ERROD
+            JMP   ERROR
 :name       LDA   #>{ISVRET-$01}
             PHA
             LDA   #<{ISVRET-$01}

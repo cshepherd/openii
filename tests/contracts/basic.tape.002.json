@@ -1,9 +1,9 @@
 {
  "id": "basic.tape.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "owner request 2026-12-12 (what STORE and RECALL do with an array that does not exist); follows basic.tape.001, whose answers 5 and 6 measured STORE and RECALL of arrays that do",
- "description": "STORE and RECALL naming an array that has not been dimensioned. basic.tape.001 measured only existing arrays. OpenII now reports ?OUT OF MEMORY ERROR before the tape, makes no variable and no array, and calls neither WRITE nor READ: a placeholder, not a measurement. The lab can trace calls to WRITE ($FECD) and READ ($FEFD) and the zero page; no code needs reading. Here: STORE of a name with no array.",
+ "description": "STORE and RECALL naming an array that has not been dimensioned. basic.tape.001 measured only existing arrays. Measured: ?OUT OF DATA ERROR (42) before the tape, no variable and no array made, neither WRITE nor READ called; OpenII does the same. The lab can trace calls to WRITE ($FECD) and READ ($FEFD) and the zero page; no code needs reading. Here: STORE of a name with no array.",
  "setup": {
   "lines": [
    "DIM A(3)",
@@ -19,5 +19,29 @@
   "RECALL Z with no Z array, with the recording of basic.tape.001 answer 5's STORE A playing (recorded and played as there): the same list, with every call to READ ($FEFD) in place of WRITE; and if an array is made, its dimensions and what it holds afterwards (PRINT Z(0);Z(3)).",
   "STORE Z% and RECALL Z$ with no such arrays (an integer and a string name): only what differs from questions 1 and 3.",
   "Measured from a BASIC cold start (power-on with no bootable card, reset.cold.prompt.001 answer 1), each line typed at the prompt; say which cassette image was used for question 3."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    "?OUT OF DATA ERROR"
+   ],
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0069": "030803081E08"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "STORE Z after DIM A(3), with no Z array, gives ?OUT OF DATA ERROR at once. There is no call to WRITE ($FECD) and no tone. Screen: ']STORE Z', a blank row, '?OUT OF DATA ERROR', then ']'. Through the output hook after the line's $8D: $8D, the text '?OUT OF DATA ERROR', $87 (bell), $8D, ']'. VARTAB, ARYTAB and STREND ($69-$6E) are $0803, $0803 and $081E before the line and after it: Z becomes neither a simple variable nor an array. A1 and A2 ($3C-$3F) are not changed. $DE stays $00: in direct mode with no ONERR it is not set. With 10 ONERR GOTO 100 / 20 DIM A(3) / 30 STORE Z / 100 PRINT PEEK (222) and RUN: no message and no bell. The program goes to line 100 and prints 42 (OUT OF DATA). $DE is 42, $DA-$DB (the line of the error) hold 30, $D8 is $80, and $69-$6E are $082A, $082A, $0845: only A(3) was made. There is no WRITE call in this run either.",
+   "2": "Z = 5 then STORE Z (Z a simple variable only): the same as question 1. ?OUT OF DATA ERROR, the same screen and hook characters, and no WRITE call. $69-$6E stay $0803, $080A, $080A: the simple Z is untouched and no array is made. $DE stays $00. With 10 ONERR GOTO 100 / 20 Z = 5 / 30 STORE Z / 100 PRINT PEEK (222) and RUN: line 100 prints 42, $DE 42, $DA-$DB 30, $D8 $80, and $69-$6E are $0828, $082F, $082F (only the simple Z, which line 20 made).",
+   "3": "DIM A(3) then RECALL Z, with the tape of basic.tape.001 answer 5's STORE A ready to play: the same as question 1. ?OUT OF DATA ERROR at once, the same screen and hook characters, and no call to READ ($FEFD). The tape is never read. No array is made: $69-$6E stay $0803, $0803, $081E, and $DE stays $00. A following PRINT Z(0);Z(3) prints '00' (0 and 0). That line itself makes the default array Z(10): STREND goes from $081E to $085C, the size of an 11-element real array. With ONERR (30 RECALL Z): line 100 prints 42, $DE 42, $DA-$DB 30, $D8 $80, $69-$6E $082A, $082A, $0845, and no READ call.",
+   "4": "STORE Z% and RECALL Z$, each after DIM A(3) with no such array: nothing differs from questions 1 and 3. Both give ?OUT OF DATA ERROR with the same screen and hook characters, call neither WRITE nor READ, and leave $69-$6E at $0803, $0803, $081E and $DE at $00. In the ONERR form both go to line 100, which prints 42.",
+   "5": "Yes: a cold start into BASIC (MAME apple2ee, slot 6 empty, -aux ext80), each line typed at the prompt. For question 3 the tape was store1.wav: the reference's own STORE A of basic.tape.001 answer 5 (DIM A(3) holding 1, 2, 3, 4), recorded by MAME from the first WRITE. As there, it was set to play from the first READ. No READ came, so it never played."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "The before and after values of $69-$6E are zero-page snapshots taken when the line's carriage return went through the hook and at the end of the run. In each run, calls to WRITE and READ were watched for the whole run, and none was made. observed: the last line's printed rows, the outcome, and $69-$6E after STORE Z (no Z made). Reference only."
+ }
 }
