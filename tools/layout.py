@@ -286,7 +286,7 @@ def render(target: dict, entries: list[dict], asm_dir: Path) -> str:
     w("| Address | Name | Kind | Form | Verify | Source |")
     w("|---|---|---|---|---|---|")
     for e in sorted(entries, key=lambda e: build.h(e["addr"])):
-        here = next((u for u in units if u.pinned == e["name"]), None)
+        here = next((u for u in units if e["name"] in (u.covers or [])), None)
         form = {"jump": f"placed `{e.get('target', e['name'] + '_I')}`" if here else
                 f"JMP `{e.get('target', e['name'] + '_I')}`", "inline": "inline",
                 "data": "data", "stub": "stub (BRK)"}.get(e.get("impl"), e.get("impl", ""))

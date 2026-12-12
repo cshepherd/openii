@@ -835,8 +835,7 @@ def value(f) -> float:
 
 
 class TestArithmetic(Entries):
-    """ComputerCrosswords' arithmetic (basic.corpus.006 answer 1): those that
-    fit so far."""
+    """ComputerCrosswords' arithmetic (basic.corpus.006 answer 1)."""
 
     MEM = 0x1000
 
@@ -898,6 +897,113 @@ class TestArithmetic(Entries):
         r = self.ok("MON_FBFC", a=0x12, x=0x34, y=0x56, p=0xF5)
         self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.get_p() | 0x30), (0x12, 0x34, 0x56, 0xF5))
         self.assertLess(r.cycles, 40)
+
+    def test_eb53_arg_to_fac(self):
+        m = self.m
+        m.poke(0xA5, fac(-4.5))
+        self.setfac(1.0)
+        self.ok("BAS_EB53", y=0x22)
+        self.assertEqual(self.facv(), -4.5)
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (fac(-4.5)[0], 0, 0x22))
+
+
+    def test_e7c1_adds_arg(self):
+        m = self.m
+        for f, a, ab, want in ((2.5, 10, 0, 12.5), (-2.5, 0.75, 0xFF, -1.75), (0, 7, 0, 7),
+                               (2.5, -10, 0xFF, -7.5), (2.5, -10, 0x00, -12.5)):
+            with self.subTest(f=f, a=a, ab=ab):
+                self.setfac(f)
+                m.poke(0xA5, fac(a))
+                m.poke(0xAB, ab)
+                for p in (0x00, 0x02):          # whatever Z it is entered with
+                    self.setfac(f)
+                    m.poke(0xA5, fac(a))
+                    self.ok("BAS_E7C1", a=0x84, p=p)
+                    self.assertEqual(self.facv(), want)
+
+
+    def test_memory_and_fac(self):
+        for name, mem, f, want in (("BAS_E7A7", 3, 2.5, 0.5), ("BAS_E7A7", -6, -2.5, -3.5),
+                                   ("BAS_E97F", 3, 2.5, 7.5), ("BAS_E97F", -6, -2.5, 15), ("BAS_E97F", 0.5, 0, 0),
+                                   ("BAS_EA66", 3, 2.5, 1.2), ("BAS_EA66", -6, -2.5, 2.4)):
+            with self.subTest(name=name, mem=mem, f=f):
+                self.setfac(f)
+                self.num(mem)
+                self.ok(name, a=0x00, y=0x10)
+                self.assertAlmostEqual(self.facv(), want, places=6)
+                if name != "BAS_EA66":
+                    self.assertEqual(word(self.m, 0x5E), 0x1000)
+
+
+    def test_ea66_by_zero(self):
+        self.setfac(0)
+        self.num(3)
+        self.error(self.call("BAS_EA66", a=0x00, y=0x10), "?DIVISION BY ZERO ERROR")
+
+
+    def test_eb72_rounds(self):
+        m = self.m
+        for x, last, after in ((0x80, 0x35, 0x00), (0x7F, 0x34, 0xFE), (0x00, 0x34, 0x00)):
+            with self.subTest(x=x):
+                m.poke(0x9D, [0x84, 0xA0, 0x12, 0x34, 0x34, 0x00])
+                m.poke(0xAC, x)
+                self.ok("BAS_EB72", x=0x11, y=0x22)
+                self.assertEqual((m.peek(0xA1)[0], m.peek(0xAC)[0]), (last, after))
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x84, 0x11, 0x22))
+        m.poke(0x9D, [0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0x00])
+        m.poke(0xAC, 0x80)
+        self.ok("BAS_EB72")
+        self.assertEqual(list(m.peek(0x9D, 5)), [0x85, 0x80, 0x00, 0x00, 0x00], "the next power of two")
+
+
+    def test_eb32_stores_unrounded(self):
+        m = self.m
+        m.poke(0x9D, [0x84, 0xA0, 0x12, 0x34, 0x56, 0x00])
+        m.poke(0xAC, 0x90)
+        m.poke(0x5E, [0x00, 0x79])
+        self.ok("BAS_EB32", x=0x44)
+        self.assertEqual(list(m.peek(0x7900, 5)), [0x84, 0x20, 0x12, 0x34, 0x56])
+        self.assertEqual((m.peek(0xAC)[0], m.cpu.a, m.cpu.y, m.cpu.x), (0, 0x84, 0, 0x44))
+
+
+    def test_ebb8_compares_at_an_offset(self):
+        m = self.m
+        self.num(3, 0x1005)
+        self.setfac(2.5)
+        m.poke(0x60, [0x00, 0x10])
+        self.ok("BAS_EBB8", y=5, a=0x77)
+        self.assertEqual(m.cpu.a, 0xFF)
+
+
+    def test_eed0_negates(self):
+        m = self.m
+        for f, sign in ((2.5, 0xFF), (-2.5, 0x00), (0, None)):
+            with self.subTest(f=f):
+                self.setfac(f)
+                self.ok("BAS_EED0", x=0x11, y=0x22)
+                self.assertEqual(self.facv(), -f if f else 0)
+                if sign is not None:
+                    self.assertEqual(m.cpu.a, sign)
+                self.assertEqual((m.cpu.x, m.cpu.y), (0x11, 0x22))
+
+
+    def test_ec23_int(self):
+        for f, want in ((2.5, 2), (-2.5, -3), (0, 0)):
+            with self.subTest(f=f):
+                self.setfac(f)
+                self.ok("BAS_EC23")
+                self.assertEqual(self.facv(), want)
+                self.assertEqual(self.m.cpu.y, 0)
+
+
+    def test_rot_and_scale(self):
+        m = self.m
+        for name, at in (("BAS_F724", 0xF9), ("BAS_F72A", 0xE7)):
+            with self.subTest(name=name):
+                m.poke(at, 0)
+                self.ok(name, a=0x12, x=0x34, y=0x56)
+                self.assertEqual(m.peek(at)[0], 0x34)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x12, 0x34, 0x56))
 
 
 if __name__ == "__main__":

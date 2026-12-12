@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — room without dropping anything: placing units by label
+
+The owner ruled out dropping cassette support for room: OpenII is a
+complete enhanced IIe ROM, and the reference fits it all in 16K. The room
+came from the build instead. pin_units now places a unit wherever a jump
+entry's target falls on the entry, not only when the target begins the
+unit. Any other entry whose target then falls on its own address needs no
+JMP either. check_image refuses a jump entry that is neither a JMP to its
+target nor the target itself. Our MS-derived arithmetic often has the
+reference's spacing, so one placement often covers several entries.
+MUL10, FDIV and FDIVT fall on $EA39, $EA66 and $EA69 once DIV10's BRA
+becomes a JMP (one byte). Cutting units after exits in apple.s and hires.s
+(35 cuts with no branch across them) helps the packer fill small gaps.
+None were possible in basic.s or math.s, where the label after an exit is
+nearly always a branch target. All twelve held basic.corpus.006 entries
+went in, at 15972 bytes used against 16024 before them. SLOTBOOT's table
+is now indexed by Y: `CMP SLOTSIG-$FD,X` named an address below $F800 as
+soon as SLOTSIG moved low.
+
+The free space left is mostly in pieces between fixed entries ($F800-$FFF9:
+70 bytes, but no gap over 8), so 'bytes free' overstates the room.
+
 ## 2026-12-12 — basic.corpus.006: four of ComputerCrosswords' addresses
 
 ComputerCrosswords uses about 18 more BASIC addresses: the arithmetic,

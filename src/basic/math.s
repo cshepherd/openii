@@ -472,7 +472,8 @@ DIV10       JSR   MOVAF                  ; MOVE FAC TO ARG.
             LDX   #$00                   ; SIGNS ARE BOTH POSITIVE.
 FDIVF       STX   ARISGN
             JSR   MOVFM                  ; PUT IT INTO FAC.
-            BRA   FDIVT                  ; SKIP OVER NEXT TWO BYTES.
+            JMP   FDIVT                  ; OpenII: 3 bytes, so MUL10, FDIV and
+*                                          FDIVT fall on $EA39, $EA66, $EA69
 FDIV        JSR   CONUPK                 ; UNPACK CONSTANT.
 FDIVT       BEQ   DV0ERR                 ; CAN'T DIVIDE BY ZERO !
 * (NOT ENOUGH ROOM TO STORE RESULT.)

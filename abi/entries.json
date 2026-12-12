@@ -409,6 +409,16 @@
    "note": "The FAC to 16 bits in LINNUM, A high, Y low, $A0-$A1 high/low; -65535..65535 (negative n: 65536-n), else ?ILLEGAL QUANTITY; X $9D; carry clear."
   },
   {
+   "name": "BAS_E7A7",
+   "addr": "E7A7",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FSUB",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := the packed number at A, Y minus FAC; ARG holds the number, INDEX its address. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_E7BE",
    "addr": "E7BE",
    "kind": "call",
@@ -417,6 +427,26 @@
    "source": "LAB: contract basic.corpus.004 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Adds the packed number at A (low), Y (high) to the FAC; it is left unpacked in ARG; INDEX $5E-$5F = its address. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_E7C1",
+   "addr": "E7C1",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FADDL",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := FAC + ARG, with $AB the signs exclusive-ored; A and the flags on entry not used. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_E97F",
+   "addr": "E97F",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FMULT",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := FAC times the packed number at A, Y; ARG and INDEX as $E7A7. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_E9E3",
@@ -446,6 +476,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "FAC := FAC * 10 (ARG gets the old value)."
+  },
+  {
+   "name": "BAS_EA66",
+   "addr": "EA66",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FDIV",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := the packed number at A, Y divided by FAC; FAC zero: ?DIVISION BY ZERO ERROR. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_EA69",
@@ -478,6 +518,26 @@
    "note": "Stores the FAC, rounded by $AC, as a packed number at X (low), Y (high); $AC 0; INDEX = the address; returns A = the exponent, Y 0, X kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_EB32",
+   "addr": "EB32",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVMFI",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Stores FAC unrounded as a packed number at INDEX; $AC := 0; returns A = the exponent, Y 0, X kept. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_EB53",
+   "addr": "EB53",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVFA",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := ARG, sign included; returns A = the exponent, X 0, Y kept. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_EB63",
    "addr": "EB63",
    "kind": "call",
@@ -488,6 +548,16 @@
    "note": "The FAC, rounded, into ARG; returns A = the exponent, X = 0."
   },
   {
+   "name": "BAS_EB72",
+   "addr": "EB72",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ROUND",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Rounds FAC by $AC (shifted left one bit; a carry out adds one to the last mantissa byte); returns A = the exponent, X and Y kept. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_EBB2",
    "addr": "EBB2",
    "kind": "call",
@@ -496,6 +566,26 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Compares FAC with the packed number at A, Y: A $01 greater, $00 equal, $FF less, N and Z from A; X = its exponent; $60-$61 its address. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_EBB8",
+   "addr": "EBB8",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FCOMPY",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "The same comparison with the address in $60-$61 and Y the offset of the number's first byte. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_EC23",
+   "addr": "EC23",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INT",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC := the largest whole number not above it; returns A = the exponent, Y 0. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_ED24",
@@ -516,6 +606,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "The FAC as decimal text at $0100 (no sign position for a positive number), ended by $00; returns A = $00, Y = $01 pointing at it, C set (basic.bas_ed34.entry.001)."
+  },
+  {
+   "name": "BAS_EED0",
+   "addr": "EED0",
+   "kind": "call",
+   "impl": "jump",
+   "target": "NEGOP",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Negates FAC unless zero; returns A = FACSGN; X, Y kept. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_F273",
@@ -624,6 +724,26 @@
    "source": "owner 2026-12-10; LAB: contract basic.hires.f6f0.001, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "HGR colour without a range check: X -> $E4 and A, N and Z from it; X, Y kept; only $E4 written; 19 cycles."
+  },
+  {
+   "name": "BAS_F724",
+   "addr": "F724",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ROTSX",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "ROT ($F9) := X; A, X, Y kept. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F72A",
+   "addr": "F72A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SCALESX",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "SCALE ($E7) := X; A, X, Y kept. ComputerCrosswords-Dell."
   },
   {
    "name": "PLOT",

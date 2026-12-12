@@ -45,7 +45,7 @@ class TestBuildChecksFail(unittest.TestCase):
         asm.mkdir(parents=True, exist_ok=True)
         units, image, text = build.layout_and_assemble(target, entries, asm)
         rows = build.listing_mod.parse(text)
-        syms = build.listing_mod.symbols(rows)
+        syms = build.pin_symbols(build.listing_mod.symbols(rows), units, entries)
         return build.check_image(image, rows, syms, target, entries,
                                  build.declared_low_ram([self.tmp / p for p in target["includes"]])) + \
             build.check_units(rows, syms, units) + \
@@ -321,15 +321,18 @@ class TestPlacement(unittest.TestCase):
             build.place_packs(target, [], set())
 
 class TestPinning(unittest.TestCase):
-    """pin_units: a jump entry's target unit placed at the entry itself."""
+    """pin_units: a jump entry's target unit placed so the target is on the entry."""
 
     TARGET = {"regions": [], "pack": [{"modules": [], "spans": [{"start": "E000", "end": "E0FF"}]}]}
 
-    def unit(self, first, size):
-        return build.Unit("PACK_M_0", "m.s", Path("m_0.s"), size, 0, first=first)
+    def unit(self, first, size, labels=None):
+        return build.Unit("PACK_M_0", "m.s", Path("m_0.s"), size, 0, first=first, labels=labels)
 
-    def entry(self, addr="E010", target="ROUTINE"):
-        return {"name": "E", "addr": addr, "impl": "jump", "target": target}
+    def entry(self, addr="E010", target="ROUTINE", name="E"):
+        return {"name": name, "addr": addr, "impl": "jump", "target": target}
+
+    def jmps(self, *addrs):
+        return {a + k for a in addrs for k in range(3)}
 
     def test_a_unit_that_fits_replaces_the_jump(self):
         u, occ = self.unit("ROUTINE", 10), {0xE010, 0xE011, 0xE012, 0xE020}
@@ -347,9 +350,51 @@ class TestPinning(unittest.TestCase):
         u = self.unit("ROUTINE", 10)
         self.assertEqual(build.pin_units(self.TARGET, [self.entry("E0F8")], [u], set()), {})
 
-    def test_a_target_inside_a_unit_keeps_the_jump(self):
-        u = self.unit("BEFORE", 10)          # ROUTINE would follow BEFORE's code
-        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], set()), {})
+    def test_a_target_inside_a_unit_puts_the_unit_before_the_entry(self):
+        u, occ = self.unit("BEFORE", 10, {"BEFORE": 0, "ROUTINE": 4}), self.jmps(0xE010)
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], occ), {"E": u})
+        self.assertEqual((u.base, occ), (0xE00C, set(range(0xE00C, 0xE016))))
+
+    def test_a_target_inside_a_unit_without_room_before_keeps_the_jump(self):
+        u, occ = self.unit("BEFORE", 10, {"BEFORE": 0, "ROUTINE": 4}), self.jmps(0xE010) | {0xE00D}
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], occ), {})
+        self.assertEqual(u.pinned, "")
+
+    def test_a_label_not_measured_keeps_the_jump(self):
+        u = self.unit("BEFORE", 10, {"BEFORE": 0})
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], self.jmps(0xE010)), {})
+
+    def test_an_entry_its_target_lands_on_needs_no_jump(self):
+        u = self.unit("ROUTINE", 12, {"ROUTINE": 0, "LATER": 6})
+        occ = self.jmps(0xE010, 0xE016)
+        es = [self.entry(), self.entry("E016", "LATER", "F")]
+        self.assertEqual(build.pin_units(self.TARGET, es, [u], occ), {"E": u, "F": u})
+        self.assertEqual((u.covers, occ), (["E", "F"], set(range(0xE010, 0xE01C))))
+
+    def test_an_entry_whose_jump_the_unit_would_cover_wrongly_stops_it(self):
+        u = self.unit("ROUTINE", 12, {"ROUTINE": 0, "LATER": 6})
+        es = [self.entry(), self.entry("E017", "LATER", "F")]      # LATER would be at $E016
+        self.assertEqual(build.pin_units(self.TARGET, es, [u], self.jmps(0xE010, 0xE017)), {})
+
+    def test_a_jump_entry_neither_jmp_nor_its_target_is_refused(self):
+        syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        image = bytearray((REPO / "dist/openii-iie-enhanced.rom").read_bytes())
+        entries = json.loads((REPO / "abi/entries.json").read_text())["entries"]
+        rows = build.listing_mod.parse((REPO / "build/asm/openii.bin_Output.txt").read_text(errors="replace"))
+        s = build.pin_symbols(build.listing_mod.symbols(rows), [], entries)
+        for e in entries:
+            if e["name"] in syms:
+                s[e["name"]] = int(syms[e["name"]], 16)
+        self.assertEqual([x for x in build.check_image(bytes(image), rows, s, target, entries) if "jump entry" in x], [])
+        s["FMULT"] += 1                                  # BAS_E97F is placed `FMULT`
+        self.assertIn("jump entry BAS_E97F $E97F is neither JMP FMULT nor that routine",
+                      build.check_image(bytes(image), rows, s, target, entries))
+        s["FMULT"] -= 1
+        image[0xEA39 - 0xC000] ^= 0xFF                   # neither: wrong bytes where JMP would be
+        s["MUL10"] = 0xD000
+        self.assertIn("jump entry BAS_EA39 $EA39 is neither JMP MUL10 nor that routine",
+                      build.check_image(bytes(image), rows, s, target, entries))
 
     def test_the_built_image_starts_a_routine_at_its_entry(self):
         syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]

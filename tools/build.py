@@ -8,10 +8,12 @@ Steps, each of which fails the build rather than warning:
      Every fixed entry and code region is reached with `DS <addr>-*,<fill>`,
      which Merlin32 rejects when negative, so an overrun is an assembly error.
      Packed modules are cut into units and measured first; a jump entry whose
-     target begins a unit gets the unit itself when it fits there (pin_units),
-     and the rest are packed into the gaps left (pack()).
+     target is in a unit gets the unit itself, placed so that the target falls
+     on the entry, when it fits there (pin_units); the rest are packed into
+     the gaps left (pack()).
   2. run Merlin32 (exit status is checked; it does return 1 on error).
-  3. read the listing and check: every ABI entry sits at its declared address;
+  3. read the listing and check: every ABI entry sits at its declared address,
+     and a jump entry is a JMP to its target or the target itself;
      every instruction is a 65C02 opcode of the right length (Merlin32's XC
      does NOT reject 65816 opcodes); no code in the I/O hole; the vectors name
      ROM code; the image's bytes agree with the listing's.
@@ -72,7 +74,10 @@ class Unit:
     data_only: bool = False # no code: nothing branches out of it, so a
                             # source-order pack may put it anywhere
     first: str = ""         # the global label it begins with
-    pinned: str = ""        # the jump entry it is placed at (pin_units)
+    pinned: str = ""        # the jump entry it is placed for (pin_units)
+    base: int = 0           # where pin_units put it
+    labels: dict = None     # global label -> offset in the unit (measured)
+    covers: list = None     # the jump entries it stands in for (pin_units)
 
 
 def packs(target: dict) -> list[dict]:
@@ -166,34 +171,57 @@ def pack_in_order(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, l
 
 
 def pin_units(target: dict, entries: list[dict], units: list[Unit], occupied: set[int]) -> dict[str, Unit]:
-    """Jump entries whose target begins a packed unit: the unit itself goes at
-    the entry's address, in place of the JMP, when it fits there (within its
-    pack's spans, over free bytes only).  That saves the JMP's three bytes
-    and takes the unit out of the packing.  `occupied` (which holds the JMP's
-    own bytes) is updated.  Returns entry name -> unit."""
+    """Jump entries whose target is a label in a packed unit: the unit itself
+    goes where the target falls on the entry's address, in place of the JMP,
+    when it fits there (within its pack's spans, over free bytes only).  Any
+    other jump entry whose target then also falls on its own address needs
+    no JMP either (it is "covered").  That saves three bytes an entry and
+    takes the unit out of the packing.  Entries are tried in address order.
+    `occupied` (which holds the JMPs' bytes) is updated.  A unit's labels
+    are `labels` (offsets), or else just `first` at 0.  Returns entry name ->
+    unit, the covered entries included; check_image() then checks that each
+    target did land on its entry."""
     spans = {i: [(h(sp["start"]), h(sp["end"])) for sp in pk["spans"]] for i, pk in enumerate(packs(target))}
-    by_first = {}
+    where: dict[str, tuple[Unit, int]] = {}
     for u in units:
-        if u.first and not u.data_only:
-            by_first.setdefault(u.first, u)
+        if u.data_only:
+            continue
+        for lbl, off in (u.labels or ({u.first: 0} if u.first else {})).items():
+            where.setdefault(lbl, (u, off))
+    jumps = sorted((e for e in entries if e["impl"] == "jump"), key=lambda e: h(e["addr"]))
+    tgt = lambda e: e.get("target", e["name"] + "_I")  # noqa: E731
     pinned: dict[str, Unit] = {}
-    for e in sorted(entries, key=lambda e: h(e["addr"])):
-        if e["impl"] != "jump":
+    for e in jumps:
+        if e["name"] in pinned or tgt(e) not in where:
             continue
-        u = by_first.get(e.get("target", e["name"] + "_I"))
-        if u is None or u.pinned:
+        u, off = where[tgt(e)]
+        if u.pinned:
             continue
-        addr = h(e["addr"])
-        room = set(range(addr, addr + u.size))
-        if not any(lo <= addr and addr + u.size - 1 <= hi for lo, hi in spans.get(u.pack, [])):
+        base = h(e["addr"]) - off
+        if not any(lo <= base and base + u.size - 1 <= hi for lo, hi in spans.get(u.pack, [])):
             continue
-        if room - set(range(addr, addr + 3)) & occupied:
+        room = set(range(base, base + u.size))
+        covered = [x for x in jumps if x["name"] not in pinned and where.get(tgt(x), (None, 0))[0] is u
+                   and base + where[tgt(x)][1] == h(x["addr"])]
+        jmps = {a for x in covered for a in range(h(x["addr"]), h(x["addr"]) + 3)}
+        if (room - jmps) & occupied:
             continue
-        occupied.difference_update(range(addr, addr + 3))
+        occupied.difference_update(jmps)
         occupied.update(room)
-        u.pinned = e["name"]
-        pinned[e["name"]] = u
+        u.pinned, u.base, u.covers = e["name"], base, [x["name"] for x in covered]
+        for x in covered:
+            pinned[x["name"]] = u
     return pinned
+
+
+def pin_symbols(syms: dict, units: list[Unit], entries: list[dict]) -> dict:
+    """The listing's symbols, with the pinned entries' names: generate_master
+    makes those EQUs, which the listing's symbols leave out."""
+    at = {e["name"]: h(e["addr"]) for e in entries}
+    for u in units:
+        for n in u.covers or []:
+            syms[n] = at[n]
+    return syms
 
 
 def place_packs(target: dict, units: list[Unit], occupied: set[int]) -> dict[int, list[Unit]]:
@@ -342,13 +370,19 @@ def generate_master(target: dict, entries: list[dict], asm_dir: Path,
         lines.append(f"            DS    ${rend + 1:04X}-*,${fill:02X}   ; region {region['name']} ends")
         items.append((start, 0, lines))
 
+    pins = []
     for e in entries:
         addr = h(e["addr"])
         name = e["name"]
         impl = e["impl"]
         if impl == "jump" and name in (pinned or {}):
-            u = pinned[name]          # the target's unit itself (pin_units)
-            lines = [name, u.name, f"            PUT   units/{u.path.name}"]
+            # The target's unit itself is here (pin_units): the entry's name
+            # is its address, and check_image() checks the target is too.
+            pins.append(f"{name:<11} EQU   ${addr:04X}")
+            u = pinned[name]
+            if u.pinned == name:
+                items.append((u.base, 1, [u.name, f"            PUT   units/{u.path.name}"]))
+            continue
         elif impl == "jump":
             lines = [f"{name:<11} JMP   {e.get('target', name + '_I')}"]
         elif impl == "inline":
@@ -396,6 +430,7 @@ def generate_master(target: dict, entries: list[dict], asm_dir: Path,
         "            DSK   openii.bin",
     ]
     out += [f"            PUT   {rel(p)}" for p in target["includes"]]
+    out += pins
     prev = None
     for addr, _, lines in items:
         if prev is not None and addr == prev:
@@ -528,6 +563,15 @@ def check_image(image: bytes, rows, syms: dict, target: dict, entries: list[dict
         elif got != h(e["addr"]):
             errs.append(f"ABI entry {e['name']} at ${got:04X}, declared ${e['addr']}")
 
+    # A jump entry is a JMP to its target, or (pin_units) the target itself.
+    for e in entries:
+        if e["impl"] != "jump" or syms.get(e["name"]) != h(e["addr"]):
+            continue
+        off, want = h(e["addr"]) - base, syms.get(e.get("target", e["name"] + "_I"))
+        if want != h(e["addr"]) and list(image[off:off + 3]) != [0x4C, (want or 0) & 0xFF, (want or 0) >> 8]:
+            errs.append(f"jump entry {e['name']} ${e['addr']} is neither JMP {e.get('target', e['name'] + '_I')} "
+                        f"nor that routine")
+
     sizes = instruction_sizes()
     hole_lo, hole_hi = h(target["io_hole"]["start"]), h(target["io_hole"]["end"])
     for r in rows:
@@ -649,7 +693,7 @@ def build(target_path: Path, out_dir: Path, asm_dir: Path) -> dict:
     rows = listing_mod.parse(text)
     if not rows:
         raise BuildError("listing parsed to nothing: the listing format changed?")
-    syms = listing_mod.symbols(rows)
+    syms = pin_symbols(listing_mod.symbols(rows), units, entries)
     errs = lint_sources(REPO / "src")
     errs += check_image(image, rows, syms, target, entries,
                         declared_low_ram([REPO / p for p in target["includes"]]))
@@ -675,6 +719,9 @@ def layout_and_assemble(target: dict, entries: list[dict], asm_dir: Path):
             u.size = syms1[nxt] - syms1[u.name]
             body = [r for r in rows1 if syms1[u.name] <= r.addr < syms1[nxt] and r.size]
             u.data_only = bool(body) and all(r.type != "Code" for r in body)
+            u.labels = {r.label: r.addr - syms1[u.name] for r in rows1
+                        if r.label and re.match(r"^[A-Za-z_]", r.label)
+                        and r.type not in ("Equivalence", "Comment") and syms1[u.name] <= r.addr < syms1[nxt]}
         occupied = {r.addr + k for r in rows1 if r.size and r.opcode != "DS" and r.addr >= 0xC000
                     for k in range(r.size)}
         pinned = pin_units(target, entries, units, occupied)

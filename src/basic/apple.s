@@ -69,6 +69,7 @@ COLDST      LDX   #$FF
             JMP   GRODY             ; a CR, then the prompt's own CR: two
 *                                     blank rows from column 0 (basic.start.002)
 
+*@unit
 * WARMST: BASIC_WARM ($E003): the program and variables kept.
 WARMST      JSR   STKINI
             LDX   #$FF
@@ -92,6 +93,7 @@ TRCNUM      LDX   CURLIN
             JSR   LINPRT
             JMP   OUTSPC
 
+*@unit
 * ONERRT: carry set if an error now goes to the ONERR GOTO line: the flag
 * is on (bit 7 of $D8, AS p.135) and a program is running.  Clobbers A.
 ONERRT      LDA   {CURLIN+$01}
@@ -104,6 +106,7 @@ ONERRT      LDA   {CURLIN+$01}
 :yes        SEC
             RTS
 
+*@unit
 * CTRLC: ctrl-C seen while running.  Under ONERR it is error 255 (AS p.81).
 CTRLC       JSR   ONERRT
             BCC   :rts
@@ -142,6 +145,7 @@ ONERRH      STX   ERRNUM
             STA   {TXTPTR+$01}
             JMP   RUNC2             ; the line number's first digit, GOTO
 
+*@unit
 * ONERR GOTO n (AS p.81): set the flag; $F4-$F5 := the address of n's first
 * digit, $F6-$F7 := ONERR's own line; the rest of the line is not run
 * (reference: basic.onerr.001 answer 1).
@@ -185,6 +189,7 @@ EMPTYN      LDA   INPFLG
             PLA
             JMP   TRMNOK
 
+*@unit
 * CRIFNZ: a carriage return unless the cursor is at column 0.  Preserves
 * X, Y.
 CRIFNZ      JSR   CURCOL
@@ -192,6 +197,7 @@ CRIFNZ      JSR   CURCOL
             JMP   CRDO
 :rts        RTS
 
+*@unit
 * SPDLY: SPEED='s delay after a character (AS p.54: 255 fastest).  $F1
 * holds 256-SPEED (0 for SPEED=0, the slowest), and the delay grows as
 * WAIT's does with it (reference cycle counts: basic.text.001 answer 3).
@@ -202,6 +208,7 @@ SPDLY       PHA
             PLA
             RTS
 
+*@unit
 * SETPGE: the end of the program ($AF-$B0, App. L) := VARTAB, after the
 * program has changed.  LOMEM: moves VARTAB, never this.
 SETPGE      LDA   VARTAB
@@ -210,6 +217,7 @@ SETPGE      LDA   VARTAB
             STA   {PRGEND+$01}
             RTS
 
+*@unit
 * LSTTOK: LIST's keyword for token A, with a space before and after it,
 * operators too: "C =  + 5" (AS p.48; reference: basic.list.spacing.001).
 * The keyword table is longer than 256 bytes: walked with INDEX.
@@ -242,6 +250,7 @@ LSTTOK      PHA
 :n1         ORA   #$00
             RTS
 
+*@unit
 * LSTWRP: LIST's own line break: past column 32 (72 with the 80-column
 * display on, from COL80), a CR and column 5 set directly through CH, the
 * indent never output (basic.list.spacing.001 answer 2, basic.list.wrap.001
@@ -328,16 +337,20 @@ TEXTS       LDA   LOWSCR            ; page 1 (after HGR2)
 TABV23      LDA   #23
             JMP   TABV              ; and the cursor on the last line
 
+*@unit
 HOMES       JMP   HOME
 
+*@unit
 * NORMAL, INVERSE, FLASH: INVFLG $FF, $3F, $7F (basic.text.001) and $F3
 * 0, 0, $40 (basic.dos.003 answer 2).
 NORMS       STZ   FLSHMK
             JMP   SETNORM
 
+*@unit
 INVS        STZ   FLSHMK
             JMP   SETINV
 
+*@unit
 * FLASH: INVFLG $7F (the character set's flashing half); contract
 * basic.text.001.
 FLASHS      LDA   #$40
@@ -346,6 +359,7 @@ FLASHS      LDA   #$40
             STA   INVFLG
             RTS
 
+*@unit
 * HTAB n, 1-255: column n of the logical line; past the window's width it
 * goes on down (AS p.50).
 HTABS       JSR   GETBYT
@@ -415,6 +429,7 @@ INSLOT      JSR   GETBYT
 
 FCERRB      JMP   FCERR
 
+*@unit
 * CALL a, -65535 to 65535 (AS p.43): JSR there; its RTS goes on.
 CALLS       JSR   FRMNUM
             JSR   GETADR
@@ -422,6 +437,7 @@ CALLS       JSR   FRMNUM
 
 * & (AS p.122): the token's dispatch is AMPERV-1 ($3F5): see basic.s STMDSP.
 
+*@unit
 * POP (AS p.80): forget the latest GOSUB (and FORs above it).
 POPS
             BNE   :rts
@@ -452,10 +468,12 @@ GRS         LDA   TXTCLR
             STA   WNDTOP
             JMP   TABV23
 
+*@unit
 COLORS      JSR   GETBYT            ; 0-255, modulo 16 (AS p.85)
             TXA
             JMP   SETCOL
 
+*@unit
 * PLOT x,y: x 0-39, y 0-47.
 PLOTS       JSR   G40
             STX   H2
@@ -464,6 +482,7 @@ PLOTS       JSR   G40
             LDY   H2
             JMP   PLOT
 
+*@unit
 * HLIN x1,x2 AT y.
 HLINS       JSR   G40
             STX   V2                ; x1, for now
@@ -476,6 +495,7 @@ HLINS       JSR   G40
             LDY   V2
             JMP   HLINE
 
+*@unit
 * VLIN y1,y2 AT x.
 VLINS       JSR   G48
             STX   H2                ; y1, for now
@@ -489,6 +509,7 @@ VLINS       JSR   G48
             LDA   H2
             JMP   VLINE
 
+*@unit
 * G48 / G40: a byte below 48 / 40 into X, else ?ILLEGAL QUANTITY; CM48 /
 * CM40: a comma first (COMBYT is CHKCOM then GETBYT).
 CM48        JSR   CHKCOM
@@ -558,6 +579,7 @@ LOMEMS      JSR   FRMNUM
 
 OMERRA      JMP   OMERR
 
+*@unit
 * DEL a,b (AS p.49): lines a through b; both are needed.  Execution stops.
 DELS        BCS   SNERRB            ; a line number first
             JSR   LINGET
@@ -609,6 +631,7 @@ DELS        BCS   SNERRB            ; a line number first
 
 SNERRB      JMP   SNERR
 
+*@unit
 * GETADR's negative range: -65535 to -1 are 1 to 65535 (AS pp.41, 43).
 N65536      DB    $91,$00,$00,$00,$00
 
@@ -619,14 +642,17 @@ N65536      DB    $91,$00,$00,$00,$00
 * DOSPRM ($D43C): the prompt; program, variables and ONERR kept.
 DOSPRM      JMP   MAIN
 
+*@unit
 * DOSRST ($D665): run state reset: TXTPTR, DATA and CONT reset, variables
 * and strings freed (ARYTAB, STREND := VARTAB; FRETOP := MEMSIZ), the stack
 * reset under the caller's return; returns A = 0, which DOS stores.
 DOSRST      JMP   RUNC
 
+*@unit
 * DOSRUN ($D7D2): run statements from TXTPTR (TXTTAB-1: the whole program).
 DOSRUN      JMP   NEWSTT
 
+*@unit
 * DOSLOD ($D4F2): after DOS loads a program (VARTAB at its end): the reset
 * above, PRGEND := VARTAB, the line links rebuilt, then the prompt.  At most
 * 6 bytes go on the stack between the reset and the prompt's first CR
@@ -636,6 +662,7 @@ DOSLOD      JSR   RUNC
             JSR   LNKPRG
             JMP   MAIN
 
+*@unit
 * DOSERR ($D865): DOS's error X.  Under ONERR, BASIC's error X; else with
 * A = 3, a stop like ctrl-C (BREAK); else nothing.
 DOSERR      BIT   ERRFLG
@@ -653,6 +680,7 @@ DOSERR      BIT   ERRFLG
 * The BASIC entries BASIC.SYSTEM uses besides those (contract basic.dos.002
 * answer 3, reference-measured; MAINNC, $D43F, is the prompt without its CR).
 
+*@unit
 * DOSSTM ($D820): one statement, then on through the program as NEWSTT
 * goes.  Entered as CHRGET leaves the statement's first byte: TXTPTR on it,
 * A = the byte, C set, Z clear; Z set is a syntax error.  ONERR's stack mark
@@ -670,6 +698,7 @@ DOSSTM      PHP
             JMP   NEWSTT
 :syn        JMP   SNERR
 
+*@unit
 * DOSNRM ($F273): normal text: INVFLG $FF and $F3 zero; returns A = $FF,
 * X = 0, Y kept.
 DOSNRM      LDX   #$00

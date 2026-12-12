@@ -28,6 +28,7 @@ HCOLX       CPX   #$08
             BCS   :bad
             JMP   BAS_F6F0          ; the colour byte (basic.hires.f6f0.001)
 :bad        JMP   FCERR
+*@unit
 HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
 
 *@unit
@@ -46,11 +47,13 @@ HPOSNE      STA   HGRY
             JSR   HPOSGO
             LDA   HTMP
             RTS
+*@unit
 HPLOTE      STA   HGRY
             LDA   #$0A
             JSR   HPOSGO
             LDA   (HBASL),Y
             RTS
+*@unit
 HPOSGO      STX   HGRX
             STY   {HGRX+$01}
             TAX
@@ -61,6 +64,7 @@ HPOSGO      STX   HGRX
             TAX                     ; C clear
             LDY   HCOLB
             RTS
+*@unit
 HFILLE      PHX
             LDX   #$0C
             JSR   HCALLX
@@ -125,6 +129,7 @@ HMOVE       LDA   LINNUM
             LDX   #$08              ; HPOSC
             JMP   HCALLX
 
+*@unit
 * HPENXY: the plotting position, as $26-$27 (the row's address), $E5 (the
 * byte column) and $30 (the dot's bit) hold it, back into HGRX/HGRY.  The
 * position lives only in those bytes (basic.hires.pen.001 answer 2): DRAW
@@ -294,6 +299,7 @@ HPOSN       LDA   HGRY
             LDA   HMTAB,X
             STA   HMASK
             RTS
+*@unit
 HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
 
 *@unit

@@ -83,12 +83,11 @@ SLOTBOOT    STZ   LOC0
             LDA   #$C7
 :slot       STA   LOC1
             STA   MSLOT
-            LDX   #$FD              ; $Cn05 = $03, $Cn03 = $00, $Cn01 = $20,
-            LDY   #5                ;   read in that order
-:sig        LDA   (LOC0),Y
-            CMP   SLOTSIG-$FD,X
+            LDX   #$00              ; (X is $00 at the jump)
+            LDY   #5                ; $Cn05 = $03, $Cn03 = $00, $Cn01 = $20,
+:sig        LDA   (LOC0),Y          ;   read in that order
+            CMP   SLOTSIG-1,Y
             BNE   :next
-            INX
             DEY
             DEY
             BPL   :sig
@@ -99,8 +98,8 @@ SLOTBOOT    STZ   LOC0
             CMP   #$C0
             BNE   :slot
             RTS
-*@unit
-SLOTSIG     DB    $03,$00,$20
+* By Y - 1: $Cn01, $Cn03, $Cn05 (in this unit, so never below $F800).
+SLOTSIG     DB    $20,$00,$00,$00,$03
 
 *@unit
 * ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is
