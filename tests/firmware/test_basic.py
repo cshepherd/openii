@@ -189,11 +189,6 @@ class TestErrors(unittest.TestCase):
         self.assertEqual(s.out("10 PRINT 1: STOP: PRINT 2", "RUN"), ["1", "BREAK IN 10"])  # p.39
         self.assertEqual(s.out("CONT"), ["2"])
 
-    def test_unsupported_statements_say_so(self):
-        s = Session()
-        for st in ("SHLOAD", "STORE A", "RECALL A", "LOAD", "SAVE"):
-            self.assertEqual(s.out(st), ["", "?UNSUPPORTED ERROR"], st)
-
     def test_ctrl_c_under_onerr_is_code_255(self):
         s = Session()
         s.type("10 ONERR GOTO 100")

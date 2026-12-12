@@ -166,7 +166,7 @@ FADD2       ADC   OLDOV
             LDA   FACHO
             ADC   ARGHO
             STA   FACHO
-            JMP   SQUEEZ                 ; GO ROUND IF SIGNS SAME.
+            BRA   SQUEEZ                 ; GO ROUND IF SIGNS SAME.
 NORM2       ADC   #$01                   ; DECREMENT SHIFT COUNT.
             ASL   FACOV                  ; SHIFT ALL LEFT ONE BIT.
             ROL   FACLO
@@ -349,11 +349,10 @@ FMULTT      BNE   JCC12                  ; IF FAC=0, RETURN. FAC IS SET.
             JMP   MULTRT
 JCC12
             JSR   MULDIV                 ; FIX UP THE EXPONENTS.
-            LDA   #$00                   ; TO CLEAR RESULT.
-            STA   RESHO
-            STA   RESMOH
-            STA   RESMO
-            STA   RESLO
+            STZ   RESHO                  ; TO CLEAR RESULT.
+            STZ   RESMOH
+            STZ   RESMO
+            STZ   RESLO
             LDA   FACOV
             JSR   MLTPLY
             LDA   FACLO                  ; MLTPLY ARG BY FACLO.
@@ -473,7 +472,7 @@ DIV10       JSR   MOVAF                  ; MOVE FAC TO ARG.
             LDX   #$00                   ; SIGNS ARE BOTH POSITIVE.
 FDIVF       STX   ARISGN
             JSR   MOVFM                  ; PUT IT INTO FAC.
-            JMP   FDIVT                  ; SKIP OVER NEXT TWO BYTES.
+            BRA   FDIVT                  ; SKIP OVER NEXT TWO BYTES.
 FDIV        JSR   CONUPK                 ; UNPACK CONSTANT.
 FDIVT       BEQ   DV0ERR                 ; CAN'T DIVIDE BY ZERO !
 * (NOT ENOUGH ROOM TO STORE RESULT.)
@@ -531,7 +530,7 @@ DIVSUB      TAY                          ; NOTICE C MUST BE ON HERE.
             SBC   FACHO
             STA   ARGHO
             TYA
-            JMP   SHFARG
+            BRA   SHFARG
 LD100       LDA   #$40                   ; ONLY WANT TWO MORE BITS.
             BNE   QSHFT                  ; ALWAYS BRANCHES.
 DIVNRM      ASL                          ; GET LAST TWO BITS INTO MSB AND B6.
@@ -662,8 +661,7 @@ SIGNRT      RTS
 SGN         JSR   SIGN
 * FLOAT THE SIGNED INTEGER IN ACCA.
 FLOAT       STA   FACHO                  ; PUT [ACCA] IN HIGH ORDER.
-            LDA   #$00
-            STA   {FACHO+$01}
+            STZ   {FACHO+$01}
             LDX   #$88                   ; GET THE EXPONENT.
 * FLOAT THE SIGNED NUMBER IN FAC.
 FLOATS      LDA   FACHO
@@ -720,7 +718,7 @@ FOUTCP      CPX   FACEXP
 FCOMPC      LDA   FACSGN
             BCC   FCOMPD
             EOR   #$FF
-FCOMPD      JMP   FCOMPS                 ; A PART OF SIGN SETS ACCA UP.
+FCOMPD      BRA   FCOMPS                 ; A PART OF SIGN SETS ACCA UP.
 
 *----------------------------------------------------------------------
 * GREATEST INTEGER FUNCTION.
@@ -829,7 +827,7 @@ FINEC2      BIT   EXPSGN
             LDA   #$00
             SEC
             SBC   TENEXP
-            JMP   FINE1
+            BRA   FINE1
 FINDP       ROR   DPTFLG
             BIT   DPTFLG
             BVC   FINC
@@ -859,7 +857,7 @@ FINDG1      JSR   MUL10
             SEC
             SBC   #$30
             JSR   FINLOG                 ; ADD IT IN.
-            JMP   FINC
+            BRA   FINC
 FINLOG      PHA
             JSR   MOVAF                  ; SAVE FAC FOR LATER.
             PLA
@@ -1193,8 +1191,7 @@ FPWRT1      LDX   #<TEMPF3               ; SAVE FOR LATER IN A TEMP.
             TYA                          ; NEGATE X. MAKE POSITIVE.
             LDY   INTEGR                 ; GET EVENNESS.
 FPWR1       JSR   MOVFA1                 ; ALTERNATE ENTRY POINT.
-            TYA
-            PHA                          ; SAVE EVENNESS FOR LATER.
+            PHY                    ; SAVE EVENNESS FOR LATER.
             JSR   LOG                    ; FIND LOG.
             LDA   #<TEMPF3               ; MULTIPLY FAC TIMES LOG(X).
             LDY   #>TEMPF3
@@ -1306,8 +1303,7 @@ SWAPLP      LDA   ARGEXP,X
             LDA   #<EXPCON
             LDY   #>EXPCON
             JSR   POLY
-            LDA   #$00                   ; MULTIPLY BY POSITIVE 1.0.
-            STA   ARISGN
+            STZ   ARISGN
             PLA                          ; GET SCALE FACTOR.
             JSR   MLDEXP                 ; MODIFY FACEXP AND CHECK FOR OVERFLOW.
             RTS                          ; HAS TO DO JSR DUE TO PULAS IN MULDIV.
@@ -1402,8 +1398,7 @@ RND1        LDX   FACLO
             LDA   FACHO
             STA   FACLO
             STX   FACHO                  ; REVERSE HO AND LO.
-STRNEX      LDA   #$00                   ; MAKE NUMBER POSITIVE.
-            STA   FACSGN
+STRNEX      STZ   FACSGN
             LDA   FACEXP                 ; PUT EXP WHERE IT WILL
             STA   FACOV                  ; BE SHIFTED IN BY NORMAL.
             LDA   #$80
@@ -1439,8 +1434,7 @@ SIN         JSR   MOVAF
             JSR   FDIVF
             JSR   MOVAF                  ; GET RESULT INTO ARG.
             JSR   INT                    ; INTEGERIZE FAC.
-            LDA   #$00                   ; ALWAYS HAVE THE SAME SIGN.
-            STA   ARISGN
+            STZ   ARISGN
             JSR   FSUBT                  ; KEEP ONLY THE FRACTIONAL PART.
             LDA   #<FR4                  ; GET PNTR TO 1/4.
             LDY   #>FR4
@@ -1467,8 +1461,7 @@ GPOLYX      JMP   POLYX                  ; DO APPROXIMATION POLYNOMIAL.
 *@unit
 * TANGENT FUNCTION.
 TAN         JSR   MOV1F                  ; MOVE FAC INTO TEMPORARY.
-            LDA   #$00                   ; REMEMBER WHETHER TO NEGATE.
-            STA   TANSGN
+            STZ   TANSGN
             JSR   SIN                    ; COMPUTE THE SIN.
             LDX   #<TEMPF3
             LDY   #>TEMPF3
@@ -1476,8 +1469,7 @@ TAN         JSR   MOV1F                  ; MOVE FAC INTO TEMPORARY.
             LDA   #<TEMPF1
             LDY   #>TEMPF1
             JSR   MOVFM                  ; PUT THIS MEMORY LOC INTO FAC.
-            LDA   #$00                   ; START OFF POSITIVE.
-            STA   FACSGN
+            STZ   FACSGN
             LDA   TANSGN
             JSR   COSC                   ; COMPUTE COSINE.
             LDA   #<TEMPF3               ; ADDRESS OF SINE VALUE.

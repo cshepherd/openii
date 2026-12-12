@@ -153,6 +153,7 @@ FBUFFR      EQU   $0100  ; BUFFER FOR "FOUT".
 * ---- Applesoft additions (Appendix L ranges; individual bytes: contract
 * basic.zp.001) ---------------------------------------------------------------
 PRGEND      EQU   $AF    ; end of program; LOMEM: does not change it (App. L)
+RUNFLG      EQU   $D6    ; LOAD's tape's third byte; bit 7: run-only, every line typed runs the program (basic.tape.001 answer 2)  bytes 1
 ERRFLG      EQU   $D8    ; bit 7: ONERR active (manual p.135: POKE 216,0)
 ERRLIN      EQU   $DA    ; line of the last error (p.135: PEEK(218)+PEEK(219)*256)
 ERRPOS      EQU   $DC    ; text pointer at the last error, for RESUME

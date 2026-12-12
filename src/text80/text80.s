@@ -286,7 +286,7 @@ IN80K       LDA   #$20              ; inverse space
 ESCK80      LDA   #$2B              ; inverse '+'
             JSR   GETKEY80
             JSR   UPCASE
-            JMP   ESC80
+            BRA   ESC80
 
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
 GETKEY80    TAX                     ; the cursor code
@@ -472,7 +472,7 @@ PCURON      LDA   M80
             BNE   :done             ; off (b2), or already shown (b5 clear)
             LDA   #$20
             TRB   M80
-            JMP   PCTOG
+            BRA   PCTOG
 :done       RTS
 
 PCUROFF     LDA   #$20              ; b5 on; Z: it was off, so the cursor

@@ -46,8 +46,8 @@ COLDST      LDX   #$FF
             STX   ERRFLG            ; no ONERR (AS p.81)
             STX   TRCFLG            ; NOTRACE
             STX   FLSHMK            ; no FLASH (basic.dos.003 answer 2)
-            TXA
-            PHA                     ; a zero at the stack's end stops FNDFOR
+            STX   RUNFLG            ; no run-only program (basic.tape.001 answer 2)
+            PHX                     ; a zero at the stack's end stops FNDFOR
             INX
             STX   SPEEDZ            ; SPEED=255: 256-255 (basic.text.001)
             STX   {BUF-$03}         ; non-zero bytes before BUF (MS INIT)
@@ -109,14 +109,14 @@ CTRLC       JSR   ONERRT
             BCC   :rts
             LDA   KBDSTRB
             LDX   #$FF
-            JMP   ONERRH
+            BRA   ONERRH
 :rts        RTS
 
 * ONERRQ: error X (254: bad INPUT) goes to the ONERR line if one is active,
 * else returns for the usual handling.
 ONERRQ      JSR   ONERRT
             BCC   :rts
-            JMP   ONERRH
+            BRA   ONERRH
 :rts        RTS
 
 * ONERRH: error X under ONERR.  Records the code at $DE (AS p.81), the line
@@ -135,8 +135,7 @@ ONERRH      STX   ERRNUM
             TXS
             LDX   #TEMPST           ; string temporaries free again
             STX   TEMPPT
-            LDA   #$00
-            STA   SUBFLG
+            STZ   SUBFLG
             LDA   ONERRP            ; ONERR's GOTO, run here (not through
             STA   TXTPTR            ; GONE: TRACE would show the erring
             LDA   {ONERRP+$01}      ; line again)
@@ -261,9 +260,66 @@ LSTWRP      JSR   CURCOL
             STA   CH
 :rts        RTS
 
-* NOTIMP: a statement OpenII does not have yet (spec 6.E: say so).
-NOTIMP      LDX   #ERRNS
-            JMP   ERROR
+*@unit
+* SAVE, LOAD, STORE, RECALL, SHLOAD (basic.tape.001): their work is in the
+* internal ROM (TAPEC, tape.s), told which by Y.  STORE and RECALL find
+* their array here first.  The skips are BIT abs: $81A0, $00A0, $80A0 and
+* $40A0 are all RAM.
+STORST      LDY   #$01
+            DB    $2C               ; SKIP2: BIT opcode skips
+RECLST      LDY   #$81
+            PHY
+            JSR   TFIND
+            PLY
+            DB    $2C
+SAVEST      LDY   #$00
+            DB    $2C
+LOADST      LDY   #$80
+            DB    $2C
+SHLDST      LDY   #$40
+            LDX   #$22              ; TAPEC
+            JMP   HCALLX
+
+*@unit
+* TFIND: the array named at TXTPTR: LOWTR at its start, ARYPNT at its first
+* element.  PTRGET returns through the evaluator's tail (ISVRET), which
+* makes it read the name without making a variable of it (NOTFNS).  The
+* name is not checked against the tape (basic.tape.001 answer 5).  No such
+* array: ?OUT OF MEMORY, as for one too small (not measured).
+TFIND
+            JSR   :name
+            LDX   ARYTAB
+            LDA   {ARYTAB+$01}
+:next       STX   LOWTR
+            STA   {LOWTR+$01}
+            CMP   {STREND+$01}
+            BNE   :test
+            CPX   STREND
+            BEQ   :none
+:test       LDY   #1
+:cmp        LDA   (LOWTR),Y
+            CMP   VARNAM,Y
+            BNE   :skip
+            DEY
+            BPL   :cmp
+            LDY   #4                ; ARYPNT: past the dimensions
+            LDA   (LOWTR),Y
+            JMP   FMAPT1
+:skip       LDY   #2                ; on to the next array
+            LDA   (LOWTR),Y
+            CLC
+            ADC   LOWTR
+            TAX
+            INY
+            LDA   (LOWTR),Y
+            ADC   {LOWTR+$01}
+            BRA   :next
+:none       JMP   OMERR
+:name       LDA   #>{ISVRET-$01}
+            PHA
+            LDA   #<{ISVRET-$01}
+            PHA
+            JMP   PTRGET
 
 *@unit
 * Text statements (AS pp.50-53, 84).

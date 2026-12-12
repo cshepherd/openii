@@ -46,7 +46,8 @@
         "src/text80/text80.s",
         "src/monitor/cxcall.s",
         "src/monitor/moncx.s",
-        "src/monitor/cassin.s", "src/monitor/search.s"
+        "src/monitor/cassin.s", "src/monitor/search.s",
+        "src/basic/tapeio.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
     },
@@ -55,9 +56,10 @@
       "start": "C100",
       "end": "C2FF",
       "modules": [
-        "src/monitor/distab.s"
+        "src/monitor/distab.s",
+        "src/basic/tape.s"
       ],
-      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s)"
+      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s), through HCALLX"
     },
     {
       "name": "cx",
@@ -78,7 +80,7 @@
     "_doc": "The Monitor and display ($F800-$FFFF) and the internal ROM must work with $D000-$F7FF replaced (contract reset.f8only.001): the build refuses any address there in their code, ABI entries apart.  hgrcore.s is BASIC's, reached only from BASIC.",
     "code": ["C100-CFFE", "F800-FFFF"],
     "forbid": "D000-F7FF",
-    "exempt_modules": ["src/basic/hgrcore.s"]
+    "exempt_modules": ["src/basic/hgrcore.s", "src/basic/tape.s"]
   },
   "vectors": {
     "NMI": "NMI3",

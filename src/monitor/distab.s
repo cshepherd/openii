@@ -51,7 +51,8 @@ MNTXT
             ASC   "TYA"
 MNTXTEND
 
-* XHEX: A as two hex digits.  XSPC: X spaces.  Both keep Y.
+* XHEX: A as two hex digits, through XCOUT; keeps Y.  (XSPC is in moncx.s,
+* for room.)
 XHEX        PHA
             LSR
             LSR
@@ -65,11 +66,6 @@ XHEX        PHA
             BCC   :out
             ADC   #$06
 :out        JMP   XCOUT
-XSPC        LDA   #$A0
-            JSR   XCOUT
-            DEX
-            BNE   XSPC
-            RTS
 
 * By mode number 2-12: imm zp zpx zpy abs absx absy izx izy ind rel.
 OPPRE       DB    $A3,0,0,0,0,0,0,$A8,$A8,$A8,0      ; '#', '('
@@ -86,7 +82,3 @@ SPY         ASC   "),Y"
             DB    0
 SP          ASC   ")"
             DB    0
-
-* INSCODE: the $2E mode code for each mode number (INSDSC, insds.s; here
-* for room in the $C400 ROM).
-INSCODE     DB    $00,$00,$21,$81,$91,$85,$82,$92,$86,$59,$4D,$4A,$9D

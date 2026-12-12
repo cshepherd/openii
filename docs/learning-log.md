@@ -4,6 +4,38 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — Monitor S, BASIC's tape statements, the ROM full
+
+**S.** monitor.cmd.s.001 imported with monitor.miniasm.001 and
+basic.tape.001. S is in the $C800 ROM with an 8-byte $F800 stub; its four
+tests each failed under a mutation.
+
+**Tape.** SAVE, LOAD, STORE, RECALL and SHLOAD now write and read the
+reference's measured layout, so a tape from a real machine loads. The work
+is in the internal ROM (tape.s, tapeio.s), and BASIC keeps only the entries
+and the array lookup (TFIND). TFIND reads the name by letting PTRGET return
+through the evaluator's tail (ISVRET), so a name that is not yet used does
+not become a variable. Two shared paths now switch the slots' ROMs back in
+first: ERROR (an error raised in the internal ROM) and FINI (where LOAD
+ends). A run-only flag ($D6 bit 7) runs the program at any typed line. The
+first test run showed $D6 must be cleared at cold start: the simulator's
+power-on RAM left bit 7 set, and every line ran the empty program. A STORE
+or RECALL of an array that does not exist is not measured. OpenII reports
+?OUT OF MEMORY, which needs a lab question.
+
+**Room.** The tape needed about 320 bytes against 320 free in the whole
+image, scattered. Rewriting MS BASIC's 6502 code in 65C02 forms that are no
+slower found 86 bytes: JMP→BRA within a unit (24), LDA/LDX #0 + store →
+STZ (30), TXA/PHA and PLA/TAY pairs → PHX/PLY (20), and LDY #0 before a
+(zp),Y that leaves Y dead → (zp) (14). One rewrite was wrong. DATA enters
+REMN through a `DB $2C` that skips REMN's 2-byte `LDX #0`, and as STZ the
+skip swallowed the store itself. Three tests caught it, and the rewrite was
+reverted. The internal ROM's peephole found 8 more bytes, and two small
+tables moved out of $C100-$C2FF (XSPC to moncx.s, INSCODE back beside
+INSDSC). The image is now 16,024 bytes used. Each internal region has 2-4
+bytes left, and BASIC's gaps are nearly full. The mini-assembler, drafted at
+398 bytes, has no room.
+
 ## 2026-12-09 — M5 (in progress): corpus, hi-res, packing
 
 **Scope.** The spec's M5 is corpus fixes, held-out validation and physical

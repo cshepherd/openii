@@ -212,3 +212,11 @@ XNEWOUT     JSR   CURCOL
             LDA   #CHR_CR
             JMP   XCOUT
 :done       RTS
+
+* XSPC: X spaces, through XCOUT; keeps Y.  For L (disasm.s); here for room
+* in $C100-$C2FF.
+XSPC        LDA   #$A0
+            JSR   XCOUT
+            DEX
+            BNE   XSPC
+            RTS

@@ -47,3 +47,7 @@ INSTAB
             HEX   9202330321016606AC00440581017708
             HEX   9200330321016606AC00400481007007
             HEX   9200330321016606AC00400481007007
+
+* INSCODE: the $2E mode code for each mode number (INSDSC above; L reads
+* it too, through INSDSC's X).
+INSCODE     DB    $00,$00,$21,$81,$91,$85,$82,$92,$86,$59,$4D,$4A,$9D

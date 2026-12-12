@@ -551,7 +551,7 @@
 *----------------------------------------------------------------------
 * ORG $0800 (ROMLOC): the image places this module
 * OpenII: the Applesoft token table (AS App. F: 128 END .. 234 MID$).
-* Statements in token order; 'NOTIMP' reports ?UNSUPPORTED ERROR (spec 6.E).
+* Statements in token order (AS App. F).
 STMDSP      DA    {END-$01}
             DA    {FOR-$01}
             DA    {NEXT-$01}
@@ -578,7 +578,7 @@ STMDSP      DA    {END-$01}
             DA    {HOMES-$01}
             DA    {ROTS-$01}
             DA    {SCALES-$01}
-            DA    {NOTIMP-$01}
+            DA    {SHLDST-$01}
             DA    {TRACES-$01}
             DA    {NOTRCS-$01}
             DA    {NORMS-$01}
@@ -591,8 +591,8 @@ STMDSP      DA    {END-$01}
             DA    {LOMEMS-$01}
             DA    {ONERRS-$01}
             DA    {RESUMS-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
+            DA    {RECLST-$01}
+            DA    {STORST-$01}
             DA    {SPEEDS-$01}
             DA    {LET-$01}
             DA    {GOTO-$01}
@@ -606,8 +606,8 @@ STMDSP      DA    {END-$01}
             DA    {STOP-$01}
             DA    {ONGOTO-$01}
             DA    {FNWAIT-$01}
-            DA    {NOTIMP-$01}
-            DA    {NOTIMP-$01}
+            DA    {LOADST-$01}
+            DA    {SAVEST-$01}
             DA    {DEF-$01}
             DA    {POKE-$01}
             DA    {PRINT-$01}
@@ -856,11 +856,6 @@ ERRCN       EQU   $D2
             DB    $55,$4E,$44,$45,$46,$27,$44,$20 ; "UNDEF'D FUNCTION"
             DB    $46,$55,$4E,$43,$54,$49,$4F,$CE
 ERRUF       EQU   $E0
-* OpenII: what an unimplemented statement reports (spec 6.E: never succeed
-* silently).  Code 240, after the documented ones (AS p.81).
-            DB    $55,$4E,$53,$55,$50,$50,$4F,$52 ; "UNSUPPORTED"
-            DB    $54,$45,$C4
-ERRNS       EQU   $F0
 * NEEDED FOR MESSAGES IN ALL VERSIONS.
 *@unit
 ERR         DB    $20,$45,$52,$52,$4F,$52 ; " ERROR"
@@ -999,8 +994,7 @@ REASTO      PLA
             STA   {{HIGHDS+$08}+ADDPRC},X ; RESTORE AFTER GARB COLLECT.
             INX
             BMI   REASTO
-            PLA
-            TAY
+            PLY
             PLA                          ; RESTORE A AND Y.
             CPY   {FRETOP+$01}           ; COMPARE HIGHS
             BCC   REARTS
@@ -1013,7 +1007,10 @@ REARTS      RTS
 * ERROR HANDLER, READY, TERMINAL INPUT, COMPACTIFY, NEW, REINIT.
 *----------------------------------------------------------------------
 OMERR       LDX   #ERROM
-ERROR       JSR   ONERRT                 ; OpenII: ONERR GOTO active?
+* OpenII: the slots' ROMs back first, for an error raised in the internal
+* ROM (tape.s).
+ERROR       STA   SETSLOTCX
+            JSR   ONERRT                 ; OpenII: ONERR GOTO active?
             BCC   ERRCRD
             JMP   ONERRH
 ERRCRD      JSR   CRDO                   ; OpenII: a CR even at column 0 (basic.errors.001)
@@ -1042,6 +1039,8 @@ READY
 MAIN        JSR   CRDO
 MAINNC      LDA   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             JSR   INLINP                 ; GET A LINE FROM TERMINAL.
+            BIT   RUNFLG                 ; OpenII: a run-only program runs
+            BMI   RUNONLY                ; at any line (basic.tape.001 answer 2)
             LDA   #$80                   ; OpenII: a typed line ends ONERR
             TRB   ERRFLG                 ; (basic.onerr.001 answer 3)
             STX   TXTPTR
@@ -1055,6 +1054,7 @@ MAINNC      LDA   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             BCC   MAIN1                  ; IS A LINE NUMBER. NOT DIRECT.
             JSR   CRUNCH                 ; COMPACTIFY.
             JMP   GONE                   ; EXECUTE IT.
+RUNONLY     JMP   FINI
 MAIN1       JSR   LINGET                 ; READ LINE NUMBER INTO "LINNUM".
             JSR   CRUNCH
             STY   COUNT                  ; RETAIN CHARACTER COUNT.
@@ -1103,7 +1103,7 @@ NODEL       JSR   RUNC                   ; RESET ALL VARIABLE INFO SO GARBAGE
 * COLLECTION CAUSED BY REASON WILL WORK
             JSR   LNKPRG                 ; FIX UP THE LINKS
             LDA   BUF                    ; SEE IF ANYTHNG THERE
-            BEQ   MAIN
+            BEQ   FINMAIN
             CLC
             LDA   VARTAB
             STA   HIGHTR                 ; SETUP HIGHTR.
@@ -1129,11 +1129,17 @@ STOLOP      LDA   {BUF-$04},Y
             STA   (LOWTR),Y
             DEY
             BPL   STOLOP
-FINI        JSR   RUNC                   ; DO CLEAR & SET UP STACK.
+* OpenII: LOAD ends here, from the internal ROM (tape.s): the slots' ROMs
+* back first.  A run-only program then runs (basic.tape.001 answer 2).
+FINI        STA   SETSLOTCX
+            JSR   RUNC                   ; DO CLEAR & SET UP STACK.
 * AND SET [TXTPTR] TO [TXTTAB]-1.
             JSR   LNKPRG                 ; FIX UP PROGRAM LINKS
             JSR   SETPGE                 ; OpenII: THE END OF PROGRAM ($AF)
-            JMP   MAIN
+            BIT   RUNFLG
+            BPL   FINMAIN
+            JMP   NEWSTT
+FINMAIN     JMP   MAIN                   ; (NODEL's way back too)
 *@unit
 LNKPRG      LDA   TXTTAB                 ; SET [INDEX] TO [TXTTAB].
             LDY   {TXTTAB+$01}
@@ -1409,14 +1415,12 @@ FLOAD       JSR   RESTOR                 ; RESTORE DATA.
 * FIND A NON-"FOR" ENTRY AT THE BOTTOM OF THE STACK.
 STKINI      LDX   #TEMPST                ; INITIALIZE STRING TEMPORARIES.
             STX   TEMPPT
-            PLA                          ; SETUP RETURN ADDRESS.
-            TAY
+            PLY                    ; SETUP RETURN ADDRESS.
             PLA
             LDX   #$F8                   ; OpenII: $F8, the reference's (basic.dos.002)
             TXS
             PHA
-            TYA
-            PHA
+            PHY
             LDA   #$00
             STA   {OLDTXT+$01}           ; DISALLOWING CONTINUING
             STA   SUBFLG                 ; ALLOW SUBSCRIPTS.
@@ -1508,7 +1512,7 @@ QPLOP       BPL   PLOOP                  ; NO, HEAD FOR PRINTER.
             STY   LSTPNT
             JSR   LSTTOK
             LDY   LSTPNT
-            JMP   PLOOP1
+            BRA   PLOOP1
 *@unit
 
 *----------------------------------------------------------------------
@@ -1637,7 +1641,7 @@ GONE        TSX
             JMP   BAS_D80E
 GONEGO      JSR   CHRGET                 ; GET THE STATEMENT TYPE.
             JSR   GONE3
-            JMP   NEWSTT
+            BRA   NEWSTT
 GONE3       BEQ   ISCRTS                 ; IF TERMINATOR, TRY AGAIN.
 * NO NEED TO SET UP CARRY SINCE IT WILL
 * BE ON IF NON-NUMERIC AND NUMERICS
@@ -1723,9 +1727,7 @@ JCC2
 CONTRT      RTS                          ; RETURN TO CALLER.
 *@unit
 
-* OpenII: the cassette LOAD and SAVE are not here: the Applesoft tokens
-* report ?UNSUPPORTED ERROR (NOTIMP, apple.s), as their tape format is not
-* documented.
+* OpenII: the cassette statements are in apple.s and tape.s.
 
 *----------------------------------------------------------------------
 * RUN,GOTO,GOSUB,RETURN.
@@ -1911,7 +1913,7 @@ MORLIN      BCS   ONGRTS                 ; IT IS NOT A DIGIT.
             BCC   NXTLGC
             INC   {LINNUM+$01}
 NXTLGC      JSR   CHRGET
-            JMP   MORLIN
+            BRA   MORLIN
 *@unit
 
 *----------------------------------------------------------------------
@@ -1968,9 +1970,8 @@ QVARIA      LDY   FACLO
             BCS   COPY
 DNTCPY      LDA   FACMO
             LDY   {FACMO+$01}
-            JMP   COPYZC
-COPY        LDY   #$00
-            LDA   (FACMO),Y
+            BRA   COPYZC
+COPY        LDA   (FACMO)
             JSR   STRINI                 ; GET ROOM TO COPY STRING INTO.
             LDA   DSCPNT                 ; GET POINTER TO OLD DESCRIPTOR, SO
             LDY   {DSCPNT+$01}
@@ -2019,7 +2020,7 @@ PRINTC      BEQ   PRTRTS                 ; HERE AFTER SEEING TAB(X) OR , OR ;
             JSR   FOUT
             JSR   STRLIT                 ; BUILD DESCRIPTOR.
 LINCHK      JSR   STRPRT                 ; PRINT THE NUMBER.
-            JMP   NEWCHR                 ; OpenII: no space after (AS p.2)
+            BRA   NEWCHR                 ; OpenII: no space after (AS p.2)
 * OpenII: a carriage return alone; the Monitor keeps the cursor.
 CRDO
             LDA   #$0D
@@ -2042,7 +2043,7 @@ COMPRT      LDA   WNDWDTH
             CMP   INDEX
             BCC   :tab
             JSR   CRDO
-            JMP   NOTABR
+            BRA   NOTABR
 :tab        ORA   #$0F
             TAX
             INX
@@ -2069,7 +2070,7 @@ XSPAC       INX
 XSPAC2      DEX                          ; DECREMENT THE COUNT.
             BNE   XSPAC1
 NOTABR      JSR   CHRGET                 ; REGET LAST CHARACTER.
-            JMP   PRINTC                 ; DON'T CALL CRDO.
+            BRA   PRINTC                 ; DON'T CALL CRDO.
 XSPAC1      JSR   OUTSPC
             BNE   XSPAC2
 * PRINT THE STRING POINTED TO BY [Y,A] WHICH ENDS WITH A ZERO.
@@ -2124,8 +2125,7 @@ DOAGIN      LDX   #$FE                   ; OpenII: ONERR code 254 (AS p.81)
 GET         JSR   ERRDIR                 ; DIRECT IS NOT OK.
 GETTTY      LDX   #<{BUF+$01}            ; POINT TO 0.
             LDY   #>{BUF+$01}
-            LDA   #$00                   ; TO STUFF AND TO POINT.
-            STA   {BUF+$01}
+            STZ   {BUF+$01}
 * ZERO IT.
             LDA   #$40                   ; TURN ON V-BIT.
             JSR   INPCO1                 ; DO THE GET.
@@ -2237,7 +2237,7 @@ NOWGE1      JSR   STRLT2                 ; MAKE A STRING DESCRIPTOR FOR THE VALU
 * AND COPY IF NECESSARY.
             JSR   ST2TXT                 ; SET TEXT POINTER.
             JSR   INPCOM                 ; DO ASSIGNMENT.
-            JMP   STRDN2
+            BRA   STRDN2
 NUMINS      JSR   EMPTYN                 ; OpenII: RETURN alone is not a number
             JSR   FIN
             LDA   INTFLG                 ; SET CODES ON FLAG.
@@ -2293,8 +2293,7 @@ VAREND      LDA   INPPTR                 ; PUT AWAY A NEW DATA PNTR MAYBE.
             LDX   INPFLG
             BPL   VARY0
             JMP   RESFIN
-VARY0       LDY   #$00
-            LDA   (INPPTR),Y             ; LAST DATA CHR COULD HAVE BEEN
+VARY0       LDA   (INPPTR)               ; LAST DATA CHR COULD HAVE BEEN
 * COMMA OR COLON BUT SHOULD BE NULL.
             BEQ   INPRTS                 ; IT IS NULL.
             LDA   #<EXIGNT
@@ -2416,14 +2415,12 @@ FRMEV1      DEC   TXTPTR
             LDX   #$00                   ; INITIAL DUMMY PRECEDENCE IS 0.
             DB    $24                    ; SKIP1: BIT opcode skips
 LPOPER      PHA                          ; SAVE LOW PRECEDENCE. (MASK.)
-            TXA
-            PHA                          ; SAVE HIGH PRECEDENCE.
+            PHX                    ; SAVE HIGH PRECEDENCE.
             LDA   #$01
             JSR   GETSTK                 ; MAKE SURE THERE IS ROOM FOR
 * RECURSIVE CALLS.
             JSR   EVAL                   ; EVALUATE SOMETHING.
-            LDA   #$00                   ; PREPARE TO BUILD MASK MAYBE.
-            STA   OPMASK
+            STZ   OPMASK
 TSTOP       JSR   CHRGOT                 ; REGET LAST CHARACTER.
 LOPREL      SEC                          ; PREP TO SUBTRACT.
             SBC   #GREATK                ; IS CURRENT CHARACTER A RELATION?
@@ -2438,7 +2435,7 @@ LOPREL      SEC                          ; PREP TO SUBTRACT.
             BCC   SNERR5                 ; SYNTAX ERROR. BECAUSE TWO OF THE SAME.
             STA   OPMASK                 ; SAVE MASK.
             JSR   CHRGET
-            JMP   LOPREL                 ; GET THE NEXT CANDIDATE.
+            BRA   LOPREL                 ; GET THE NEXT CANDIDATE.
 ENDREL      LDX   OPMASK                 ; WERE THERE ANY?
             BNE   FINREL                 ; YES, HANDLE AS SPECIAL OP.
             BCS   QOP                    ; NOT AN OPERATOR.
@@ -2495,9 +2492,8 @@ PUSHF       TAY                          ; GET POINTER INTO STACK.
             INC   INDEX1
             PLA
             STA   {INDEX1+$01}
-            TYA
+            PHY                    ; START WITH SIGN SET UP.
 * STORE FAC ON STACK UNPACKED.
-            PHA                          ; START WITH SIGN SET UP.
 FORPSH      JSR   ROUND                  ; PUT ROUNDED FAC ON STACK.
             LDA   FACLO                  ; ENTRY POINT TO SKIP STORING SIGN.
             PHA
@@ -2538,8 +2534,7 @@ PULSTK      PLA                          ; GET MASK FOR REL OP IF IT IS ONE.
 QOPRTS      LDA   FACEXP                 ; GET IT AND SET CODES.
 UNPRTS      RTS                          ; RETURN.
 *@unit
-EVAL        LDA   #$00                   ; ASSUME VALUE WILL BE NUMERIC.
-            STA   VALTYP
+EVAL        STZ   VALTYP
 EVAL0       JSR   CHRGET                 ; GET A CHARACTER.
             BCS   EVAL2
 EVAL1       JMP   FIN                    ; IT IS A NUMBER.
@@ -2656,24 +2651,19 @@ ISFUN1      ASL                          ; MULTIPLY BY TWO.
             JSR   FRMEVL                 ; EAT OPEN PAREN AND FIRST ARG.
             JSR   CHKCOM                 ; TWO ARGS SO COMMA MUST DELIMIT.
             JSR   CHKSTR                 ; MAKE SURE FIRST WAS STRING.
-            PLA                          ; GET FUNCTION NUMBER.
-            TAX
+            PLX                    ; GET FUNCTION NUMBER.
             LDA   {FACMO+$01}            ; SAVE POINTER AT STRING DESCRIPTOR
             PHA
             LDA   FACMO
             PHA
-            TXA
-            PHA                          ; RESAVE FUNCTION NUMBER.
+            PHX                    ; RESAVE FUNCTION NUMBER.
 * THIS MUST BE ON STACK SINCE RECURSIVE.
             JSR   GETBYT                 ; [X]=VALUE OF FORMULA.
-            PLA                          ; GET FUNCTION NUMBER.
-            TAY
-            TXA
-            PHA
-            JMP   FINGO                  ; DISPATCH TO FUNCTION.
+            PLY                    ; GET FUNCTION NUMBER.
+            PHX
+            BRA   FINGO                  ; DISPATCH TO FUNCTION.
 OKNORM      JSR   PARCHK                 ; READ A FORMULA SURROUNDED BY PARENS.
-            PLA                          ; GET DISPATCH FUNCTION.
-            TAY
+            PLY                    ; GET DISPATCH FUNCTION.
 FINGO       LDA   {{FUNDSP-{$02*ONEFUN}}+$0100},Y ; MODIFY DISPATCH ADDRESS.
             STA   {JMPER+$01}
             LDA   {{FUNDSP-{$02*ONEFUN}}+$0101},Y
@@ -2707,9 +2697,8 @@ DOREL       JSR   CHKVAL                 ; CHECK FOR MATCH.
             LDY   #>ARGEXP
             JSR   FCOMP
             TAX
-            JMP   QCOMP
-STRCMP      LDA   #$00                   ; RESULT WILL BE NUMERIC.
-            STA   VALTYP
+            BRA   QCOMP
+STRCMP      STZ   VALTYP
             DEC   OPMASK                 ; TURN OFF VALTYP WHICH WAS STRING.
             JSR   FREFAC                 ; FREE THE FACLO STRING.
             STA   DSCTMP                 ; SAVE FOR LATER.
@@ -2825,8 +2814,7 @@ STRNAM      STX   {VARNAM+$01}           ; STORE AWAY SECOND CHARACTER.
             BNE   JCC7                   ; IT IS!
             JMP   ISARY
 JCC7
-            LDA   #$00                   ; ALLOW SUBSCRIPTS AGAIN.
-            STA   SUBFLG
+            STZ   SUBFLG
             LDA   VARTAB                 ; PLACE TO START SEARCH.
             LDX   {VARTAB+$01}
             LDY   #$00
@@ -2925,7 +2913,7 @@ FINNOW      STA   VARPNT                 ; THIS IS IT.
 * MULTIPLE DIMENSION CODE.
 *----------------------------------------------------------------------
 FMAPTR      LDA   COUNT
-            ASL
+FMAPT1      ASL                          ; OpenII: TFIND (apple.s) enters here
             ADC   #$05                   ; POINT TO ENTRIES. C CLR'D BY ASL.
             ADC   LOWTR
             LDY   {LOWTR+$01}
@@ -2968,8 +2956,7 @@ ISARY       LDA   DIMFLG
             LDA   VALTYP
             PHA                          ; SAVE [VALTYP] FOR RECURSION.
             LDY   #$00                   ; SET NUMBER OF DIMENSIONS TO ZERO.
-INDLOP      TYA                          ; SAVE NUMBER OF DIMS.
-            PHA
+INDLOP      PHY                    ; SAVE NUMBER OF DIMS.
             LDA   {VARNAM+$01}           ; SAVE LOOKS.
             PHA
             LDA   VARNAM
@@ -2979,8 +2966,7 @@ INDLOP      TYA                          ; SAVE NUMBER OF DIMS.
             STA   VARNAM
             PLA
             STA   {VARNAM+$01}
-            PLA                          ; (# OF DIMS).
-            TAY
+            PLY                    ; (# OF DIMS).
             TSX
             LDA   $0102,X
             PHA                          ; PUSH DIMFLG AND VALTYP FURTHER.
@@ -3258,8 +3244,7 @@ NOFREF      JSR   GARBA2
             TAY
             LDA   {FRETOP+$01}
             SBC   {STREND+$01}
-GIVAYF      LDX   #$00
-            STX   VALTYP
+GIVAYF      STZ   VALTYP
             STA   FACHO
             STY   {FACHO+$01}
             LDX   #$90                   ; SET EXPONENT TO 2^16.
@@ -3310,7 +3295,7 @@ DEF         JSR   GETFNM                 ; GET A PNTR TO THE FUNCTION.
             LDA   TXTPTR
             PHA
             JSR   DATA
-            JMP   DEFFIN
+            BRA   DEFFIN
 * SUBROUTINE TO GET A PNTR TO A FUNCTION NAME.
 GETFNM      LDA   #FNTK                  ; MUST START WITH FN.
             JSR   SYNCHR
@@ -3802,13 +3787,11 @@ FRERTS      RTS                          ; ALL DONE.
 * CHARACTER THE ASCII EQUIVALENT OF THE INTEGER ARGUMENT (#)
 * WHICH MUST BE .LT. 255.
 CHR         JSR   CONINT                 ; GET INTEGER IN RANGE.
-            TXA
-            PHA
+            PHX
             LDA   #$01                   ; ONE-CHARACTER STRING.
             JSR   STRSPA                 ; GET SPACE FOR STRING.
             PLA
-            LDY   #$00
-            STA   ({DSCTMP+$01}),Y
+            STA   ({DSCTMP+$01})
             PLA                          ; GET RID OF "CHKNUM" RETURN ADDR.
             PLA
 RLZRET      JMP   PUTNEW                 ; SETUP FAC TO POINT TO DESC.
@@ -3832,8 +3815,7 @@ RLEFT3      PHA                          ; SAVE LENGTH.
             LDA   DSCPNT
             LDY   {DSCPNT+$01}
             JSR   FRETMP
-            PLA
-            TAY
+            PLY
             PLA
             CLC
             ADC   INDEX                  ; COMPUTE WHERE TO COPY.
@@ -3849,7 +3831,7 @@ RIGHT       JSR   PREAM
 RIGHTOK     CLC                          ; [LENGTH DES'D]-[LENGTH]-1.
             SBC   (DSCPNT),Y
             EOR   #$FF                   ; NEGATE.
-            JMP   RLEFT
+            BRA   RLEFT
 * MID ($,#) RETURNS STRING WITH CHARS FROM # POSITION
 * ONWARD. IF # .GT. LEN ($) THEN RETURN NULL STRING.
 * MID ($,#,#) RETURNS STRING WITH CHARACTERS FROM
@@ -3881,22 +3863,19 @@ MID2        JSR   PREAM                  ; CHECK IT OUT.
             BCS   RLEFT3                 ; COPY IT.
 * USED BY RIGHT$, LEFT$, MID$ FOR PARAMETER CHECKING AND SETUP.
 PREAM       JSR   CHKCLS                 ; PARAM LIST SHOULD END.
-            PLA                          ; GET THE RETURN ADDRESS INTO
-            TAY                          ; [JMPER+1,Y]
+            PLY                    ; GET THE RETURN ADDRESS INTO
             PLA
             STA   {JMPER+$01}
             PLA                          ; GET RID OF FINGO'S JSR RET ADDR.
             PLA
-            PLA                          ; GET LENGTH.
-            TAX
+            PLX                    ; GET LENGTH.
             PLA
             STA   DSCPNT
             PLA
             STA   {DSCPNT+$01}
             LDA   {JMPER+$01}            ; PUT RETURN ADDRESS BACK ON
             PHA
-            TYA
-            PHA
+            PHY
             LDY   #$00
             TXA
             RTS
@@ -3913,8 +3892,7 @@ LEN1        JSR   FRESTR                 ; FREE UP STRING.
 * AN INTEGER WHICH IS THE DECIMAL ASCII EQUIVALENT.
 ASC         JSR   LEN1
             BEQ   GOFUC                  ; NULL STRING, BAD ARG.
-            LDY   #$00
-            LDA   (INDEX1),Y             ; GET CHARACTER.
+            LDA   (INDEX1)               ; GET CHARACTER.
             TAY
             JMP   SNGFLT
 GOFUC       JMP   FCERR                  ; YES.
@@ -3948,16 +3926,14 @@ JCC10
             BCC   VAL2                   ; NO CARRY, NO INC.
             INX
 VAL2        STX   {INDEX2+$01}
-            LDY   #$00
-            LDA   (INDEX2),Y             ; PRESERVE CHARACTER.
+            LDA   (INDEX2)               ; PRESERVE CHARACTER.
             PHA
             LDA   #$00                   ; SET A TERMINATOR.
-            STA   (INDEX2),Y
+            STA   (INDEX2)
             JSR   CHRGOT                 ; GET CHARACTER PNT'D TO AND SET FLAGS.
             JSR   FIN
             PLA                          ; GET PRES'D CHARACTER.
-            LDY   #$00
-            STA   (INDEX2),Y             ; STUFF IT BACK.
+            STA   (INDEX2)               ; STUFF IT BACK.
 ST2TXT      LDX   STRNG2
             LDY   {STRNG2+$01}
             STX   TXTPTR
@@ -3970,7 +3946,7 @@ VALRTS      RTS                          ; ALL DONE WITH STRINGS.
 GETNUM      JSR   FRMNUM                 ; GET ADDRESS.
             JSR   GETADR                 ; GET THAT LOCATION.
 COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.
-            JMP   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
+            BRA   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
 GETADR      LDA   FACSGN                 ; EXAMINE SIGN.
             BPL   GETAD1
             LDA   #<N65536               ; OpenII: -65535..-1 MEAN 1..65535
@@ -4006,8 +3982,7 @@ DOSGFL      PLA
 *@unit
 POKE        JSR   GETNUM
             TXA
-            LDY   #$00
-            STA   (POKER),Y              ; STORE VALUE AWAY.
+            STA   (POKER)                ; STORE VALUE AWAY.
             RTS                          ; SCANNED  EVERYTHING.
 *@unit
 * THE WAIT LOCATION,MASK1,MASK2 STATEMENT WAITS UNTIL THE CONTENTS

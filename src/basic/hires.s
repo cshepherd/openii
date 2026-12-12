@@ -22,7 +22,7 @@ HGR2S       LDA   #$40
             JSR   HCLEAR
             LDA   MIXCLR
             LDA   HISCR
-            JMP   HSHOW
+            BRA   HSHOW
 HGRS        LDA   #$20
             JSR   HCLEAR
             LDA   MIXSET
@@ -114,7 +114,7 @@ HPLOTS      CMP   #TOTK
 :to         JSR   CHRGET
             JSR   HGETXY
             JSR   HLINTO
-            JMP   :more
+            BRA   :more
 :done       RTS
 
 *@unit
@@ -228,16 +228,14 @@ DRAWS       LDA   #$00
 XDRAWS      LDA   #$80
 HDRAWM      PHA
             JSR   GETBYT
-            TXA
-            PHA
+            PHX
             JSR   CHRGOT
             CMP   #ATTK
             BNE   :here
             JSR   CHRGET
             JSR   HGETXY
             JSR   HMOVE
-:here       PLA
-            TAX                     ; n
+:here       PLX                    ; n
             PLA
             STA   DMODE
             TXA

@@ -6,8 +6,9 @@
 *
 * Reached only through HCALLX (hires.s), which switches the internal ROM in
 * (INTCXROM, TRM87 Table 4-7) for the call and restores the caller's setting.
-* So nothing here may do I/O (a card's firmware is out of sight) or raise a
-* BASIC error (it would leave the internal ROM in).  BASIC's $D000-$FFFF
+* So nothing here may do I/O (a card's firmware is out of sight); a BASIC
+* error would be safe (ERROR puts the slots' ROMs back, for tape.s) but none
+* is raised here.  BASIC's $D000-$FFFF
 * ROM stays visible throughout.
 *==============================================================================
 
@@ -77,8 +78,7 @@ HSHPC       LDA   HGRX
             STA   DSAVY
             LDA   HGRHC
             STA   HLASTC
-            LDA   #$00
-            STA   HCOLL
+            STZ   HCOLL
             JSR   HPENXY            ; start at the plotting position, which
                                     ;   a DRAW without AT inherits
             LDA   HROT              ; quarter turns, clockwise (AS p.99)
@@ -111,7 +111,7 @@ HSHPC       LDA   HGRX
 :next       INC   SPTR
             BNE   :byte
             INC   {SPTR+$01}
-            JMP   :byte
+            BRA   :byte
 :end        JSR   HPOSC             ; the position: where the last move left
                                     ;   it (basic.hires.pen.001 answers 1, 3)
             LDA   DSAVX             ; $E0-$E2 keep the start
@@ -131,9 +131,8 @@ HVEC        STA   DSEC
             AND   #$04
             BEQ   :move
             JSR   HSDOT
-:move       LDA   #$00
-            STA   LSX
-            STA   LSY
+:move       STZ   LSX
+            STZ   LSY
             LDA   DSEC
             CLC
             ADC   DQ
@@ -144,7 +143,7 @@ HVEC        STA   DSEC
             BCC   :right
             DEC   LSX               ; left
 :right      JSR   HSTEPX
-            JMP   :again
+            BRA   :again
 :up         DEC   LSY
 :down       JSR   HSTEPY
 :again      DEC   DCNT

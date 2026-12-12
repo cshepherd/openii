@@ -22,3 +22,4 @@ CXTAB       DA    HCLRC
             DA    CASSW                 ; $1C: WRITE (cassette.s)
             DA    CASSR                 ; $1E: READ (cassette.s)
             DA    SRCHC                 ; $20: the Monitor's S (search.s)
+            DA    TAPEC                 ; $22: BASIC's tape statements (tape.s)
