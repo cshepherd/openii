@@ -64,7 +64,7 @@ FSUBT       LDA   FACSGN
             STA   FACSGN
             EOR   ARGSGN                 ; COMPLEMENT ARISGN.
             STA   ARISGN
-            LDA   FACEXP                 ; SET CODES ON FACEXP.
+FADDL       LDA   FACEXP                 ; SET CODES ON FACEXP.  OpenII: $E7C1
             JMP   FADDT                  ; [Y]=ARGEXP..
 ZSTORD      EQU   STORDO
 *@unit
@@ -400,7 +400,7 @@ MULTRT      RTS
 CONUPK      STA   INDEX1
             STY   {INDEX1+$01}
             LDY   #{$03+ADDPRC}
-            LDA   (INDEX1),Y
+CONUPY      LDA   (INDEX1),Y             ; OpenII: $E9E9's (basic.corpus.006)
             STA   ARGLO
             DEY
             LDA   (INDEX1),Y
@@ -595,7 +595,7 @@ MOVVF       LDX   FORPNT
 MOVMF       JSR   ROUND
             STX   INDEX1
             STY   {INDEX1+$01}
-            LDY   #{$03+ADDPRC}
+MOVMFI      LDY   #{$03+ADDPRC}          ; OpenII: $EB32, at INDEX unrounded
             LDA   FACLO
             STA   (INDEX),Y
             DEY
@@ -687,7 +687,7 @@ ABS         LSR   FACSGN
 FCOMP       STA   INDEX2
 FCOMPN      STY   {INDEX2+$01}
             LDY   #$00
-            LDA   (INDEX2),Y             ; HAS ARGEXP.
+FCOMPY      LDA   (INDEX2),Y             ; HAS ARGEXP.  OpenII: $EBB8
             INY                          ; BUMP PNTR UP.
             TAX                          ; SAVE A IN X AND RESET CODES.
             BEQ   SIGN

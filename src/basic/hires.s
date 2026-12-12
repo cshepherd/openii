@@ -73,12 +73,12 @@ HFILLE      PHX
 *@unit
 * ROT= and SCALE=, 0-255 each (AS p.99).
 ROTS        JSR   GETBYT
-            STX   HROT
+ROTSX       STX   HROT              ; $F724 (basic.corpus.006)
             RTS
 
 *@unit
 SCALES      JSR   GETBYT
-            STX   HSCALE
+SCALESX     STX   HSCALE            ; $F72A (basic.corpus.006)
             RTS
 
 *@unit
@@ -358,21 +358,7 @@ HSTEPX      BIT   LSX
 :low        DEC   HGRX
             RTS
 
-*@unit
-HSTEPY      BIT   LSY
-            BMI   :up
-            INC   HGRY
-            LDA   HGRY
-            CMP   #192
-            BCC   :d
-            STZ   HGRY
-:d          RTS
-:up         LDA   HGRY
-            BNE   :u
-            LDA   #192
-            STA   HGRY
-:u          DEC   HGRY
-            RTS
+* HSTEPY is in hclr.s ($F800-$FFF9, for room).
 
 *@unit
 * The line (moved from the internal ROM, hgrcore.s, to make room there).

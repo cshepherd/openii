@@ -4,6 +4,32 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.006: four of ComputerCrosswords' addresses
+
+ComputerCrosswords uses about 18 more BASIC addresses: the arithmetic,
+compare, round and INT, plus ROT=, SCALE= and the shape routines. Only
+four fit beside GEMSTON1's $FBFC (an RTS): $EBB2 (FCOMP), the title's
+most-called, and $E9E3/$E9E9. Those two are CONUPK's start falling into a
+call to its body, then LDA ARGEXP, because the lab measured A = ARG's
+exponent where CONUPK leaves FAC's. With HSTEPY moved to $F800, every
+other entry stopped BASIC's area packing, even one 3-byte jump. The rest
+are answered and tested but held back. Labels for them are in place:
+FADDL ($E7C1), MOVMFI ($EB32), FCOMPY ($EBB8), ROTSX, SCALESX.
+
+The title would not run on those alone anyway. Its shape entries ($F730,
+$F605, $F661) keep the shape pointer at $1A-$1B and take the rotation in
+A; OpenII's DRAW does neither, and only turns in quarters. The $F800 page
+packs only with about 50 bytes free, oddly, so it can't take much more.
+The next step needs a larger recovery in BASIC.
+
+basic.corpus.007 asks about hackchal's $FF65 and $F390; DARKHORN's,
+MatheMagic's and tasc-compiler's $DE59 and $E77E (they now trap there,
+where the last layout left them at BASIC's prompt); and the path of the
+titles that stop with '?OUT OF DATA ERROR IN 0'. On the corpus, 111 of
+the 269 failing titles no longer fail (113 before). Both MindProber disks
+improved; those three and f15se got worse, all through unimplemented
+addresses.
+
 ## 2026-12-12 — basic.corpus.005: $D566, $D823; $FE8B
 
 $D566 is `JSR RUNC` then `JMP NEWSTT`. RUNC's STKINI resets S to $F8 and

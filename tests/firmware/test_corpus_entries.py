@@ -819,5 +819,86 @@ class TestConintTail(Entries):
         self.error(self.call("BAS_E6FE"), "?ILLEGAL QUANTITY ERROR")
 
 
+def packed(value: float) -> list[int]:
+    """The five-byte form $EB2B stores: exponent, mantissa with the sign in
+    bit 7 of its first byte."""
+    f = fac(value)
+    return [f[0], (f[1] & 0x7F) | (f[5] & 0x80)] + f[2:5]
+
+
+def value(f) -> float:
+    """$9D-$A2 back to a number."""
+    if f[0] == 0:
+        return 0.0
+    m = int.from_bytes(bytes(f[1:5]), "big") / 2 ** 32
+    return (-1 if f[5] & 0x80 else 1) * m * 2.0 ** (f[0] - 0x80)
+
+
+class TestArithmetic(Entries):
+    """ComputerCrosswords' arithmetic (basic.corpus.006 answer 1): those that
+    fit so far."""
+
+    MEM = 0x1000
+
+    def setfac(self, v, x=0):
+        self.m.poke(0x9D, fac(v))
+        self.m.poke(0xAC, x)
+
+    def num(self, v, at=MEM):
+        self.m.poke(at, packed(v))
+
+    def facv(self):
+        return value(self.m.peek(0x9D, 6))
+
+    def ok(self, name, **kw):
+        r = self.call(name, **kw)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r
+
+    def test_e9e3_loads_arg(self):
+        m = self.m
+        for f, a in ((2.5, 3.0), (-2.5, 6.0), (0.0, -0.75)):
+            with self.subTest(f=f, a=a):
+                self.setfac(f)
+                self.num(a)
+                self.ok("BAS_E9E3", a=0x00, y=0x10, x=0x37)
+                arg = list(m.peek(0xA5, 6))           # the sign: bit 7 of $AA (and of $AB)
+                self.assertEqual(arg[:5] + [arg[5] & 0x80], fac(a)[:5] + [fac(a)[5] & 0x80])
+                self.assertEqual(m.peek(0xAB)[0] & 0x80, (fac(f)[5] ^ fac(a)[5]) & 0x80)
+                self.assertEqual(word(m, 0x5E), 0x1000)
+                self.assertEqual(self.facv(), f, "FAC unchanged")
+                self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x), (fac(a)[0], 0, 0x37))
+
+    def test_e9e9_takes_index_and_an_offset(self):
+        m = self.m
+        self.num(7.0, 0x1018)
+        self.num(-9.0, 0x101D)
+        for y, want, at in ((4, 7.0, 0x1018), (9, -9.0, 0x101D)):
+            with self.subTest(y=y):
+                m.poke(0x5E, [0x18, 0x10])
+                self.ok("BAS_E9E9", y=y)
+                arg = list(m.peek(0xA5, 6))
+                self.assertEqual(arg[:5] + [arg[5] & 0x80], fac(want)[:5] + [fac(want)[5] & 0x80])
+                self.assertEqual((m.cpu.y, m.cpu.a), (y - 4, fac(want)[0]))
+
+    def test_ebb2_compares(self):
+        m = self.m
+        for f, mem, want in ((2.5, 3, 0xFF), (-2.5, -6, 0x01), (3, 3, 0x00)):
+            with self.subTest(f=f, mem=mem):
+                self.setfac(f)
+                self.num(mem)
+                self.ok("BAS_EBB2", a=0x00, y=0x10)
+                self.assertEqual((m.cpu.a, m.cpu.x, word(m, 0x60)), (want, packed(mem)[0], 0x1000))
+                fl = self.flags()
+                self.assertEqual((fl["n"], fl["z"]), (want == 0xFF, want == 0))
+                self.assertEqual(self.facv(), f)
+
+    def test_fbfc_changes_nothing(self):
+        m = self.m
+        r = self.ok("MON_FBFC", a=0x12, x=0x34, y=0x56, p=0xF5)
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.get_p() | 0x30), (0x12, 0x34, 0x56, 0xF5))
+        self.assertLess(r.cycles, 40)
+
+
 if __name__ == "__main__":
     unittest.main()

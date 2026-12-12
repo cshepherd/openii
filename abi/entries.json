@@ -419,6 +419,25 @@
    "note": "Adds the packed number at A (low), Y (high) to the FAC; it is left unpacked in ARG; INDEX $5E-$5F = its address. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_E9E3",
+   "addr": "E9E3",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_E9E9",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "ARG := the packed number at A, Y; $AB := the signs exclusive-ored; INDEX := the address; FAC kept; returns A = ARG's exponent, Y 0, X kept. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_E9E9",
+   "addr": "E9E9",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "$E9E3 with the address already in INDEX and Y the offset of the number's last byte; Y comes back 4 lower. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_EA39",
    "addr": "EA39",
    "kind": "call",
@@ -467,6 +486,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "The FAC, rounded, into ARG; returns A = the exponent, X = 0."
+  },
+  {
+   "name": "BAS_EBB2",
+   "addr": "EBB2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FCOMP",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Compares FAC with the packed number at A, Y: A $01 greater, $00 equal, $FF less, N and Z from A; X = its exponent; $60-$61 its address. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_ED24",
@@ -888,6 +917,15 @@
    "source": "LAB: contract basic.corpus.003 answer 4, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The bell: 192 speaker accesses in about 102,000 cycles; returns Y $00, X kept, Z and C set. ANTIETA2."
+  },
+  {
+   "name": "MON_FBFC",
+   "addr": "FBFC",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.006 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Returns at once; registers, flags and memory unchanged. GEMSTON1."
   },
   {
    "name": "MON_FC1A",
