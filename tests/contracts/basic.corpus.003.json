@@ -2,16 +2,19 @@
  "id": "basic.corpus.003",
  "entry": "BAS_D66C",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS: tools/corpus.py run --entries (2026-12-12), after basic.corpus.002's $DD6C was implemented.",
- "description": "With $DD7B, $DD6C and the rest of basic.corpus.001's SSI group implemented, 58 of the 59 SSI titles get past their string evaluation and then jump (not call) from RAM to $D66C; on OpenII they then stop at ?ILLEGAL QUANTITY ERROR, which is OpenII's own code at that address running with whatever the titles left. ANTIETA2, the 59th, now stops at FILE NOT FOUND as on the reference (basic.corpus.002 answer 4); on the way it calls $DB5A and $FBE2, which no other title enters. $D66C is a stub (BAS_D66C) as this contract's runnable entry. This setup: CALL 54892 typed at the prompt; its outcome on the reference is asked, not assumed.",
+ "description": "With $DD7B, $DD6C and the rest of basic.corpus.001's SSI group implemented, 58 of the 59 SSI titles get past their string evaluation and then jump (not call) from RAM to $D66C; on OpenII they then stop at ?ILLEGAL QUANTITY ERROR, which is OpenII's own code at that address running with whatever the titles left. ANTIETA2, the 59th, now stops at FILE NOT FOUND as on the reference (basic.corpus.002 answer 4); on the way it calls $DB5A and $FBE2, which no other title enters. $D66C is a stub (BAS_D66C) as this contract's runnable entry. This setup: CALL 54892 typed at the prompt; the reference prints only the blank row and waits at the prompt (answer 3, reference notes).",
  "setup": {
   "lines": [
    "CALL 54892"
   ]
  },
  "assert": {
-  "returns": true
+  "outcome": "waits_for_key",
+  "prints": [
+   ""
+  ]
  },
  "questions": [
   "$D66C, as the SSI titles jump to it at boot (on OpenII: AIRCOMBT, ALT2, ALT3, ARDENES1, BATALION, SIXGUN, TIGERS, USAAF1, WARRUSS1 and 49 more): what the reference does there as they use it. What it reads (registers, flags, zero page, TXTPTR and the current character, VALTYP, the stack), what it changes, whether it reports an error, and where control goes after it (it is entered by JMP, so: does it return to whatever is on the stack, go to BASIC's next statement, or elsewhere). State it as an interface.",
@@ -20,5 +23,25 @@
   "Lower priority: $DB5A and $FBE2, which ANTIETA2 calls at boot before stopping at FILE NOT FOUND: the same questions. ANTIETA2 already reaches the reference's end state on OpenII, so a short answer is enough.",
   "What the SSI titles show on the reference after $D66C, up to their first menu or the first key they wait for (basic.corpus.002 answer 4 gives ALT2's NEW GAME / SAVED GAME menu): enough to tell whether OpenII then gets there.",
   "By the project owner's standing decision (as for basic.corpus.001 and 002) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    ""
+   ]
+  },
+  "masks": {},
+  "answers": {
+   "1": "On the reference the SSI titles jump to $D66C two or three times at boot (AIRCOMBT 3; ALT2, ALT3, ARDENES1, BATALION, SIXGUN, TIGERS, USAAF1, WARRUSS1 2 each), after their $D64B, always with S $F0 and a return address on top of the stack (each came back at the byte after it). It clears the variables and keeps the program. It reads TXTTAB $67-$68, VARTAB $69-$6A and MEMSIZ $73-$74; A, X, Y, the flags, TXTPTR, the current character and VALTYP make no difference and are not changed. It sets ARYTAB and STREND to VARTAB (no simple variables and no arrays left: with '10 PRINT 1 / 20 PRINT 2', A = 5, DIM B(3) and a string, ARYTAB $081F and STREND $083A both became $0811, VARTAB's value), FRETOP to MEMSIZ (strings gone), DATPTR $7D-$7E to TXTTAB-1, TEMPPT $52 to $55, SUBFLG $14 to $00 and $7A (the high byte of the CONT pointer) to $00. Not changed: the program bytes, TXTTAB, VARTAB, PRGEND $AF-$B0, TXTPTR, CURLIN, $77-$79, DATLIN, $11, $12, $13, $15, $16, ERRFLG $D8, ERRNUM $DE, $F8. It reports no error. Control then goes to the return address on top of the stack, with S = $F8: everything below that address is dropped. Entered by a jump with the titles' stack, that is the caller's own return point; called from a stub, it returns to the stub. On return A $00, X $F8, P $37 or $36; Y varied. 87 or 88 cycles in the titles, whose variables were already empty (TXTTAB had been moved to $4001 by then in AIRCOMBT), so nothing visible changed there.",
+   "2": "As far as the interface goes: the same as $D64B (basic.corpus.001 answer 1) without its first part. $D64B also empties the program and sets VARTAB, PRGEND and TXTPTR; $D66C leaves those alone and does the rest the same way, including the return with S $F8. It is BASIC's 'clear the variables, keep the program'.",
+   "3": "CALL 54892 typed at the prompt: no message; the CALL completes and the line goes on ('CALL 54892:PRINT 9' prints 9), then the prompt. Rows: one blank row. The variables are cleared and the program kept: after 10 PRINT 7 and A = 3, CALL 54892 then 'PRINT 5;A' prints 50, and LIST still shows 10 PRINT 7.",
+   "4": "$DB5A: prints a question mark: one character $BF through the output hook CSW $36-$37, whatever A holds ($80 and $41 tried; a test hook in RAM received $BF once). Returns A $3F with carry set; X and Y unchanged; CH advanced by the printing as usual. $FBE2: sounds the bell: 192 accesses to the speaker $C030 in about 102,000 cycles. Returns A $A0, Y $00, X unchanged, P $37; no zero page or memory changed. ANTIETA2 calls $DB5A then $FBE2 once each, just before its ?FILE NOT FOUND.",
+   "5": "After 60 seconds of boot, with no keys typed, each shows its first menu or 'press a key' screen: ALT2, ALT3 and USAAF1 the U.S.A.A.F. options screen (COPYRIGHT 1985 STRATEGIC SIMULATIONS, INC., then '(1) NEW GAME SAVED GAME', '(2) 1 DISK DRIVE 2 DISK DRIVES' and more); AIRCOMBT 'COMPUTER AIR COMBAT' and 'DO YOU WANT TO PLAY A (N)EW GAME OR AN (O)LD GAME ?'; ARDENES1 'BREAKTHROUGH IN THE ARDENNES' ... 'PRESS <RETURN> TO CONTINUE'; BATALION 'SELECT DISPLAY:' with '1. LIGHT BACKGROUND', '2. DARK BACKGROUND'; SIXGUN 'SIXGUN SHOOTOUT' with 'A) NEW GAME SAVED GAME' and its scenario list; TIGERS 'TIGERS IN THE SNOW' ... 'HIT SPACE BAR TO CONTINUE'; WARRUSS1 'WAR IN RUSSIA' with '(1) NEW GAME SAVED GAME' and its options; ANTIETA2 ?FILE NOT FOUND and the prompt.",
+   "6": "Yes: all from black-box runs, the titles booted on the reference and the addresses called with chosen inputs. No title's code, ROM listing or book was read."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "observed: the setup line CALL 54892 prints only the blank row that follows every command in these runs, then the prompt. Reference only."
+ }
 }

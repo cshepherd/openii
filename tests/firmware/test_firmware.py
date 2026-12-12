@@ -510,8 +510,8 @@ class TestStackBalance(unittest.TestCase):
                 continue
             if e["name"] == "BAS_D665":    # resets the stack by design (basic.dos.001)
                 continue
-            if e["name"] == "BAS_D64B":    # returns with S $F8 by design (basic.corpus.001
-                continue                   #   answer 1; test_corpus_entries.TestScratch)
+            if e["name"] in ("BAS_D64B", "BAS_D66C"):  # return with S $F8 by design (basic.
+                continue                   #   corpus.001 answer 1, .003 answer 1; test_corpus_entries)
             if e["name"] in ("BAS_DD7B", "BAS_DEBE", "BAS_DEC0",  # CHRGET, or BASIC's
                              "BAS_DD6C", "BAS_DD67", "BAS_E105",
                              "BAS_E5FD", "BAS_E484"):  # (and BASIC's tables)  #   error handler:

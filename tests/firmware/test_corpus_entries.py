@@ -45,7 +45,7 @@ class Entries(unittest.TestCase):
         kw.setdefault("sp", 0xF0)
         kw.setdefault("stop_when_waiting", True)   # an error ends at the prompt
         r = self.m.call(name, trampoline=TRAMP, **kw)
-        if r.outcome == RETURNED and name != "BAS_D64B":   # $D64B resets S (TestScratch)
+        if r.outcome == RETURNED and name not in ("BAS_D64B", "BAS_D66C"):   # these reset S
             self.assertEqual(r.sp, kw["sp"], f"{name} leaves S where the JSR found it")
         return r
 
@@ -568,6 +568,84 @@ class TestCompactStrings(Entries):
         d = m.peek(0x0805, 3)                              # A$, the first variable
         self.assertEqual((d[0], d[1] | d[2] << 8), (6, word(m, FRETOP)))
         self.assertEqual(m.peek(word(m, FRETOP), 6), b"HELLOX")
+
+
+class TestClearVariables(Entries):
+    """$D66C: the variables cleared, the program kept (basic.corpus.003
+    answers 1-3)."""
+
+    def test_state(self):
+        s, m = self.s, self.m
+        s.type("10 PRINT 1")
+        s.type("20 PRINT 2")
+        s.type("A = 5")
+        s.type("DIM B(3)")
+        s.type('C$ = "XY" + "Z"')
+        vartab, txttab, prgend = word(m, VARTAB), word(m, TXTTAB), word(m, PRGEND)
+        self.assertGreater(word(m, STREND), vartab)
+        prog = m.peek(txttab, vartab - txttab)
+        m.poke(TXTPTR, [0x34, 0x12])
+        keep = {CURLIN: [0x34, 0x12], 0x77: [1, 2, 3], 0x7B: [4, 5], 0x11: [0x80], 0x12: [6],
+                0x13: [7], 0x15: [8], 0x16: [9], 0xD8: [0x40], 0xDE: [0x2A], 0xF8: [0x11]}
+        for a, v in keep.items():
+            m.poke(a, v)
+        m.poke(0x7A, 0x99)
+        m.poke(SUBFLG, 0x80)
+        m.poke(TEMPPT, 0x5B)
+        r = self.call("BAS_D66C", a=0x12, x=0x34, y=0x56, sp=0xF0)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((word(m, ARYTAB), word(m, STREND)), (vartab, vartab))
+        self.assertEqual(word(m, FRETOP), word(m, MEMSIZ))
+        self.assertEqual(word(m, DATPTR), txttab - 1)
+        self.assertEqual((m.peek(TEMPPT)[0], m.peek(SUBFLG)[0], m.peek(0x7A)[0]), (0x55, 0, 0))
+        self.assertEqual(m.peek(txttab, vartab - txttab), prog, "the program kept")
+        self.assertEqual((word(m, TXTTAB), word(m, VARTAB), word(m, PRGEND)), (txttab, vartab, prgend))
+        self.assertEqual(word(m, TXTPTR), 0x1234)
+        for a, v in keep.items():
+            self.assertEqual(list(m.peek(a, len(v))), v, f"${a:02X} unchanged")
+        self.assertEqual((m.cpu.sp, m.cpu.a, m.cpu.x), (0xF8, 0x00, 0xF8))
+        self.assertTrue(self.flags()["z"])
+
+    def test_from_basic(self):
+        s = self.s
+        s.type("10 PRINT 7")
+        s.type("A = 3")
+        s.type("CALL 54892")
+        self.assertEqual(s.out("PRINT 5;A"), ["50"])
+        self.assertIn("10  PRINT 7", [ln.strip() for ln in s.out("LIST")], "the program kept")
+
+    def test_the_line_goes_on(self):
+        self.assertEqual(self.s.out("CALL 54892:PRINT 9"), ["9"])
+
+
+class TestQuestionAndBell(Entries):
+    """$DB5A and $FBE2 (basic.corpus.003 answer 4)."""
+
+    def test_db5a_prints_a_question_mark(self):
+        m = self.m
+        m.poke(0x0310, [0x8D, 0x20, 0x03, 0xEE, 0x21, 0x03, 0x60])   # STA $0320; INC $0321; RTS
+        m.poke(0x0320, [0, 0])
+        m.poke(0x36, [0x10, 0x03])
+        for a in (0x80, 0x41):
+            with self.subTest(a=a):
+                m.poke(0x0321, 0)
+                r = self.call("BAS_DB5A", a=a, x=0x12, y=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.peek(0x0320)[0], m.peek(0x0321)[0]), (0xBF, 1))
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x3F, 0x12, 0x34))
+                self.assertTrue(self.flags()["c"])
+
+    def test_fbe2_sounds_the_bell(self):
+        m = self.m
+        m.bus.events.clear()
+        r = self.call("MON_FBE2", x=0x77, y=0x12)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        clicks = [e for e in m.bus.events if 0xC030 <= e.addr <= 0xC03F]
+        self.assertEqual(len(clicks), 192)
+        self.assertLess(abs(r.cycles - 102_000) / 102_000, 0.05, r.cycles)
+        self.assertEqual((m.cpu.y, m.cpu.x), (0x00, 0x77))
+        f = self.flags()
+        self.assertEqual((f["n"], f["z"], f["c"]), (False, True, True))
 
 
 if __name__ == "__main__":

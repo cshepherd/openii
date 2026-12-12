@@ -4,6 +4,22 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.003: $D66C, $DB5A, $FBE2
+
+$D66C is `CLEARC`: the variables cleared and the program kept, returning to
+whatever is on top of the stack with S $F8. The SSI titles jump to it with
+their own return address on top, so it returns for them. $DB5A is
+`LDA #$3F`, two bytes falling into $DB5C's OUTDO, which sets bit 7. $FBE2
+is `BELL1`'s body. The contract's assertion was a bare return; the
+reference prints one blank row and waits.
+
+On the corpus, 117 of the 269 failing titles no longer fail (52 before),
+and none got worse. But the 61 former SSI stops are not working yet. The
+classifier passes them because they show a blank text page at 15 seconds;
+at 60 seconds they are at BASIC's prompt instead of their menus. They jump
+to $D566 next. basic.corpus.005 asks for that address and for the titles'
+whole path from boot to the menu, to end the one-address-per-round loop.
+
 ## 2026-12-12 — the hi-res clears, HGR through them, and $EAF9, $DB02, $FD18
 
 $F3E2 and $F3D8 read exactly the switches the manual gives for HGR and HGR2

@@ -103,6 +103,15 @@
    "note": "Fixed by DOS 3.3's table or code: after DOS loads a program: reset, PRGEND, relink, prompt; at most 6 bytes pushed before the prompt's first CR."
   },
   {
+   "name": "BAS_D566",
+   "addr": "D566",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: tools/corpus.py run --seconds 60 --entries, 2026-12-12: the SSI titles (ALT2, TIGERS, from $B449) jump to it from RAM after $D66C (basic.corpus.003)",
+   "verify": true,
+   "note": "What the reference does here is a lab question (contract basic.corpus.005); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+  },
+  {
    "name": "BAS_D64B",
    "addr": "D64B",
    "kind": "call",
@@ -126,10 +135,11 @@
    "name": "BAS_D66C",
    "addr": "D66C",
    "kind": "call",
-   "impl": "stub",
-   "source": "CORPUS: tools/corpus.py run --entries, 2026-12-12: 58 SSI titles jump to it from RAM, once $DD6C was implemented (basic.corpus.002)",
-   "verify": true,
-   "note": "What the reference does here is a lab question (contract basic.corpus.003); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address. Kind call: the titles jump to it, but the stub's contract runs it as a call."
+   "impl": "jump",
+   "target": "CLEARC",
+   "source": "LAB: contract basic.corpus.003 answers 1-3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Clears the variables, keeps the program: ARYTAB and STREND := VARTAB, FRETOP := MEMSIZ, DATPTR := TXTTAB-1, TEMPPT $55, SUBFLG and $7A 0; returns to the address on top of the stack with S $F8, A $00, X $F8, Z set. The SSI titles jump to it after $D64B; ProGolf, StoneOfSysyphus."
   },
   {
    "name": "BAS_D7D2",
@@ -198,6 +208,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count."
+  },
+  {
+   "name": "BAS_DB5A",
+   "addr": "DB5A",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_DB5C",
+   "source": "LAB: contract basic.corpus.003 answer 4, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Prints a question mark ($BF through CSW) whatever A holds; returns A $3F, carry set, X and Y kept. ANTIETA2."
   },
   {
    "name": "BAS_DB5C",
@@ -808,6 +828,16 @@
    "impl": "jump",
    "source": "REF82 p.217; TRM87 p.220",
    "verify": false
+  },
+  {
+   "name": "MON_FBE2",
+   "addr": "FBE2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "BELL1_I",
+   "source": "LAB: contract basic.corpus.003 answer 4, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "The bell: 192 speaker accesses in about 102,000 cycles; returns Y $00, X kept, Z and C set. ANTIETA2."
   },
   {
    "name": "MON_FC1A",
