@@ -73,6 +73,16 @@
    "verify": false
   },
   {
+   "name": "BAS_D3C3",
+   "addr": "D3C3",
+   "kind": "call",
+   "impl": "jump",
+   "target": "BLTLP",
+   "source": "LAB: contract basic.corpus.004 answer 5, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Copies memory: $94-$95 destination, $96-$97 source; Y+1 bytes from offset Y down to 0, then X-1 pages, both high bytes lowered X times; returns X 0, Y 0, Z set (A: the last byte copied; answered $00). ProGolf, StoneOfSysyphus."
+  },
+  {
    "name": "BAS_D43C",
    "addr": "D43C",
    "kind": "nonreturning",
@@ -379,6 +389,16 @@
    "note": "The FAC to 16 bits in LINNUM, A high, Y low, $A0-$A1 high/low; -65535..65535 (negative n: 65536-n), else ?ILLEGAL QUANTITY; X $9D; carry clear."
   },
   {
+   "name": "BAS_E7BE",
+   "addr": "E7BE",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FADD",
+   "source": "LAB: contract basic.corpus.004 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Adds the packed number at A (low), Y (high) to the FAC; it is left unpacked in ARG; INDEX $5E-$5F = its address. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_EA39",
    "addr": "EA39",
    "kind": "call",
@@ -407,6 +427,16 @@
    "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The FAC from the five-byte number at A (low), Y (high); INDEX $5E-$5F = it; $AC = 0; returns A = the exponent, Y $00, X kept. ComputerCrosswords-Dell, AnAppleADay1, MatheMagic, MindProber."
+  },
+  {
+   "name": "BAS_EB2B",
+   "addr": "EB2B",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVMF",
+   "source": "LAB: contract basic.corpus.004 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Stores the FAC, rounded by $AC, as a packed number at X (low), Y (high); $AC 0; INDEX = the address; returns A = the exponent, Y 0, X kept. ComputerCrosswords-Dell."
   },
   {
    "name": "BAS_EB63",

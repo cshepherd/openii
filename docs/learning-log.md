@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — space: routines placed at their entries
+
+Tightening BASIC's code had little to give. Only two JMPs in $D000-$F7FF
+are within branch range: the port already made the rest BRA. A search for
+identical instruction tails found one 3-byte merge. The 65C02 idioms left
+add up to about 20 bytes.
+
+The waste was in the jump entries: 87 of them, each a 3-byte JMP at a
+fixed address that also splits the free space around it. pin_units (build)
+now places a target's unit at its entry, in place of the JMP, when the
+target is the unit's first label and the unit fits in free bytes there. 21
+entries qualify (8 in BASIC's area), freeing 63 bytes (16,045 to 15,982
+used), and $EB2B, $E7BE and $D3C3 then pack. The layout shows those
+entries as "placed". An entry's own path is a JMP shorter, 3 cycles
+faster; every test and contract still passes.
+
+More can come from making targets begin their units, as FADD5 could move
+after FADDC's RTS. That is next if room runs out again.
+
+On the corpus: 56 of the 269 failing titles no longer fail (57 before).
+hackchal got better. ComputerCrosswords gets past $EB2B and $E7BE and
+stops at $E199, one of six new addresses it enters, now asked with
+GEMSTON1's $FBFC in basic.corpus.006. f15se and GEMSTON1 break in RAM, as
+they have on other layouts.
+
 ## 2026-12-12 — basic.corpus.004: $FC70, and the image is full
 
 $FC70 scrolls the text window up a row. It is SCROLL itself, placed at

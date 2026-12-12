@@ -649,7 +649,64 @@ class TestQuestionAndBell(Entries):
 
 
 class TestCorpus004(Entries):
-    """$FC70 (basic.corpus.004 answer 4)."""
+    """$EB2B, $E7BE, $FC70, $D3C3 (basic.corpus.004 answers 3-5)."""
+
+    def test_eb2b_stores_the_fac_rounded(self):
+        m = self.m
+        for sign, first in ((0x00, 0x20), (0xFF, 0xA0)):
+            with self.subTest(sign=sign):
+                m.poke(0x9D, [0x84, 0xA0, 0x12, 0x34, 0x56, sign])
+                m.poke(0xAC, 0x00)
+                r = self.call("BAS_EB2B", x=0x00, y=0x79)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x7900, 5)), [0x84, first, 0x12, 0x34, 0x56])
+                self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x, word(m, 0x5E)), (0x84, 0x00, 0x00, 0x7900))
+        m.poke(0x9D, [0x84, 0xA0, 0x12, 0x34, 0x56, 0x00])
+        m.poke(0xAC, 0x90)                                 # rounds the last byte up
+        self.assertEqual(self.call("BAS_EB2B", x=0x00, y=0x79).outcome, RETURNED)
+        self.assertEqual((m.peek(0x7904)[0], m.peek(0xA1)[0], m.peek(0xAC)[0]), (0x57, 0x57, 0x00))
+
+
+    def test_e7be_adds_memory_to_the_fac(self):
+        m = self.m
+        for a, b, want in ((10, 5, 15), (10, -3, 7), (0, 5, 5)):
+            with self.subTest(a=a, b=b):
+                packed = fac(b)
+                m.poke(0x1234, [packed[0], (packed[1] & 0x7F) | (packed[5] & 0x80)] + packed[2:5])
+                m.poke(0x9D, fac(a))
+                m.poke(0xAC, 0)
+                r = self.call("BAS_E7BE", a=0x34, y=0x12)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x9D, 6))[:2], fac(want)[:2])
+                self.assertEqual(word(m, 0x5E), 0x1234)
+                self.assertEqual(m.peek(0xA5)[0], packed[0], "the operand unpacked in ARG")
+
+
+    def test_d3c3_copies_memory(self):
+        m = self.m
+        m.poke(0x1000, list(range(1, 0x11)))
+        m.poke(0x3010, 0xEE)
+        m.poke(0x94, [0x00, 0x30, 0x00, 0x10])
+        r = self.call("BAS_D3C3", x=1, y=0x0F, a=0x41)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(m.peek(0x3000, 0x10), bytes(range(1, 0x11)))
+        self.assertEqual(m.peek(0x3010)[0], 0xEE, "nothing else changed")
+        self.assertEqual(list(m.peek(0x94, 4)), [0x00, 0x2F, 0x00, 0x0F])
+        self.assertEqual((m.cpu.x, m.cpu.y, self.flags()["z"]), (0, 0, True))
+
+
+    def test_d3c3_pages(self):
+        m = self.m
+        m.poke(0x1000, [0x00] + [0x5A] * 0xFF)             # a zero last byte: A $00 as answered
+        m.poke(0x1100, [0x77] * 6)
+        m.poke(0x94, [0x00, 0x31, 0x00, 0x11])
+        r = self.call("BAS_D3C3", x=2, y=0x05)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(m.peek(0x3100, 6), bytes([0x77]) * 6)
+        self.assertEqual(m.peek(0x3000, 0x100), bytes([0x00] + [0x5A] * 0xFF))
+        self.assertNotEqual(m.peek(0x3106)[0], 0x77)
+        self.assertEqual(list(m.peek(0x94, 4)), [0x00, 0x2F, 0x00, 0x0F])
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0, 0, 0))
 
     def test_fc70_scrolls_the_window(self):
         m = self.m

@@ -320,6 +320,42 @@ class TestPlacement(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "unknown order"):
             build.place_packs(target, [], set())
 
+class TestPinning(unittest.TestCase):
+    """pin_units: a jump entry's target unit placed at the entry itself."""
+
+    TARGET = {"regions": [], "pack": [{"modules": [], "spans": [{"start": "E000", "end": "E0FF"}]}]}
+
+    def unit(self, first, size):
+        return build.Unit("PACK_M_0", "m.s", Path("m_0.s"), size, 0, first=first)
+
+    def entry(self, addr="E010", target="ROUTINE"):
+        return {"name": "E", "addr": addr, "impl": "jump", "target": target}
+
+    def test_a_unit_that_fits_replaces_the_jump(self):
+        u, occ = self.unit("ROUTINE", 10), {0xE010, 0xE011, 0xE012, 0xE020}
+        pinned = build.pin_units(self.TARGET, [self.entry()], [u], occ)
+        self.assertEqual(pinned, {"E": u})
+        self.assertEqual(u.pinned, "E")
+        self.assertEqual(occ, set(range(0xE010, 0xE01A)) | {0xE020})
+
+    def test_a_unit_running_into_occupied_bytes_keeps_the_jump(self):
+        u, occ = self.unit("ROUTINE", 17), {0xE010, 0xE011, 0xE012, 0xE020}
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], occ), {})
+        self.assertEqual((u.pinned, occ), ("", {0xE010, 0xE011, 0xE012, 0xE020}))
+
+    def test_a_unit_outside_its_packs_spans_keeps_the_jump(self):
+        u = self.unit("ROUTINE", 10)
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry("E0F8")], [u], set()), {})
+
+    def test_a_target_inside_a_unit_keeps_the_jump(self):
+        u = self.unit("BEFORE", 10)          # ROUTINE would follow BEFORE's code
+        self.assertEqual(build.pin_units(self.TARGET, [self.entry()], [u], set()), {})
+
+    def test_the_built_image_starts_a_routine_at_its_entry(self):
+        syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]
+        self.assertEqual(syms["MOVFM"], "EAF9")      # BAS_EAF9: MOVFM placed there
+
+
 class TestReproducible(unittest.TestCase):
     def test_two_builds_are_identical(self):
         outs = []

@@ -279,13 +279,16 @@ def render(target: dict, entries: list[dict], asm_dir: Path) -> str:
     w("")
     nver = sum(1 for e in entries if e.get("verify"))
     w(f"{len(entries)} entries at documented addresses (`abi/entries.json`, which gives each one's")
-    w(f"source). \"inline\": the code starts there; \"JMP\": a jump to the routine; \"data\": bytes.")
+    w(f"source). \"inline\": the code starts there; \"JMP\": a jump to the routine; \"placed\": the")
+    w(f"routine's unit itself starts there, in place of the jump; \"data\": bytes.")
     w(f"{nver} are marked verify: the address or behaviour still needs reference confirmation.")
     w("")
     w("| Address | Name | Kind | Form | Verify | Source |")
     w("|---|---|---|---|---|---|")
     for e in sorted(entries, key=lambda e: build.h(e["addr"])):
-        form = {"jump": f"JMP `{e.get('target', e['name'] + '_I')}`", "inline": "inline",
+        here = next((u for u in units if u.pinned == e["name"]), None)
+        form = {"jump": f"placed `{e.get('target', e['name'] + '_I')}`" if here else
+                f"JMP `{e.get('target', e['name'] + '_I')}`", "inline": "inline",
                 "data": "data", "stub": "stub (BRK)"}.get(e.get("impl"), e.get("impl", ""))
         w(f"| ${e['addr']} | `{e['name']}` | {e.get('kind', '')} | {form} | "
           f"{'yes' if e.get('verify') else ''} | {cell(e.get('source', ''))} |")
