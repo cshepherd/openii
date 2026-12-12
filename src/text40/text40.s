@@ -56,7 +56,9 @@ INIT_I      STZ   SAVEP
 * Returns A = BASL, Y = BASH, Z set, N and C clear; X kept
 * (monitor.settxt.entry.001).
 SETTXT_I    LDA   TXTSET
-            LDA   #0
+* FULLWND ($FB3C's target): the same without the switch (basic.corpus.001
+* answer 1: no soft switch is touched).
+FULLWND     LDA   #0
 * SETWND: window rows A-23, full width, cursor on row 23.
 SETWND      STA   WNDTOP
             STZ   WNDLFT

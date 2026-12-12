@@ -59,7 +59,7 @@ COLD        LDA   #<BASIC_WARM
             STA   SOFTEV
             LDA   #>BASIC_WARM
             STA   SOFTEV+1
-            JSR   SETPWRC_I
+            JSR   SETPWRC  
             LDA   #<BRKDEF          ; the documented normal value, $FA59
             STA   BRKV
             LDA   #>BRKDEF

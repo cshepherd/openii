@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — $DD6C, the Monitor group, and basic.corpus.003
+
+$DD6C (basic.corpus.002) is BASIC's string check, `CHKSTR`. The lab's
+flags and its 17 cycles match it exactly. The same ticket corrected
+$E752 for negative fractions, which round down (-1.7 to -2). Our
+conversion already did that, since it adds 65536 before truncating. But it
+let -65536 through as 0, so the size check now comes before the sign. That
+order also saved bytes, and POKE, PEEK and CALL share the change, which
+fits the manual's range of -65535 to 65535.
+
+The SSI titles then go one step further again: 58 jump to $D66C and stop
+at ?ILLEGAL QUANTITY ERROR. ANTIETA2 stops at FILE NOT FOUND, as on the
+reference. $D66C is a stub and basic.corpus.003. Each answer so far has
+uncovered the next address, which the lab could not have logged because
+no contract listed it. Asking what the titles show after it (question 5)
+gives a target to check against.
+
+The Monitor group: $FBC1 is `BASCALC`, $FC1A `UPLINE`, and $FB3C `SETTXT`
+after its switch read (a new label, `FULLWND`). $FB72 is the tail of
+`SETPWRC`, so SETPWRC became three inline bytes falling into it, which is
+smaller than a separate jump. Testing "no soft switch" exposed that
+`Machine.peek` has no side effects; a switch access in a test needs
+`bus.read`.
+
 ## 2026-12-12 — the SSI group from basic.corpus.001
 
 The ticket answered all 16 addresses and 16 of the 23 minor ones. The

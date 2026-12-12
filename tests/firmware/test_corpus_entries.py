@@ -183,8 +183,52 @@ class TestToAddress(Entries):
         self.assertEqual(self.convert(0).outcome, RETURNED)
         self.assertEqual((word(self.m, LINNUM), self.m.cpu.x), (0, 0x00))
 
+    def test_negative_fractions_go_down_first(self):
+        """basic.corpus.002 answer 5: -1.7 as -2, -0.5 as -1, -65535.5 as -65536."""
+        for value, want in ((-1.7, 0xFFFE), (-0.5, 0xFFFF), (-65535.5, 0x0000)):
+            with self.subTest(value=value):
+                r = self.convert(value)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(self.m, LINNUM), want)
+                self.assertEqual((self.m.cpu.a, self.m.cpu.y, self.m.cpu.x), (want >> 8, want & 0xFF, 0x9D))
+                self.assertFalse(self.flags()["c"])
+
     def test_too_large(self):
-        self.error(self.convert(65536), "?ILLEGAL QUANTITY ERROR")
+        for value in (65536, -65536, -70000):
+            with self.subTest(value=value):
+                self.setUp()
+                self.error(self.convert(value), "?ILLEGAL QUANTITY ERROR")
+
+
+class TestCheckString(Entries):
+    """$DD6C: VALTYP must be a string; nothing else read or changed
+    (basic.corpus.002 answers 1-3)."""
+
+    def test_a_string_returns_with_only_the_flags_changed(self):
+        m = self.m
+        for valtyp, p_out in ((0xFF, 0xF5), (0x80, 0xB7)):
+            with self.subTest(valtyp=valtyp):
+                m.poke(VALTYP, valtyp)
+                self.text(b"7")
+                zp = m.peek(0x00, 0x100)
+                r = self.call("BAS_DD6C", a=0x05 if valtyp == 0xFF else 0x00, x=0x00, y=0xFF, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x05 if valtyp == 0xFF else 0x00, 0x00, 0xFF))
+                self.assertEqual(m.cpu.get_p() & 0xC3, p_out & 0xC3)
+                self.assertEqual(m.peek(0x00, 0x100), zp)
+
+    def test_a_number_is_a_type_mismatch(self):
+        for valtyp in (0x00, 0x7F):
+            with self.subTest(valtyp=valtyp):
+                self.setUp()
+                self.m.poke(VALTYP, valtyp)
+                self.error(self.call("BAS_DD6C", p=0x35), "?TYPE MISMATCH ERROR")
+
+    def test_after_an_evaluation(self):
+        """The SSI titles' use: $DD7B, then $DD6C."""
+        self.text(b'"HELLO"')
+        self.assertEqual(self.call("BAS_DD7B").outcome, RETURNED)
+        self.assertEqual(self.call("BAS_DD6C").outcome, RETURNED)
 
 
 class TestScratch(Entries):
@@ -216,6 +260,73 @@ class TestScratch(Entries):
         self.assertEqual((m.cpu.a, m.cpu.x), (0x00, 0xF8))
         f = self.flags()
         self.assertEqual((f["n"], f["v"], f["z"], f["c"]), (False, False, True, True))
+
+
+class TestMonitorGroup(Entries):
+    """$FBC1, $FC1A, $FB72, $FB3C (basic.corpus.001 answer 1).  The window
+    is the whole screen (WNDLFT 0) as the lab measured them."""
+
+    WNDLFT, WNDWDTH, WNDTOP, WNDBTM, CH, CV, BASL = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28
+
+    def test_row_address(self):
+        m = self.m
+        m.poke(self.WNDLFT, 0)
+        m.poke(self.CV, 9)
+        for row, want in ((0, 0x0400), (5, 0x0680), (23, 0x07D0), (24, 0x0478), (0xFF, 0x07F8)):
+            with self.subTest(row=row):
+                r = self.call("MON_FBC1", a=row, x=0x5A, y=0xA5, p=0x25)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, self.BASL), want)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (want & 0xFF, 0x5A, 0xA5))
+                self.assertFalse(self.flags()["c"])
+                self.assertEqual(m.peek(self.CV)[0], 9, "CV not changed")
+
+    def test_up_a_row(self):
+        m = self.m
+        m.poke(self.WNDLFT, [0, 40, 2, 24, 7, 5])        # WNDLFT..CV: top 2, CH 7, CV 5
+        r = self.call("MON_FC1A", x=0x11, y=0x22, p=0x25)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.peek(self.CV)[0], word(m, self.BASL), m.peek(self.CH)[0]), (4, 0x0600, 7))
+        self.assertEqual((m.cpu.x, m.cpu.y, self.flags()["c"]), (0x11, 0x22, False))
+
+    def test_up_at_the_top_changes_nothing(self):
+        m = self.m
+        m.poke(self.WNDLFT, [0, 40, 5, 24, 7, 5])
+        m.poke(self.BASL, [0x34, 0x12])
+        r = self.call("MON_FC1A", x=0x11, y=0x22, p=0x24)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.peek(self.CV)[0], word(m, self.BASL)), (5, 0x1234))
+        self.assertEqual((m.cpu.x, m.cpu.y, self.flags()["c"]), (0x11, 0x22, True))
+
+    def test_power_up_byte_from_a(self):
+        m = self.m
+        for a, want in ((0x08, 0xAD), (0x00, 0xA5), (0xFF, 0x5A)):
+            with self.subTest(a=a):
+                m.poke(0x03F3, 0x77)
+                r = self.call("MON_FB72", a=a, x=0x12, y=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.peek(0x03F4)[0], m.peek(0x03F3)[0]), (want, 0x77))
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (want, 0x12, 0x34))
+                f = self.flags()
+                self.assertEqual((f["n"], f["z"]), (bool(want & 0x80), want == 0))
+
+    def test_setpwrc_still_reads_03f3(self):
+        """basic.disks.001 answer 1, now that SETPWRC falls into $FB72."""
+        self.m.poke(0x03F3, 0x08)
+        self.assertEqual(self.call("SETPWRC", a=0x00).outcome, RETURNED)
+        self.assertEqual((self.m.peek(0x03F4)[0], self.m.cpu.a), (0xAD, 0xAD))
+
+    def test_whole_screen_window_touches_no_switch(self):
+        m = self.m
+        m.poke(self.WNDLFT, [5, 20, 3, 10, 9, 4])
+        m.bus.read(0xC050)                                # graphics: a switch read
+        self.assertFalse(m.bus.sw.text)
+        r = self.call("MON_FB3C", x=0x77, y=0x00)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(self.WNDLFT, 6)), [0, 40, 0, 24, 9, 23], "CH unchanged")
+        self.assertEqual(word(m, self.BASL), 0x07D0)
+        self.assertEqual((m.cpu.a, m.cpu.y, m.cpu.x), (0xD0, 0x07, 0x77))
+        self.assertFalse(m.bus.sw.text, "no soft switch is touched")
 
 
 if __name__ == "__main__":

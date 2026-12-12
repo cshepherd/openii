@@ -2,16 +2,20 @@
  "id": "basic.corpus.002",
  "entry": "BAS_DD6C",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS: tools/corpus.py run --entries (2026-12-12), after basic.corpus.001's $DD7B, $D64B, $DEBE, $DEC0 and $E752 were implemented. Follow-up questions on $E752 from implementing basic.corpus.001 answer 1.",
- "description": "With $DD7B implemented as basic.corpus.001 measured it, the SSI titles AIRCOMBT, ALT2 and ANTIETA2 get past their first evaluation (the literal HELLO copied below their MEMSIZ, as the reference does) and then call $DD6C from RAM, at $B7EB, directly after their JSR $DD7B at $B7E8. The lab logged only the addresses basic.corpus.001 listed, so whether the reference titles enter $DD6C is not known. In the same frame OpenII then sees a jump from $0090 to $FAFF, which may only be the result of running on into whatever OpenII had at $DD6C; it is listed so the lab can say whether the reference titles enter it at all. $DD6C is a stub (BAS_DD6C) as this contract's runnable entry. This setup: CALL 56684 typed at the prompt, TXTPTR on the end of that line, as basic.corpus.001's setup.",
+ "description": "With $DD7B implemented as basic.corpus.001 measured it, the SSI titles AIRCOMBT, ALT2 and ANTIETA2 get past their first evaluation (the literal HELLO copied below their MEMSIZ, as the reference does) and then call $DD6C from RAM, at $B7EB, directly after their JSR $DD7B at $B7E8. The lab logged only the addresses basic.corpus.001 listed, so whether the reference titles enter $DD6C is not known. In the same frame OpenII then sees a jump from $0090 to $FAFF, which may only be the result of running on into whatever OpenII had at $DD6C; it is listed so the lab can say whether the reference titles enter it at all. $DD6C is a stub (BAS_DD6C) as this contract's runnable entry. This setup: CALL 56684 typed at the prompt; the CALL's own argument leaves VALTYP a number, so the reference reports ?TYPE MISMATCH ERROR and waits (answer 3). The assertion was a bare return until the ticket showed this.",
  "setup": {
   "lines": [
    "CALL 56684"
   ]
  },
  "assert": {
-  "returns": true
+  "outcome": "waits_for_key",
+  "prints": [
+   "",
+   "?TYPE MISMATCH ERROR"
+  ]
  },
  "questions": [
   "$DD6C, as the SSI titles (AIRCOMBT, ALT2, ANTIETA2) call it at boot directly after $DD7B: do the reference titles enter it? If so, what it does there, as for basic.corpus.001 answer 1: what it reads on entry (registers, flags, zero page, TXTPTR and the current character), what it returns or changes, whether it reports an error, and whether it returns to the caller. State it as an interface.",
@@ -20,5 +24,27 @@
   "Do the reference SSI titles transfer control from RAM to $FAFF at boot (on OpenII, from $0090)? If so, what the reference does there as they use it. If they never do, say so: OpenII then treats it as a consequence of $DD6C.",
   "$E752 (basic.corpus.001 answer 1) with values the answer did not give: FAC = -1.7, -0.5, -65535.5, -65536 and -70000. For each, LINNUM, A, Y, X and the carry, or the error. (OpenII's conversion and a simpler one agree on every value answer 1 gave and differ on these.)",
   "By the project owner's standing decision (as for basic.corpus.001) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "prints": [
+    "",
+    "?TYPE MISMATCH ERROR"
+   ],
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Yes. On the reference all three titles call $DD6C directly after each return from $DD7B (AIRCOMBT 6 times, ALT2 3, ANTIETA2 once in the first 40 seconds), always with VALTYP $11 = $FF: the $DD7B before it had produced a string. Each time it returns to the caller after 17 cycles and changes nothing: A, X, Y, zero page and memory as on entry (A held the string's length, X $00, Y $FF). Only the flags change: entered with P $34, it returns with $F5 (N, V and carry set, Z clear). Interface, from direct calls: it checks that the last value is a string. It reads only VALTYP: with bit 7 set it returns as above ($FF: P $F5; $80: P $B7, so N and carry set, V clear and Z set); with bit 7 clear ($00, $7F) it reports ?TYPE MISMATCH ERROR and does not return. The carry on entry, A, X, Y and TXTPTR make no difference, and it evaluates nothing.",
+   "2": "As far as the interface goes, it is the string counterpart of the check $DD67 makes after evaluating: $DD67 evaluates and then requires a number; $DD6C evaluates nothing and requires that the value already there (VALTYP) is a string. The SSI titles use $DD7B followed by $DD6C as 'evaluate, and it must be a string'.",
+   "3": "CALL 56684 typed at the prompt: the CALL's own argument is a number, so VALTYP is $00 when $DD6C is entered. The reference prints ?TYPE MISMATCH ERROR and waits at the prompt; it does not return to the CALL. Rows: a blank row, then '?TYPE MISMATCH ERROR'.",
+   "4": "No. In the same 40-second boots, logged from RAM into $FAFF as well, none of the three titles entered $FAFF from anywhere. By then ALT2 shows its menu (NEW GAME / SAVED GAME ...); ANTIETA2 is a scenario disk and stops at ?FILE NOT FOUND without its main disk, after its one $DD7B and $DD6C.",
+   "5": "FAC = -1.7: LINNUM $FFFE, A $FF, Y $FE. -0.5: LINNUM $FFFF, A $FF, Y $FF. -65535.5: LINNUM $0000, A $00, Y $00. In all three X is $9D and carry is clear; N and Z follow Y. -65536 and -70000: ?ILLEGAL QUANTITY ERROR. So a negative value with a fraction goes to the next lower whole number first (-1.7 as -2, -0.5 as -1, -65535.5 as -65536) and then gives 65536 plus that, here wrapping to 0 for -65536. A whole -65536 is refused. Correction to basic.corpus.001 answer 1: its 'fractions are dropped toward zero' holds for positive values only; negative values with a fraction are taken to the next lower whole number. Its other values stand.",
+   "6": "Yes: all from black-box runs, the titles booted on the reference and the addresses called with chosen inputs. No title's code, ROM listing or book was read."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "observed: the setup line CALL 56684, as the reference prints it. For review: answer 5 corrects a sentence of basic.corpus.001 answer 1 ($E752 with negative fractions). Reference only."
+ }
 }

@@ -123,6 +123,15 @@
    "note": "Fixed by DOS 3.3's table or code: run state reset; returns A=0."
   },
   {
+   "name": "BAS_D66C",
+   "addr": "D66C",
+   "kind": "call",
+   "impl": "stub",
+   "source": "CORPUS: tools/corpus.py run --entries, 2026-12-12: 58 SSI titles jump to it from RAM, once $DD6C was implemented (basic.corpus.002)",
+   "verify": true,
+   "note": "What the reference does here is a lab question (contract basic.corpus.003); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address. Kind call: the titles jump to it, but the stub's contract runs it as a call."
+  },
+  {
    "name": "BAS_D7D2",
    "addr": "D7D2",
    "kind": "nonreturning",
@@ -194,10 +203,11 @@
    "name": "BAS_DD6C",
    "addr": "DD6C",
    "kind": "call",
-   "impl": "stub",
-   "source": "CORPUS: tools/corpus.py run --entries, 2026-12-12: the SSI titles (AIRCOMBT, ALT2, ANTIETA2) call it from RAM right after $DD7B, once $DD7B was implemented (basic.corpus.001)",
-   "verify": true,
-   "note": "What the reference does here is a lab question (contract basic.corpus.002); a stub until then, so a caller is reported, not run on into whatever OpenII has at this address."
+   "impl": "jump",
+   "target": "CHKSTR",
+   "source": "LAB: contract basic.corpus.002 answers 1-3, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Requires VALTYP to be a string (bit 7 set): returns with only the flags changed (BIT VALTYP, carry set); else ?TYPE MISMATCH ERROR. Reads nothing else. The SSI titles call it after $DD7B."
   },
   {
    "name": "BAS_DD7B",
@@ -578,6 +588,16 @@
    "verify": false
   },
   {
+   "name": "MON_FB3C",
+   "addr": "FB3C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FULLWND",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "SETTXT without the TXTSET read: whole-screen window, CV 23, BASL/BASH $07D0; returns A $D0, Y $07, X kept; no soft switch. AdventureToAtlantis, COMPUNAP, JigSaw."
+  },
+  {
    "name": "SETGR",
    "addr": "FB40",
    "kind": "call",
@@ -608,11 +628,20 @@
    "name": "SETPWRC",
    "addr": "FB6F",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "LAB: contract basic.disks.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
-   "note": "Street Scenes calls it: $03F4 := $03F3 EOR $A5, returned in A with flags from A; X, Y kept.",
-   "target": "SETPWRC_I"
+   "note": "Street Scenes calls it: $03F4 := $03F3 EOR $A5, returned in A with flags from A; X, Y kept. Inline since basic.corpus.001: the load, falling into MON_FB72.",
+   "falls_into": "MON_FB72"
+  },
+  {
+   "name": "MON_FB72",
+   "addr": "FB72",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "$03F4 := A EOR $A5, returned in A, N and Z from it; X, Y kept; $03F3 not read. 221B_BakerStreet1, BISMARK, GEMSTON1."
   },
   {
    "name": "ID_FBB3",
@@ -645,12 +674,32 @@
    }
   },
   {
+   "name": "MON_FBC1",
+   "addr": "FBC1",
+   "kind": "call",
+   "impl": "jump",
+   "target": "BASCALC",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "A = text row -> BASL/BASH on page 1 (24: $0478, $FF: $07F8); returns A = BASL, X, Y kept, carry clear, CV kept. Measured with WNDLFT 0: OpenII's BASCALC adds WNDLFT (text40.bascalc.wndlft)."
+  },
+  {
    "name": "BELL1",
    "addr": "FBDD",
    "kind": "call",
    "impl": "jump",
    "source": "REF82 p.217; TRM87 p.220",
    "verify": false
+  },
+  {
+   "name": "MON_FC1A",
+   "addr": "FC1A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "UPLINE",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "CV > WNDTOP: CV - 1, BASL/BASH for it, carry clear; CV = WNDTOP: nothing changes, carry set. CH, X, Y kept."
   },
   {
    "name": "VTAB",

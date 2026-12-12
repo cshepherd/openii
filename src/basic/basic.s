@@ -3947,18 +3947,15 @@ GETNUM      JSR   FRMNUM                 ; GET ADDRESS.
             JSR   GETADR                 ; GET THAT LOCATION.
 COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.
             BRA   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
-GETADR      LDA   FACSGN                 ; EXAMINE SIGN.
+GETADR      LDA   FACEXP                 ; OpenII: SIZE FIRST, SO -65536 IS
+            CMP   #$91                   ; REFUSED (basic.corpus.002 answer 5)
+            BCS   GOFUC                  ; FUNCTION CALL ERROR.
+            LDA   FACSGN                 ; EXAMINE SIGN.
             BPL   GETAD1
             LDA   #<N65536               ; OpenII: -65535..-1 MEAN 1..65535
-            LDY   #>N65536               ; (AS pp.41, 43)
-            JSR   FADD
-            LDA   FACSGN
-            BMI   GOFUC                  ; FUNCTION CALL ERROR.
-GETAD1
-            LDA   FACEXP                 ; EXAMINE EXPONENT.
-            CMP   #$91
-            BCS   GOFUC                  ; FUNCTION CALL ERROR.
-            JSR   QINT                   ; INTEGERIZE IT.
+            LDY   #>N65536               ; (AS pp.41, 43); A FRACTION GOES DOWN
+            JSR   FADD                   ; FIRST (-1.7 AS -2: answer 5)
+GETAD1      JSR   QINT                   ; INTEGERIZE IT.
             LDA   FACMO
             LDY   {FACMO+$01}
             STY   POKER

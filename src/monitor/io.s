@@ -17,15 +17,6 @@ SETKBD_I    STZ   A2L
             JMP   OUTSET
 
 *@unit
-* SETPWRC ($FB6F): the power-up byte $03F4 := $03F3 EOR $A5; returns it in
-* A, flags from A, X and Y kept (basic.disks.001 answer 1).
-SETPWRC_I   LDA   {SOFTEV+$01}
-            EOR   #$A5
-            STA   PWREDUP
-            RTS
-
-
-*@unit
 * BELL: a bell character (ctrl-G) through COUT.
 BELL_I      LDA   #CHR_BELL
             JMP   COUT
