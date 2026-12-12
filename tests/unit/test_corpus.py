@@ -186,8 +186,42 @@ class TestPartition(unittest.TestCase):
                     {"sha256": "e", "rom_sha256": "R", "seconds": 15, "outcome": "HARNESS_ERROR"}]
             j.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
             self.assertEqual(corpus.done_before(j, "R", 15), {"a"})
+            self.assertEqual(corpus.done_before(j, "R", 15, entries=True), set(), "no run recorded entries")
         finally:
             shutil.rmtree(d)
+
+
+class TestEntryReport(unittest.TestCase):
+    def test_failed_reruns_take_the_latest_result_of_this_rom(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            j = d / "c.jsonl"
+            rows = [{"sha256": "a", "rom_sha256": "R", "seconds": 15, "outcome": "TRAP", "where": "$E752"},
+                    {"sha256": "a", "rom_sha256": "R", "seconds": 15, "outcome": "RUNNING", "where": "GAME"},
+                    {"sha256": "b", "rom_sha256": "R", "seconds": 15, "outcome": "RUNNING", "where": "?OVERFLOW ERROR"},
+                    {"sha256": "c", "rom_sha256": "R", "seconds": 15, "outcome": "NO_BOOT", "where": ""},
+                    {"sha256": "d", "rom_sha256": "OLD", "seconds": 15, "outcome": "BREAK", "where": "0803"}]
+            j.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+            self.assertEqual(corpus.failed_before(j, "R", 15), {"b", "c"})
+        finally:
+            shutil.rmtree(d)
+
+    def test_undocumented_calls_and_jumps_ranked_by_titles(self):
+        res = [{"title": "One", "entries": [{"target": 0xE752, "caller": 0x0803, "kind": "call"},
+                                             {"target": 0xFC58, "caller": 0x0900, "kind": "call"},
+                                             {"target": 0xE000, "caller": 0x0900, "kind": "return"},
+                                             {"target": 0xC340, "caller": 0x0801, "kind": "brk"}]},
+               {"title": "Two", "entries": [{"target": 0xE752, "caller": 0x4000, "kind": "jump"},
+                                             {"target": 0xD123, "caller": 0x4000, "kind": "call"}]}]
+        rep = corpus.entry_report(res, {0xFC58: "HOME"}, {"FOO": 0xE740, "BAR": 0xD123})
+        self.assertEqual(len(rep), 3, rep)
+        self.assertIn("2 title(s)  $E752  call/jump", rep[1])
+        self.assertIn("(OpenII: FOO+18)", rep[1])
+        self.assertIn("$D123", rep[2])
+        self.assertIn("(OpenII: BAR)", rep[2])
+        self.assertNotIn("FC58", "\n".join(rep), "documented entries are not questions")
+        self.assertNotIn("E000", "\n".join(rep), "returns are not entries")
+        self.assertNotIn("C340", "\n".join(rep), "a BRK enters through the vector")
 
 
 class TestOutcome(unittest.TestCase):

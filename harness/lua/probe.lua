@@ -111,6 +111,53 @@ local function screen_text()
   return table.concat(lines, "\n")
 end
 
+-- record_entries (spec 9, instrumentation): every transfer of control from
+-- RAM into the candidate ROM, by target and caller.  A read is an
+-- instruction fetch when its address is the CPU's PC (measured: operand
+-- and dummy reads carry the instruction's own PC).  Whether $C100-$FFFF is
+-- the candidate ROM at that moment (and not language-card RAM or a card's
+-- ROM) is decided here by comparing the fetched byte with the candidate
+-- region's: only that verdict leaves MAME, never a byte.  A language-card
+-- copy of the candidate's own code would count as ROM.  The caller's opcode
+-- (RAM) gives the kind; nothing else about the caller is read.
+local entries, nentries = {}, 0
+local MAX_ENTRIES = 4000
+local KIND = {[0x20] = "call", [0x4C] = "jump", [0x6C] = "jump", [0x7C] = "jump",
+              [0x60] = "return", [0x40] = "return", [0x00] = "brk"}
+local function start_entries()
+  if openii_entry_tap then return end
+  local reg = machine.memory.regions[":maincpu"]
+  local last_op, last_code = 0xFFFF, 0   -- recording starts with no RAM caller
+  local state_pc = cpu.state["PC"]
+  openii_entry_tap = space:install_read_tap(0x0000, 0xFFFF, "openii_entries", function(off, data, mask)
+    if off ~= state_pc.value then return data end
+    if off < 0xC000 then
+      last_op, last_code = off, data & 0xFF
+    elseif off >= 0xC100 then
+      if last_op < 0xC000 and reg and reg:read_u8(off - 0xC000) == (data & 0xFF) then
+        local key = off * 65536 + last_op
+        local e = entries[key]
+        if e then
+          e.n = e.n + 1
+        elseif nentries < MAX_ENTRIES then
+          nentries = nentries + 1
+          entries[key] = {n = 1, kind = KIND[last_code] or "other", frame = screen:frame_number()}
+        end
+      end
+      last_op = 0xFFFF   -- now in ROM (or a card's): not RAM
+    end
+    return data
+  end)
+end
+
+local function write_entries()
+  if not openii_entry_tap then return end
+  for key, e in pairs(entries) do
+    out:write(string.format("ENTRY %04X %04X %s %d %d\n", key // 65536, key % 65536, e.kind, e.n, e.frame))
+  end
+  if nentries >= MAX_ENTRIES then out:write("ENTRIES_FULL\n") end
+end
+
 local function snap(label)
   out:write("SNAP " .. label .. "\n")
   for _, row in ipairs(text_rows()) do out:write("ROW " .. row .. "\n") end
@@ -130,6 +177,7 @@ local function finish(status)
   else
     out:write("NOREGION\n")
   end
+  write_entries()
   out:write(string.format("PC %04X\n", cpu.state["PC"].value))
   out:write(string.format("FRAME %d\n", screen:frame_number()))
   out:write("STATUS " .. status .. "\n")
@@ -189,6 +237,9 @@ openii_probe_sub = emu.add_machine_frame_notifier(function()
     local t = {}
     for i = 0, s.len - 1 do t[#t + 1] = string.format("%02X", space:read_u8(s.addr + i)) end
     out:write("PEEK " .. s.label .. " " .. table.concat(t) .. "\n")
+    step = step + 1
+  elseif s.op == "record_entries" then
+    start_entries()
     step = step + 1
   elseif s.op == "snapshot" then
     snap(s.label)

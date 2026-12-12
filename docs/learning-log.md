@@ -43,6 +43,29 @@ DOS 3.3's memory. The traps are at $E752 (7 titles), $FB3C (5), $FB36 (3),
 $FF65, $FD18, $E700 and $C801 (2 each). What the reference does at each is
 a lab question.
 
+**ROM entries.** The probe's new `record_entries` step records every
+transfer of control from RAM into the candidate ROM, by target, caller and
+kind. Kinds come from the caller's opcode: call, jump, return, BRK or other.
+- A read counts as an instruction fetch when its address equals the CPU's
+  PC. Measured first: operand and dummy reads carry the instruction's own PC.
+- MAME exposes no banking state to scripts. So whether a fetch came from the
+  candidate ROM, and not from language-card RAM or a card, is decided inside
+  MAME by comparing bytes; only the verdict leaves.
+- The first corpus pass found a recorder bug. Recording starts while the
+  CPU is inside ROM, so 263 titles showed a "BRK" from $0000 into WAIT.
+  A test assertion now catches it.
+
+`corpus.py run --failed --entries` reran the 269 failing development images
+in about 3 minutes:
+- 130 called or jumped into ROM at addresses OpenII does not document, 39
+  addresses in all. The 16 called by 3 or more titles cover 125 of the 130.
+- All 64 error-message images call $DD7B and $D64B: the SSI cluster.
+- The other failures (78 banner-only boots and 52 BRKs with no such call)
+  have other causes.
+
+What the reference does at those addresses is a lab question, as for DOS's
+hooks.
+
 ## 2026-12-12 — STORE and RECALL of a missing array (basic.tape.002)
 
 The lab measured what OpenII had guessed: a name with no array (even with

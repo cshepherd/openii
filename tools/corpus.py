@@ -5,6 +5,13 @@
   python3 tools/corpus.py list                   what the manifest holds
   python3 tools/corpus.py run [--seconds 15] [--only SHA_PREFIX ...]
                                 [--jobs N] [--resume] [--held-out]
+                                [--entries] [--failed]
+
+--entries records every transfer of control from RAM into the candidate ROM
+(harness record_entries) and ranks the ROM addresses called or jumped to
+that are not documented entries, by distinct titles: the lab's questions.
+--failed reruns only images whose last result with this ROM was not a
+screen of their own (or was a BASIC error message).
 
 Held-out partition (spec section 9): one title in five, chosen by a hash of
 its normalised title (so a title's disks and versions stay together), is
@@ -265,8 +272,9 @@ def select(man: dict, only: list[str], held_out: bool) -> list[dict]:
             and (not only or any(i["sha256"].startswith(p) for p in only))]
 
 
-def done_before(journal: Path, rom_sha: str, seconds: int) -> set[str]:
-    """Images the journal already has a result for, with this ROM and length."""
+def done_before(journal: Path, rom_sha: str, seconds: int, entries: bool = False) -> set[str]:
+    """Images the journal already has a result for, with this ROM and length
+    (and, for --entries, with entries recorded)."""
     out = set()
     if journal.exists():
         for ln in journal.read_text().splitlines():
@@ -274,7 +282,8 @@ def done_before(journal: Path, rom_sha: str, seconds: int) -> set[str]:
                 j = json.loads(ln)
             except ValueError:
                 continue
-            if j.get("rom_sha256") == rom_sha and j.get("seconds") == seconds and j.get("outcome") != "HARNESS_ERROR":
+            if j.get("rom_sha256") == rom_sha and j.get("seconds") == seconds \
+                    and j.get("outcome") != "HARNESS_ERROR" and (not entries or "entries" in j):
                 out.add(j["sha256"])
     return out
 
@@ -303,13 +312,62 @@ def outcome(lines: list[str], entry_names: dict[int, str]) -> tuple[str, str]:
     return "RUNNING", body[0][:40] if body else "(blank text page)"
 
 
-def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str]) -> dict:
+def failed_before(journal: Path, rom_sha: str, seconds: int) -> set[str]:
+    """Images whose latest result with this ROM and length was a firmware
+    report, a banner-only boot, the Monitor, or a BASIC error message."""
+    last: dict[str, dict] = {}
+    if journal.exists():
+        for ln in journal.read_text().splitlines():
+            try:
+                j = json.loads(ln)
+            except ValueError:
+                continue
+            if j.get("rom_sha256") == rom_sha and j.get("seconds") == seconds:
+                last[j["sha256"]] = j
+    return {s for s, j in last.items()
+            if j["outcome"] in ("TRAP", "BREAK", "NO_BOOT", "MONITOR", "HARNESS_ERROR")
+            or (j["outcome"] == "RUNNING" and j["where"].strip().startswith("?"))}
+
+
+def where_in(addr: int, syms: dict[str, int]) -> str:
+    """The candidate's own label at or before addr ("LABEL+n")."""
+    best = max(((v, k) for k, v in syms.items() if v <= addr and not k.startswith("PACK_")), default=None)
+    if best is None:
+        return "?"
+    v, k = best
+    return k if v == addr else f"{k}+{addr - v}"
+
+
+def entry_report(results: list[dict], documented: dict[int, str], syms: dict[str, int]) -> list[str]:
+    """ROM addresses that RAM code called or jumped to, not documented
+    entries, ranked by distinct titles.  Left out: returns into ROM, and
+    BRKs (they enter through the vector: the BREAK outcome shows them)."""
+    by: dict[int, dict] = {}
+    for r in results:
+        for e in r.get("entries", []):
+            if e["kind"] in ("return", "brk") or e["target"] in documented:
+                continue
+            b = by.setdefault(e["target"], {"titles": set(), "kinds": set()})
+            b["titles"].add(r["title"].lower())
+            b["kinds"].add(e["kind"])
+    out = ["corpus: undocumented ROM addresses entered from RAM, ranked by distinct titles"]
+    for t, b in sorted(by.items(), key=lambda kv: (-len(kv[1]["titles"]), kv[0])):
+        out.append(f"  {len(b['titles']):3d} title(s)  ${t:04X}  {'/'.join(sorted(b['kinds'])):<10} "
+                   f"(OpenII: {where_in(t, syms)})  {', '.join(sorted(b['titles']))[:60]}")
+    if not by:
+        out.append("  none")
+    return out
+
+
+def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str],
+              entries: bool = False) -> dict:
     marks = [s for s in (5, 15, 60) if s <= seconds] or [seconds]
-    steps, last = [], 0
+    steps, last = ([{"op": "record_entries"}] if entries else []), 0
     for s in marks:
         steps += [{"op": "wait_frames", "n": (s - last) * 60}, {"op": "snapshot", "label": f"t{s}"}]
         last = s
     scn = {"mame_args": MAME_ARGS, "max_frames": seconds * 60 + 120, "steps": steps}
+    wall = (60 + seconds * 4) * (4 if entries else 1)
     with tempfile.TemporaryDirectory(prefix="openii-corpus-") as tmp:
         src = Path(img["path"])
         if img.get("packed"):    # unpacked into a private file; stage_media copies that in turn
@@ -317,12 +375,15 @@ def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: di
             src = Path(tmp) / ("image" + Path(inner).suffix.lower())
             src.write_bytes(image_bytes(img))
         r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(),
-                     media={"flop1": src}, wall_timeout_s=60 + seconds * 4)
+                     media={"flop1": src}, wall_timeout_s=wall)
     res = {"sha256": img["sha256"], "title": img["title"], "status": r.status, "detail": r.detail,
            "pc": f"{r.pc:04X}", "wall_s": round(r.wall_s, 1), "milestones": {}}
     if r.status == "HARNESS_ERROR":
         res["outcome"], res["where"] = "HARNESS_ERROR", r.detail
         return res
+    if entries:
+        res["entries"] = r.entries
+        res["entries_full"] = r.entries_full
     for label, rows in r.snapshots.items():
         lines = ["".join(decode_char(c) for c in row) for row in rows]
         kind, where = outcome(lines, entry_names)
@@ -360,6 +421,8 @@ def main() -> int:
     r.add_argument("--jobs", type=int, default=1, help="MAME runs at once (each has its own directories)")
     r.add_argument("--resume", action="store_true", help="skip images already run with this ROM and --seconds")
     r.add_argument("--held-out", action="store_true", help="run the held-out partition alone (validation)")
+    r.add_argument("--entries", action="store_true", help="record transfers from RAM into the ROM (slower)")
+    r.add_argument("--failed", action="store_true", help="only images whose last result with this ROM failed")
     a = ap.parse_args()
 
     if a.cmd == "scan":
@@ -403,8 +466,12 @@ def main() -> int:
     rom_sha = hashlib.sha256(rom).hexdigest()
     version = mame.mame_version(mame_path)
     part = "held_out" if a.held_out else "dev"
+    if a.failed:
+        bad = failed_before(JOURNAL, rom_sha, a.seconds)
+        todo = [i for i in todo if i["sha256"] in bad]
+        print(f"corpus: {len(todo)} image(s) whose last result with this ROM failed")
     if a.resume:
-        seen = done_before(JOURNAL, rom_sha, a.seconds)
+        seen = done_before(JOURNAL, rom_sha, a.seconds, entries=a.entries)
         todo = [i for i in todo if i["sha256"] not in seen]
         print(f"corpus: resuming: {len(seen)} already run with this ROM, {len(todo)} to go")
     results = []
@@ -413,7 +480,7 @@ def main() -> int:
     t0 = time.time()
 
     def one(img: dict) -> dict:
-        res = run_image(img, rom, target, a.seconds, names)
+        res = run_image(img, rom, target, a.seconds, names, entries=a.entries)
         with lock:
             results.append(res)
             print(f"corpus: [{len(results)}/{len(todo)} {time.time() - t0:6.0f}s] {img['title'][:34]:<34} "
@@ -428,6 +495,10 @@ def main() -> int:
     print(f"corpus: partition {part}, {len(results)} run(s) in {time.time() - t0:.0f}s with {a.jobs} job(s)")
     for ln in report(results):
         print(ln)
+    if a.entries:
+        sym_addrs = {k: int(v, 16) for k, v in syms.items()}
+        for ln in entry_report(results, {int(e["addr"], 16): e["name"] for e in entries}, sym_addrs):
+            print(ln)
     return 1 if any(r["outcome"] == "HARNESS_ERROR" for r in results) else 0
 
 

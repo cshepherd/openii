@@ -139,6 +139,46 @@ class TestMameIdentity(unittest.TestCase):
         self.assertIn("REFUSED", verdict)
 
 
+@unittest.skipUnless(ok, "MAME tier unavailable")
+class TestMameEntries(unittest.TestCase):
+    """record_entries: transfers from RAM into the candidate ROM.  RAM code
+    at $0300 reads a ROM byte as data (not an entry), calls HOME (an entry,
+    a call from $0303), then puts an RTS in language-card RAM at $D040 and
+    calls it (RAM, not ROM: not an entry)."""
+
+    CODE = ("300:AD 09 FB 20 58 FC AD 8B C0 AD 8B C0 A9 60 8D 40 D0 20 40 D0 AD 82 C0 60\r"
+            "300G\r")
+
+    def test_ram_to_rom_calls_are_recorded_and_nothing_else(self):
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        self.assertNotEqual(rom[0xD040 - 0xC000], 0x60, "the test needs a ROM byte unlike the RTS it plants")
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+            {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+            {"op": "type", "text": "CALL -151\r"},
+            {"op": "wait_text", "text": "*", "timeout_frames": 300},
+            {"op": "record_entries"},
+            {"op": "type", "text": self.CODE},
+            {"op": "wait_frames", "n": 900}]}
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+        self.assertEqual(r.status, "DONE", r.detail)
+        got = {(e["target"], e["caller"], e["kind"]) for e in r.entries}
+        self.assertIn((0xFC58, 0x0303, "call"), got)
+        self.assertFalse([e for e in r.entries if e["target"] in (0xFB09, 0xD040)], r.entries)
+        self.assertFalse([e for e in r.entries if e["caller"] >= 0xC000], "callers are RAM")
+        self.assertFalse([e for e in r.entries if e["kind"] == "brk"],
+                         "no BRK ran: recording starts inside ROM without a caller")
+        self.assertTrue(any(e["kind"] == "return" and e["caller"] == 0x0317 for e in r.entries),
+                        "the final RTS back into the Monitor")
+        self.assertFalse(r.entries_full)
+
+    def test_without_the_step_nothing_is_recorded(self):
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        r = mame.run(SCN, rom, target, mame.find_mame(), mame.find_roms())
+        self.assertEqual((r.status, r.entries), ("DONE", []))
+
+
 if __name__ == "__main__":
     unittest.main()
 
