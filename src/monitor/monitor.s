@@ -188,6 +188,18 @@ CMD_BASIC   JMP   BASIC_COLD
 CMD_CONT    JMP   BASIC_WARM
 
 *@unit
+* W and R: A1..A2 to and from cassette ("300.303W": A1 from the dot, A2 the
+* number before the letter, as for M and V), through WRITE and READ
+* (monitor.cassette.001; READ says ERR on a bad check).  The rest of the
+* line goes on.  X is the command's CMDTAB index, which sets WRITE's lead
+* tone (monitor.cassette.cmd.001 asks what the reference passes).
+CMD_WRITE   JSR   WRITE
+            BRA   CMDRWX
+CMD_READ    JSR   READ
+CMDRWX      LDA   #M_NONE
+            RTS
+
+*@unit
 * Documented commands not implemented yet: say so, abandon the line.
 CMD_TODO    JSR   NEWOUT
             LDX   #MSG_TODO-MSGS
@@ -202,6 +214,6 @@ CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
             DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
             DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMD_INV,CMD_NORM
             DA    CMD_REGS,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-P, K: CXPRIN
-            DA    CMD_LIST,CMD_TODO,CMD_TODO,CMD_TODO,CMD_TODO
+            DA    CMD_LIST,CMD_TODO,CMD_WRITE,CMD_READ,CMD_TODO  ; L S W R !
             ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
 

@@ -389,6 +389,14 @@ starts, where the reference writes $2F only from the first edge on (it
 writes it at every edge once a signal comes); and it waits 9 bytes down the
 stack against the reference's 8.
 
+**The Monitor's W and R.** "300.303W" and "300.303R" call WRITE and READ
+with the range as M and V take it (A1 from the dot, A2 the number before
+the letter); the rest of the line goes on, and a bad check shows ERR.
+Two things are OpenII's until monitor.cassette.cmd.001 is measured: X
+holds the command's table index, so W's lead tone has 39 gaps; and the
+dot opens A1 when a number precedes it, so "0300- 00" appears on its own
+line before the tape starts. S and ! still report unsupported.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

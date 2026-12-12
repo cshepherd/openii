@@ -185,5 +185,54 @@ class TestRead(unittest.TestCase):
         self.assertTrue(any(e.addr == 0xC060 for e in m.bus.events if e.cycle >= t0))
 
 
+class TestMonitorCommands(unittest.TestCase):
+    """W and R: "300.303W" writes A1..A2 through WRITE, "300.303R" reads it back
+    through READ (monitor.cassette.cmd.001 asks what the reference shows)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from .test_monitor import monitor, type_line
+        cls.type_line = staticmethod(type_line)
+        m = cls.m = monitor()
+        type_line(m, "300:00 01 80 FF")
+        cls.t0 = m.cpu.cycles
+        cls.r = type_line(m, "300.303W", cycles=12_000_000)
+        cls.gaps = m.bus.cassette_out_gaps(since=cls.t0)
+        cls.a1 = m.peek(A1L, 2)
+        cls.rows = [ln.rstrip() for ln in m.screen(hide_cursor=True)]
+
+    def test_w_writes_the_range_and_comes_back_to_the_prompt(self):
+        from harness.machine import WAITING_FOR_KEY
+        self.assertEqual(self.r.outcome, WAITING_FOR_KEY)
+        g = self.gaps
+        lead = sum(1 for v in g[:300] if abs(v - LEAD) <= 4)
+        self.assertEqual(lead, 0x28 - 1, "X is W's command index")
+        self.assertEqual(decode(g[lead + 16130:]), [0x00, 0x01, 0x80, 0xFF, 0x81])
+        self.assertEqual(self.a1, b"\x04\x03")
+        rows = self.rows
+        self.assertEqual(rows[rows.index("*300.303W") + 2], "*")
+
+    def read_line(self, gaps, line="300.303R"):
+        m = self.m
+        m.poke(0x0300, [0] * 4)
+        m.bus.play_cassette([300] + [TONE] * 300 + gaps + [TONE] * 4)
+        return self.type_line(m, line, cycles=8_000_000)
+
+    def test_r_reads_it_back(self):
+        from harness.machine import WAITING_FOR_KEY
+        r = self.read_line(self.gaps[-(READ_TONE + 2 + 80):])
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        self.assertEqual(self.m.peek(0x0300, 4), b"\x00\x01\x80\xFF")
+        rows = [ln.rstrip() for ln in self.m.screen(hide_cursor=True)]
+        self.assertNotIn("ERR", " ".join(rows[rows.index("*300.303R"):]))
+
+    def test_r_says_err_on_a_bad_check(self):
+        bad = signal([0x00, 0x00, 0x80, 0xFF], check=check_byte([0x00, 0x01, 0x80, 0xFF]))
+        self.read_line(bad[:-4])
+        self.assertEqual(self.m.peek(0x0300, 4), b"\x00\x00\x80\xFF")
+        rows = [ln.rstrip() for ln in self.m.screen(hide_cursor=True)]
+        self.assertIn("ERR", " ".join(rows[rows.index("*300.303R"):]))
+
+
 if __name__ == "__main__":
     unittest.main()
