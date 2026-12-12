@@ -1,29 +1,44 @@
 *==============================================================================
 * distab.s -- the L command's tables and helpers, in the internal
-* $C100-$C2FF ROM (visible with INTCXROM, like the hi-res core).  MNIDX and
-* MNTXT are generated from harness/opcodes.py (TRM87 App. A) less the 27 encodings the 65C02 added,
-* which L lists as ??? (monitor.list.disasm.001 answer 3); a unit test
-* rebuilds both tables and compares.  Original OpenII data.
+* $C100-$C2FF ROM (visible with INTCXROM, like the hi-res core).  MNGRP,
+* MNSEL and MNTXT come from harness/opcodes.py (TRM87 App. A) less the 27
+* encodings the 65C02 added, which L lists as ??? (monitor.list.disasm.001
+* answer 3).  Original OpenII data.
 *==============================================================================
 
-* MNIDX: for each opcode, 3 x its mnemonic's number in MNTXT (0: ???).
-MNIDX
-            HEX   21690000006909006F69090000690900
-            HEX   1E690000006909002A69000000690900
-            HEX   57060000150678007506780015067800
-            HEX   18060000000678008706000000067800
-            HEX   7E480000004863006C48630054486300
-            HEX   24480000004863003048000000486300
-            HEX   8103000000037B0072037B0054037B00
-            HEX   2703000000037B008D03000000037B00
-            HEX   00900000969093004500A20096909300
-            HEX   0C90000096909300A890A50000900000
-            HEX   605A5D00605A5D009C5A9900605A5D00
-            HEX   0F5A0000605A5D00335A9F00605A5D00
-            HEX   3C3600003C363F00513642003C363F00
-            HEX   1B36000000363F002D36000000363F00
-            HEX   3984000039844B004E84660039844B00
-            HEX   1284000000844B008A84000000844B00
+* MNGRP / MNSEL: the mnemonic of an opcode aaabbbcc is MNSEL[MNGRP[bbbcc] +
+* aaa], 3 x its number in MNTXT: the 6502's opcodes fall into nine groups of
+* eight by bbbcc (the ALU group, the shifts, the branches, the flag
+* instructions...), overlapped here.  Right for the 6502's 151 opcodes and
+* $80 (???); INSDSC turns every other opcode into $80 for L.  Generated
+* from harness/opcodes.py; test_monitor's every-opcode listing checks all
+* 256 through L.
+MNGRP
+            HEX   00081000370810001808200037081000
+            HEX   280800003708100030083B0000081000
+MNSEL
+            HEX   21577E8100603C3969064803905A3684
+            HEX   0978637B935D3F4B6F756C72459C514E
+            HEX   0978637BA29942661E1824270C0F1B12
+            HEX   2A87308DA8332D8A15545496603C39A5
+            HEX   9F0000
+* MNOF: X := 3 x the mnemonic number of opcode INSOP, the offset of its
+* text in MNTXT.  Clobbers A, Y.
+MNOF        LDA   INSOP
+            AND   #$1F
+            TAY
+            LDA   INSOP
+            LSR
+            LSR
+            LSR
+            LSR
+            LSR                     ; aaa
+            CLC
+            ADC   MNGRP,Y
+            TAY
+            LDX   MNSEL,Y
+            RTS
+
 * MNTXT: the mnemonics, three letters each, bit 7 set.
 MNTXT
             ASC   "???ADCANDASLBCCBCSBEQBIT"

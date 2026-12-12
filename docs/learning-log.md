@@ -414,6 +414,14 @@ monitor.cassette.001:
   a direct call on the reference, for a reason the lab didn't find; left as
   it is.
 
+**Room for the last features (monitor.cmd.s.001, monitor.miniasm.001,
+basic.tape.001 sent).** The ROM had 131 bytes free. First cut: L's
+opcode-to-mnemonic table (MNIDX, 256 bytes) is now computed from the
+opcode's pattern aaabbbcc: a 32-byte map by bbbcc picks one of nine
+8-entry lists (overlapped into 67 bytes), aaa the entry. 139 bytes saved,
+all in the $C100 ROM where the mini-assembler can share the tables;
+$F88E's own table (INSTAB) is untouched, as programs call it in loops.
+
 **$F800-$FFFF on its own (reset.f8only.001, owner requirement).** The
 Monitor must keep working when a program replaces $D000-$F7FF in the
 language card and keeps only a copy of $F800-$FFFF above it. The owner

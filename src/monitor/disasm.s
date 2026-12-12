@@ -45,9 +45,7 @@ LISTC       LDA   #20
             BCC   :byte
             LDX   #3
             JSR   XSPC
-            LDA   INSOP             ; the mnemonic ($80, ???, if undefined)
-            TAY
-            LDX   MNIDX,Y
+            JSR   MNOF              ; the mnemonic ($80, ???, if undefined)
             LDY   #3
 :mn         LDA   MNTXT,X
             JSR   XCOUT
