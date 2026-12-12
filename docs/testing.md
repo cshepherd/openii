@@ -10,7 +10,7 @@
 | contracts | `tools/contracts.py` | <1 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
 | CPU conformance | `tools/cpu_conformance.py` | ~40 s | the simulator's 65C02 against Klaus Dormann's published suites; the gate runs it only when `harness/cpu65c02.py` changed |
 | smoke | `tools/smoke.py` | ~5 s | scenarios on the simulator **and** MAME; screens must agree between tiers |
-| corpus | `tools/corpus.py scan DIR` then `run` | ~2 s an image | the user's own disk images booted with the candidate (Disk II, slot 6); outcomes clustered by first unsupported entry, ranked by distinct titles. Not in the gate: the images are local. Reference side NOT_RUN (lab role), so no verdict |
+| corpus | `tools/corpus.py scan DIR` then `run --jobs 8 [--resume]` | ~0.35 s an image at 8 jobs (1.5-2 s each) | the user's own disk images (plain, gzip or zip; ShrinkIt not read) booted with the candidate (Disk II, slot 6); outcomes clustered by first unsupported entry, ranked by distinct titles. One title in five is held out by a hash of its name: `run` skips it, `run --held-out` validates on it alone. Not in the gate: the images are local. Reference side NOT_RUN (lab role), so no verdict |
 
 ## Disks
 

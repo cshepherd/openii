@@ -4,6 +4,45 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — the corpus at scale: first development run
+
+**Scanner.** The owner's corpus folder held 115 plain images. Most of the
+rest were compressed: about 1,400 `.dsk.gz` and similar, and about 700
+images in zips. The scanner now reads gzip and zip archives, opening only
+disk-image names (a test spies on the zip reader to check this). It goes
+by a file's first bytes, not its name: 14 "gz" files were zips and 5 were
+plain images. It skips Mac metadata folders: 384 AppleDouble sidecars in
+`.AppleDouble` had looked like 293 damaged archives. Result: 1,855 unique
+images and 1,792 runnable on Disk II. Not read: 108 ShrinkIt archives (no
+standard-library reader) and 10 damaged archives.
+
+**Held-out partition.** One title in five, by a hash of its normalised name
+(so a title's disks and versions agree), is held out: 368 runnable images.
+`run` skips it; `run --held-out` runs it alone, for validation only.
+
+**Throughput.** One 15-second boot takes 1.5-2 s of wall time. With 8 jobs
+the 1,424 development images took 6 minutes. A rerun can skip finished
+images with `--resume`, keyed to the ROM hash.
+
+**Candidate outcomes** (no reference runs, so no verdict):
+
+| Outcome | Images |
+|---|---|
+| A screen of the disk's own | 1,153 |
+| The banner only | 95 |
+| `?OVERFLOW ERROR` within 3 s | 62 |
+| BRK in RAM | 79 |
+| Trap at an undocumented ROM address | 25 |
+| Monitor | 6 |
+| Harness error | 2 |
+
+The overflow cluster is 60 identical screens, nearly all SSI titles on
+non-DOS disks: probably one loader calling BASIC's ROM at an address OpenII
+does not keep. Most of the BRK clusters ($9792, $9D86, $BCF2, $9922) are in
+DOS 3.3's memory. The traps are at $E752 (7 titles), $FB3C (5), $FB36 (3),
+$FF65, $FD18, $E700 and $C801 (2 each). What the reference does at each is
+a lab question.
+
 ## 2026-12-12 — STORE and RECALL of a missing array (basic.tape.002)
 
 The lab measured what OpenII had guessed: a name with no array (even with

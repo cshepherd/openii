@@ -4,6 +4,12 @@
   python3 tools/corpus.py scan DIR [DIR ...]     write build/corpus/manifest.json
   python3 tools/corpus.py list                   what the manifest holds
   python3 tools/corpus.py run [--seconds 15] [--only SHA_PREFIX ...]
+                                [--jobs N] [--resume] [--held-out]
+
+Held-out partition (spec section 9): one title in five, chosen by a hash of
+its normalised title (so a title's disks and versions stay together), is
+held out.  `run` skips it unless --held-out, which runs it alone: look at
+those results only to validate, never to choose what to fix.
 
 Images stay where they are: the manifest records paths and SHA-256 and lives
 under build/ (ignored by git), because the corpus is the user's own and is not
@@ -31,11 +37,16 @@ MAME, or nothing runnable).
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import re
 import sys
+import threading
+import tempfile
 import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from collections import defaultdict
 from pathlib import Path
 
@@ -52,6 +63,9 @@ SYMS = REPO / "dist" / "openii.sym.json"
 TARGET = REPO / "targets" / "iie-enhanced.json"
 
 EXTS = {".dsk", ".do", ".po", ".woz", ".nib", ".2mg"}
+SHRINKIT = {".sdk", ".shk", ".bxy"}      # NuFX: no reader in the standard library; counted, not read
+METADATA_DIRS = {".AppleDouble", "__MACOSX"}   # Mac file servers' attribute sidecars: no disk data
+MAX_IMAGE = 64 << 20                     # larger than any floppy or small hard disk image: not read
 SIZE_525 = 143360
 # The machine for every run: Disk II (16-sector) in slot 6, nothing else.
 MAME_ARGS = ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "",
@@ -140,29 +154,129 @@ def classify(path: Path, data: bytes) -> dict:
     return info
 
 
-def scan(dirs: list[Path]) -> dict:
-    images: dict[str, dict] = {}
+def found(dirs: list[Path], skipped: dict[str, int]):
+    """(where, inner name, packing, bytes) for every disk image under dirs:
+    plain, gzip-compressed (NAME.dsk.gz) or a member of a zip.  Only disk
+    image names are opened; nothing else in an archive is read.  A NAME.dsk.gz
+    is what its first bytes say: gzip, a zip, or the image itself."""
     for d in dirs:
         for p in sorted(Path(d).expanduser().rglob("*")):
-            if p.suffix.lower() not in EXTS or not p.is_file() or ".app/" in str(p) or p.name.startswith("._"):
+            if not p.is_file() or ".app/" in str(p) or p.name.startswith("._") \
+                    or METADATA_DIRS & set(p.parts):
                 continue
-            data = p.read_bytes()
-            sha = hashlib.sha256(data).hexdigest()
-            if sha in images:
-                images[sha]["duplicates"].append(str(p))
-                continue
-            images[sha] = {"sha256": sha, "path": str(p), "title": p.stem, "duplicates": [],
-                           **classify(p, data),
-                           "expected_machine": "iie-enhanced-128k", "input_script": None,
-                           "timeout_s": 15, "reference_status": "NOT_RUN"}
+            suf = p.suffix.lower()
+            try:
+                if suf in EXTS:
+                    yield str(p), p.name, None, p.read_bytes()
+                elif suf == ".gz" and Path(p.stem).suffix.lower() in EXTS:
+                    with p.open("rb") as f:
+                        magic = f.read(2)
+                    if magic == b"PK":
+                        suf = ".zip"            # a zip under a .gz name: read below
+                    elif magic != b"\x1f\x8b":
+                        yield str(p), p.stem, "renamed", p.read_bytes()
+                        continue
+                    else:
+                        with gzip.open(p) as f:
+                            data = f.read(MAX_IMAGE + 1)
+                        if len(data) > MAX_IMAGE:
+                            skipped["too large"] = skipped.get("too large", 0) + 1
+                            continue
+                        yield str(p), p.stem, "gz", data
+                        continue
+                if suf == ".zip":
+                    with zipfile.ZipFile(p) as z:
+                        for m in z.infolist():
+                            name = Path(m.filename).name
+                            if m.is_dir() or name.startswith("._") or Path(name).suffix.lower() not in EXTS:
+                                continue
+                            if m.file_size > MAX_IMAGE:
+                                skipped["too large"] = skipped.get("too large", 0) + 1
+                                continue
+                            yield str(p), m.filename, "zip", z.read(m)
+                if suf in SHRINKIT:
+                    skipped["ShrinkIt archive (not read)"] = skipped.get("ShrinkIt archive (not read)", 0) + 1
+            except (OSError, EOFError, zipfile.BadZipFile, NotImplementedError, RuntimeError):
+                skipped["unreadable archive"] = skipped.get("unreadable archive", 0) + 1
+
+
+def image_bytes(img: dict) -> bytes:
+    """An image's bytes, unpacked if it is in an archive (the archive is only read)."""
+    if img.get("packed") == "gz":
+        with gzip.open(img["path"]) as f:
+            return f.read()
+    if img.get("packed") == "zip":
+        with zipfile.ZipFile(img["path"]) as z:
+            return z.read(img["member"])
+    return Path(img["path"]).read_bytes()      # plain, or "renamed": an image under a .gz name
+
+
+def scan(dirs: list[Path]) -> dict:
+    images: dict[str, dict] = {}
+    skipped: dict[str, int] = {}
+    for where, inner, packed, data in found(dirs, skipped):
+        sha = hashlib.sha256(data).hexdigest()
+        label = where if packed != "zip" else f"{where}!{inner}"
+        if sha in images:
+            images[sha]["duplicates"].append(label)
+            continue
+        title = Path(Path(inner).name).stem
+        images[sha] = {"sha256": sha, "path": where, "packed": packed,
+                       "member": inner if packed == "zip" else None, "title": title, "duplicates": [],
+                       "partition": partition(title),
+                       **classify(Path(inner), data),
+                       "expected_machine": "iie-enhanced-128k", "input_script": None,
+                       "timeout_s": 15, "reference_status": "NOT_RUN"}
     titles = {i["title"].lower() for i in images.values()}
     return {"_doc": "local corpus manifest: user's own images, never redistributed. "
                     "reference_status is the lab's to fill.",
             "scanned": [str(Path(d).expanduser()) for d in dirs],
             "counts": {"images": len(images), "unique_titles": len(titles),
                        "runnable": sum(1 for i in images.values() if i["runnable"]),
-                       "duplicate_files": sum(len(i["duplicates"]) for i in images.values())},
+                       "runnable_held_out": sum(1 for i in images.values()
+                                                if i["runnable"] and i["partition"] == "held_out"),
+                       "duplicate_files": sum(len(i["duplicates"]) for i in images.values()),
+                       "packed": sum(1 for i in images.values() if i["packed"]),
+                       "skipped": skipped},
             "images": sorted(images.values(), key=lambda i: i["path"])}
+
+
+HELD_OUT_MOD = 5
+
+
+def title_key(title: str) -> str:
+    """A title without case, punctuation or disk/side markers, so that a
+    title's disks group together: "Zork I (Side A)" and "zork_i" agree."""
+    t = re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", title.lower())
+    t = re.sub(r"\b(side|disk|disc)\s*[0-9a-d]\b", " ", t)
+    return re.sub(r"[^a-z0-9]+", "", t)
+
+
+def partition(title: str) -> str:
+    h = hashlib.sha256(title_key(title).encode()).hexdigest()
+    return "held_out" if int(h[:8], 16) % HELD_OUT_MOD == 0 else "dev"
+
+
+def select(man: dict, only: list[str], held_out: bool) -> list[dict]:
+    """Runnable images of the partition asked for (--only narrows further)."""
+    want = "held_out" if held_out else "dev"
+    return [i for i in man["images"] if i["runnable"]
+            and i.get("partition", partition(i["title"])) == want
+            and (not only or any(i["sha256"].startswith(p) for p in only))]
+
+
+def done_before(journal: Path, rom_sha: str, seconds: int) -> set[str]:
+    """Images the journal already has a result for, with this ROM and length."""
+    out = set()
+    if journal.exists():
+        for ln in journal.read_text().splitlines():
+            try:
+                j = json.loads(ln)
+            except ValueError:
+                continue
+            if j.get("rom_sha256") == rom_sha and j.get("seconds") == seconds and j.get("outcome") != "HARNESS_ERROR":
+                out.add(j["sha256"])
+    return out
 
 
 # -------------------------------------------------------------------- run
@@ -196,8 +310,14 @@ def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: di
         steps += [{"op": "wait_frames", "n": (s - last) * 60}, {"op": "snapshot", "label": f"t{s}"}]
         last = s
     scn = {"mame_args": MAME_ARGS, "max_frames": seconds * 60 + 120, "steps": steps}
-    r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(),
-                 media={"flop1": Path(img["path"])}, wall_timeout_s=60 + seconds * 4)
+    with tempfile.TemporaryDirectory(prefix="openii-corpus-") as tmp:
+        src = Path(img["path"])
+        if img.get("packed"):    # unpacked into a private file; stage_media copies that in turn
+            inner = img["member"] if img["packed"] == "zip" else src.stem
+            src = Path(tmp) / ("image" + Path(inner).suffix.lower())
+            src.write_bytes(image_bytes(img))
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(),
+                     media={"flop1": src}, wall_timeout_s=60 + seconds * 4)
     res = {"sha256": img["sha256"], "title": img["title"], "status": r.status, "detail": r.detail,
            "pc": f"{r.pc:04X}", "wall_s": round(r.wall_s, 1), "milestones": {}}
     if r.status == "HARNESS_ERROR":
@@ -237,6 +357,9 @@ def main() -> int:
     r = sub.add_parser("run")
     r.add_argument("--seconds", type=int, default=15)
     r.add_argument("--only", nargs="*", default=[])
+    r.add_argument("--jobs", type=int, default=1, help="MAME runs at once (each has its own directories)")
+    r.add_argument("--resume", action="store_true", help="skip images already run with this ROM and --seconds")
+    r.add_argument("--held-out", action="store_true", help="run the held-out partition alone (validation)")
     a = ap.parse_args()
 
     if a.cmd == "scan":
@@ -244,8 +367,11 @@ def main() -> int:
         MANIFEST.parent.mkdir(parents=True, exist_ok=True)
         MANIFEST.write_text(json.dumps(man, indent=1) + "\n")
         c = man["counts"]
-        print(f"corpus: {c['images']} unique images ({c['duplicate_files']} duplicate files), "
-              f"{c['unique_titles']} titles, {c['runnable']} runnable on Disk II -> {MANIFEST.relative_to(REPO)}")
+        print(f"corpus: {c['images']} unique images ({c['packed']} from gzip or zip; {c['duplicate_files']} "
+              f"duplicate files), {c['unique_titles']} titles, {c['runnable']} runnable on Disk II "
+              f"({c['runnable_held_out']} held out) -> {MANIFEST.relative_to(REPO)}")
+        for why, n in sorted(c["skipped"].items()):
+            print(f"corpus: not scanned: {n} {why}")
         return 0
 
     if not MANIFEST.exists():
@@ -255,7 +381,7 @@ def main() -> int:
 
     if a.cmd == "list":
         for i in man["images"]:
-            flag = "run " if i["runnable"] else "skip"
+            flag = ("run " if i["runnable"] else "skip") + (" H" if i.get("partition") == "held_out" else "  ")
             print(f"{flag} {i['sha256'][:12]} {i['media']:>7} {i['fs']:<7} {str(i['volume'] or ''):<16} "
                   f"{i['title'][:36]:<36} {i['why']}")
         return 0
@@ -264,8 +390,7 @@ def main() -> int:
     if not ok:
         print(f"corpus: NOT_RUN -- MAME tier unavailable: {mame_path}", file=sys.stderr)
         return 2
-    todo = [i for i in man["images"] if i["runnable"]
-            and (not a.only or any(i["sha256"].startswith(p) for p in a.only))]
+    todo = select(man, a.only, a.held_out)
     if not todo:
         print("corpus: NOT_RUN -- nothing runnable selected", file=sys.stderr)
         return 2
@@ -277,15 +402,30 @@ def main() -> int:
     names.update({int(v, 16): k for k, v in syms.items() if int(v, 16) not in names})
     rom_sha = hashlib.sha256(rom).hexdigest()
     version = mame.mame_version(mame_path)
+    part = "held_out" if a.held_out else "dev"
+    if a.resume:
+        seen = done_before(JOURNAL, rom_sha, a.seconds)
+        todo = [i for i in todo if i["sha256"] not in seen]
+        print(f"corpus: resuming: {len(seen)} already run with this ROM, {len(todo)} to go")
     results = []
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
-    for img in todo:
+    lock = threading.Lock()
+    t0 = time.time()
+
+    def one(img: dict) -> dict:
         res = run_image(img, rom, target, a.seconds, names)
-        results.append(res)
-        print(f"corpus: {img['title'][:34]:<34} {res['outcome']:<13} {res['where']:<22} {res['wall_s']:5.1f}s")
-        with JOURNAL.open("a") as j:
-            j.write(json.dumps({"t": time.time(), "rom_sha256": rom_sha, "mame": version,
-                                "seconds": a.seconds, **res}) + "\n")
+        with lock:
+            results.append(res)
+            print(f"corpus: [{len(results)}/{len(todo)} {time.time() - t0:6.0f}s] {img['title'][:34]:<34} "
+                  f"{res['outcome']:<13} {res['where']:<22} {res['wall_s']:5.1f}s", flush=True)
+            with JOURNAL.open("a") as j:
+                j.write(json.dumps({"t": time.time(), "rom_sha256": rom_sha, "mame": version,
+                                    "seconds": a.seconds, "partition": part, **res}) + "\n")
+        return res
+
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+        list(ex.map(one, todo))
+    print(f"corpus: partition {part}, {len(results)} run(s) in {time.time() - t0:.0f}s with {a.jobs} job(s)")
     for ln in report(results):
         print(ln)
     return 1 if any(r["outcome"] == "HARNESS_ERROR" for r in results) else 0

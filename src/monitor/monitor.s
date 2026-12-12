@@ -27,7 +27,8 @@
 *   ctrl-B/ctrl-C  BASIC cold / warm entry
 *   A1.A2S         search A1..A2 for the two bytes in A4 (V<A1.A2S)
 *   L, W, R        list; write, read cassette
-*   !              documented, not implemented: says so, abandons the line
+*   !              the mini-assembler, a line at a time until an empty line
+*                  (miniasm.s, monitor.miniasm.001)
 * Anything else rings the bell and abandons the rest of the line.
 *==============================================================================
 

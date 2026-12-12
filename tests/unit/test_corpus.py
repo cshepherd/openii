@@ -81,6 +81,115 @@ class TestClassify(unittest.TestCase):
             shutil.rmtree(d)
 
 
+
+class TestArchives(unittest.TestCase):
+    """Images inside .gz and .zip are scanned and run unpacked; nothing but
+    disk images is read from an archive, and the archive is never written."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.d)
+
+    def test_gzip_and_zip_images_are_found_and_deduped(self):
+        import gzip, zipfile
+        img = bytes(dos33_image())
+        (self.d / "Game One.dsk.gz").write_bytes(gzip.compress(img))
+        with zipfile.ZipFile(self.d / "pack.zip", "w") as z:
+            z.writestr("disks/Game Two.do", bytes(dos33_image(boot=False)))
+            z.writestr("disks/copy.dsk", img)                 # same bytes as the .gz
+            z.writestr("src/notes.asm", "never read")
+        (self.d / "set.shk").write_bytes(b"NuFile")
+        man = corpus.scan([self.d])
+        self.assertEqual(man["counts"]["images"], 2)
+        self.assertEqual(man["counts"]["duplicate_files"], 1)
+        self.assertEqual(man["counts"]["skipped"], {"ShrinkIt archive (not read)": 1})
+        by = {i["title"]: i for i in man["images"]}
+        self.assertEqual(set(by), {"Game One", "Game Two"})
+        self.assertEqual(by["Game One"]["packed"], "gz")
+        self.assertEqual((by["Game Two"]["packed"], by["Game Two"]["member"]), ("zip", "disks/Game Two.do"))
+        for i in man["images"]:
+            self.assertEqual(corpus.hashlib.sha256(corpus.image_bytes(i)).hexdigest(), i["sha256"])
+
+    def test_only_disk_names_are_opened(self):
+        import zipfile
+        opened = []
+        real = zipfile.ZipFile.read
+        with zipfile.ZipFile(self.d / "a.zip", "w") as z:
+            z.writestr("x.asm", "source")
+            z.writestr("readme.txt", "text")
+            z.writestr("y.dsk", bytes(dos33_image()))
+        def spy(zf, m, *a, **k):
+            opened.append(m.filename if hasattr(m, "filename") else m)
+            return real(zf, m, *a, **k)
+        from unittest import mock
+        with mock.patch.object(zipfile.ZipFile, "read", spy):
+            corpus.scan([self.d])
+        self.assertEqual(opened, ["y.dsk"])
+
+    def test_a_gz_name_is_read_by_its_first_bytes(self):
+        import zipfile
+        img = bytes(dos33_image())
+        (self.d / "raw.dsk.gz").write_bytes(img)                   # the image itself
+        with zipfile.ZipFile(self.d / "inzip.dsk.gz", "w") as z:   # a zip
+            z.writestr("Other.dsk", bytes(dos33_image(boot=False)))
+        (self.d / ".AppleDouble").mkdir()
+        (self.d / ".AppleDouble" / "raw.dsk.gz").write_bytes(b"\x00\x05\x16\x07" + bytes(60))
+        man = corpus.scan([self.d])
+        self.assertEqual(man["counts"]["skipped"], {})
+        by = {i["title"]: i for i in man["images"]}
+        self.assertEqual((by["raw"]["packed"], by["Other"]["packed"]), ("renamed", "zip"))
+        self.assertEqual(corpus.image_bytes(by["raw"]), img)
+
+    def test_a_broken_archive_is_counted_not_fatal(self):
+        (self.d / "bad.zip").write_bytes(b"PK not really")
+        (self.d / "bad.dsk.gz").write_bytes(b"\x1f\x8b not really gzip")
+        man = corpus.scan([self.d])
+        self.assertEqual(man["counts"]["skipped"], {"unreadable archive": 2})
+
+
+class TestPartition(unittest.TestCase):
+    """spec 9: a held-out partition, by title, kept out of ordinary runs."""
+
+    def test_a_titles_disks_and_versions_stay_together(self):
+        names = ["Zork I (Side A)", "zork_i", "Zork I - Disk 2", "ZORK I [cracked]"]
+        self.assertEqual(len({corpus.title_key(n) for n in names}), 1)
+        self.assertEqual(len({corpus.partition(n) for n in names}), 1)
+
+    def test_about_one_title_in_five_is_held_out(self):
+        share = sum(corpus.partition(f"title {i}") == "held_out" for i in range(4000)) / 4000
+        self.assertAlmostEqual(share, 0.2, delta=0.02)
+
+    def test_runs_take_one_partition(self):
+        held = next(f"t{i}" for i in range(100) if corpus.partition(f"t{i}") == "held_out")
+        dev = next(f"t{i}" for i in range(100) if corpus.partition(f"t{i}") == "dev")
+        man = {"images": [{"sha256": "aa" + n, "title": n, "runnable": True, "partition": corpus.partition(n)}
+                          for n in (held, dev)] + [{"sha256": "bb", "title": dev, "runnable": False, "partition": "dev"}]}
+        self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=False)], [dev])
+        self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=True)], [held])
+
+    def test_scan_records_the_partition(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / "Some Game.dsk").write_bytes(dos33_image())
+            img = corpus.scan([d])["images"][0]
+            self.assertEqual(img["partition"], corpus.partition("Some Game"))
+        finally:
+            shutil.rmtree(d)
+
+    def test_resume_skips_only_finished_runs_of_this_rom(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            j = d / "corpus.jsonl"
+            rows = [{"sha256": "a", "rom_sha256": "R", "seconds": 15, "outcome": "RUNNING"},
+                    {"sha256": "b", "rom_sha256": "OLD", "seconds": 15, "outcome": "RUNNING"},
+                    {"sha256": "c", "rom_sha256": "R", "seconds": 5, "outcome": "RUNNING"},
+                    {"sha256": "e", "rom_sha256": "R", "seconds": 15, "outcome": "HARNESS_ERROR"}]
+            j.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n")
+            self.assertEqual(corpus.done_before(j, "R", 15), {"a"})
+        finally:
+            shutil.rmtree(d)
+
+
 class TestOutcome(unittest.TestCase):
     names = {0xE000: "BASIC_COLD"}
 
