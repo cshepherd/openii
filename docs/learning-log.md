@@ -16,6 +16,8 @@ its own CMP #$20. Entered with a space, the ROM copy then loops with
 TXTPTR running on, as the reference's does. In RAM, BASIC sets TXTPTR
 before any use. (A mutation back to $EA60 passed: $EA60 holds a JSR
 opcode, $20, in our ROM. So the test uses a byte that is not a space.)
+basic.corpus.010 asks about $DEE9 (MatheMagic) and $DA6B and $EBF2
+(f15se), which these titles enter next.
 $FF00 (the Monitor through its register display) is deferred: it lies
 inside READ, and no title uses it on the reference.
 
