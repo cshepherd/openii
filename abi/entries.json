@@ -279,6 +279,16 @@
    "note": "Evaluates one expression from the current character (TXTPTR on its first character); returns VALTYP, the FAC or a string descriptor at $A0-$A1, A $9D, X $00, Y $FF, carry clear. Called by SSI titles at boot, MECC Writer and others."
   },
   {
+   "name": "BAS_DE59",
+   "addr": "DE59",
+   "kind": "call",
+   "impl": "jump",
+   "target": "QOPSGN",
+   "source": "LAB: contract basic.corpus.007 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "ARISGN $AB := A EOR FACSGN; returns A = FACEXP, N and Z from it; X, Y and the FAC unchanged. DARKHORN, MatheMagic, tasc-compiler, PEARL1, MindProber."
+  },
+  {
    "name": "BAS_DEBE",
    "addr": "DEBE",
    "kind": "call",
@@ -407,6 +417,16 @@
    "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The FAC to 16 bits in LINNUM, A high, Y low, $A0-$A1 high/low; -65535..65535 (negative n: 65536-n), else ?ILLEGAL QUANTITY; X $9D; carry clear."
+  },
+  {
+   "name": "BAS_E77E",
+   "addr": "E77E",
+   "kind": "call",
+   "impl": "jump",
+   "target": "POKEX",
+   "source": "LAB: contract basic.corpus.007 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "POKE's store: X to the address at LINNUM $50-$51; returns A = X, Y $00, X unchanged. DARKHORN, MatheMagic, tasc-compiler, AnAppleADay1, PEARL1, MindProber."
   },
   {
    "name": "BAS_E7A7",
@@ -626,6 +646,16 @@
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by BASIC.SYSTEM's calls: normal text (INVFLG $FF, $F3 zero); returns A=$FF, X=0, Y kept."
+  },
+  {
+   "name": "BAS_F390",
+   "addr": "F390",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GRS",
+   "source": "LAB: contract basic.corpus.007 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "GR: $C056, $C053, $C050, $C053; WNDTOP 20, WNDBTM 24; lo-res rows cleared, COLOR 0; cursor at row 23, column 0; V2 $2D 39, $2E $F0; X unchanged. hackchal."
   },
   {
    "name": "BAS_F399",
@@ -1416,6 +1446,16 @@
    "impl": "inline",
    "source": "spec-seed",
    "verify": true
+  },
+  {
+   "name": "MON_FF65",
+   "addr": "FF65",
+   "kind": "nonreturning",
+   "impl": "inline",
+   "falls_into": "MON",
+   "source": "LAB: contract basic.corpus.007 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "The Monitor with a bell (CALL -155): bell, prompt '*' ($33 $AA), a new line, a command line; never returns. hackchal (on OpenII), HFSAssembler."
   },
   {
    "name": "MON",

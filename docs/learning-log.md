@@ -4,6 +4,21 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.007: $FF65, $F390, $DE59, $E77E
+
+$FF65 is the Monitor with a bell (CLD, JSR BELL, into MON at $FF69).
+$DE59 and $E77E were already in our code: the evaluator's tail
+(EOR FACSGN, STA ARISGN, LDA FACEXP) and POKE's store. Both are placed by
+label; POKE now loads Y with 0, as the lab measured. $F390 is GR. The
+reference's GR differs from ours in ways typing GR also shows: the
+switches go $C056, $C053, $C050, $C053, with no $C054. It also sets
+WNDBTM to 24, CH to 0, V2 to 39 and $2E to $F0. GRS now does all of that,
+for 12 bytes. $2E gets a third name in defs.s (GRMASK) for this use.
+
+The four '?OUT OF DATA' titles reach ordinary screens on the reference.
+Their paths name addresses no contract has asked about yet ($F1D8, $F259,
+$F7EA, $DB57, $D553, $E646 and others): the next contract's questions.
+
 ## 2026-12-12 — room without dropping anything: placing units by label
 
 The owner ruled out dropping cassette support for room: OpenII is a

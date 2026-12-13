@@ -2528,7 +2528,7 @@ PULSTK      PLA                          ; GET MASK FOR REL OP IF IT IS ONE.
             STA   ARGLO
             PLA
             STA   ARGSGN
-            EOR   FACSGN                 ; GET PROBABLE RESULT SIGN.
+QOPSGN      EOR   FACSGN                 ; GET PROBABLE RESULT SIGN.  OpenII: $DE59
             STA   ARISGN                 ; ARITHMETIC SIGN. USED BY
 * ADD, SUB, MULT, DIV.
 QOPRTS      LDA   FACEXP                 ; GET IT AND SET CODES.
@@ -3978,8 +3978,9 @@ DOSGFL      PLA
             JMP   SNGFLT                 ; FLOAT IT.
 *@unit
 POKE        JSR   GETNUM
-            TXA
-            STA   (POKER)                ; STORE VALUE AWAY.
+POKEX       TXA                          ; OpenII: $E77E, Y $00 after
+            LDY   #$00                   ;   (basic.corpus.007 answer 2)
+            STA   (POKER),Y              ; STORE VALUE AWAY.
             RTS                          ; SCANNED  EVERYTHING.
 *@unit
 * THE WAIT LOCATION,MASK1,MASK2 STATEMENT WAITS UNTIL THE CONTENTS

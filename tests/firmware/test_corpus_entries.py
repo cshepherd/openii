@@ -1006,5 +1006,72 @@ class TestArithmetic(Entries):
                 self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x12, 0x34, 0x56))
 
 
+class TestCorpus007(Entries):
+    """$FF65, $F390, $DE59, $E77E (basic.corpus.007 answers 1 and 2)."""
+
+    def test_ff65_bell_then_the_monitor(self):
+        m = self.m
+        m.poke(0x33, 0xDD)
+        m.bus.events.clear()
+        for a, x, y in ((0x00, 0x00, 0x00), (0xFF, 0x80, 0x7F)):
+            with self.subTest(a=a):
+                r = self.call("MON_FF65", a=a, x=x, y=y, max_cycles=3_000_000)
+                self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+                self.assertEqual(m.peek(0x33)[0], 0xAA, "prompt '*'")
+                self.assertEqual(self.s.screen()[m.peek(0x25)[0]].rstrip(), "*")
+        clicks = [e for e in m.bus.events if 0xC030 <= e.addr <= 0xC03F]
+        self.assertEqual(len(clicks), 2 * 192, "a bell each time")
+
+    def test_ff65_takes_monitor_commands(self):
+        m = self.m
+        m.poke(0x1000, [0xA9, 0x5C])
+        self.s.m.bus.type_keys(b"1000.1001\r")
+        r = self.call("MON_FF65", max_cycles=6_000_000)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertIn("1000- A9 5C", "\n".join(self.s.screen()))
+
+    def test_f390_is_gr(self):
+        m = self.m
+        m.poke(0x20, [0, 40, 5, 23, 9, 9])            # WNDLFT..CV
+        m.poke(0x30, 0x55)
+        m.poke(0x0400, [0xA0] * 40)                   # text row 0 (lo-res rows 0-1)
+        m.poke(0x0750, [0xA0] * 40)                   # text row 22, below the lo-res area
+        m.bus.events.clear()
+        r = self.call("BAS_F390", a=0x2A, x=0xEE, y=0x0D)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        sw = [e.addr for e in m.bus.events if 0xC050 <= e.addr <= 0xC057]
+        self.assertEqual(sw, [0xC056, 0xC053, 0xC050, 0xC053])
+        self.assertEqual(list(m.peek(0x22, 2)), [20, 24], "WNDTOP, WNDBTM")
+        self.assertEqual(list(m.peek(0x0400, 40)), [0] * 40)
+        self.assertEqual(list(m.peek(0x0750, 40)), [0xA0] * 40, "text rows not cleared")
+        self.assertEqual(m.peek(0x30)[0], 0x00, "COLOR")
+        self.assertEqual((m.peek(0x25)[0], m.peek(0x24)[0], word(m, 0x28)), (23, 0, 0x07D0))
+        self.assertEqual(list(m.peek(0x2D, 2)), [39, 0xF0], "V2 and $2E")
+        self.assertEqual(m.cpu.x, 0xEE)
+
+    def test_de59_sets_arisgn(self):
+        m = self.m
+        for a, sgn, want in ((0xF0, 0x3C, 0xCC), (0x00, 0x3C, 0x3C), (0x12, 0x00, 0x12)):
+            for f in (10.0, 0.0):
+                with self.subTest(a=a, sgn=sgn, f=f):
+                    m.poke(0x9D, fac(f)[:5] + [sgn])
+                    r = self.call("BAS_DE59", a=a, x=0x5A, y=0xA5)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(m.peek(0xAB)[0], want)
+                    self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (fac(f)[0], 0x5A, 0xA5))
+                    self.assertEqual((self.flags()["n"], self.flags()["z"]), (f != 0, f == 0))
+                    self.assertEqual(list(m.peek(0x9D, 6)), fac(f)[:5] + [sgn], "FAC unchanged")
+
+    def test_e77e_is_pokes_store(self):
+        m = self.m
+        m.poke(0x1000, [0x00, 0x77])
+        m.poke(LINNUM, [0x00, 0x10])
+        r = self.call("BAS_E77E", a=0x99, x=0x20, y=0x44)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x1000, 2)), [0x20, 0x77])
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x20, 0x20, 0x00))
+
+
+
 if __name__ == "__main__":
     unittest.main()
