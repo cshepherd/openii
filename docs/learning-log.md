@@ -4,6 +4,18 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — the lab's survey and root causes
+
+The lab surveyed 1,959 images against the reference (OpenII matched 1,683
+of the 1,795 the reference runs) and then compared ROM entry logs per
+failure group. Most failures are entries we lack or return differently:
+$ED19 for all the data disks, a dozen more that return on the reference
+only, and $FC22/$FC24's Z flag, $FBFD, $E51B and the Pascal write's A on
+return. My guess that Pascal's zero page turned our output inverse was
+wrong: the lab's direct test of the Pascal entries showed identical
+screen bytes. The reports are observations from single calls, so
+basic.corpus.014 asks for each address's interface before any fix.
+
 ## 2026-12-13 — reading ROM data reads, and the reference's outcomes
 
 record_rom_reads logs the ROM addresses that code in RAM reads as data
