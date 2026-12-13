@@ -18,8 +18,8 @@ The image covers $C000-$FFFF: 16,384 bytes, as two 8 KiB halves (`openii-cd.bin`
 | $C400-$C7FF | 1024 | internal ROM `cx`: `hgrcore.s`, `insds.s`, `disasm.s`, `monmsg.s`, `cleowc.s`, `cassette.s`, `search.s`, `cxcall.s` | 1020 | 4 |
 | $C800-$CFFE | 2047 | internal ROM `c8`: `c8.s`, `text80.s`, `moncx.s`, `miniasm.s` | 2034 | 13 |
 | $CFFF | 1 | unused: an access to $CFFF releases the $C800 space | 0 | - |
-| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4076 | 20 |
-| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6101 | 43 |
+| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4083 | 13 |
+| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6094 | 50 |
 | $F800-$FFF9 | 2042 | pack 0: `monitor.s`, `reset.s`, `io.s`, `lores.s`, `text40.s`, `settx36.s`, `hclr.s`, around fixed entries | 1980 | 62 |
 | $FFFA-$FFFF | 6 | 6502 vectors: NMI `NMI3`, RESET `RESET_I`, IRQ `IRQ3` | 6 | - |
 
@@ -120,7 +120,7 @@ Gaps (24, largest 8): $F944 4, $FA58 1, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6
 | `src/basic/tapeio.s` | 1 | 32 |
 | fixed entries | - | 143 |
 
-Gaps (30, largest 7): $E103 2, $E108 4, $E10F 1, $E2FD 2, $E707 5, $E7A6 1, $E7B7 2, $E9E1 2, $EA0D 1, $EBB0 2, $EE64 1, $F1D4 1, $F254 5, $F272 1, $F393 6, $F3F5 1, $F410 1, $F456 1, $F539 1, $F6EF 1, $F720 1, $F7FF 1, $D43B 1, $D52B 1, $D863 2, $DA3F 7, $DAFE 4, $DB56 1, $DE33 2, $DE60 2.
+Gaps (30, largest 6): $E103 2, $E108 4, $E10F 1, $E2FD 2, $E47F 5, $E707 5, $E7A6 1, $E7B7 2, $E9E1 2, $EA0D 1, $EBB0 2, $EE64 1, $F0CC 2, $F254 5, $F272 1, $F393 6, $F3F5 1, $F410 1, $F456 1, $F539 1, $F6EF 1, $F720 1, $F7E8 2, $D43B 1, $D52B 1, $D863 2, $DAFE 4, $DB56 1, $DE33 2, $DE60 2.
 
 ## The internal ROM's dispatch (`HCALLX`)
 
@@ -151,7 +151,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-170 entries at documented addresses (`abi/entries.json`, which gives each one's
+171 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -226,6 +226,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $EBB8 | `BAS_EBB8` | call | placed `FCOMPY` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EBF2 | `BAS_EBF2` | call | placed `QINT` |  | LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EC23 | `BAS_EC23` | call | placed `INT` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $EC4A | `BAS_EC4A` | call | placed `FIN` |  | LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket; titles in basic.corpus.008 answer 1 and basic.corpus.012 |
 | $ED24 | `BAS_ED24` | call | placed `DOSNUM` |  | LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $ED34 | `BAS_ED34` | call | placed `FOUT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $EED0 | `BAS_EED0` | call | placed `NEGOP` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |

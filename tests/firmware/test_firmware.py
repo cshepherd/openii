@@ -520,6 +520,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   registers it overwrites RAM (test_corpus_entries)
             if e["name"] in ("BAS_E6FB", "BAS_E6FE"):  # end in CHRGOT, BASIC's zero-page code: need a
                 continue                   #   cold start (test_make402s_percentage_... covers it)
+            if e["name"] == "BAS_EC4A":    # the number reader calls CHRGET: needs a cold
+                continue                   #   start (TestNumberReader checks its S)
             if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
                 continue                   #   test_cassette checks both
             m = text_machine()

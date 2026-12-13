@@ -1307,3 +1307,31 @@ class TestCorpus010(Entries):
                 self.assertEqual(list(m.peek(0x1000, 3)), [hi, lo, 0x77])
                 self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (lo, 0x34, 1))
                 self.assertEqual(list(m.peek(0, 0x100)), before, "FAC and zero page unchanged")
+
+
+class TestNumberReader(Entries):
+    """$EC4A reads a number from the text (basic.corpus.001 answer 3; titles
+    in .008 answer 1 and .012)."""
+
+    MINUTK = 0xC9                     # our tokenizer's minus (src/basic/basic.s)
+
+    def read(self, text: bytes):
+        self.text(text)
+        c = text[0]
+        p = 0x24 | (0 if 0x30 <= c <= 0x39 else 1)       # carry clear for a digit, as CHRGOT
+        r = self.call("BAS_EC4A", a=c, x=0x34, y=0x56, p=p)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return value(list(self.m.peek(0x9D, 6))), word(self.m, TXTPTR) - TXT
+
+    def test_numbers(self):
+        for text, want, after in ((b"12.5,", 12.5, 4), (b".5:", 0.5, 2), (b"1E3", 1000.0, 3),
+                                  (b"7", 7.0, 1), (b"0)", 0.0, 1)):
+            with self.subTest(text=text):
+                v, used = self.read(text)
+                self.assertAlmostEqual(v, want, places=6)
+                self.assertEqual(used, after, "TXTPTR on the first character after the number")
+
+    def test_minus_token_is_not_taken(self):
+        self.m.poke(0x9D, fac(5.0))
+        v, used = self.read(bytes([self.MINUTK]) + b"3")
+        self.assertEqual((v, used), (0.0, 0))

@@ -4,6 +4,16 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — $EC4A, missed in the 008 round
+
+basic.corpus.001 answer 3 had $EC4A (the number reader), and 008 named it
+among its 13 addresses, but only twelve entries went in. In our build
+$EC4A was inside a string routine, so five titles' calls ran the wrong
+code. basic.corpus.012's entry log showed it, by comparing its targets
+with abi/entries.json. FIN starts its own unit right after INT's, so
+pinning it on $EC4A cost no bytes. Lesson: when a contract lists N
+addresses, check that N entries exist before closing the round.
+
 ## 2026-12-12 — basic.corpus.010: $DEE9, $EBF2, $DA6B
 
 All three were already on their addresses after the earlier alignment

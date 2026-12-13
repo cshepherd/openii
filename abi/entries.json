@@ -688,6 +688,16 @@
    "note": "FAC := the largest whole number not above it; returns A = the exponent, Y 0. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_EC4A",
+   "addr": "EC4A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FIN",
+   "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket; titles in basic.corpus.008 answer 1 and basic.corpus.012",
+   "verify": false,
+   "note": "Number reader: A = the current character, carry clear for a digit (as CHRGOT); FAC = the number; TXTPTR on the first character after it; a minus token is not taken (FAC 0). MatheMagic, MindProberA, DARKHORN, tasc-compiler, hackchal, f15se."
+  },
+  {
    "name": "BAS_ED24",
    "addr": "ED24",
    "kind": "call",
