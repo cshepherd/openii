@@ -514,7 +514,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   corpus.001 answer 1, .003 answer 1; test_corpus_entries)
             if e["name"] in ("BAS_DD7B", "BAS_DEBE", "BAS_DEC0",  # CHRGET, or BASIC's
                              "BAS_DD6C", "BAS_DD67", "BAS_E105",
-                             "BAS_E5FD", "BAS_E484"):  # (and BASIC's tables)  #   error handler:
+                             "BAS_E5FD", "BAS_E484",   # (and BASIC's tables)  #   error handler:
+                             "BAS_DFE3"):
                 continue                   #   need a cold start; test_corpus_entries checks their S
             if e["name"] == "BAS_D3C3":    # a block copy through $94-$97, X pages: with any
                 continue                   #   registers it overwrites RAM (test_corpus_entries)

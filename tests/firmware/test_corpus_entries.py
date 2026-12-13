@@ -1424,6 +1424,68 @@ class TestCorpus014(Entries):
                         self.assertEqual((r.a, r.x, r.y, m.peek(0x24)[0]), (ch + 1, 0x07, ch, ch + 1))
                         self.assertEqual(r.p & 0xC3, 0x80, "N set, V, Z, C clear")
 
+    def test_dfe3_finds_or_makes_the_variable(self):
+        # answer 6, no variables yet: the name at the current character, the
+        # first two characters counting, % integer, $ string; a new one 7
+        # bytes at ARYTAB; TXTPTR after the name; A/Y = VARPNT, X 0, P $34
+        m = self.m
+        cases = ((b"AB%=5", 3, (0xC1, 0xC2), 0x80, 0x00),
+                 (b"X", 1, (0x58, 0x00), 0x00, 0x00),
+                 (b"X$", 2, (0x58, 0x80), 0x00, 0xFF),
+                 (b"LONGNAME=1", 8, (0x4C, 0x4F), 0x00, 0x00))
+        for text, after, name, intflg, valtyp in cases:
+            with self.subTest(text=text):
+                self.setUp()
+                m = self.m
+                self.text(text)
+                r = self.call("BAS_DFE3", a=0x5A, x=0x77, y=0x66, p=0xF7)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, TXTPTR), TXT + after, "TXTPTR after the name")
+                self.assertEqual(tuple(m.peek(0x81, 2)), name)
+                self.assertEqual((word(m, 0x83), word(m, 0x9B)), (0x0805, 0x0803), "VARPNT, LOWTR")
+                self.assertEqual((word(m, ARYTAB), word(m, STREND)), (0x080A, 0x080A))
+                self.assertEqual((m.peek(0x12)[0] & 0x80, m.peek(VALTYP)[0]), (intflg, valtyp))
+                self.assertEqual(list(m.peek(0x0805, 5)), [0] * 5, "a zero value")
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x05, 0x00, 0x08, 0x00))
+
+    def test_dfe3_finds_an_existing_variable(self):
+        # the Home Filer demo: 'OP%' made (VARNAM $CF $D0), then found again
+        m = self.m
+        self.text(b"OP%")
+        self.call("BAS_DFE3")
+        self.text(b"OP%")
+        r = self.call("BAS_DFE3")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(tuple(m.peek(0x81, 2)), (0xCF, 0xD0))
+        self.assertEqual((word(m, ARYTAB), word(m, 0x83)), (0x080A, 0x0805), "not made twice")
+        # X when the variable already exists was not measured (every example
+        # of answer 6 makes one): not checked
+        self.assertEqual((r.a, r.y, r.p & 0xC3), (0x05, 0x08, 0x00))
+
+    def test_dfe3_array_and_bad_name(self):
+        # 'Q(3)': the array Q, 11 reals (STREND $0803 to $0841), element $0819,
+        # X $0F, TXTPTR after the ')'; a non-letter: ?SYNTAX ERROR
+        m = self.m
+        self.text(b"Q(3)")
+        r = self.call("BAS_DFE3")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y), (0x19, 0x0F, 0x08))
+        self.assertEqual((word(m, STREND), word(m, TXTPTR)), (0x0841, TXT + 4))
+        self.setUp()
+        self.text(b"1A")
+        self.error(self.call("BAS_DFE3"), "?SYNTAX ERROR")
+
+    def test_f000_matches_blitzkriegs_call(self):
+        # basic.corpus.016 answer 2 (no general interface: basic.corpus.014
+        # answer 1): A $00 X $38 Y $00 P $35, FAC $0F $12 $08 $55 $00 $00;
+        # returns A X Y $00, P $36, the FAC zero (exponent $00)
+        m = self.m
+        m.poke(0x9D, [0x0F, 0x12, 0x08, 0x55, 0x00, 0x00])
+        r = self.call("BAS_F000", a=0x00, x=0x38, y=0x00, p=0x35)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, 0x00, 0x00, 0x02))
+        self.assertEqual(m.peek(0x9D)[0], 0x00, "the FAC zero")
+
     def test_fe7f_returns_at_once(self):
         # answer 1: A, X, Y and every flag unchanged; no memory change
         m = self.m

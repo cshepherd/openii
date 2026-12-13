@@ -291,24 +291,6 @@ HPOSN       LDA   HGRY
 HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
 
 *@unit
-* HCOLADJ: HTMP := colour byte A for HCOLB's column.  The byte is for even
-* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
-* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
-HCOLADJ     STA   HTMP
-            LDA   HCOLB
-            LSR
-            BCC   :done
-            LDA   HTMP
-            AND   #$7F
-            BEQ   :done             ; black
-            CMP   #$7F
-            BEQ   :done             ; white
-            LDA   HTMP
-            EOR   #$7F
-            STA   HTMP
-:done       RTS
-
-*@unit
 * HPUT: write the dot at HPOSN's place in colour byte HLASTC (HPUTT: in
 * the pattern already in HTMP).  Bit 7 comes from the colour.
 HPUT        LDA   HLASTC

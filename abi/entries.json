@@ -369,6 +369,16 @@
    "note": "Integer variable fetch: FAC from the high-first 16 bits at ($A0); A exponent, Y 0. MatheMagic, f15se."
   },
   {
+   "name": "BAS_DFE3",
+   "addr": "DFE3",
+   "kind": "call",
+   "impl": "jump",
+   "target": "PTRGET",
+   "source": "LAB: contract basic.corpus.014 answer 6, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.016 answer 1",
+   "verify": false,
+   "note": "Finds or creates the variable named at the current character (CHRGOT); VARNAM, VARPNT, LOWTR set; TXTPTR after the name; returns A/Y = VARPNT, X 0, P $34. Home Filer demo, Transitions 2, ManagingForSuccessPeopleManagement2."
+  },
+  {
    "name": "BASIC_COLD",
    "addr": "E000",
    "kind": "nonreturning",
@@ -746,6 +756,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Negates FAC unless zero; returns A = FACSGN; X, Y kept. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F000",
+   "addr": "F000",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.corpus.014 answer 1 (no general interface), basic.corpus.016 answer 2 (Blitzkrieg's call), reference-measured, owner-reviewed tickets 2026-12-13; owner decision 2026-12-13 to match the one measured call",
+   "verify": false,
+   "note": "Matches one measured call only: returns with the FAC zero, A X Y $00, Z set, N and C clear. Blitzkrieg.",
+   "target": "ZFAC0"
   },
   {
    "name": "BAS_F114",

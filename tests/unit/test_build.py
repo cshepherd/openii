@@ -131,14 +131,14 @@ class TestBuildChecksFail(unittest.TestCase):
             self.assemble(target=t)
 
     def test_65816_opcode_is_refused(self):
-        self.edit("src/basic/hclr.s", "HSTEPY      BIT   LSY", "HSTEPY      XBA\n            BIT   LSY")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     XBA\n            LDA   #$10")
         errs = self.assemble()
         self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
 
     def test_rockwell_bit_opcode_is_refused(self):
-        self.edit("src/basic/hclr.s", "HSTEPY      BIT   LSY", "HSTEPY      HEX   07\n            BIT   LSY")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     HEX   07\n            LDA   #$10")
         # HEX is Data to the assembler: the check reads Code lines, so emit it as code
-        self.edit("src/basic/hclr.s", "HEX   07", "SMB0  $10")
+        self.edit("src/text80/text80.s", "HEX   07", "SMB0  $10")
         try:
             errs = self.assemble()
         except build.BuildError:
@@ -162,12 +162,12 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("c8.s" in e and ":main" in e and "twice" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/basic/hclr.s", "HSTEPY      BIT   LSY", "HSTEPY      STA   $D7\n            BIT   LSY")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $D7\n            LDA   #$10")
         errs = self.assemble()
         self.assertTrue(any("$00D7" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
-        self.edit("src/basic/hclr.s", "HSTEPY      BIT   LSY", "HSTEPY      STA   $0300\n            BIT   LSY")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $0300\n            LDA   #$10")
         errs = self.assemble()
         self.assertTrue(any("$0300" in e for e in errs), errs)
 
