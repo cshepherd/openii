@@ -64,13 +64,13 @@ FSUBT       LDA   FACSGN
             STA   FACSGN
             EOR   ARGSGN                 ; COMPLEMENT ARISGN.
             STA   ARISGN
-FADDL       LDA   FACEXP                 ; SET CODES ON FACEXP.  OpenII: $E7C1
-            JMP   FADDT                  ; [Y]=ARGEXP..
+            JMP   FADDL                  ; [Y]=ARGEXP..
 ZSTORD      EQU   STORDO
 *@unit
 FADD5       JSR   SHIFTR                 ; DO A LONG SHIFT.
             BCC   FADD4                  ; CONTINUE WITH ADDITION.
 FADD        JSR   CONUPK
+FADDL       LDA   FACEXP                 ; SET CODES ON FACEXP.  OpenII: $E7C1
 FADDT       BNE   JCC11                  ; IF FAC=0, RESULT IS IN ARG.
             JMP   MOVFA
 JCC11
@@ -682,6 +682,8 @@ ABS         LSR   FACSGN
 *----------------------------------------------------------------------
 * COMPARE TWO NUMBERS.
 *----------------------------------------------------------------------
+* OpenII: two spare bytes, so that with SIGN on $EB82 FCOMP is on $EBB2.
+            DS    2
 * A=1 IF ARG .LT. FAC.
 * A=0 IF ARG=FAC.
 * A=-1 IF ARG .GT. FAC.
@@ -719,7 +721,8 @@ FOUTCP      CPX   FACEXP
 FCOMPC      LDA   FACSGN
             BCC   FCOMPD
             EOR   #$FF
-FCOMPD      BRA   FCOMPS                 ; A PART OF SIGN SETS ACCA UP.
+FCOMPD      JMP   FCOMPS                 ; A PART OF SIGN SETS ACCA UP.
+*                                          OpenII: JMP, so INT is on $EC23
 
 *----------------------------------------------------------------------
 * GREATEST INTEGER FUNCTION.

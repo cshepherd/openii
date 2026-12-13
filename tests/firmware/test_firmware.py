@@ -533,7 +533,11 @@ class TestStackBalance(unittest.TestCase):
                 m.poke(0x26, [0x00, 0x20]) #   cycles (basic.hires.f53a.001 notes); its
                 m.poke(0xE5, [0x00])       #   length comes from $E0-$E2 (answer 2)
                 m.poke(0x30, [0x81])
-            r = m.call(e["name"], a=0x05, sp=0xF0, max_cycles=2_000_000)
+            if e["name"] == "BAS_F1D8":    # CALL's transfer goes to the FAC's address:
+                m.poke(0x9D, [0x8E, 0xC0, 0, 0, 0, 0])   #   12288, an RTS there
+                m.poke(0x3000, [0x60])
+            x = 3 if e["name"] == "BAS_F259" else 0   # VTAB's end: X 0 is ?ILLEGAL QUANTITY
+            r = m.call(e["name"], a=0x05, x=x, sp=0xF0, max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])
 

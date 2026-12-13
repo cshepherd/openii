@@ -1938,7 +1938,7 @@ LET         JSR   PTRGET                 ; GET PNTR TO VARIABLE INTO "VARPNT".
 COPNUM
             PLA                          ; GET NUMBER TYPE.
 QINTGR      BPL   COPFLT                 ; STORE A FLTING NUMBER.
-            JSR   ROUND                  ; ROUND INTEGER.
+INTSTO      JSR   ROUND                  ; ROUND INTEGER.  OpenII: $DA65
             JSR   AYINT                  ; MAKE 2-BYTE NUMBER.
             LDY   #$00
             LDA   FACMO                  ; GET HIGH.
@@ -2122,6 +2122,13 @@ DOAGIN      LDX   #$FE                   ; OpenII: ONERR code 254 (AS p.81)
             STY   {TXTPTR+$01}
             RTS                          ; GO TO "NEWSTT".
 *@unit
+* OpenII: GETKEY ($D553): one key through KSW, bit 7 clear; Y $00, X kept
+* (basic.corpus.008 answer 1).
+GETKEY      JSR   RDKEY
+            AND   #$7F
+            LDY   #$00
+            RTS
+*@unit
 GET         JSR   ERRDIR                 ; DIRECT IS NOT OK.
 GETTTY      LDX   #<{BUF+$01}            ; POINT TO 0.
             LDY   #>{BUF+$01}
@@ -2165,7 +2172,7 @@ INPSET      JSR   ERRDIR                 ; USE COMMON ROUTINE SINCE DEF DIRECT
 * OpenII: "?" through OUTDO, then the line with the prompt $80: what
 * BASIC.SYSTEM's hooks see (basic.input.prefix.001 answer 2).
 QINLIN      JSR   OUTQST                 ; "?"
-QIN80       LDA   #$80
+QIN80       LDA   #$80                   ; OpenII: $D52C
             JMP   INLINP
 READST      LDX   DATPTR                 ; GET LAST DATA LOCATION.
             LDY   {DATPTR+$01}
@@ -2506,6 +2513,8 @@ FORPSH      JSR   ROUND                  ; PUT ROUNDED FAC ON STACK.
             LDA   FACEXP
             PHA
             JMP   (INDEX1)               ; RETURN.
+* OpenII: two spare bytes, so FRMEVL and QOPSGN fall on $DD7B and $DE59.
+            DS    2
 QOP         LDY   #$FF
             PLA                          ; GET HIGH PRECEDENCE OF LAST OP.
 QOPGO       BEQ   QOPRTS                 ; DONE !
@@ -3249,6 +3258,8 @@ GIVAYF      STZ   VALTYP
             STY   {FACHO+$01}
             LDX   #$90                   ; SET EXPONENT TO 2^16.
             JMP   FLOATS                 ; TURN IT TO A FLOATING PNT #.
+* OpenII: two spare bytes, so GIVAYF and SNGFLT fall on $E2F2 and $E301.
+            DS    2
 POS         LDY   CH                     ; GET POSITION.  (OpenII: the Monitor's)
 SNGFLT      LDA   #$00
             BEQ   GIVAYF                 ; FLOAT IT.
@@ -3903,6 +3914,9 @@ CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answe
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
+* OpenII: five spare bytes, so CONINT, CONINB and GETADR fall on $E6FB,
+* $E6FE and $E752.
+            DS    5
 * THE "VAL" FUNCTION TAKES A STRING AND TURNS IT INTO
 * A NUMBER BY INTERPRETING THE ASCII DIGITS ETCQ
 * EXCEPT FOR THE PROBLEM THAT A TERMINATOR MUST BE SUPPLIED

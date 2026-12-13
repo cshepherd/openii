@@ -113,6 +113,26 @@
    "note": "Fixed by DOS 3.3's table or code: after DOS loads a program: reset, PRGEND, relink, prompt; at most 6 bytes pushed before the prompt's first CR."
   },
   {
+   "name": "BAS_D52C",
+   "addr": "D52C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "QIN80",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "INPUT's line read: prompt $33 $80, a line through KSW into $0200 (bit 7 clear, $00 at the end); returns A $00, X $FF, Y $01. DARKHORN, PEARL1, MindProberA."
+  },
+  {
+   "name": "BAS_D553",
+   "addr": "D553",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GETKEY",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "GET's key read: one key through KSW, A with bit 7 clear; Y $00, X kept, nothing shown. AnAppleADay1, MindProberA."
+  },
+  {
    "name": "BAS_D566",
    "addr": "D566",
    "kind": "nonreturning",
@@ -201,6 +221,16 @@
    "note": "Fixed by DOS 3.3's table or code: DOS's error X: ONERR, or a BREAK stop if A=3, else returns."
   },
   {
+   "name": "BAS_DA65",
+   "addr": "DA65",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INTSTO",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Store the FAC to an integer variable at FORPNT $85-$86, high byte first, rounding down, also in $A0-$A1; ?ILLEGAL QUANTITY out of -32768..32767; returns A = low, X $9D, Y $01. tasc-compiler, DARKHORN, MindProberA."
+  },
+  {
    "name": "BAS_DAFB",
    "addr": "DAFB",
    "kind": "call",
@@ -228,6 +258,16 @@
    "source": "LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count."
+  },
+  {
+   "name": "BAS_DB57",
+   "addr": "DB57",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_DB5A",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "A space ($A0) through CSW, whatever A holds; returns A $20, X and Y kept. AnAppleADay1."
   },
   {
    "name": "BAS_DB5A",
@@ -292,11 +332,11 @@
    "name": "BAS_DEBE",
    "addr": "DEBE",
    "kind": "call",
-   "impl": "inline",
-   "falls_into": "BAS_DEC0",
+   "impl": "jump",
    "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "$DEC0 with A a comma: past the comma, or ?SYNTAX ERROR."
+   "note": "$DEC0 with A a comma: past the comma, or ?SYNTAX ERROR.",
+   "target": "CHKCOM"
   },
   {
    "name": "BAS_DEC0",
@@ -578,6 +618,16 @@
    "note": "Rounds FAC by $AC (shifted left one bit; a carry out adds one to the last mantissa byte); returns A = the exponent, X and Y kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_EB82",
+   "addr": "EB82",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SIGN",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "The FAC's sign: A $01, $FF or $00, N and Z from A; FAC, X, Y kept. MindProberA, tasc-compiler."
+  },
+  {
    "name": "BAS_EBB2",
    "addr": "EBB2",
    "kind": "call",
@@ -638,6 +688,26 @@
    "note": "Negates FAC unless zero; returns A = FACSGN; X, Y kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_F1D8",
+   "addr": "F1D8",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CALLX",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "CALL's transfer: FAC to LINNUM (negative from 65536), then there with A = high byte, X $9D; its RTS returns to the caller; ?ILLEGAL QUANTITY out of range. AnAppleADay1, tasc-compiler, DARKHORN, MatheMagic."
+  },
+  {
+   "name": "BAS_F259",
+   "addr": "F259",
+   "kind": "call",
+   "impl": "jump",
+   "target": "VTABX",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "VTAB's end: X = row 1-24, CV := X-1 whatever the window, BASL; ?ILLEGAL QUANTITY for 0 or 25; returns X = CV, A = BASL low. DARKHORN, PEARL1, MindProberA, MatheMagic."
+  },
+  {
    "name": "BAS_F273",
    "addr": "F273",
    "kind": "call",
@@ -646,6 +716,16 @@
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by BASIC.SYSTEM's calls: normal text (INVFLG $FF, $F3 zero); returns A=$FF, X=0, Y kept."
+  },
+  {
+   "name": "BAS_F277",
+   "addr": "F277",
+   "kind": "call",
+   "impl": "jump",
+   "target": "DOSINV",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "INVERSE: INVFLG $32 := $3F; returns A $3F, X $00, Y kept. MindProberA, MatheMagic."
   },
   {
    "name": "BAS_F390",
@@ -776,12 +856,31 @@
    "note": "SCALE ($E7) := X; A, X, Y kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_F7EA",
+   "addr": "F7EA",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HTABX",
+   "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "HTAB's end: X = column (0 counts as 256), X-1 places from the row's start, on down the rows past 39; no error; returns X = CH. DARKHORN, PEARL1, MindProberA, MatheMagic."
+  },
+  {
    "name": "PLOT",
    "addr": "F800",
    "kind": "call",
    "impl": "jump",
    "source": "spec-seed; TRM87 p.68; TRM87 pp.65-68, App. B",
    "verify": false
+  },
+  {
+   "name": "MON_F818",
+   "addr": "F818",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Returns at once, nothing changed. GEMSTON1, Space Shuttle."
   },
   {
    "name": "HLINE",
@@ -798,6 +897,15 @@
    "impl": "jump",
    "source": "spec-seed; TRM87; TRM87 pp.65-68, App. B",
    "verify": false
+  },
+  {
+   "name": "MON_F831",
+   "addr": "F831",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Returns at once, nothing changed. CompleteGraphicsSystem TypeSets disks."
   },
   {
    "name": "CLRSCR",
@@ -1086,6 +1194,16 @@
    "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "CV > WNDTOP: CV - 1, BASL/BASH for it, carry clear; CV = WNDTOP: nothing changes, carry set. CH, X, Y kept."
+  },
+  {
+   "name": "MON_FC20",
+   "addr": "FC20",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "VTAB",
+   "source": "LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Up a row with no check: CV-1 (0 becomes $FF), BASL with WNDLFT; returns A = BASL low, X and Y kept. Microbe."
   },
   {
    "name": "VTAB",

@@ -115,6 +115,15 @@ class TestBuildChecksFail(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "negative"):
             self.assemble()
 
+    def test_jump_entry_without_room_needs_its_routine_placed_there(self):
+        # $DEBE is two bytes before $DEC0: only SYNCHR's unit, placed with
+        # CHKCOM on $DEBE, serves it.  A target that cannot land there leaves
+        # a JMP that overruns $DEC0.
+        e = json.loads(json.dumps(self.entries))
+        next(x for x in e if x["name"] == "BAS_DEBE")["target"] = "CHKOPN"
+        with self.assertRaisesRegex(build.BuildError, "negative|DS"):
+            self.assemble(entries=e)
+
     def test_region_overflow_is_an_assembly_error(self):
         t = copy.deepcopy(self.target)
         t["regions"][0]["end"] = "D07F"

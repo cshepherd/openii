@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.008: twelve more, and what stops four titles
+
+Replaying the lab's measured states (answer 3) on OpenII showed our $E2F2,
+$E752, $E6FE and $E77E behave as the reference. The '?OUT OF MEMORY ERROR
+IN 0' in AnAppleADay1 and MindProberA has a different cause: the entry
+log shows a JMP at $00C6, inside CHRGET, to $F114. Our code never writes
+there, so the title does. On OpenII $F114 is the middle of the array-size
+multiply, which can raise that error. The reference must have something
+CHRGET-compatible there. A same-size BRK probe at OMERR (layout unchanged,
+not committed) confirmed the error goes through OMERR with X = $20.
+
+All twelve answered entries fit, and the image shrank (15998 to 15985
+bytes). Most went in by putting our routines at the reference's spacing,
+so one placement covers several entries:
+- SIGN, FCOMP, FCOMPY and INT on $EB82, $EBB2, $EBB8 and $EC23, with 2
+  spare bytes and a BRA made a JMP;
+- FADD and FADDL on $E7BE and $E7C1, with FADDL's LDA moved into FADD;
+- GIVAYF and SNGFLT, 2 spare bytes; CONINT, CONINB and GETADR, 5 bytes;
+  FRMEVL and QOPSGN, 2 bytes;
+- CHKCOM on $DEBE, two bytes before SYNCHR on $DEC0. The build's first
+  pass no longer emits a JMP for a jump entry with less than three bytes
+  of room; if pinning does not serve it, pass 2's JMP overruns as before.
+NORMAL and INVERSE now share $F273/$F277's code. $F818 and $F831 are RTS,
+$FC20 is DEC CV into VTAB, and $DB57 is LDA #$20 and a BIT skip into OUTDO.
+
 ## 2026-12-12 — basic.corpus.007: $FF65, $F390, $DE59, $E77E
 
 $FF65 is the Monitor with a bell (CLD, JSR BELL, into MON at $FF69).

@@ -343,12 +343,8 @@ HOMES       JMP   HOME
 *@unit
 * NORMAL, INVERSE, FLASH: INVFLG $FF, $3F, $7F (basic.text.001) and $F3
 * 0, 0, $40 (basic.dos.003 answer 2).
-NORMS       STZ   FLSHMK
-            JMP   SETNORM
-
-*@unit
-INVS        STZ   FLSHMK
-            JMP   SETINV
+NORMS       EQU   DOSNRM            ; (the same: DOSNRM and DOSINV below)
+INVS        EQU   DOSINV
 
 *@unit
 * FLASH: INVFLG $7F (the character set's flashing half); contract
@@ -365,7 +361,7 @@ FLASHS      LDA   #$40
 HTABS       JSR   GETBYT
             TXA
             BEQ   FCERRB
-            DEX
+HTABX       DEX                     ; $F7EA: X 0 counts as 256 (basic.corpus.008)
 :wrap       CPX   WNDWDTH
             BCC   :set
             TXA
@@ -380,7 +376,7 @@ HTABS       JSR   GETBYT
 
 * VTAB n, 1-24, absolute (AS p.50).
 VTABS       JSR   GETBYT
-            DEX
+VTABX       DEX                     ; $F259 (basic.corpus.008 answer 1)
             CPX   #24
             BCS   FCERRB
             TXA
@@ -432,7 +428,7 @@ FCERRB      JMP   FCERR
 *@unit
 * CALL a, -65535 to 65535 (AS p.43): JSR there; its RTS goes on.
 CALLS       JSR   FRMNUM
-            JSR   GETADR
+CALLX       JSR   GETADR            ; $F1D8 (basic.corpus.008 answer 1)
             JMP   (POKER)
 
 * & (AS p.122): the token's dispatch is AMPERV-1 ($3F5): see basic.s STMDSP.
@@ -707,9 +703,12 @@ DOSSTM      PHP
 
 *@unit
 * DOSNRM ($F273): normal text: INVFLG $FF and $F3 zero; returns A = $FF,
-* X = 0, Y kept.
-DOSNRM      LDX   #$00
+* X = 0, Y kept.  DOSINV ($F277): inverse, the same with INVFLG $3F
+* (basic.corpus.008 answer 1).  Also NORMAL's and INVERSE's statements.
+DOSNRM      LDA   #$FF
+            BNE   DOSTXT
+DOSINV      LDA   #$3F
+DOSTXT      LDX   #$00
             STX   FLSHMK
-            LDA   #$FF
             STA   INVFLG
             RTS

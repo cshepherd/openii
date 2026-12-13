@@ -371,6 +371,8 @@ def generate_master(target: dict, entries: list[dict], asm_dir: Path,
         items.append((start, 0, lines))
 
     pins = []
+    addrs = sorted(h(x["addr"]) for x in entries)
+    room = {a: (addrs[i + 1] if i + 1 < len(addrs) else 0x10000) - a for i, a in enumerate(addrs)}
     for e in entries:
         addr = h(e["addr"])
         name = e["name"]
@@ -383,6 +385,10 @@ def generate_master(target: dict, entries: list[dict], asm_dir: Path,
             if u.pinned == name:
                 items.append((u.base, 1, [u.name, f"            PUT   units/{u.path.name}"]))
             continue
+        elif impl == "jump" and measure and room[addr] < 3:
+            # Pass 1: no room for a JMP before the next entry, so only
+            # pin_units can serve it; if it does not, pass 2's JMP overruns.
+            lines = [name]
         elif impl == "jump":
             lines = [f"{name:<11} JMP   {e.get('target', name + '_I')}"]
         elif impl == "inline":

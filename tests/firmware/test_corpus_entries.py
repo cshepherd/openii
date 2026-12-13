@@ -1072,6 +1072,137 @@ class TestCorpus007(Entries):
         self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x20, 0x20, 0x00))
 
 
+class TestCorpus008(Entries):
+    """basic.corpus.008 answers 1 and 2."""
+
+    WNDLFT, WNDWDTH, WNDTOP, WNDBTM, CH, CV, BASL = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28
+
+    def test_f1d8_calls_the_fac_as_an_address(self):
+        m = self.m
+        m.poke(0x1200, [0x85, 0x06, 0x86, 0x07, 0x84, 0x08, 0x60])    # STA $06; STX $07; STY $08; RTS
+        for f in (4608.0, 4608.0 - 65536):
+            with self.subTest(f=f):
+                m.poke(0x9D, fac(f))
+                r = self.call("BAS_F1D8", a=0x11, x=0x22, y=0x33)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x06, 3)), [0x12, 0x9D, 0x00])
+                self.assertEqual(word(m, LINNUM), 0x1200)
+
+    def test_f1d8_out_of_range(self):
+        self.m.poke(0x9D, fac(70000.0))
+        self.error(self.call("BAS_F1D8"), "?ILLEGAL QUANTITY")
+
+    def test_f259_vtab(self):
+        m = self.m
+        m.poke(self.WNDLFT, [0, 40, 10, 24, 5, 0])
+        r = self.call("BAS_F259", x=3)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.peek(self.CV)[0], word(m, self.BASL)), (2, 0x0500), "whatever the window")
+        self.assertEqual((m.cpu.x, m.cpu.a), (2, 0x00))
+        for x in (0, 25):
+            with self.subTest(x=x):
+                self.error(self.call("BAS_F259", x=x), "?ILLEGAL QUANTITY")
+
+    def test_f7ea_htab(self):
+        m = self.m
+        for x, ch, down in ((9, 8, 0), (41, 0, 1), (0, 15, 6), (255, 14, 6)):
+            with self.subTest(x=x):
+                m.poke(self.WNDLFT, [0, 40, 0, 24, 30, 2])
+                m.poke(self.BASL, [0x00, 0x05])
+                r = self.call("BAS_F7EA", x=x)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.peek(self.CH)[0], m.peek(self.CV)[0], m.cpu.x), (ch, 2 + down, ch))
+                rows = [0x0500, 0x0580, 0x0600, 0x0680, 0x0700, 0x0780, 0x0428]   # rows 2 to 8
+                self.assertEqual(word(m, self.BASL), rows[down])
+
+    def test_db57_prints_a_space(self):
+        m = self.m
+        m.poke(0x0310, [0x8D, 0x20, 0x03, 0xEE, 0x21, 0x03, 0x60])   # STA $0320; INC $0321; RTS
+        m.poke(0x0320, [0, 0])
+        m.poke(0x36, [0x10, 0x03])
+        r = self.call("BAS_DB57", a=0x41, x=0x12, y=0x34)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.peek(0x0320)[0], m.peek(0x0321)[0]), (0xA0, 1))
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x20, 0x12, 0x34))
+
+    def test_d553_reads_a_key(self):
+        m = self.m
+        m.bus.type_keys(b"Q")
+        r = self.call("BAS_D553", a=0x05, x=0xFC, y=0x01)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x51, 0xFC, 0x00))
+
+    def test_d52c_reads_a_line(self):
+        m = self.m
+        m.bus.type_keys(b"HELLO\r")
+        r = self.call("BAS_D52C", a=0x29, x=0x24, y=0x20)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(m.peek(0x33)[0], 0x80)
+        self.assertEqual(bytes(m.peek(0x0200, 6)), b"HELLO\x00")
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x00, 0xFF, 0x01))
+        screen = "\n".join(self.s.screen())
+        self.assertIn("HELLO", screen)
+        self.assertNotIn("?", screen, "the $80 prompt shows nothing")
+
+    def test_eb82_sign(self):
+        m = self.m
+        for f, want in ((2.5, 0x01), (-0.5, 0xFF), (0.0, 0x00)):
+            with self.subTest(f=f):
+                m.poke(0x9D, fac(f))
+                r = self.call("BAS_EB82", a=0x81, x=0xED, y=0x00)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (want, 0xED, 0x00))
+                self.assertEqual((self.flags()["n"], self.flags()["z"]), (want == 0xFF, want == 0))
+                self.assertEqual(list(m.peek(0x9D, 6)), fac(f))
+
+    def test_da65_stores_an_integer(self):
+        m = self.m
+        m.poke(0x85, [0x00, 0x10])
+        for f, hi, lo in ((422.0, 0x01, 0xA6), (-2.7, 0xFF, 0xFD)):
+            with self.subTest(f=f):
+                m.poke(0x9D, fac(f) + [0])
+                r = self.call("BAS_DA65", a=0xBE, x=0x00, y=0x17)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x1000, 2)), [hi, lo])
+                self.assertEqual(list(m.peek(0xA0, 2)), [hi, lo])
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (lo, 0x9D, 0x01))
+        m.poke(0x9D, fac(40000.0))
+        self.error(self.call("BAS_DA65"), "?ILLEGAL QUANTITY")
+
+    def test_f277_inverse(self):
+        m = self.m
+        m.poke(0x32, 0xFF)
+        r = self.call("BAS_F277", a=0xF2, x=0x55, y=0x01)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(m.peek(0x32)[0], 0x3F)
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x3F, 0x00, 0x01))
+
+    def test_f818_and_f831_return_at_once(self):
+        m = self.m
+        for name in ("MON_F818", "MON_F831"):
+            with self.subTest(name=name):
+                m.bus.events.clear()
+                before = list(m.peek(0, 0x100))
+                r = self.call(name, a=0x42, x=0x60, y=0x01, p=0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y, m.cpu.get_p() & 0xCF), (0x42, 0x60, 0x01, 0x05))
+                self.assertEqual(list(m.peek(0, 0x100)), before)
+                self.assertLess(r.cycles, 20)
+
+    def test_fc20_up_a_row_unchecked(self):
+        m = self.m
+        for cv, want in ((13, 12), (0, 0xFF), (5, 4)):
+            with self.subTest(cv=cv):
+                m.poke(self.WNDLFT, [3, 37, 5, 24, 0, cv])
+                r = self.call("MON_FC20", a=0x0D, x=0xF5, y=0x00)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(m.peek(self.CV)[0], want)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (m.peek(self.BASL)[0], 0xF5, 0x00))
+        m.poke(self.CV, 13)
+        self.call("MON_FC20")
+        self.assertEqual(word(m, self.BASL), 0x0628 + 3, "row 12 plus WNDLFT")
+
+
 
 if __name__ == "__main__":
     unittest.main()
