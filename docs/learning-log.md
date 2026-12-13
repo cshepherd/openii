@@ -6,6 +6,9 @@ module, emulator discrepancies. Newest first.
 
 ## 2026-12-12 — basic.corpus.008: twelve more, and what stops four titles
 
+basic.corpus.009 asks what the reference does at $F114 and $FF00, and
+whether the titles' $00C6 patch happens on the reference too.
+
 Replaying the lab's measured states (answer 3) on OpenII showed our $E2F2,
 $E752, $E6FE and $E77E behave as the reference. The '?OUT OF MEMORY ERROR
 IN 0' in AnAppleADay1 and MindProberA has a different cause: the entry
