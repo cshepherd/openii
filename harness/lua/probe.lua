@@ -193,6 +193,37 @@ local function write_rom_reads()
   if nromreads >= MAX_ROMREADS then out:write("ROMREADS_FULL\n") end
 end
 
+-- record_screen_writes (instrumentation): writes to the text pages
+-- ($0400-$07FF, main or auxiliary as the switches select), by writer PC and
+-- value written: {n, frame, first address}.  The PC is the CPU's at the
+-- write, within the writing instruction (the harness test measures where).
+-- Values are RAM contents, as a screen snapshot's are.
+local scrwrites, nscrwrites = {}, 0
+local MAX_SCRWRITES = 4000
+local function start_screen_writes()
+  if openii_scrwrite_tap then return end
+  local state_pc = cpu.state["PC"]
+  openii_scrwrite_tap = space:install_write_tap(0x0400, 0x07FF, "openii_scrwrites", function(off, data, mask)
+    local key = state_pc.value * 256 + (data & 0xFF)
+    local e = scrwrites[key]
+    if e then
+      e.n = e.n + 1
+    elseif nscrwrites < MAX_SCRWRITES then
+      nscrwrites = nscrwrites + 1
+      scrwrites[key] = {n = 1, frame = screen:frame_number(), addr = off}
+    end
+    return data
+  end)
+end
+
+local function write_screen_writes()
+  if not openii_scrwrite_tap then return end
+  for key, e in pairs(scrwrites) do
+    out:write(string.format("SCRWRITE %04X %02X %d %d %04X\n", key // 256, key % 256, e.n, e.frame, e.addr))
+  end
+  if nscrwrites >= MAX_SCRWRITES then out:write("SCRWRITES_FULL\n") end
+end
+
 local function write_entries()
   if not openii_entry_tap then return end
   for key, e in pairs(entries) do
@@ -236,6 +267,7 @@ local function finish(status)
   end
   write_entries()
   write_rom_reads()
+  write_screen_writes()
   out:write(string.format("PC %04X\n", cpu.state["PC"].value))
   out:write(string.format("FRAME %d\n", screen:frame_number()))
   out:write("STATUS " .. status .. "\n")
@@ -298,6 +330,9 @@ openii_probe_sub = emu.add_machine_frame_notifier(function()
     step = step + 1
   elseif s.op == "record_rom_reads" then
     start_rom_reads()
+    step = step + 1
+  elseif s.op == "record_screen_writes" then
+    start_screen_writes()
     step = step + 1
   elseif s.op == "record_entries" then
     start_entries()

@@ -105,6 +105,16 @@ class TestRomReadsParse(unittest.TestCase):
         self.assertEqual(mame._mame_step({"op": "record_rom_reads"}), {"op": "record_rom_reads"})
 
 
+class TestScreenWritesParse(unittest.TestCase):
+    def test_screen_writes_parsed(self):
+        r = mame._parse("SCRWRITE 0305 AF 3 41 0401\nSCRWRITES_FULL\nSTATUS DONE\n", "", 0.0)
+        self.assertEqual(r.screen_writes, [{"pc": 0x0305, "data": 0xAF, "n": 3, "frame": 41, "addr": 0x0401}])
+        self.assertTrue(r.screen_writes_full)
+
+    def test_step_is_known(self):
+        self.assertEqual(mame._mame_step({"op": "record_screen_writes"}), {"op": "record_screen_writes"})
+
+
 class TestDisplayMode(unittest.TestCase):
     """The probe reports the display switches with each snapshot (bit 7 of
     the IIe's status reads $C01A-$C01F, never $C010, which clears the
@@ -282,6 +292,30 @@ class TestMameEntries(unittest.TestCase):
         self.assertEqual(got, {(0x0300, 0xFB09)}, r.rom_reads)
         self.assertEqual(r.rom_reads[0]["n"], 1)
         self.assertFalse(r.rom_reads_full)
+
+    def test_screen_writes_name_the_writer(self):
+        # $0300 LDA #$C1, STA $0400, LDA #$AF, STA $0401, RTS: two writes from
+        # RAM; the Monitor's echo of the typed line is written from the ROM.
+        code = "300:A9 C1 8D 00 04 A9 AF 8D 01 04 60\r300G\r"
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+            {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+            {"op": "type", "text": "CALL -151\r"},
+            {"op": "wait_text", "text": "*", "timeout_frames": 300},
+            {"op": "record_screen_writes"},
+            {"op": "type", "text": code},
+            {"op": "wait_frames", "n": 600}]}
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+        self.assertEqual(r.status, "DONE", r.detail)
+        ram = sorted((e["data"], e["addr"]) for e in r.screen_writes if e["pc"] < 0xC000)
+        self.assertEqual(ram, [(0xAF, 0x0401), (0xC1, 0x0400)], r.screen_writes)
+        for e in r.screen_writes:
+            if e["pc"] < 0xC000:
+                want = 0x0302 if e["data"] == 0xC1 else 0x0307
+                self.assertTrue(want <= e["pc"] <= want + 3, hex(e["pc"]))
+        self.assertTrue(any(e["pc"] >= 0xC000 for e in r.screen_writes), "the ROM's echo is recorded too")
+        self.assertFalse(r.screen_writes_full)
 
     def test_without_the_step_nothing_is_recorded(self):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()

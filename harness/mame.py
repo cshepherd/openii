@@ -131,6 +131,11 @@ class MameRun:
     # {"pc" (the reading instruction), "addr", "n", "frame"}; addresses only
     rom_reads: list[dict] = field(default_factory=list)
     rom_reads_full: bool = False
+    # record_screen_writes: writes to $0400-$07FF as {"pc" (the CPU's, within
+    # the writing instruction), "data" (the value written), "n", "frame",
+    # "addr" (the first one's)}
+    screen_writes: list[dict] = field(default_factory=list)
+    screen_writes_full: bool = False
     region_hashes: list[int] = field(default_factory=list)
     frame: int = 0
     pc: int = 0
@@ -241,6 +246,8 @@ def _mame_step(s: dict) -> dict:
         return {"op": "record_entries"}
     if op == "record_rom_reads":
         return {"op": "record_rom_reads"}
+    if op == "record_screen_writes":
+        return {"op": "record_screen_writes"}
     if op == "peek":
         addr, n = int(str(s["addr"]), 16), int(s.get("len", 1))
         if addr < 0 or n < 1 or addr + n > 0xC000:
@@ -276,6 +283,12 @@ def _parse(text: str, log: str, wall: float) -> MameRun:
             r.rom_reads.append({"pc": int(pc, 16), "addr": int(addr, 16), "n": int(n), "frame": int(fr)})
         elif tag == "ROMREADS_FULL":
             r.rom_reads_full = True
+        elif tag == "SCRWRITE":
+            pc, data, n, fr, addr = ln.split()[1:]
+            r.screen_writes.append({"pc": int(pc, 16), "data": int(data, 16), "n": int(n),
+                                    "frame": int(fr), "addr": int(addr, 16)})
+        elif tag == "SCRWRITES_FULL":
+            r.screen_writes_full = True
         elif tag == "ENTRIES_FULL":
             r.entries_full = True
         elif tag == "PEEK":
