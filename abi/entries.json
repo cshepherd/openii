@@ -172,6 +172,16 @@
    "note": "Clears the variables, keeps the program: ARYTAB and STREND := VARTAB, FRETOP := MEMSIZ, DATPTR := TXTTAB-1, TEMPPT $55, SUBFLG and $7A 0; returns to the address on top of the stack with S $F8, A $00, X $F8, Z set. The SSI titles jump to it after $D64B; ProGolf, StoneOfSysyphus."
   },
   {
+   "name": "BAS_D697",
+   "addr": "D697",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STXTPT",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "TXTPTR := TXTTAB-1; returns A = the new high byte, X and Y kept, C set unless TXTTAB was 0. Computer Bismarck, President Elect, Monty Plays Scrabble."
+  },
+  {
    "name": "BAS_D7D2",
    "addr": "D7D2",
    "kind": "nonreturning",
@@ -211,6 +221,16 @@
    "note": "Goes on with the next statement from TXTPTR: the rest of the line at ':', the next line (CURLIN updated) at a program line's end, the prompt at a typed line's end, ?SYNTAX ERROR at anything else; the caller's stack kept. DOS and the SSI titles' RAM code enter it."
   },
   {
+   "name": "BAS_D849",
+   "addr": "D849",
+   "kind": "call",
+   "impl": "jump",
+   "target": "RESTOR",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "DATPTR := TXTTAB-1; returns A, Y = it, X kept, C set unless the low byte was 0. Monty Plays Scrabble."
+  },
+  {
    "name": "BAS_D865",
    "addr": "D865",
    "kind": "call",
@@ -239,6 +259,16 @@
    "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Integer store without the conversion: $A0 (high), $A1 (low) to (FORPNT); A low byte, Y 1. f15se."
+  },
+  {
+   "name": "BAS_DAD7",
+   "addr": "DAD7",
+   "kind": "call",
+   "impl": "jump",
+   "target": "NEWCHR",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Carries on with a PRINT statement from the current character at TXTPTR. Video Vegas."
   },
   {
    "name": "BAS_DAFB",
@@ -447,6 +477,16 @@
    "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Compacts string space: strings in use move up toward MEMSIZ with their descriptors, FRETOP rises. ManagingForSuccess 1-3, video_vegas."
+  },
+  {
+   "name": "BAS_E5E2",
+   "addr": "E5E2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVSTR",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Copies A bytes from Y,X to FRESPC and advances FRESPC; INDEX = the source. Speedway Classic."
   },
   {
    "name": "BAS_E5FD",
@@ -796,6 +836,16 @@
    "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "VTAB's end: X = row 1-24, CV := X-1 whatever the window, BASL; ?ILLEGAL QUANTITY for 0 or 25; returns X = CV, A = BASL low. DARKHORN, PEARL1, MindProberA, MatheMagic."
+  },
+  {
+   "name": "BAS_F265",
+   "addr": "F265",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SPEEDX",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "X = n: SPEEDZ $F1 := 256-n; returns X = $F1, A = 255-n, N and Z from X; Y, C, V kept. Helicopter Rescue."
   },
   {
    "name": "BAS_F273",

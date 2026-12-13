@@ -375,10 +375,13 @@ VTABX       DEX                     ; $F259 (basic.corpus.008 answer 1)
 
 * SPEED= 0-255 (AS p.54).
 SPEEDS      JSR   GETBYT
-            DEX                     ; 256-n: NOT (n-1)
-            TXA
+* SPEEDX ($F265): X = n; SPEEDZ := 256-n.  Returns X = SPEEDZ, A = 255-n,
+* N and Z from X, Y, C and V kept (basic.corpus.014 answer 1).
+SPEEDX      TXA
             EOR   #$FF
-            STA   SPEEDZ
+            TAX
+            INX
+            STX   SPEEDZ
             RTS
 
 * TRACE / NOTRACE: $F2 shifted right one bit, TRACE with bit 7 then set

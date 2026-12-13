@@ -1577,6 +1577,84 @@ class TestCorpus014(Entries):
                 self.assertEqual(r.a, want)
                 self.assertEqual(r.p & 0x83, 0x03 if want == 0 else 0x01)
 
+    def test_d697_txtptr_from_txttab(self):
+        # answer 1: TXTPTR := TXTTAB - 1; A = its high byte; X, Y kept; N Z
+        # from A; C set but for TXTTAB $0000; V clear
+        m = self.m
+        for txttab, p in ((0x0801, 0x35), (0x0800, 0x35), (0x4001, 0x35), (0x9600, 0xB5),
+                          (0x8001, 0xB5), (0x0000, 0xB4)):
+            with self.subTest(txttab=hex(txttab)):
+                m.poke(TXTTAB, [txttab & 0xFF, txttab >> 8])
+                r = self.call("BAS_D697", a=0x12, x=0x34, y=0x56, p=0x74)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                new = (txttab - 1) & 0xFFFF
+                self.assertEqual(word(m, TXTPTR), new)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (new >> 8, 0x34, 0x56, p | 0x30))
+
+    def test_d849_datptr_from_txttab(self):
+        # answer 1: DATPTR := TXTTAB - 1; A, Y = it; X kept; N Z from Y; C set
+        # unless the low byte was zero; V clear
+        m = self.m
+        for txttab, p in ((0x0801, 0x35), (0x0800, 0x34), (0x8001, 0xB5), (0x0000, 0xB4)):
+            with self.subTest(txttab=hex(txttab)):
+                m.poke(TXTTAB, [txttab & 0xFF, txttab >> 8])
+                r = self.call("BAS_D849", a=0xFD, x=0x38, y=0x1B, p=0x76)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                new = (txttab - 1) & 0xFFFF
+                self.assertEqual(word(m, DATPTR), new)
+                self.assertEqual((r.a, r.y, r.x, r.p | 0x30), (new & 0xFF, new >> 8, 0x38, p | 0x30))
+
+    def test_e5e2_copies_and_advances_frespc(self):
+        # answer 1: A bytes from Y,X to FRESPC, FRESPC += A, INDEX = the source;
+        # A = the new low byte, X kept, Y $00; V C from the addition, N Z from
+        # the low byte (the high byte when it carried)
+        m = self.m
+        for frespc, n, p in ((0x5069, 36, 0xF4), (0x50F0, 36, 0x35), (0x507F, 1, 0xF4),
+                             (0x5080, 128, 0x75), (0x5069, 0, None)):
+            with self.subTest(frespc=hex(frespc), n=n):
+                src = bytes((i * 7 + 3) & 0xFF for i in range(n))
+                m.poke(0x8A69, list(src) or [0])
+                m.poke(frespc, [0xEE] * (n + 1))
+                m.poke(FRESPC, [frespc & 0xFF, frespc >> 8])
+                r = self.call("BAS_E5E2", a=n, x=0x69, y=0x8A, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(bytes(m.peek(frespc, n + 1)), src + b"\xee")
+                self.assertEqual((word(m, FRESPC), word(m, 0x5E)), (frespc + n, 0x8A69))
+                self.assertEqual((r.a, r.x, r.y), ((frespc + n) & 0xFF, 0x69, 0x00))
+                if p is not None:
+                    self.assertEqual(r.p | 0x30, p | 0x30)
+
+    def test_f265_speed_from_x(self):
+        # answer 1: $F1 := 256 - n; X = $F1, A = 255 - n; N Z from X; Y, C, V kept
+        m = self.m
+        for n, f1, a in ((0, 0x00, 0xFF), (1, 0xFF, 0xFE), (2, 0xFE, 0xFD), (20, 0xEC, 0xEB),
+                         (127, 0x81, 0x80), (128, 0x80, 0x7F), (254, 0x02, 0x01), (255, 0x01, 0x00)):
+            for p in (0x30, 0x71):
+                with self.subTest(n=n, p=p):
+                    r = self.call("BAS_F265", a=0x4C, x=n, y=0x01, p=p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((m.peek(0xF1)[0], r.x, r.a, r.y), (f1, f1, a, 0x01))
+                    nz = (0x80 if f1 & 0x80 else 0) | (0x02 if f1 == 0 else 0)
+                    self.assertEqual(r.p & 0xC3, nz | (p & 0x41))
+
+    def test_dad7_carries_on_with_print(self):
+        # answer 1, text at $1000: each item as PRINT does, a return unless the
+        # statement ends in ';' or ','; TXTPTR on the colon or the line's end;
+        # X $00, Y = the length of the last item
+        m = self.m
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+        for text, out, after, y in ((b'"HELLO"', b"HELLO\r", 7, 5), (b'"HELLO";X', b"HELLO0\r", 9, 1),
+                                    (b'""', b"\r", 2, 0), (b'"AB":PRINT', b"AB\r", 4, 2),
+                                    (b"5", b"5\r", 1, 1), (b'"HELLO', b"HELLO\r", 6, 5)):
+            with self.subTest(text=text):
+                self.hook()
+                self.text(text)
+                r = self.call("BAS_DAD7", a=0x00, x=0x28, y=0x17, p=0x36)   # A not used
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.sent(), bytes(c | 0x80 for c in out))
+                self.assertEqual((word(m, TXTPTR), r.x, r.y), (TXT + after, 0x00, y))
+
     def test_ed19_prints_in_and_the_line_number(self):
         # answer 1: " IN " and CURLIN unsigned, no return; A = the last digit as
         # $DB5C returns it, X $00, Y = the number of digits, P $37.

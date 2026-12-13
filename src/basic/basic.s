@@ -1425,6 +1425,8 @@ STKINI      LDX   #TEMPST                ; INITIALIZE STRING TEMPORARIES.
             STA   {OLDTXT+$01}           ; DISALLOWING CONTINUING
             STA   SUBFLG                 ; ALLOW SUBSCRIPTS.
 STKRTS      RTS
+*@unit
+* OpenII: STXTPT is at $D697 (basic.corpus.014 answer 1).
 STXTPT      CLC
             LDA   TXTTAB
             ADC   #$FF
@@ -1433,16 +1435,20 @@ STXTPT      CLC
             ADC   #$FF
             STA   {TXTPTR+$01}           ; SETUP TEXT POINTER.
             RTS
+*@unit
 
 *----------------------------------------------------------------------
 * THE "LIST" COMMAND.
+* OpenII: LSTRTS stands in for STKRTS, which is in another unit now that
+* STXTPT is pinned at $D697 on its own.
 *----------------------------------------------------------------------
+LSTRTS      RTS
 LIST        BCC   GOLST                  ; IT IS A DIGIT.
             BEQ   GOLST                  ; IT IS A TERMINATOR.
             CMP   #MINUTK                ; DASH PRECEDING?
             BEQ   GOLST
             CMP   #$2C                   ; OpenII: OR A COMMA (AS p.48)
-            BNE   STKRTS                 ; NO, SO SYNTAX ERROR.
+            BNE   LSTRTS                 ; NO, SO SYNTAX ERROR.
 GOLST       JSR   LINGET                 ; GET LINE NUMBER INTO NUMLIN.
             JSR   FNDLIN                 ; FIND LINE .GE. [NUMLIN].
             JSR   CHRGOT                 ; GET LAST CHARACTER.
@@ -1450,10 +1456,10 @@ GOLST       JSR   LINGET                 ; GET LINE NUMBER INTO NUMLIN.
             CMP   #MINUTK                ; DASH?
             BEQ   LSTDSH
             CMP   #$2C                   ; OpenII: OR A COMMA
-            BNE   STKRTS                 ; IF NOT, SYNTAX ERROR.
+            BNE   LSTRTS                 ; IF NOT, SYNTAX ERROR.
 LSTDSH      JSR   CHRGET                 ; GET NEXT CHAR.
             JSR   LINGET                 ; GET END #.
-            BNE   STKRTS                 ; IF NOT TERMINATOR, ERROR.
+            BNE   LSTRTS                 ; IF NOT TERMINATOR, ERROR.
 LSTEND      PLA
             PLA                          ; GET RID OF "NEWSTT" RTS ADDR.
             LDA   LINNUM                 ; SEE IF IT WAS EXISTENT.
@@ -1642,7 +1648,7 @@ GONE        TSX
 GONEGO      JSR   CHRGET                 ; GET THE STATEMENT TYPE.
             JSR   GONE3
             BRA   NEWSTT
-GONE3       BEQ   ISCRTS                 ; IF TERMINATOR, TRY AGAIN.
+GONE3       BEQ   GONRTS                 ; IF TERMINATOR, TRY AGAIN.
 * NO NEED TO SET UP CARRY SINCE IT WILL
 * BE ON IF NON-NUMERIC AND NUMERICS
 * WILL CAUSE A SYNTAX ERROR LIKE THEY SHOULD
@@ -1662,10 +1668,13 @@ GLET        JMP   LET                    ; MUST BE A LET
 MORSTS      CMP   #$3A
             BEQ   GONE                   ; IF A ":" CONTINUE STATEMENT
 SNERR1      JMP   SNERR                  ; NEITHER 0 OR ":" SO SYNTAX ERROR
+GONRTS      RTS                          ; OpenII: RESTOR, with ISCRTS, is pinned apart
 
 *----------------------------------------------------------------------
 * RESTORE,STOP,END,CONTINUE,NULL,CLEAR.
 *----------------------------------------------------------------------
+*@unit
+* OpenII: RESTOR is at $D849 (basic.corpus.014 answer 1).
 RESTOR      SEC
             LDA   TXTTAB
             SBC   #$01
