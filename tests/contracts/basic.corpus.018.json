@@ -1,0 +1,25 @@
+{
+  "id": "basic.corpus.018",
+  "entry": "MON_FE7F",
+  "status": "pending_reference_measurement",
+  "source": "OpenII's own runs of the development partition (15 s and 60 s, entry recorder) at commit 5263ee7 and on the working tree after it. Five titles execute a BRK in their own code on OpenII: FlyingColorsIIIb (image 3bab45416346bd8c) and iwtoolkit (72b26e9c9ec023d8) call $DEC0 and then $D998; StrangeBrew (4bb629ad27bc5f3f) calls $D52E and $E7AA and jumps to $F601; Apples British Columbia games (36f9fc6f2e67fc5d) and Visible Computer (f600e2624977a703) call only listed entries first. Other BASIC-area addresses entered by titles' own code and not in abi/entries.json: $D898, $D995, $DEC9, $DF5D, $E74C and $EFAE (basic.corpus.005 answer 1(h): where BASIC evaluates RND).",
+  "description": "BASIC-area ROM addresses that titles enter and OpenII does not serve, and two titles that stop on OpenII after listed entries only. Only interfaces (registers, flags, zero page, memory changed, output, errors), screens, times, RAM caller addresses and entry addresses are asked for: no ROM code, no instruction addresses inside an entry, no traces, and no title code. An address that only the reference reaches and that is not in abi/entries.json is reported as 'not listed', with the caller and the registers only. The local run is only a stand-in: $FE7F returns.",
+  "setup": {
+    "a": "A9",
+    "x": "98",
+    "y": "25"
+  },
+  "assert": {
+    "returns": true
+  },
+  "questions": [
+    "$D998, stated as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, TXTPTR), what it returns or changes, whether it can report an error, with examples from chosen inputs. FlyingColorsIIIb (image 3bab45416346bd8c) calls it from $128B just after $DEC0 from $1233, and iwtoolkit (72b26e9c9ec023d8) from $1EDF after $DEC0 from $1E87: for the first call of each, A X Y P and TXTPTR on entry and on return. WingsOutOfShadow (227d5985c4b59d35) calls it 1,934 times in 60 s from $8725: the same for its first call.",
+    "$D52E, $E7AA and $F601, each as an interface in the same way. StrangeBrew (image 4bb629ad27bc5f3f) calls $D52E from $3488 and $E7AA from $1EA6 and jumps to $F601 from $3824: for the first use of each, A X Y P on entry and on return (for the jump: where control goes next), the FAC $9D-$A2 before and after for $E7AA, and for $F601 the hi-res position bytes and $1A-$1B before and after. Physik2 (1c54db43a4e6003c) also jumps to $F601, from $1BD3.",
+    "The five titles on the reference, from power-on with no keys for 60 emulated seconds: what each shows at 5, 15, 30 and 60 s (text, or which graphics page and mode), and whether it executes a BRK. On OpenII each executes one in its own code: FlyingColorsIIIb at $4750, iwtoolkit at $1ACF, StrangeBrew at $4145, Apples British Columbia games (36f9fc6f2e67fc5d) at $5341, Visible Computer (f600e2624977a703) at $7FDE.",
+    "Apples British Columbia games, on the reference and on the candidate (dist/openii-iie-enhanced.rom at the commit named in the request): where the candidate first differs from the reference before its BRK at $5341 (about 7 s in, after DOS's RUN through $D7D2): the time, the screen on each, and the last few RAM-to-ROM entries before that point on each ROM (entry address, the RAM address of the calling instruction, A X Y P on entry and on return).",
+    "Visible Computer, the same, around its jump to $E90F from $20A3 (basic.corpus.014 answer 1: P $36, X $9D, Y $FB): on each ROM, A X Y P and S on return and the address control returns to; then the next three RAM-to-ROM entries on each, as above. On OpenII the BRK at $7FDE comes within a frame of that return.",
+    "$EFAE called directly from a title's code (basic.corpus.005 answer 1(h): BASIC evaluates RND there): BATNAP3O (image 014a077352677e73) from $447B, beachlanding (8d5c0a14e904dc94) from $0E39, mr_do (730412db513286aa) from $6496. For the first call of each: A X Y P and the FAC $9D-$A2 on entry and on return, and the seed $C9-$CD before and after. Is a direct call the same as RND with the FAC as its argument, returning to the caller? (OpenII's RND would serve it; an entry there is one byte short of packing today.)",
+    "$D898, $D995, $DEC9, $DF5D and $E74C, each as an interface in the way of basic.corpus.014 answer 1, with the first use on the reference: Millionaire (image 7cf802af032cc484) calls $D898 from $0447; video_vegas (b2f9f85ad21fd170) jumps to $D995 from $B2A5; HomeFilerDemo (785c9f1e3a5a5e6e) jumps to $DEC9 from $764D; f15se (0923a8233ebb6613) jumps to $DF5D from $152A; Transitions1 (992d12a554beddd5) calls $E74C from $971D, $9728 and $9744. For each: A X Y P and TXTPTR on entry and on return (for a jump: where control goes next). If the reference does not reach one of them from that caller, say so: the caller may be a consequence of an earlier difference on OpenII.",
+    "apple_dj_utils1 (image b72d9f4459f76084) on the reference at 15 s with no keys: the first five text lines. OpenII, now serving $E51B (basic.corpus.014 answer 5), shows 'VOL-*-FREE', then '      0', then '*A 00 HELLO' and '*T 0 BEER RUN.U'."
+  ]
+}

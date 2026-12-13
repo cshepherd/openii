@@ -1,0 +1,24 @@
+{
+  "id": "basic.corpus.019",
+  "entry": "MON_FE7F",
+  "status": "pending_reference_measurement",
+  "source": "OpenII's own runs of the development partition (15 s and 60 s, entry recorder) at commit 5263ee7 and on the working tree after it: Monitor-area addresses that titles' own code enters and that are not in abi/entries.json. On OpenII each lands inside whatever routine the layout puts there, so the outcome changes from build to build: $F847 and $F866 (Gumball), $F893 (three Tangled Tales data disks), $F9A9 (Pegasus_2), $FCBA (OilRig, PersonToPerson), $FDF6 (David's Midnight Magic, Spyhunter & Mario), $FF06 (Profile1).",
+  "description": "Seven Monitor-area ROM addresses that titles enter and OpenII does not serve. Only interfaces (registers, flags, zero page, memory changed, output), screens, times, RAM caller addresses and entry addresses are asked for: no ROM code, no instruction addresses inside an entry, no traces, and no title code. The local run is only a stand-in: $FE7F returns.",
+  "setup": {
+    "a": "A9",
+    "x": "98",
+    "y": "25"
+  },
+  "assert": {
+    "returns": true
+  },
+  "questions": [
+    "$F847, as an interface in the way of basic.corpus.014 answer 1: what it reads (A, X, Y, flags, zero page), what it returns and which zero-page bytes it writes, with examples for A = $00, $01, $02, $07, $08, $17, $18, $2F and $FF. Gumball (image cae0f0201e637362) calls it from $BBCA: A X Y P on entry and on return, and every zero-page byte that differs after.",
+    "$F866, the same, with examples for A = $00, $05, $0F, $50, $A5 and $FF. Gumball calls it from $BBC4, just before $F847: A X Y P on entry and on return, and every zero-page byte that differs after.",
+    "$F893, the same. tangled_tales_adv1_cracked (image 36e9a084d948048d), adv2 (00acfa6f309db8a9) and adv3 (cab2bb378f6b1656) call it from $0819, right after $FE84 from $0816 and before $FB2F from $081C: A X Y P on entry and on return, and every zero-page byte that differs after. What the reference's screen shows for adv1 at 5 s.",
+    "$F9A9, the same. Pegasus_2 (image 9764b689767021cc) jumps to it from $A252 about 9.4 s in (after $FCA8 four times from the same address): A X Y P and S on entry, where control goes next, and the screen at 15 s on the reference. On OpenII the title executes a BRK within a frame.",
+    "$FCBA, the same: what it reads and writes (registers, flags, zero page), with examples that show each flag result it can return. OilRig (image 3a70faec77c7cfc1) calls it 256 times from $08F0 and PersonToPerson (a70543da9d02bbc0) 224 times from $2B7F: for the first two calls and the last call of each, A X Y P on entry and on return and every zero-page byte that differs after. What each title's screen shows at 15 s on the reference.",
+    "$FDF6, the same. davids_midnight_magic (image 170a1f53a4644b1e) jumps to it from $919B and Spyhunter_&_Mario (a49cf457a80d9a83) from $909B: A X Y P on entry, what is written to the screen and to zero page, and where control goes next with which registers.",
+    "$FF06, the same. Profile1 (image 924048b7b683642f) calls it from $6A63: A X Y P on entry and on return, every zero-page byte that differs after, any soft switch it touches, and how long it takes in cycles."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "monitor.lores.002",
+  "entry": "HLINE",
+  "status": "pending_reference_measurement",
+  "source": "OpenII's lo-res rewrite of 2026-12-13 (PLOT, HLINE and VLINE laid on $F800, $F819 and $F828): the measured cases (monitor.hline.entry.001, monitor.vline.entry.001, monitor.lores.001) all have the start at or before the end. basic.timing.entries.001 answer 2 ($FBC1 called from RAM by 4 images).",
+  "description": "Lo-res and row-address details no contract has measured: the lines entered with their start past their end, the flags PLOT and SCRN return, and $FBC1 called directly. Only registers, flags, zero page, screen memory and cycles are asked for: no ROM code. The local run is the first case of question 1 and only checks that it returns.",
+  "setup": {
+    "text_window": true,
+    "a": "05",
+    "y": "0C",
+    "x": "5A",
+    "mem": {
+      "002C": "0A",
+      "0030": "DD"
+    }
+  },
+  "assert": {
+    "returns": true
+  },
+  "questions": [
+    "$F819 HLINE entered with Y greater than H2 ($2C), as in the setup (row 5, Y $0C, H2 $0A, COLOR $DD, every cell $A0): which cells of text page 1 change; A, X, Y and P on return; $26-$27 and $2E; cycles. The same with Y $0B (H2 + 1) and with Y $30 (past the row's 40 columns) and H2 $0A.",
+    "$F828 VLINE entered with A greater than V2 ($2D): column 5, A $0C, V2 $0A, COLOR $DD: which cells change; A, X, Y and P on return; cycles. The same with A $0B (V2 + 1), and with A $2E and V2 $31 (rows 46 to 49, past the 48 rows): which memory is written.",
+    "$F800 PLOT: P on return, entered with P $24 and with P $25, for an even row and an odd row (row 10 and row 11, column 5, COLOR $DD over $F0): is C changed, and what are N and Z taken from?",
+    "$F871 SCRN: P on return for rows 4 and 5 of column 3 with $0503 = $5A, and again with $0503 = $F0 and $0F, entered with P $24 and with P $25: what C, N and Z are taken from.",
+    "$FBC1 called directly with A = $05, $06, $0C and $17, window left 0 and again with WNDLFT $20 = 3: BASL/BASH $28-$29, A, X, Y and P on return (N, Z and C in each case, entered with P $24 and with P $E7); any other zero-page byte written; cycles. With A = $18 and $FF (past the 24 rows): the same."
+  ]
+}
