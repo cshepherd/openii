@@ -1643,10 +1643,14 @@ ATNCON      DB    $0B                    ; DEGREE-1.
 INITAT      INC   {CHRGET+$07}           ; INCREMENT THE WHOLE TXTPTR.
             BNE   CHZGOT
             INC   {CHRGET+$08}
-CHZGOT      LDA   $EA60                  ; A LOAD WITH AN EXT ADDR.
-            CMP   #$3A                   ; IS IT A ":"?
+CHZGOT      LDA   {CHZSP+$01}            ; A LOAD WITH AN EXT ADDR.
+* OpenII: CHZCMP is on $F114, where corpus titles' rewritten CHRGET ends
+* (basic.corpus.009 answer 1).  The load above names the $20 below, so
+* that, entered there with a space, this ROM copy runs TXTPTR on as the
+* reference's does.  In RAM BASIC sets TXTPTR before any use.
+CHZCMP      CMP   #$3A                   ; IS IT A ":"?
             BCS   CHZRTS                 ; IT IS .GE. ":"
-            CMP   #$20                   ; SKIP SPACES.
+CHZSP       CMP   #$20                   ; SKIP SPACES.
             BEQ   INITAT
             SEC
             SBC   #$30                   ; ALL CHARS .GT. "9" HAVE RET'D SO

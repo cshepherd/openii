@@ -1203,6 +1203,34 @@ class TestCorpus008(Entries):
         self.assertEqual(word(m, self.BASL), 0x0628 + 3, "row 12 plus WNDLFT")
 
 
+class TestCorpus009(Entries):
+    """$F114, where the titles' rewritten CHRGET ends (basic.corpus.009 answer 1)."""
+
+    def test_classifies_the_character(self):
+        m = self.m
+        m.poke(0xB8, [0x34, 0x12])
+        # (A, P on entry, P after): N V I Z C compared (mask $C7)
+        cases = [(0x31, 0x24, 0x34), (0x2F, 0x24, 0x35), (0x3A, 0x24, 0x37), (0x3B, 0x24, 0x35),
+                 (0x00, 0x24, 0x37), (0x41, 0x24, 0x35), (0xB1, 0x24, 0x35), (0xFF, 0x24, 0xB5),
+                 (0x31, 0xE7, 0x34), (0x00, 0xE7, 0x37), (0x3A, 0xE7, 0x77), (0x41, 0xE7, 0x75),
+                 (0xFF, 0xE7, 0xF5)]
+        for a, p, want in cases:
+            with self.subTest(a=a, p=p):
+                before = list(m.peek(0, 0x100))
+                r = self.call("BAS_F114", a=a, x=0x20, y=0x01, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (a, 0x20, 0x01))
+                self.assertEqual(m.cpu.get_p() & 0xC7, want & 0xC7)
+                self.assertEqual(list(m.peek(0, 0x100)), before, "TXTPTR and memory unchanged")
+
+    def test_a_space_does_not_return(self):
+        m = self.m
+        m.poke(0xB8, [0x00, 0x10])
+        r = self.call("BAS_F114", a=0x20, max_cycles=200_000)
+        self.assertNotEqual(r.outcome, RETURNED)
+        self.assertGreater(word(m, 0xB8), 0x1100, "TXTPTR runs on")
+
+
 
 if __name__ == "__main__":
     unittest.main()

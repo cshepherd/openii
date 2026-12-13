@@ -1,7 +1,7 @@
 {
  "id": "basic.corpus.009",
  "entry": "MON_FBFC",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "CORPUS: tools/corpus.py run --entries on OpenII (2026-12-12, after basic.corpus.008).",
  "description": "On OpenII, AnAppleADay1, PEARL1, MindProberA, DARKHORN, MatheMagic, tasc-compiler and f15se transfer control from $00C6 to $F114. The recorder takes the kind from the caller's opcode, so $00C6 holds a JMP. $00C6 is inside CHRGET ($B1-$C8). After a cold start OpenII has CHRGET's own byte there (SBC #$D0), so something the titles run puts the JMP there. On OpenII $F114 is the middle of an unrelated routine, so what follows depends on the layout. Some titles then stop with '?OUT OF MEMORY ERROR IN 0' or '?ILLEGAL QUANTITY ERROR IN 0'. basic.corpus.007 and .008 list no transfer to $F114 on the reference. f15se also jumps from RAM to $FF00. This contract's runnable entry is $FBFC, answered in basic.corpus.006 answer 2: it needs no new measurement.",
  "setup": {
@@ -17,5 +17,24 @@
   "On the reference, for the titles named above: do bytes $00C6-$00C8 change from CHRGET's own, when (seconds after boot, and after which ROM entry), and to what? Are there transfers from $00C6 (or elsewhere in $B1-$C8) into $D000-$FFFF, and how many in 60 seconds? Also say what each title's screen shows at 15 and 60 seconds if not already given in basic.corpus.007 or .008.",
   "$FF00, which f15se jumps to from RAM ($BFFD on OpenII): what the reference does there, stated in the same way, and f15se's screen at 15 and 60 seconds on the reference.",
   "By the project owner's standing decision (as for basic.corpus.001-008) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "12",
+   "x": "34",
+   "y": "56"
+  },
+  "masks": {},
+  "answers": {
+   "1": "$F114 finishes what CHRGET leaves undone in the titles' version: it classifies the character in A and returns to whoever called CHRGET. It reads only A and the flags. It does not change A, X, Y, TXTPTR or memory. Flags: C clear for '0' to '9' ($30-$39) and set for everything else; Z set for $00 and ':' ($3A), clear otherwise; N follows bit 7 of A. V is cleared for A below ':' and kept as it was for ':' and above. Examples, entered with P $24: '1' $34, '/' $35, ':' $37, ';' $35, $00 $37, 'A' $35, token $B1 $35, $FF $B5; entered with P $E7 the same, except that V stays set for ':' and above (':' $77, 'A' $75, $FF $F5). Control goes back through the address on top of the stack, so when CHRGET jumps there it returns to CHRGET's caller. This held with the titles' own CHRGET in place, calling it at $00B1 (from RAM, as ROM routines do): digits, ':', $00, letters, tokens and $FF all came back right, and leading spaces were skipped before $F114 was reached ('   9' gave '9' with TXTPTR 3 further on). Entered directly with A a space, it does not return (TXTPTR runs on through memory). The titles never enter it so, as their CHRGET skips spaces itself. No error is reported. In the titles: first entry in AnAppleADay1 with A $B1, X $20, Y $01, P $B5, S $F9, returning to $1457 with A $B1, P $35. ROM routines reach it too, through CHRGET: the number reader $EC4A calls CHRGET, which goes on to $F114 and back.",
+   "2": "Yes. In every title the bytes change twice. The first time is at BASIC's cold start, 3.3 to 5.2 seconds after power-on, when BASIC itself copies CHRGET into $B1-$C8 (PEARL1 has two cold starts, at 3.3 and 6.9 s). The second time, the title's own start-up code, running from RAM at $0867 (AnAppleADay1, tasc-compiler, DARKHORN, MindProberA), $0868 (MatheMagic) or $086D (PEARL1, f15se), rewrites CHRGET. $00C6-$00C8 become $4C $14 $F1, which send CHRGET on to $F114. It also rewrites $00BB-$00C5, so all of CHRGET after TXTPTR is the title's own; the lab watched only $C6-$C8 at first and found this by comparing the whole of $B1-$C8 with a plain BASIC's. The fourteen rewritten bytes are kept in the lab rather than sent. When it happens, seconds after power-on: tasc-compiler 8.0; MatheMagic 8.7 (and again at 15.1); DARKHORN 10.0; AnAppleADay1 10.2; MindProberA 11.0 (and again at 44.9); f15se 11.3 (and again at 29.3); PEARL1 12.5. Each time, the last ROM entry before it is the character output $FDF0 ($FDED in DARKHORN and f15se), as the title prints during start-up. Transfers from $00C6 into ROM, all to $F114, in 60 seconds: AnAppleADay1 19, PEARL1 5, tasc-compiler 107, MatheMagic 593, MindProberA 2,295, DARKHORN 3,810, f15se 5,899. No other address in $B1-$C8 transfers into $D000-$FFFF except $00C8. Before the rewrite, $00C8 is where the plain CHRGET returns into its ROM callers ($D820, $DE67, $EC64 and others); that is a return, not an entry. basic.corpus.007 and .008 did not show these because the lab's logger then counted CHRGET as part of the ROM. Screens for these titles are in basic.corpus.007 answers 2 and 3. f15se: answer 3.",
+   "3": "$FF00: enters the Monitor through its register display. It stores A, X, Y, P (with bit 4 set) and S at $45-$49 and prints a line with an address and the registers. The address came from $3A-$3B, which it had set to the same value, $C5D4, in both tests, so it does not depend on the caller. The line reads, e.g., 'A=12 X=34 Y=56 P=34 S=E8'. It then sounds the bell (192 speaker accesses), shows the '*' prompt and waits for a Monitor command line. It never returns; A, X and Y are only shown. f15se did not enter $FF00 on the reference in 60 seconds (no transfer from RAM to it). Its screen: at 15 s the hi-res title picture 'F-15 STRIKE EAGLE', 'Air Combat In The Jet Age', 'Original - Sid Meier', 'Copyright 1985 MicroProse, Apple-Jim Synoski, V1.4'; at 60 s the text screen 'ONE MOMENT PLEASE'. f15se also rewrites CHRGET (answer 2).",
+   "4": "Yes: everything here comes from black-box runs, with the titles booted on the reference and the addresses called with chosen inputs. No title's code, no ROM listing and no book was read. The titles' CHRGET bytes were compared only as data, and were used as they stand to call $F114 in the state the titles give it."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "Interoperability: these titles depend on $F114 behaving as answer 1 says once they have rewritten CHRGET. The address is therefore a real interoperability point, and is flagged for review. observed: $FBFC with this contract's setup, as measured for basic.corpus.006. Reference only."
+ }
 }

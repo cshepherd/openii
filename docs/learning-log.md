@@ -4,6 +4,21 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.009: $F114
+
+Seven corpus titles rewrite CHRGET from $00BB on, ending it with JMP $F114,
+where the reference classifies the character and returns. The lab kept
+the titles' bytes and sent only the behaviour. OpenII already had that
+code: the CHRGET template BASIC copies at cold start (INITAT). A jump
+entry to its CMP #$3A places the template so that the CMP falls on $F114,
+for no bytes. The template's LDA placeholder now names the $20 operand of
+its own CMP #$20. Entered with a space, the ROM copy then loops with
+TXTPTR running on, as the reference's does. In RAM, BASIC sets TXTPTR
+before any use. (A mutation back to $EA60 passed: $EA60 holds a JSR
+opcode, $20, in our ROM. So the test uses a byte that is not a space.)
+$FF00 (the Monitor through its register display) is deferred: it lies
+inside READ, and no title uses it on the reference.
+
 ## 2026-12-12 — basic.corpus.008: twelve more, and what stops four titles
 
 basic.corpus.009 asks what the reference does at $F114 and $FF00, and

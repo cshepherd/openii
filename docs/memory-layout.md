@@ -120,7 +120,7 @@ Gaps (24, largest 8): $F944 4, $FA58 1, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6
 | `src/basic/tapeio.s` | 1 | 32 |
 | fixed entries | - | 143 |
 
-Gaps (30, largest 7): $E103 2, $E108 4, $E10F 1, $E2FD 2, $E707 5, $E778 3, $E7A6 1, $E7B7 2, $E9E1 2, $EA0D 1, $EBB0 2, $EE64 1, $F1D2 3, $F254 5, $F272 1, $F3F5 1, $F410 1, $F456 1, $F539 1, $F6EF 1, $F720 1, $F7FE 2, $D38C 7, $D43B 1, $D52B 1, $D863 2, $DAFE 4, $DB56 1, $DE33 2, $DE60 2.
+Gaps (30, largest 7): $E103 2, $E108 4, $E10F 1, $E2FD 2, $E707 5, $E7A6 1, $E7B7 2, $E9E1 2, $EA0D 1, $EBB0 2, $EE64 1, $F1D4 1, $F254 5, $F272 1, $F393 6, $F3F5 1, $F410 1, $F456 1, $F539 1, $F6EF 1, $F720 1, $F7FF 1, $D43B 1, $D52B 1, $D863 2, $DA3F 7, $DAFE 4, $DB56 1, $DE33 2, $DE60 2.
 
 ## The internal ROM's dispatch (`HCALLX`)
 
@@ -151,7 +151,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-166 entries at documented addresses (`abi/entries.json`, which gives each one's
+167 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -226,6 +226,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $ED24 | `BAS_ED24` | call | placed `DOSNUM` |  | LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $ED34 | `BAS_ED34` | call | placed `FOUT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $EED0 | `BAS_EED0` | call | placed `NEGOP` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $F114 | `BAS_F114` | call | placed `CHZCMP` |  | LAB: contract basic.corpus.009 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F1D8 | `BAS_F1D8` | call | placed `CALLX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F259 | `BAS_F259` | call | JMP `VTABX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F273 | `BAS_F273` | call | placed `DOSNRM` |  | LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09 |

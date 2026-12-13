@@ -688,6 +688,16 @@
    "note": "Negates FAC unless zero; returns A = FACSGN; X, Y kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_F114",
+   "addr": "F114",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CHZCMP",
+   "source": "LAB: contract basic.corpus.009 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Where corpus titles' rewritten CHRGET ends ($00C6 JMP $F114): classifies A (C clear for digits, Z for $00 and ':', V cleared below ':'), A, X, Y and memory kept, returns; entered with a space it runs TXTPTR on. AnAppleADay1, PEARL1, MindProberA, DARKHORN, MatheMagic, tasc-compiler, f15se. Interoperability point (owner-reviewed)."
+  },
+  {
    "name": "BAS_F1D8",
    "addr": "F1D8",
    "kind": "call",
