@@ -1,6 +1,5 @@
 *==============================================================================
-* hgrcore.s -- part of the hi-res drawing core (fill, plot, shapes; the clear is
-* $F3F2's, hclr.s),
+* hgrcore.s -- part of the hi-res drawing core (fill, plot, shapes),
 * in the motherboard's internal $C400-$C7FF ROM; the line and the leaf
 * routines are in hires.s, to make room here.  Original OpenII code (MIT);
 * the statements that use it, and the sources, are in hires.s.
@@ -21,33 +20,40 @@ HPOSC       JSR   HPOSN
 HPLOTC      JSR   HPOSC
             JMP   HPUTT
 
-* HFILLC ($F3F6's core): fill page HPAG with the pattern in HTMP: even
-* byte columns get HTMP, odd ones its column-adjusted form.
-HFILLC      LDA   #$01              ; the odd columns' byte, into HMASK
-            STA   HCOLB             ;   (scratch here)
-            LDA   HTMP
-            PHA
-            JSR   HCOLADJ
-            LDA   HTMP
-            STA   HMASK
-            PLA
-            STA   HTMP
+* HFILLC ($F3F6's core, through HCALLX from its stub): from HPAG x 256 up
+* to the next 8 KB boundary, through HCLP ($1B ends at the boundary, $1A
+* $00), HTMP ($1C) at even addresses and its partner at odd ones: HTMP
+* with bits 0-6 inverted when its bits 6 and 5 differ, HTMP itself
+* otherwise.  No other zero page.  Returns Y = 0; C set when bits 1-6 of
+* HTMP are all set ($7E, $7F, $FF), clear otherwise; X clobbered (the stub
+* keeps the caller's).  basic.corpus.001 answers 1 and 3, basic.corpus.004
+* answer 1, basic.corpus.014 answer 1, basic.bas_f3f6.entry.001.
+HFILLC      LDA   HTMP
+            AND   #$60
+            BEQ   :odd              ; bits 6, 5: 00 or 11, the same byte
+            EOR   #$60
+            BEQ   :odd
+            LDA   #$7F              ; 01 or 10: bits 0-6 inverted
+:odd        EOR   HTMP
+            TAX                     ; X: the odd addresses' byte
             LDA   HPAG
-            STA   {HFP+$01}
+            STA   {HCLP+$01}
             LDY   #$00
-            STY   HFP
-            LDX   #$20              ; 8 KiB
-:page       TYA                     ; a row's byte columns start at even
-            LSR                     ;   addresses, so Y's parity is theirs
-            LDA   HTMP
-            BCC   :put
-            LDA   HMASK
-:put        STA   (HFP),Y
+            STY   HCLP
+:by         LDA   HTMP
+            STA   (HCLP),Y
             INY
-            BNE   :page
-            INC   {HFP+$01}
-            DEX
-            BNE   :page
+            TXA
+            STA   (HCLP),Y
+            INY
+            BNE   :by
+            INC   {HCLP+$01}
+            LDA   {HCLP+$01}
+            AND   #$1F              ; the 8 KB boundary
+            BNE   :by
+            LDA   HTMP
+            ASL
+            CMP   #$FC              ; C: bits 1-6 of HTMP all set
             RTS
 
 * HSHPC: draw the shape at SPTR from the pen.  Each byte holds sections

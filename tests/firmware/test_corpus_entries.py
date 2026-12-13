@@ -472,6 +472,67 @@ class TestHiresClear(Entries):
         self.assertEqual((sw.text, sw.mixed, sw.page2, sw.hires), (False, False, True, True))
 
 
+class TestHiresFill(TestHiresClear):
+    """$F3E4, $F3F4 (basic.corpus.014 answer 1) and the zero page they and
+    $F3F2 may change (basic.corpus.004 answer 1)."""
+
+    PAIRS = {0x2A: 0x55, 0x55: 0x2A, 0xAA: 0xD5, 0xD5: 0xAA, 0x40: 0x3F, 0x3F: 0x40, 0xC0: 0xBF}
+    SAME = (0x00, 0x01, 0x02, 0x03, 0x7E, 0x7F, 0x80, 0x81, 0xFF)
+
+    def test_f3e4_clears_from_the_page_in_a(self):
+        # A $20 $2000-$3FFF, $40 $4000-$5FFF, $60 $6000-$7FFF, $10 $1000-$1FFF,
+        # $41 $4100-$5FFF; HPAG := A; $1B the end page; A 0, Y 0, X kept, P $36
+        m = self.m
+        for a, end in ((0x20, 0x40), (0x40, 0x60), (0x60, 0x80), (0x10, 0x20), (0x41, 0x60)):
+            with self.subTest(a=a):
+                m.poke(0x0F00, [0xAA] * 0x7200)
+                m.poke(0x1A, [0x55, 0x77, 0x99])
+                r = self.call("BAS_F3E4", a=a, x=0x98, p=0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                mem = m.bus.main
+                self.assertEqual(mem[a << 8:end << 8], bytes((end - a) << 8))
+                self.assertEqual(mem[(a << 8) - 1], 0xAA, "nothing below the start")
+                self.assertEqual(mem[end << 8], 0xAA, "nothing past the boundary")
+                self.assertEqual(list(m.peek(0x1A, 3)) + [m.peek(self.HPAG)[0]], [0x00, end, 0x00, a])
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, 0x98, 0x00, 0x02))
+                sw = m.bus.sw
+                self.assertEqual((sw.text, sw.mixed, sw.page2, sw.hires), (False, True, False, True))
+
+    def test_f3f4_fills_with_a_and_its_partner(self):
+        # even addresses A; odd ones A with bits 0-6 inverted when bits 6 and 5
+        # differ, else A; $1C := A; C set for $7E, $7F, $FF; no soft switch
+        m = self.m
+        for a in list(self.PAIRS) + list(self.SAME):
+            with self.subTest(a=f"${a:02X}"):
+                self.dirty()
+                m.poke(self.HPAG, 0x40)
+                sw = (m.bus.sw.text, m.bus.sw.hires, m.bus.sw.page2, m.bus.sw.mixed)
+                r = self.call("BAS_F3F4", a=a, x=0x9D, p=0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                odd = self.PAIRS.get(a, a)
+                self.assertEqual(self.page(0x40), bytes([a, odd]) * 0x1000)
+                self.assertEqual(self.page(0x20), bytes([0xAA]) * 0x2000)
+                self.assertEqual(list(m.peek(0x1A, 3)), [0x00, 0x60, a])
+                self.assertEqual((r.a, r.x, r.y), (0x00, 0x9D, 0x00))
+                self.assertEqual(r.p & 0x83, 0x02 | (a in (0x7E, 0x7F, 0xFF)), "Z set, N clear, C")
+                self.assertEqual((m.bus.sw.text, m.bus.sw.hires, m.bus.sw.page2, m.bus.sw.mixed), sw)
+
+    def test_only_1a_to_1c_change(self):
+        # basic.corpus.004 answer 1: $F3F2 changes $1A-$1C (and $F3E2, $F3D8
+        # HPAG) and nothing else in zero page; $F3F4 the same, alternating
+        m = self.m
+        for name, a in (("BAS_F3F2", 0x12), ("BAS_F3F4", 0x2A), ("BAS_F3F6", 0x00)):
+            with self.subTest(name=name):
+                m.poke(0x9D, [0x11, 0x22, 0x33, 0x44, 0x55, 0x66])
+                m.poke(0x1A, [0x55, 0x77, 0x99])
+                m.poke(self.HPAG, 0x20)
+                before = bytes(m.peek(0, 0x100))
+                r = self.call(name, a=a, x=0x5A)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                after = bytes(m.peek(0, 0x100))
+                self.assertEqual({i for i in range(0x100) if before[i] != after[i]} - {0x1A, 0x1B, 0x1C}, set())
+
+
 class TestOtherAnswered(Entries):
     """$EAF9, $DB02 (basic.corpus.001 answer 3) and $FD18 (answer 3)."""
 
@@ -1362,6 +1423,18 @@ class TestCorpus014(Entries):
                         self.assertEqual(m.peek(base + ch)[0], a)
                         self.assertEqual((r.a, r.x, r.y, m.peek(0x24)[0]), (ch + 1, 0x07, ch, ch + 1))
                         self.assertEqual(r.p & 0xC3, 0x80, "N set, V, Z, C clear")
+
+    def test_fe7f_returns_at_once(self):
+        # answer 1: A, X, Y and every flag unchanged; no memory change
+        m = self.m
+        self.call("MON_FE7F")                               # the trampoline in place
+        for p in (0xB5, 0x30, 0xFF):
+            with self.subTest(p=p):
+                before = bytes(m.peek(0, 0x800))
+                r = self.call("MON_FE7F", a=0xA9, x=0x98, y=0x25, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (0xA9, 0x98, 0x25, p | 0x30))
+                self.assertEqual(bytes(m.peek(0x200, 0x600)), before[0x200:])
 
     def test_fbfd_wraps_at_the_window_edge(self):
         # answer 4: CH 39 of 40 wraps to row 6, A $00; CH 19 of 20 at WNDLFT 5, A $05.

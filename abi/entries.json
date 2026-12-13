@@ -831,30 +831,49 @@
    "addr": "F3E2",
    "kind": "call",
    "impl": "inline",
-   "falls_into": "BAS_F3F2",
-   "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
+   "falls_into": "BAS_F3E4",
+   "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12; LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
-   "note": "HGR: reads $C054, $C053, $C057, $C050, HPAG := $20, then $F3F2. Also BASIC's HGR statement. ComputerCrosswords-Dell, MindProberA, mindprober2."
+   "note": "HGR: HPAG := $20, then $F3E4 (reads $C054, $C053, $C057, $C050; the page cleared). Also BASIC's HGR statement. ComputerCrosswords-Dell, MindProberA, mindprober2."
+  },
+  {
+   "name": "BAS_F3E4",
+   "addr": "F3E4",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_F3F2",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "HPAG := A; reads $C054, $C053, $C057, $C050; clears A x 256 to the next 8 KB boundary; $1A $00, $1B the end page, $1C $00. One on One."
   },
   {
    "name": "BAS_F3F2",
    "addr": "F3F2",
    "kind": "call",
-   "impl": "jump",
-   "target": "HCLRZ",
+   "impl": "inline",
    "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "Clears the hi-res page HPAG selects to $00, $1C := 0, $1B := the page's end; no soft switch; returns A 0, Y 0, Z set, X kept. RightAgain, archon_II_adept, gemstone_warrior, GEMSTON1."
+   "note": "Clears the hi-res page HPAG selects to $00, $1C := 0, $1B := the page's end; no soft switch; returns A 0, Y 0, Z set, X kept. RightAgain, archon_II_adept, gemstone_warrior, GEMSTON1.",
+   "falls_into": "BAS_F3F4"
+  },
+  {
+   "name": "BAS_F3F4",
+   "addr": "F3F4",
+   "kind": "call",
+   "impl": "inline",
+   "falls_into": "BAS_F3F6",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "$1C := A, then fills HPAG x 256 to the next 8 KB boundary: A at even addresses, A with bits 0-6 inverted at odd ones when bits 6 and 5 differ. C set when bits 1-6 of A are set. Incredible Shrinking Man, Philistine Ploy."
   },
   {
    "name": "BAS_F3F6",
    "addr": "F3F6",
    "kind": "call",
-   "impl": "jump",
-   "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
+   "impl": "inline",
+   "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10; LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
-   "note": "Fills the hi-res page $E6 with the colour pattern in $1C (odd byte columns adjusted); A ignored; returns A = 0, Y = 0, X kept.",
-   "target": "HFILLE"
+   "note": "Fills the hi-res page $E6 with the colour pattern in $1C (odd byte columns adjusted); A ignored; returns A = 0, Y = 0, X kept."
   },
   {
    "name": "BAS_F411",
@@ -1524,6 +1543,15 @@
    "impl": "jump",
    "source": "REF82 p.223; TRM87",
    "verify": false
+  },
+  {
+   "name": "MON_FE7F",
+   "addr": "FE7F",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Returns at once; registers, flags and memory unchanged. Digital Circuitry Simulator."
   },
   {
    "name": "SETINV",

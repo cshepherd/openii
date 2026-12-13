@@ -11,7 +11,7 @@ CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
             DA    HSHPC
             DA    HPOSC
             DA    HPLOTC
-            DA    HFILLC
+            DA    HFILLC                ; $0C: $F3F6's fill (hgrcore.s)
             DA    INSDSC                ; $0E: $F88E's decoder (insds.s)
             DA    LISTC                 ; $10: the Monitor's L (disasm.s)
             DA    CXCMD                 ; $12: Monitor command handlers (moncx.s)

@@ -38,8 +38,6 @@ HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
 *   $E5 the byte column, $30 the dot's bit plus bit 7, $1C HCOLOR's
 *   pattern for the column.
 * HPLOTE ($F457): the same, then the dot in that pattern.
-* HFILLE ($F3F6): page $E6 filled with the pattern in $1C (odd columns
-*   adjusted); A ignored; returns A = 0, Y = 0, X kept.
 *   ($F411 returns A = the pattern, $F457 the byte written; both X = $F9 +
 *   x mod 7, Y = the byte column, N Z C clear: basic.hires.f411.x.001.)
 HPOSNE      STA   HGRY
@@ -64,16 +62,6 @@ HPOSGO      STX   HGRX
             TAX                     ; C clear
             LDY   HCOLB
             RTS
-*@unit
-HFILLE      PHX
-            LDX   #$0C
-            JSR   HCALLX
-            PLX
-            LDA   #$00
-            TAY
-            CLC                     ; basic.bas_f3f6.entry.001
-            RTS
-
 *@unit
 * ROT= and SCALE=, 0-255 each (AS p.99).
 ROTS        JSR   GETBYT
