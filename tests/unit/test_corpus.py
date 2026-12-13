@@ -68,6 +68,27 @@ class TestClassify(unittest.TestCase):
         self.assertEqual(i["media"], "3.5")
         self.assertFalse(i["runnable"])
 
+    def test_report_separates_failures_the_reference_shares(self):
+        ref = {"aaaaaaaaaaaaaaaa": {"title": "A", "reference": "same"},
+               "bbbbbbbbbbbbbbbb": {"title": "B", "reference": "further"}}
+        rs = [{"sha256": "a" * 64, "title": "A", "outcome": "BREAK", "where": "0803"},
+              {"sha256": "b" * 64, "title": "B", "outcome": "BREAK", "where": "4002"},
+              {"sha256": "c" * 64, "title": "C", "outcome": "NO_BOOT", "where": ""},
+              {"sha256": "d" * 64, "title": "D", "outcome": "RUNNING", "where": "HELLO"},
+              {"sha256": "e" * 64, "title": "E", "outcome": "RUNNING", "where": "?SYNTAX ERROR"}]
+        last = corpus.report(rs, ref)[-1]
+        self.assertIn("4 failing", last)
+        self.assertIn("1 fail the same way on the reference", last)
+        self.assertIn("1 where the reference gets further", last)
+        self.assertIn("2 not compared", last)
+
+    def test_nibble_image_must_be_35_tracks(self):
+        self.assertTrue(corpus.classify(Path("x.nib"), bytes(232960))["runnable"])
+        for n in (196608, 366080):
+            i = corpus.classify(Path("x.nib"), bytes(n))
+            self.assertFalse(i["runnable"], n)
+            self.assertIn("6656", i["why"])
+
     def test_scan_dedupes_by_hash(self):
         d = Path(tempfile.mkdtemp())
         try:
@@ -246,7 +267,7 @@ class TestOutcome(unittest.TestCase):
 
     def test_report_never_claims_a_verdict(self):
         rep = corpus.report([{"outcome": "RUNNING", "where": "X", "title": "t"}])
-        self.assertIn("denominator 0", rep[-1])
+        self.assertIn("denominator 0", "\n".join(rep))
         self.assertNotIn("PASS", "\n".join(rep))
 
     def test_no_manifest_is_not_run(self):

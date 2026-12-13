@@ -127,6 +127,10 @@ class MameRun:
     # {"target", "caller", "kind" (call/jump/return/brk/other), "n", "frame"}
     entries: list[dict] = field(default_factory=list)
     entries_full: bool = False
+    # record_rom_reads: data reads of the candidate ROM by code in RAM, as
+    # {"pc" (the reading instruction), "addr", "n", "frame"}; addresses only
+    rom_reads: list[dict] = field(default_factory=list)
+    rom_reads_full: bool = False
     region_hashes: list[int] = field(default_factory=list)
     frame: int = 0
     pc: int = 0
@@ -235,6 +239,8 @@ def _mame_step(s: dict) -> dict:
         return {"op": "snapshot", "label": s["label"]}
     if op == "record_entries":
         return {"op": "record_entries"}
+    if op == "record_rom_reads":
+        return {"op": "record_rom_reads"}
     if op == "peek":
         addr, n = int(str(s["addr"]), 16), int(s.get("len", 1))
         if addr < 0 or n < 1 or addr + n > 0xC000:
@@ -265,6 +271,11 @@ def _parse(text: str, log: str, wall: float) -> MameRun:
             t, c, kind, n, fr = ln.split()[1:]
             r.entries.append({"target": int(t, 16), "caller": int(c, 16), "kind": kind,
                               "n": int(n), "frame": int(fr)})
+        elif tag == "ROMREAD":
+            pc, addr, n, fr = ln.split()[1:]
+            r.rom_reads.append({"pc": int(pc, 16), "addr": int(addr, 16), "n": int(n), "frame": int(fr)})
+        elif tag == "ROMREADS_FULL":
+            r.rom_reads_full = True
         elif tag == "ENTRIES_FULL":
             r.entries_full = True
         elif tag == "PEEK":

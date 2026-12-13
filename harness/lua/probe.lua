@@ -150,6 +150,49 @@ local function start_entries()
   end)
 end
 
+-- record_rom_reads (instrumentation): data reads of the candidate ROM made
+-- by code running in RAM, by reading instruction and address (not the
+-- CPU's own reads for RTS, RTI and BRK, measured in the harness test).  A read is
+-- data when its address is not the CPU's PC; the PC then is the reading
+-- instruction's own (as for record_entries).  As there, whether the address
+-- holds the candidate ROM at that moment is decided by comparing the byte
+-- read with the candidate region's: only addresses and counts leave MAME,
+-- never a byte.
+local romreads, nromreads = {}, 0
+local MAX_ROMREADS = 4000
+local function start_rom_reads()
+  if openii_romread_tap then return end
+  local reg = machine.memory.regions[":maincpu"]
+  local state_pc = cpu.state["PC"]
+  openii_romread_tap = space:install_read_tap(0xC100, 0xFFFF, "openii_romreads", function(off, data, mask)
+    local pc = state_pc.value
+    if off == pc or pc >= 0xC000 then return data end
+    -- The CPU's own reads: RTS and RTI read the byte below the address they
+    -- pull, BRK reads its vector.  The opcode is RAM (pc < $C000).
+    local op = space:read_u8(pc)
+    if op == 0x60 or op == 0x40 or op == 0x00 then return data end
+    if reg and reg:read_u8(off - 0xC000) == (data & 0xFF) then
+      local key = pc * 65536 + off
+      local e = romreads[key]
+      if e then
+        e.n = e.n + 1
+      elseif nromreads < MAX_ROMREADS then
+        nromreads = nromreads + 1
+        romreads[key] = {n = 1, frame = screen:frame_number()}
+      end
+    end
+    return data
+  end)
+end
+
+local function write_rom_reads()
+  if not openii_romread_tap then return end
+  for key, e in pairs(romreads) do
+    out:write(string.format("ROMREAD %04X %04X %d %d\n", key // 65536, key % 65536, e.n, e.frame))
+  end
+  if nromreads >= MAX_ROMREADS then out:write("ROMREADS_FULL\n") end
+end
+
 local function write_entries()
   if not openii_entry_tap then return end
   for key, e in pairs(entries) do
@@ -192,6 +235,7 @@ local function finish(status)
     out:write("NOREGION\n")
   end
   write_entries()
+  write_rom_reads()
   out:write(string.format("PC %04X\n", cpu.state["PC"].value))
   out:write(string.format("FRAME %d\n", screen:frame_number()))
   out:write("STATUS " .. status .. "\n")
@@ -251,6 +295,9 @@ openii_probe_sub = emu.add_machine_frame_notifier(function()
     local t = {}
     for i = 0, s.len - 1 do t[#t + 1] = string.format("%02X", space:read_u8(s.addr + i)) end
     out:write("PEEK " .. s.label .. " " .. table.concat(t) .. "\n")
+    step = step + 1
+  elseif s.op == "record_rom_reads" then
+    start_rom_reads()
     step = step + 1
   elseif s.op == "record_entries" then
     start_entries()

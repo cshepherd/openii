@@ -4,6 +4,20 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — reading ROM data reads, and the reference's outcomes
+
+record_rom_reads logs the ROM addresses that code in RAM reads as data
+(addresses and counts only). The first version also caught MAME's RTS
+dummy read: RTS reads the byte below the address it pulls, while the PC
+is still the RTS. RTS, RTI and BRK are now skipped, by the opcode in RAM.
+CM2K1 reads one ROM byte, $FB09 (our own signature), just before it goes
+another way from the reference. GraForth][ and LORDCON1 copy the top 2K
+of the ROM; both match the reference once a '*' on a hidden text page is
+not taken for the Monitor. tests/corpus/reference.json holds basic.corpus.013's
+verdicts, and the corpus report now splits failures by them. Nibble
+images must be 35 tracks of 6656 bytes; the two that were not are no
+longer run.
+
 ## 2026-12-13 — triage of the 148 failing titles
 
 No failing title entered a ROM address we lack an entry for. 46 were

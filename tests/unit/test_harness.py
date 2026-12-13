@@ -95,6 +95,16 @@ class TestProbe80(unittest.TestCase):
         self.assertIn('assert(a >= 0x0400 and a < 0x0800', lua)
 
 
+class TestRomReadsParse(unittest.TestCase):
+    def test_rom_reads_parsed(self):
+        r = mame._parse("ROMREAD 0300 FB09 2 41\nROMREADS_FULL\nSTATUS DONE\n", "", 0.0)
+        self.assertEqual(r.rom_reads, [{"pc": 0x0300, "addr": 0xFB09, "n": 2, "frame": 41}])
+        self.assertTrue(r.rom_reads_full)
+
+    def test_step_is_known(self):
+        self.assertEqual(mame._mame_step({"op": "record_rom_reads"}), {"op": "record_rom_reads"})
+
+
 class TestDisplayMode(unittest.TestCase):
     """The probe reports the display switches with each snapshot (bit 7 of
     the IIe's status reads $C01A-$C01F, never $C010, which clears the
@@ -140,6 +150,13 @@ class TestDisplayMode(unittest.TestCase):
         self.assertEqual(corpus.outcome(banner, {}, g), ("RUNNING", "(hi-res page 1)"))
         self.assertEqual(corpus.outcome(banner, {}, {**g, "text": True}), ("NO_BOOT", ""))
         self.assertEqual(corpus.outcome(banner, {}, None), ("NO_BOOT", ""))
+
+    def test_a_prompt_under_a_picture_is_not_the_monitor(self):
+        from tools import corpus
+        star = [" " * 40] * 23 + ["*"]
+        g = dict(text=False, mixed=False, page2=False, hires=True, altchar=False, col80=False)
+        self.assertEqual(corpus.outcome(star, {}, g), ("RUNNING", "(hi-res page 1)"))
+        self.assertEqual(corpus.outcome(star, {}, {**g, "text": True}), ("MONITOR", ""))
 
     def test_probe_reads_only_the_status_switches(self):
         lua = (Path(mame.__file__).parent / "lua" / "probe.lua").read_text()
@@ -242,6 +259,29 @@ class TestMameEntries(unittest.TestCase):
         self.assertEqual({k: r.modes["hgr"][k] for k in ("text", "mixed", "page2", "hires")},
                          {"text": False, "mixed": True, "page2": False, "hires": True})
         self.assertTrue(r.modes["text"]["text"], "and the keys typed after the reads all arrived")
+
+    def test_rom_reads_from_ram_code_are_recorded_and_nothing_else(self):
+        # $0300 LDA $FB09 (a ROM read from RAM), JSR HOME (ROM reading its own
+        # bytes: not recorded), language-card RAM on, STA/LDA $D040 (RAM, not
+        # ROM), JSR $D040, ROM back on, RTS.
+        code = ("300:AD 09 FB 20 58 FC AD 8B C0 AD 8B C0 A9 60 8D 40 D0 AD 40 D0 20 40 D0 AD 82 C0 60\r"
+                "300G\r")
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        self.assertNotEqual(rom[0xD040 - 0xC000], 0x60)
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+            {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+            {"op": "type", "text": "CALL -151\r"},
+            {"op": "wait_text", "text": "*", "timeout_frames": 300},
+            {"op": "record_rom_reads"},
+            {"op": "type", "text": code},
+            {"op": "wait_frames", "n": 900}]}
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+        self.assertEqual(r.status, "DONE", r.detail)
+        got = {(e["pc"], e["addr"]) for e in r.rom_reads}
+        self.assertEqual(got, {(0x0300, 0xFB09)}, r.rom_reads)
+        self.assertEqual(r.rom_reads[0]["n"], 1)
+        self.assertFalse(r.rom_reads_full)
 
     def test_without_the_step_nothing_is_recorded(self):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()

@@ -5,11 +5,13 @@
   python3 tools/corpus.py list                   what the manifest holds
   python3 tools/corpus.py run [--seconds 15] [--only SHA_PREFIX ...]
                                 [--jobs N] [--resume] [--held-out]
-                                [--entries] [--failed]
+                                [--entries] [--rom-reads] [--failed]
 
 --entries records every transfer of control from RAM into the candidate ROM
 (harness record_entries) and ranks the ROM addresses called or jumped to
 that are not documented entries, by distinct titles: the lab's questions.
+--rom-reads records the candidate ROM addresses that code in RAM reads as
+data (harness record_rom_reads: addresses and counts, never bytes).
 --failed reruns only images whose last result with this ROM was not a
 screen of their own (or was a BASIC error message).
 
@@ -32,7 +34,7 @@ reached, ranked by the number of distinct titles that reach it.
 Candidate outcomes:
   TRAP <ENTRY>    the firmware reported an unimplemented entry (spec 6.E)
   BREAK           the default BRK display appeared (a BRK outside ROM)
-  MONITOR         the Monitor prompt, with neither of the above
+  MONITOR         the Monitor prompt, with neither of the above, on a text screen
   RUNNING         the screen is the disk's, not the firmware's
   NO_BOOT         the firmware's banner and nothing else, on a text screen
                   (a graphics mode hides the text page: RUNNING, with the mode)
@@ -75,6 +77,7 @@ SHRINKIT = {".sdk", ".shk", ".bxy"}      # NuFX: no reader in the standard libra
 METADATA_DIRS = {".AppleDouble", "__MACOSX"}   # Mac file servers' attribute sidecars: no disk data
 MAX_IMAGE = 64 << 20                     # larger than any floppy or small hard disk image: not read
 SIZE_525 = 143360
+SIZE_NIB = 35 * 6656    # a .nib image: 35 tracks of 6656 nibbles (MAME loads no other size)
 # The machine for every run: Disk II (16-sector) in slot 6, nothing else.
 MAME_ARGS = ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "",
              "-sl6", "diskiing", "-sl7", "", "-aux", "ext80"]
@@ -138,6 +141,9 @@ def classify(path: Path, data: bytes) -> dict:
         info.update(runnable=info["media"] == "5.25", why="WOZ: filesystem not inspected")
         return info
     if ext == ".nib":
+        if len(data) != SIZE_NIB:
+            info.update(why=f"nibble image of {len(data)} bytes, not 35 tracks of 6656")
+            return info
         info.update(media="5.25", runnable=True, why="nibble image: filesystem not inspected")
         return info
     size = len(payload)
@@ -316,13 +322,14 @@ def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = N
         if BREAK_RE.match(ln):
             return "BREAK", ln[:4]
     body = [ln.rstrip() for ln in lines if ln.strip()]
-    if "*" in body:
-        return "MONITOR", ""
     if mode and not mode["text"]:
         # Full-screen graphics hide the text page; a mixed screen shows rows
-        # 20-23.  A banner left on a hidden text page is not a failed boot.
+        # 20-23.  A banner or a '*' left on a hidden text page is neither a
+        # failed boot nor the Monitor.
         shown = [ln.rstrip() for ln in lines[20:24] if ln.strip()] if mode["mixed"] else []
         return "RUNNING", shown[0][:40] if shown else f"({mode_name(mode)})"
+    if "*" in body:
+        return "MONITOR", ""
     if body and all(ln.startswith("OPENII ROM") for ln in body):
         return "NO_BOOT", ""
     return "RUNNING", body[0][:40] if body else "(blank text page)"
@@ -376,14 +383,15 @@ def entry_report(results: list[dict], documented: dict[int, str], syms: dict[str
 
 
 def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str],
-              entries: bool = False) -> dict:
+              entries: bool = False, rom_reads: bool = False) -> dict:
     marks = [s for s in (5, 15, 60) if s <= seconds] or [seconds]
-    steps, last = ([{"op": "record_entries"}] if entries else []), 0
+    steps = ([{"op": "record_entries"}] if entries else []) + ([{"op": "record_rom_reads"}] if rom_reads else [])
+    last = 0
     for s in marks:
         steps += [{"op": "wait_frames", "n": (s - last) * 60}, {"op": "snapshot", "label": f"t{s}"}]
         last = s
     scn = {"mame_args": MAME_ARGS, "max_frames": seconds * 60 + 120, "steps": steps}
-    wall = (60 + seconds * 4) * (4 if entries else 1)
+    wall = (60 + seconds * 4) * (4 if entries or rom_reads else 1)
     with tempfile.TemporaryDirectory(prefix="openii-corpus-") as tmp:
         src = Path(img["path"])
         if img.get("packed"):    # unpacked into a private file; stage_media copies that in turn
@@ -400,6 +408,9 @@ def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: di
     if entries:
         res["entries"] = r.entries
         res["entries_full"] = r.entries_full
+    if rom_reads:
+        res["rom_reads"] = r.rom_reads
+        res["rom_reads_full"] = r.rom_reads_full
     for label, rows in r.snapshots.items():
         lines = ["".join(decode_char(c) for c in row) for row in rows]
         mode = r.modes.get(label)
@@ -413,7 +424,21 @@ def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: di
     return res
 
 
-def report(results: list[dict]) -> list[str]:
+REFERENCE = REPO / "tests" / "corpus" / "reference.json"
+FAILING = ("TRAP", "BREAK", "NO_BOOT", "MONITOR", "HARNESS_ERROR")
+
+
+def failing(r: dict) -> bool:
+    return r["outcome"] in FAILING or (r["outcome"] == "RUNNING" and r["where"].strip().startswith("?"))
+
+
+def reference_outcomes() -> dict:
+    """Image sha256 (first 16 hex digits) -> the lab's comparison, from
+    reviewed contracts (tests/corpus/reference.json says which)."""
+    return json.loads(REFERENCE.read_text())["images"] if REFERENCE.exists() else {}
+
+
+def report(results: list[dict], ref: dict | None = None) -> list[str]:
     out = []
     clusters: dict[tuple[str, str], set[str]] = defaultdict(set)
     for r in results:
@@ -421,8 +446,16 @@ def report(results: list[dict]) -> list[str]:
     out.append("corpus: candidate outcomes, clustered by first firmware report, ranked by distinct titles")
     for (kind, where), titles in sorted(clusters.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         out.append(f"  {len(titles):3d} title(s)  {kind:<13} {where:<20} {', '.join(sorted(titles))[:80]}")
-    out.append(f"corpus: {len(results)} run(s); reference NOT_RUN for all: denominator 0, "
-               f"no compatibility verdict (the lab runs the reference)")
+    ref = reference_outcomes() if ref is None else ref
+    bad = [r for r in results if failing(r)]
+    verdict = [ref.get(r.get("sha256", "")[:16], {}).get("reference") for r in bad]
+    out.append(f"corpus: reference passes not measured: denominator 0, no compatibility verdict")
+    out.append(f"corpus: {len(results)} run(s), {len(bad)} failing: "
+               f"{verdict.count('same')} fail the same way on the reference, "
+               f"{verdict.count('further')} where the reference gets further, "
+               f"{verdict.count('unloadable')} the reference cannot load either, "
+               f"{sum(v not in ('same', 'further', 'unloadable') for v in verdict)} not compared "
+               f"(reference outcomes: {REFERENCE.relative_to(REPO)})")
     return out
 
 
@@ -439,6 +472,7 @@ def main() -> int:
     r.add_argument("--resume", action="store_true", help="skip images already run with this ROM and --seconds")
     r.add_argument("--held-out", action="store_true", help="run the held-out partition alone (validation)")
     r.add_argument("--entries", action="store_true", help="record transfers from RAM into the ROM (slower)")
+    r.add_argument("--rom-reads", action="store_true", help="record ROM addresses read as data by code in RAM (slower)")
     r.add_argument("--failed", action="store_true", help="only images whose last result with this ROM failed")
     a = ap.parse_args()
 
@@ -497,7 +531,7 @@ def main() -> int:
     t0 = time.time()
 
     def one(img: dict) -> dict:
-        res = run_image(img, rom, target, a.seconds, names, entries=a.entries)
+        res = run_image(img, rom, target, a.seconds, names, entries=a.entries, rom_reads=a.rom_reads)
         with lock:
             results.append(res)
             print(f"corpus: [{len(results)}/{len(todo)} {time.time() - t0:6.0f}s] {img['title'][:34]:<34} "

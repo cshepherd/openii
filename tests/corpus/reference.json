@@ -1,0 +1,490 @@
+{
+ "source": "tests/contracts/basic.corpus.013.json (reference-measured, owner-reviewed ticket 2026-12-13): answer 2 for 'same' and 'further', answer 3 for 'unloadable'",
+ "images": {
+  "6c7fb49ee00ac942": {
+   "title": "Adv Const Set - Fantasy",
+   "reference": "same",
+   "item": 1
+  },
+  "f2e2484bf9e8a238": {
+   "title": "Adv Const Set - SciFi",
+   "reference": "same",
+   "item": 2
+  },
+  "805f89516ae3725e": {
+   "title": "Alicesv",
+   "reference": "same",
+   "item": 3
+  },
+  "636d781b742ea61b": {
+   "title": "ALIENS2",
+   "reference": "same",
+   "item": 4
+  },
+  "ff18bfeca9159d30": {
+   "title": "ANTIETA2",
+   "reference": "same",
+   "item": 5
+  },
+  "32899c8d6bcca96b": {
+   "title": "Apple Rocker Data Disk",
+   "reference": "same",
+   "item": 6
+  },
+  "15af864ff28c17f9": {
+   "title": "Apple Works V13 program disk O8b",
+   "reference": "same",
+   "item": 7
+  },
+  "de822c35cec94f05": {
+   "title": "Apple Works V2 program disk O9b",
+   "reference": "same",
+   "item": 8
+  },
+  "e86d63deea558394": {
+   "title": "Apple Works V21program disk O12b",
+   "reference": "same",
+   "item": 9
+  },
+  "07be6e5bd39fda24": {
+   "title": "Apple Writer II Key disk side b (German) O23b",
+   "reference": "same",
+   "item": 10
+  },
+  "1e08ea33d0381318": {
+   "title": "AppleWorksIIb",
+   "reference": "same",
+   "item": 11
+  },
+  "c2b01579835a7b8e": {
+   "title": "basics",
+   "reference": "unloadable",
+   "item": 12
+  },
+  "3c8b4a10f93131e7": {
+   "title": "beyondzork2",
+   "reference": "same",
+   "item": 13
+  },
+  "cab191ef0cd48fc5": {
+   "title": "BFRONT1",
+   "reference": "same",
+   "item": 14
+  },
+  "96b1653084a84047": {
+   "title": "BFRONTS1",
+   "reference": "same",
+   "item": 15
+  },
+  "f6650c5f5c48ddf8": {
+   "title": "Big Mac Ed-Asm",
+   "reference": "same",
+   "item": 16
+  },
+  "da36ed9927b09538": {
+   "title": "BigMac(2e)",
+   "reference": "same",
+   "item": 17
+  },
+  "63aeb31e59ddc81e": {
+   "title": "BlackCauldron5",
+   "reference": "same",
+   "item": 18
+  },
+  "273e1a8388591483": {
+   "title": "Blackstone",
+   "reference": "same",
+   "item": 19
+  },
+  "6aa40246dc78e3da": {
+   "title": "BLANKD",
+   "reference": "same",
+   "item": 20
+  },
+  "8179d11df1c4df6e": {
+   "title": "boot62f2",
+   "reference": "same",
+   "item": 21
+  },
+  "b471702a576edd2f": {
+   "title": "BPGS2",
+   "reference": "same",
+   "item": 22
+  },
+  "1159fcf335c4c2c7": {
+   "title": "bubble_bobble_1",
+   "reference": "same",
+   "item": 23
+  },
+  "4e8b2277b4fd0bd1": {
+   "title": "CarmenUSA2",
+   "reference": "same",
+   "item": 24
+  },
+  "315a0069af87728a": {
+   "title": "Carribean_Quest",
+   "reference": "same",
+   "item": 25
+  },
+  "52bd392bf3a01c1f": {
+   "title": "CAW2",
+   "reference": "same",
+   "item": 26
+  },
+  "fb7590bf6b1de16c": {
+   "title": "CIVWR2-2",
+   "reference": "same",
+   "item": 27
+  },
+  "2a986b6d490af734": {
+   "title": "CM2K1",
+   "reference": "further",
+   "item": 28
+  },
+  "dbc065f6e54bcc24": {
+   "title": "COK-BOOT",
+   "reference": "unloadable",
+   "item": 29
+  },
+  "961b49f5c1a5a94d": {
+   "title": "CompleteGraphicsSystemLargeFonts",
+   "reference": "same",
+   "item": 30
+  },
+  "0206badad8958a36": {
+   "title": "Conquest",
+   "reference": "further",
+   "item": 31
+  },
+  "54956a4fd3ee80a9": {
+   "title": "DC_2",
+   "reference": "same",
+   "item": 32
+  },
+  "1248090f1a5f8240": {
+   "title": "decathalon",
+   "reference": "same",
+   "item": 33
+  },
+  "7c15b6deb6a269b7": {
+   "title": "eos_archive",
+   "reference": "same",
+   "item": 34
+  },
+  "278d80192eb0c18a": {
+   "title": "eos_game_2",
+   "reference": "further",
+   "item": 35
+  },
+  "31c4fcc28de8e71b": {
+   "title": "eos_mission",
+   "reference": "same",
+   "item": 36
+  },
+  "ce6d505a79e03289": {
+   "title": "EpyxSCHOOLGRFX1",
+   "reference": "same",
+   "item": 37
+  },
+  "203c2ec9cec8feb5": {
+   "title": "EpyxSCHOOLGRFX2",
+   "reference": "same",
+   "item": 38
+  },
+  "9b0bc9df7f4513c6": {
+   "title": "FISHING",
+   "reference": "same",
+   "item": 39
+  },
+  "d03b65f0dd31b1e0": {
+   "title": "Floppy2",
+   "reference": "same",
+   "item": 40
+  },
+  "07f8fc7380c4e124": {
+   "title": "Forth2",
+   "reference": "same",
+   "item": 41
+  },
+  "fb3b52f45fb146a7": {
+   "title": "gauntlet_2",
+   "reference": "same",
+   "item": 42
+  },
+  "fe78d86f8a2d8886": {
+   "title": "GEOWAR",
+   "reference": "same",
+   "item": 43
+  },
+  "777ccb8205438bfe": {
+   "title": "graforth",
+   "reference": "same",
+   "item": 44
+  },
+  "6c12a00f0712b87d": {
+   "title": "GraForth][",
+   "reference": "further",
+   "item": 45
+  },
+  "3f896118c4943213": {
+   "title": "HigherText",
+   "reference": "same",
+   "item": 46
+  },
+  "64e608ca93a602a2": {
+   "title": "KenUstonsProfessionalBlackjack",
+   "reference": "same",
+   "item": 47
+  },
+  "79ba0d36c0ce8622": {
+   "title": "KGRUPPE2",
+   "reference": "same",
+   "item": 48
+  },
+  "9224a293b27d499a": {
+   "title": "Locksmith 50 Parameter Disk",
+   "reference": "same",
+   "item": 49
+  },
+  "5500a7c42e30d915": {
+   "title": "LORDCON1",
+   "reference": "further",
+   "item": 50
+  },
+  "a293a8ea48594cd2": {
+   "title": "MerlinAssemblerDocs",
+   "reference": "same",
+   "item": 51
+  },
+  "3dad417de7e4b94d": {
+   "title": "MicroBarMate2",
+   "reference": "same",
+   "item": 52
+  },
+  "b2a6e522bad7c917": {
+   "title": "Microsoft Adventure",
+   "reference": "same",
+   "item": 53
+  },
+  "13c201dbeb6b6751": {
+   "title": "MindPursuit2",
+   "reference": "same",
+   "item": 54
+  },
+  "b7a0b9a01c085a7f": {
+   "title": "mpg_utils_2",
+   "reference": "same",
+   "item": 55
+  },
+  "1037500751fb3720": {
+   "title": "Number03",
+   "reference": "same",
+   "item": 56
+  },
+  "3d55fbd02aada804": {
+   "title": "Number11",
+   "reference": "same",
+   "item": 57
+  },
+  "a2832c9554d3974d": {
+   "title": "olympic_decathalon",
+   "reference": "same",
+   "item": 58
+  },
+  "46ecb72d5f603c06": {
+   "title": "Personal Software Zork",
+   "reference": "same",
+   "item": 59
+  },
+  "d89ac6b10ff10b4f": {
+   "title": "PHANTAS2",
+   "reference": "same",
+   "item": 60
+  },
+  "051f37c0be0bb717": {
+   "title": "PHIBETADATA",
+   "reference": "same",
+   "item": 61
+  },
+  "ac95865327fba15d": {
+   "title": "PROVGR2",
+   "reference": "same",
+   "item": 62
+  },
+  "63550a6ea7b9267c": {
+   "title": "PROVGR3",
+   "reference": "same",
+   "item": 63
+  },
+  "886bf5edbb3ec372": {
+   "title": "Rendezvu",
+   "reference": "same",
+   "item": 64
+  },
+  "87fd251f028408d6": {
+   "title": "RFTS-2",
+   "reference": "same",
+   "item": 65
+  },
+  "71bc72462aeb11ff": {
+   "title": "SCDATA.A",
+   "reference": "same",
+   "item": 66
+  },
+  "72d65fd866bd0ae6": {
+   "title": "SCDATA.B",
+   "reference": "same",
+   "item": 67
+  },
+  "10fd0122097f69c5": {
+   "title": "Snooper",
+   "reference": "same",
+   "item": 68
+  },
+  "28331aa90bba48a1": {
+   "title": "sokoban2",
+   "reference": "same",
+   "item": 69
+  },
+  "60dffeeac78ed699": {
+   "title": "Speed Reader Data Disk",
+   "reference": "same",
+   "item": 70
+  },
+  "13ac3d113299459f": {
+   "title": "spy_vs_spy2",
+   "reference": "same",
+   "item": 71
+  },
+  "163e629abb21b162": {
+   "title": "SSB-Apple Disk 1",
+   "reference": "same",
+   "item": 72
+  },
+  "8160ba73557fd0b1": {
+   "title": "SSB-Apple Disk 2",
+   "reference": "same",
+   "item": 73
+  },
+  "79fb6e4bb1acaadf": {
+   "title": "SSB-Apple Disk 3",
+   "reference": "same",
+   "item": 74
+  },
+  "220f719a50f9f4d1": {
+   "title": "SSB-Apple Disk 4",
+   "reference": "same",
+   "item": 75
+  },
+  "2d8522ee1993a040": {
+   "title": "TAKE1DTA",
+   "reference": "same",
+   "item": 76
+  },
+  "7b140704ae132fa1": {
+   "title": "threshold",
+   "reference": "same",
+   "item": 77
+  },
+  "b36f42449bcb5ef8": {
+   "title": "threshold",
+   "reference": "same",
+   "item": 78
+  },
+  "23f68dba68cff2ed": {
+   "title": "TicTacShowBoot",
+   "reference": "same",
+   "item": 79
+  },
+  "be8cc3b185211afd": {
+   "title": "TOWNE",
+   "reference": "same",
+   "item": 80
+  },
+  "e52e86f5f96c8451": {
+   "title": "U2-BIKO",
+   "reference": "same",
+   "item": 81
+  },
+  "72dbca63a0cbb581": {
+   "title": "U4Dung",
+   "reference": "same",
+   "item": 82
+  },
+  "4533e08c1d3d8ad4": {
+   "title": "U4Town",
+   "reference": "same",
+   "item": 83
+  },
+  "956fbf177f1ce89f": {
+   "title": "U4towne",
+   "reference": "same",
+   "item": 84
+  },
+  "c9e3353320f6673f": {
+   "title": "U4under",
+   "reference": "same",
+   "item": 85
+  },
+  "10cdc0590fa97cbc": {
+   "title": "UFSAVE",
+   "reference": "same",
+   "item": 86
+  },
+  "61494f97139b6ab5": {
+   "title": "UFUNITA",
+   "reference": "same",
+   "item": 87
+  },
+  "8230de3ac503bea8": {
+   "title": "UFUNITB",
+   "reference": "same",
+   "item": 88
+  },
+  "bb02f37ceadef009": {
+   "title": "Ultima_II-2",
+   "reference": "same",
+   "item": 89
+  },
+  "b7068c8190321255": {
+   "title": "Ultima_II-3",
+   "reference": "same",
+   "item": 90
+  },
+  "f5a87ed14c9dfea9": {
+   "title": "Ultima_V_Towne",
+   "reference": "same",
+   "item": 91
+  },
+  "2cfaedaa3ead5a74": {
+   "title": "UNIVERS1",
+   "reference": "same",
+   "item": 92
+  },
+  "9a0541decc61b1b6": {
+   "title": "UNIVERS4",
+   "reference": "same",
+   "item": 93
+  },
+  "545dc34574880971": {
+   "title": "UNIVPLAY",
+   "reference": "same",
+   "item": 94
+  },
+  "af6e1619fd0c119a": {
+   "title": "WARRUSS2",
+   "reference": "same",
+   "item": 95
+  },
+  "32e75d76d216f1fd": {
+   "title": "ZILFIN2",
+   "reference": "same",
+   "item": 96
+  },
+  "fb089cdcdea9d08e": {
+   "title": "ZILFIN3",
+   "reference": "same",
+   "item": 97
+  }
+ }
+}
