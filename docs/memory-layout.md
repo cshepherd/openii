@@ -151,7 +151,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-167 entries at documented addresses (`abi/entries.json`, which gives each one's
+170 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -180,6 +180,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $D823 | `BAS_D823` | nonreturning | JMP `NEWSTT` |  | LAB: contract basic.corpus.005 answer 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $D865 | `BAS_D865` | call | placed `DOSERR` |  | LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09 |
 | $DA65 | `BAS_DA65` | call | placed `INTSTO` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $DA6B | `BAS_DA6B` | call | placed `INTPUT` |  | LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DAFB | `BAS_DAFB` | call | JMP `CRDO` |  | LAB: contract basic.hires.002 answer 6, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $DB02 | `BAS_DB02` | call | inline |  | LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DB3A | `BAS_DB3A` | call | JMP `STROUT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
@@ -192,6 +193,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $DE59 | `BAS_DE59` | call | placed `QOPSGN` |  | LAB: contract basic.corpus.007 answer 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DEBE | `BAS_DEBE` | call | placed `CHKCOM` |  | LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DEC0 | `BAS_DEC0` | call | placed `SYNCHR` |  | LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $DEE9 | `BAS_DEE9` | call | placed `INTFET` |  | LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $E000 | `BASIC_COLD` | nonreturning | JMP `COLDST` | yes | spec-seed; FFIDX |
 | $E003 | `BASIC_WARM` | nonreturning | placed `WARMST` | yes | spec-seed; FFIDX |
 | $E105 | `BAS_E105` | call | JMP `INTEVL` |  | LAB: contract basic.corpus.001 answers 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
@@ -222,6 +224,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $EB82 | `BAS_EB82` | call | placed `SIGN` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EBB2 | `BAS_EBB2` | call | placed `FCOMP` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EBB8 | `BAS_EBB8` | call | placed `FCOMPY` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $EBF2 | `BAS_EBF2` | call | placed `QINT` |  | LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EC23 | `BAS_EC23` | call | placed `INT` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $ED24 | `BAS_ED24` | call | placed `DOSNUM` |  | LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $ED34 | `BAS_ED34` | call | placed `FOUT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |

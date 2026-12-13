@@ -231,6 +231,16 @@
    "note": "Store the FAC to an integer variable at FORPNT $85-$86, high byte first, rounding down, also in $A0-$A1; ?ILLEGAL QUANTITY out of -32768..32767; returns A = low, X $9D, Y $01. tasc-compiler, DARKHORN, MindProberA."
   },
   {
+   "name": "BAS_DA6B",
+   "addr": "DA6B",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INTPUT",
+   "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Integer store without the conversion: $A0 (high), $A1 (low) to (FORPNT); A low byte, Y 1. f15se."
+  },
+  {
    "name": "BAS_DAFB",
    "addr": "DAFB",
    "kind": "call",
@@ -347,6 +357,16 @@
    "source": "LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "A must be the current character: then CHRGET's next character and flags, Y $00, X kept; else ?SYNTAX ERROR."
+  },
+  {
+   "name": "BAS_DEE9",
+   "addr": "DEE9",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INTFET",
+   "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "Integer variable fetch: FAC from the high-first 16 bits at ($A0); A exponent, Y 0. MatheMagic, f15se."
   },
   {
    "name": "BASIC_COLD",
@@ -646,6 +666,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The same comparison with the address in $60-$61 and Y the offset of the number's first byte. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_EBF2",
+   "addr": "EBF2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "QINT",
+   "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "FAC to a signed 32-bit integer in $9E-$A1, rounding down; X $9D, Y 0. f15se."
   },
   {
    "name": "BAS_EC23",

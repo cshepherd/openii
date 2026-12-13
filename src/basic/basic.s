@@ -1940,7 +1940,7 @@ COPNUM
 QINTGR      BPL   COPFLT                 ; STORE A FLTING NUMBER.
 INTSTO      JSR   ROUND                  ; ROUND INTEGER.  OpenII: $DA65
             JSR   AYINT                  ; MAKE 2-BYTE NUMBER.
-            LDY   #$00
+INTPUT      LDY   #$00                   ; OpenII: $DA6B (basic.corpus.010)
             LDA   FACMO                  ; GET HIGH.
             STA   (FORPNT),Y             ; STORE IT.
             INY
@@ -2620,7 +2620,7 @@ STRRTS      RTS
 GOOO
             LDX   INTFLG
             BPL   GOOOOO
-            LDY   #$00
+INTFET      LDY   #$00                   ; OpenII: $DEE9 (basic.corpus.010)
             LDA   (FACMO),Y              ; FETCH HIGH.
             TAX
             INY

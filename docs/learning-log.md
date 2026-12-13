@@ -4,6 +4,18 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-12 — basic.corpus.010: $DEE9, $EBF2, $DA6B
+
+All three were already on their addresses after the earlier alignment
+work: the integer-variable fetch in EVAL ($DEE9), QINT ($EBF2), and the
+integer store past its ROUND/AYINT ($DA6B). They needed only labels, and
+the image is byte for byte the same. Wrong targets cannot show the tests
+fail, because the build then fails on space, so the mutation checks
+changed code of the same size instead. One measured case is not pinned: -70000 gave
+-70001 on the reference, with $AC on entry unrecorded. Our negation takes
+$AC in, so the result depends on it. basic.corpus.011 asks, rather than
+guessing from what INT needs.
+
 ## 2026-12-12 — basic.corpus.009: $F114
 
 Seven corpus titles rewrite CHRGET from $00BB on, ending it with JMP $F114,

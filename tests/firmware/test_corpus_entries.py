@@ -1234,3 +1234,60 @@ class TestCorpus009(Entries):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCorpus010(Entries):
+    """MatheMagic's and f15se's integer routines (basic.corpus.010 answer 1)."""
+
+    def test_dee9_fetches_an_integer_variable(self):
+        m = self.m
+        for stored, want in (([0x01, 0xA6], 422), ([0xFF, 0xFD], -3), ([0x80, 0x00], -32768),
+                             ([0x7F, 0xFF], 32767), ([0x00, 0x00], 0), ([0x00, 0x01], 1)):
+            with self.subTest(stored=stored):
+                m.poke(0x9D, [0x55] * 6)
+                m.poke(0xA0, [0x00, 0x10])
+                m.poke(0x1000, stored)
+                r = self.call("BAS_DEE9", a=0x12, x=0x34, y=0x56)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                f = list(m.peek(0x9D, 6))
+                self.assertEqual(value(f), want)
+                if want == 0:
+                    self.assertEqual((f[0], f[5]), (0, 0), "exponent 0, FACSGN cleared")
+                self.assertEqual(m.cpu.a, f[0], "A = the exponent")
+                self.assertEqual(self.flags()["z"], want == 0)
+                self.assertEqual(m.cpu.y, 0)
+                self.assertEqual(f[4], 0, "$A1 left $00")
+
+    def test_ebf2_makes_a_32_bit_integer(self):
+        m = self.m
+        for v, want in ((173.6, 0x000000AD), (0.7, 0), (70000, 0x00011170), (2147483000, 0x7FFFFD78),
+                        (-2.5, 0xFFFFFFFD), (0, 0), (5e9, 0)):
+            # -70000 gave -70001 on the reference, with $AC on entry not given:
+            # our negation includes $AC, so the result depends on it (question
+            # in basic.corpus.011).
+            with self.subTest(v=v):
+                f = fac(v)
+                m.poke(0x9D, f)
+                m.poke(0xAC, 0)
+                r = self.call("BAS_EBF2", a=0x12, x=0x34, y=0x56)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(int.from_bytes(bytes(m.peek(0x9E, 4)), "big"), want)
+                if v != 0:
+                    self.assertEqual(list(m.peek(0x9D, 1)) + list(m.peek(0xA2, 1)), [f[0], f[5]],
+                                     "exponent and FACSGN kept")
+                    self.assertEqual(m.cpu.x, 0x9D)   # X for FAC 0 not given
+                self.assertEqual(m.cpu.y, 0)
+
+    def test_da6b_stores_an_integer(self):
+        m = self.m
+        for hi, lo in ((0x01, 0xA6), (0xFF, 0xFD)):
+            with self.subTest(hi=hi):
+                m.poke(0x9D, [0x90, 0x12, 0x34, hi, lo, 0x00])
+                m.poke(0x85, [0x00, 0x10])
+                m.poke(0x1000, [0, 0, 0x77])
+                before = list(m.peek(0, 0x100))
+                r = self.call("BAS_DA6B", a=0x12, x=0x34, y=0x56)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x1000, 3)), [hi, lo, 0x77])
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (lo, 0x34, 1))
+                self.assertEqual(list(m.peek(0, 0x100)), before, "FAC and zero page unchanged")
