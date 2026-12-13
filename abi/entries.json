@@ -698,14 +698,34 @@
    "note": "Number reader: A = the current character, carry clear for a digit (as CHRGOT); FAC = the number; TXTPTR on the first character after it; a minus token is not taken (FAC 0). MatheMagic, MindProberA, DARKHORN, tasc-compiler, hackchal, f15se."
   },
   {
+   "name": "BAS_ED19",
+   "addr": "ED19",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INPRT",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "' IN ' and CURLIN in decimal through OUTDO, no return; uses TEMPPT (?FORMULA TOO COMPLEX when full), not CHRGET. Returns A = the last digit as OUTDO returns it, X $00, Y = the digits, P $37. DOS 3.3's data-disk message."
+  },
+  {
    "name": "BAS_ED24",
    "addr": "ED24",
    "kind": "call",
    "impl": "jump",
-   "target": "DOSNUM",
+   "target": "LINPRT",
    "source": "LAB: contract basic.trace.003 answer 1, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "Called by BASIC.SYSTEM to print a trace's line number: prints A*256+X unsigned in decimal through COUT, no leading zeros or spaces; returns A = last digit with bit 7 clear, X = 0, Y = digit count, C and Z set."
+  },
+  {
+   "name": "BAS_ED2E",
+   "addr": "ED2E",
+   "kind": "call",
+   "impl": "jump",
+   "target": "PRTFAC",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "The FAC as PRINT prints a number, no spaces or return. Returns A = the last character as OUTDO returns it, X $00, Y = the count, P $37. Typing Tutor II."
   },
   {
    "name": "BAS_ED34",
@@ -1234,6 +1254,16 @@
    "source": "LAB: contract basic.corpus.006 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Returns at once; registers, flags and memory unchanged. GEMSTON1."
+  },
+  {
+   "name": "MON_FBFD",
+   "addr": "FBFD",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STOADV",
+   "source": "LAB: contract basic.corpus.014 answer 4, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Store and advance: A at BASL+CH as given ($80-$9F are controls), CH+1, wrapping at the window edge; A = the new CH (BASL low after a wrap), Y = the old CH (the character for a control). Think Tank, the Pascal '@ @ @' disks."
   },
   {
    "name": "MON_FC1A",

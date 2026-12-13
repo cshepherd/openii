@@ -336,8 +336,7 @@ PINIT80     LDA   #$A1              ; Pascal, cursor not yet shown: PCURON
             STA   GOTOX
             JSR   SET80
             JSR   PCURON
-            LDX   #0
-            RTS
+            BRA   PDONE             ; A $00, X $00, C and Z set, V clear
 
 * PREAD: a key, bit 7 clear.
 PREAD80     LDA   KBD
@@ -359,9 +358,13 @@ PSTAT80     LDX   #0
 :yes        SEC
             RTS
 :bad        LDX   #3
+            CLC                     ; basic.corpus.014 answer 7
             RTS
 
-* PWRITE: A through the Pascal screen rules.
+* PWRITE: A through the Pascal screen rules.  Init and write return A $00,
+* X $00, C and Z set, V clear (basic.corpus.014 answer 7; WRAP80 takes N
+* and Z from A).  Status and read leave V to the soft-switch BITs, where the
+* reference keeps the caller's: not matched.
 PWRITE80    PHA
             JSR   PCUROFF
             PLA
@@ -369,8 +372,11 @@ PWRITE80    PHA
             JSR   PWRITE1
             JSR   PCURON
             PLA
-            LDX   #0
-            RTS
+PDONE       LDA   #0
+            TAX
+            SEC
+            CLV                     ; not left to the soft-switch BITs: their
+            RTS                     ;   bit 6 is the keyboard latch's
 
 PWRITE1     ORA   #$80
             TAY

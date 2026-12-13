@@ -913,10 +913,14 @@ NZMIL       DB    $9E                    ; 10^9
             DB    $6B
             DB    $28
             DB    $00
-* ENTRY TO LINPRT.
+*@unit
+* OpenII: INPRT is at $ED19, LINPRT at $ED24 and its print of the FAC at
+* $ED2E, each with STROUT's return: A = the last character as OUTDO returns
+* it, X $00, Y = the count, C (OUTDO's) and Z set (basic.corpus.014 answer
+* 1; basic.trace.003 answer 1).  FOUT follows at $ED34.
 INPRT       LDA   #<INTXT
             LDY   #>INTXT
-            JSR   STROU2
+            JSR   STROUT
             LDA   {CURLIN+$01}
             LDX   CURLIN
 LINPRT      STA   FACHO
@@ -924,8 +928,8 @@ LINPRT      STA   FACHO
             LDX   #$90                   ; EXPONENT OF 16.
             SEC                          ; NUMBER IS POSITIVE.
             JSR   FLOATC
-            JSR   FOUT
-STROU2      JMP   STROUT                 ; PRINT AND RETURN.
+PRTFAC      JSR   FOUT
+            JMP   STROUT                 ; PRINT AND RETURN.
 *@unit
 * OpenII: FOUT ($ED34) leaves the text at $0100, sign or not, and returns
 * A = $00, Y = $01, C set (basic.bas_ed34.entry.001 answers 1-3).  STR$

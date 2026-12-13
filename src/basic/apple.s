@@ -77,15 +77,6 @@ WARMST      JSR   STKINI
             JMP   READY
 
 *@unit
-* DOSNUM ($ED24): A*256+X, unsigned, in decimal through COUT, no spaces.
-* Returns A = the last digit (bit 7 clear), X = 0, Y = the number of
-* digits, C and Z set (basic.trace.003 answer 1: BASIC.SYSTEM prints a
-* trace's line number with it).  LINPRT's string loop leaves A, X, Y, Z so.
-DOSNUM      JSR   LINPRT
-            SEC
-            RTS
-
-*@unit
 * TRCNUM: TRACE's line number and the space after it (BAS_D80E prints the
 * "#").
 TRCNUM      LDX   CURLIN

@@ -257,11 +257,18 @@ COUT1_I     STY   YSAV1
 * PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
 * $80-$9F are controls; $A0-$FF print masked by INVFLG; $00-$7F are stored
 * as they are, screen codes (monitor.cout1.print.001 answers 2, 3).
-PUTCHR      CMP   #$80
-            BCC   PUTRAW
+PUTCHR      CMP   #$A0
+            BCC   STOADV
+            AND   INVFLG            ; never $80-$9F after the mask
+* STOADV ($FBFD): A at the cursor exactly as given, then advance; $80-$9F
+* are controls, with Y = the character.  After PUTRAW, A = the new CH and
+* Y = the old one, N set, Z and C clear (ADVANCE's compare), or BASCALC's
+* return after a wrap (basic.corpus.014 answer 4).
+STOADV      TAY
             CMP   #$A0
-            BCC   PUTCTRL
-            AND   INVFLG
+            BCS   PUTRAW
+            CMP   #$80
+            BCS   PUTCTRL
 * PUTRAW: screen code A at the cursor, then advance.
 PUTRAW      LDY   CH
             JSR   STORECELL

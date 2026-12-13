@@ -1335,3 +1335,188 @@ class TestNumberReader(Entries):
         self.m.poke(0x9D, fac(5.0))
         v, used = self.read(bytes([self.MINUTK]) + b"3")
         self.assertEqual((v, used), (0.0, 0))
+
+
+class TestCorpus014(Entries):
+    """The survey's root causes (basic.corpus.014)."""
+
+    def window(self, left=0, width=40, row=5, ch=0):
+        m = self.m
+        m.poke(0x20, [left, width, 0, 24, ch, row])        # WNDLFT WNDWDTH WNDTOP WNDBTM CH CV
+        base = 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28 + left
+        m.poke(0x28, [base & 0xFF, base >> 8])
+        return base
+
+    def test_fbfd_stores_as_given_and_advances(self):
+        # answer 4: A at BASL + CH exactly as given (no INVFLG mask), CH + 1;
+        # A = the new CH, Y = the old CH, X unchanged, N set, Z and C clear.
+        m = self.m
+        m.poke(0x32, [0x3F])                                # INVFLG: inverse
+        for left, width in ((0, 40), (5, 20)):
+            for ch in range(width - 1):
+                for a in (0x4E, 0x0E, 0xE1, 0x20, 0xFF):
+                    with self.subTest(left=left, ch=ch, a=a):
+                        base = self.window(left, width, ch=ch)
+                        r = self.call("MON_FBFD", a=a, x=0x07, p=0x24)
+                        self.assertEqual(r.outcome, RETURNED, r.detail)
+                        self.assertEqual(m.peek(base + ch)[0], a)
+                        self.assertEqual((r.a, r.x, r.y, m.peek(0x24)[0]), (ch + 1, 0x07, ch, ch + 1))
+                        self.assertEqual(r.p & 0xC3, 0x80, "N set, V, Z, C clear")
+
+    def test_fbfd_wraps_at_the_window_edge(self):
+        # answer 4: CH 39 of 40 wraps to row 6, A $00; CH 19 of 20 at WNDLFT 5, A $05.
+        m = self.m
+        for left, width, want in ((0, 40, 0x00), (5, 20, 0x05)):
+            with self.subTest(left=left):
+                self.window(left, width, ch=width - 1)
+                r = self.call("MON_FBFD", a=0xC1, x=0xFF)
+                self.assertEqual((r.a, r.x, r.y), (want, 0xFF, width - 1))
+                self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0]), (0, 6))
+                self.assertEqual(r.p & 0xC3, 0x00, "P $34: N, Z, C clear")
+                self.assertEqual(list(m.peek(0x28, 2)), [0x00 + left, 0x07])
+
+    def test_fbfd_controls(self):
+        # answer 4: $80-$9F are controls, not stored; Y = the character.
+        m = self.m
+        base = self.window(ch=5)
+        r = self.call("MON_FBFD", a=0x8D)
+        self.assertEqual((r.a, r.y, r.p & 0xC3, m.peek(0x24)[0], m.peek(0x25)[0]), (0x00, 0x8D, 0x00, 0, 6))
+        self.window(ch=5)
+        r = self.call("MON_FBFD", a=0x8A)
+        self.assertEqual((r.a, r.y, m.peek(0x24)[0], m.peek(0x25)[0]), (0x00, 0x8A, 5, 6))
+        self.window(ch=5)
+        r = self.call("MON_FBFD", a=0x88)
+        self.assertEqual((r.a, r.y, r.p & 0x01, m.peek(0x24)[0]), (0x88, 0x88, 0x01, 4))
+        for a, n, c in ((0x80, 0x80, 0), (0x9B, 0, 1), (0x9F, 0, 1)):
+            with self.subTest(a=a):
+                m.poke(base + 5, [0xA0])
+                self.window(ch=5)
+                r = self.call("MON_FBFD", a=a)
+                self.assertEqual((r.a, r.y, r.p & 0x81, m.peek(0x24)[0]), (a, a, n | c, 5))
+                self.assertEqual(m.peek(base + 5)[0], 0xA0, "not stored")
+        self.window(ch=5)
+        r = self.call("MON_FBFD", a=0x87, max_cycles=2_000_000)
+        self.assertEqual((r.y, r.p & 0x03), (0x00, 0x03), "the bell: Y $00, Z and C set")
+
+    # A recording output hook at $0310: each character to $0340 + n, n at
+    # $033E; returns with A, X and Y as they came.
+    HOOK = [0x8E, 0x3F, 0x03, 0xAE, 0x3E, 0x03, 0x9D, 0x40, 0x03,
+            0xEE, 0x3E, 0x03, 0xAE, 0x3F, 0x03, 0x60]
+
+    def hook(self):
+        m = self.m
+        m.poke(0x0310, self.HOOK)
+        m.poke(0x033E, [0])
+        m.poke(0x36, [0x10, 0x03])
+
+    def sent(self) -> bytes:
+        return bytes(self.m.peek(0x0340, self.m.peek(0x033E)[0]))
+
+    def test_db5c_applies_the_flash_mask(self):
+        # answer 2: A | $80, and from $A0 up | the byte at $F3; returns the
+        # hook's A with bit 7 clear, X and Y unchanged, C set, N clear, Z from A.
+        m = self.m
+        m.poke(0xF1, [0x01])
+        for f3, a, out in ((0x00, 0x46, 0xC6), (0x00, 0x8D, 0x8D), (0x40, 0x31, 0xF1), (0x40, 0x20, 0xE0),
+                           (0x40, 0x46, 0xC6), (0x40, 0x07, 0x87), (0x01, 0x46, 0xC7), (0x01, 0x66, 0xE7),
+                           (0x01, 0x20, 0xA1), (0x01, 0x31, 0xB1), (0xFF, 0x41, 0xFF), (0xFF, 0x0D, 0x8D)):
+            with self.subTest(f3=f3, a=a):
+                self.hook()
+                m.poke(0xF3, [f3])
+                r = self.call("BAS_DB5C", a=a, x=0x12, y=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.sent(), bytes([out]))
+                self.assertEqual((r.a, r.x, r.y), (out & 0x7F, 0x12, 0x34))
+                self.assertEqual(r.p & 0x83, 0x01, "C set, N and Z clear")
+
+    def test_db5c_returns_what_the_hook_returns(self):
+        # answer 2: a hook returning $00, $55, $FF, $80 gives $00 (P $37), $55, $7F, $00.
+        m = self.m
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+        m.poke(0x36, [0x10, 0x03])
+        for back, want in ((0x00, 0x00), (0x55, 0x55), (0xFF, 0x7F), (0x80, 0x00)):
+            with self.subTest(back=back):
+                m.poke(0x0310, [0xA9, back, 0x60])          # LDA #back; RTS
+                r = self.call("BAS_DB5C", a=0x46)
+                self.assertEqual(r.a, want)
+                self.assertEqual(r.p & 0x83, 0x03 if want == 0 else 0x01)
+
+    def test_ed19_prints_in_and_the_line_number(self):
+        # answer 1: " IN " and CURLIN unsigned, no return; A = the last digit as
+        # $DB5C returns it, X $00, Y = the number of digits, P $37.
+        m = self.m
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+        for line in (0, 10, 255, 1234, 63999, 65535):
+            with self.subTest(line=line):
+                self.hook()
+                m.poke(0x75, [line & 0xFF, line >> 8])
+                r = self.call("BAS_ED19", a=0x12, x=0x34, y=0x56, p=0xE4)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                digits = str(line).encode()
+                self.assertEqual(self.sent(), bytes(c | 0x80 for c in b" IN " + digits))
+                self.assertEqual((r.a, r.x, r.y), (digits[-1], 0x00, len(digits)))
+                self.assertEqual(r.p & 0xC3, 0x03, "C and Z set, N clear")
+
+    def test_ed19_on_the_power_on_zero_page(self):
+        # answer 1: CURLIN $00FF, TEMPPT $00, $F1 $FF, $F3 $FF: ' IN 255' with
+        # every character sent as $FF; returns A $7F X $00 Y $03 P $37.
+        m = self.m
+        self.hook()
+        m.poke(0x75, [0xFF, 0x00])
+        m.poke(0x52, [0x00])
+        m.poke(0xF1, [0xFF])
+        m.poke(0xF3, [0xFF])
+        r = self.call("BAS_ED19", y=0x0E, max_cycles=3_000_000)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(self.sent(), bytes([0xFF] * 7), "spaces too: $A0 is past $A0")
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x7F, 0x00, 0x03, 0x03))
+
+    def test_ed19_with_the_descriptor_stack_full(self):
+        # answer 1: TEMPPT $5E: ?FORMULA TOO COMPLEX ERROR, no return.
+        m = self.m
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+        m.poke(0x52, [0x5E])
+        self.error(self.call("BAS_ED19"), "FORMULA TOO COMPLEX")
+
+    def test_ed2e_prints_the_fac(self):
+        # answer 1: the FAC as PRINT prints a number, no spaces, no return;
+        # A = the last character, X $00, Y = the count, P $37.
+        m = self.m
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+        for v, text in ((0, "0"), (1, "1"), (-1, "-1"), (0.5, ".5"), (1234.5, "1234.5"),
+                        (1e10, "1E+10"), (1.5e-5, "1.5E-05"), (123456789, "123456789"),
+                        (1 / 3, ".333333333"), (65535, "65535"), (-0.25, "-.25")):
+            with self.subTest(v=v):
+                self.hook()
+                m.poke(0x9D, fac(v))
+                r = self.call("BAS_ED2E", a=0x12, x=0x34, y=0x56)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.sent(), bytes(c | 0x80 for c in text.encode()))
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (ord(text[-1]), 0x00, len(text), 0x03))
+
+    def test_vtab_entries_return_z_set(self):
+        # answer 3: $FC24 takes the row in A (bits 0-4), $FC22 from CV; BASL :=
+        # the row's address + WNDLFT, A = BASL low; X, Y and CV unchanged.  Flags:
+        # N, V and Z from a floating-bus byte; Z set with N and V clear matches
+        # every title's call.  C, D and I unchanged.
+        m = self.m
+        rows = {0: 0x400, 1: 0x480, 7: 0x780, 8: 0x428, 12: 0x628, 23: 0x7D0, 24: 0x478, 31: 0x7F8,
+                0x80: 0x400, 0xFF: 0x7F8}
+        for left in (0, 5, 40):
+            for row, base in rows.items():
+                if left and row in (24, 31, 0xFF):
+                    continue
+                for p in (0x24, 0x25, 0xE5, 0xE0):          # D clear: never measured set
+                    for entry in ("VTABZ", "VTAB"):
+                        with self.subTest(left=left, row=row, p=p, entry=entry):
+                            m.poke(0x20, [left])
+                            m.poke(0x25, [row if entry == "VTAB" else 3])
+                            r = self.call(entry, a=row if entry == "VTABZ" else 0x5A, x=0x07, y=0x99, p=p)
+                            want = base + left
+                            self.assertEqual(word(m, 0x28), want)
+                            self.assertEqual((r.a, r.x, r.y), (want & 0xFF, 0x07, 0x99))
+                            self.assertEqual(r.p & 0xCF, (p & 0x0D) | 0x02, "Z set, N V clear, C D I kept")

@@ -348,6 +348,33 @@ class TestPascal(unittest.TestCase):
     def pcall(self, m, name, a=0):
         return m.call(name, a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
 
+    def test_write_returns_a_zero_with_c_and_z_set(self):
+        # basic.corpus.014 answer 7: A $00, X $00, P $37 (N and V clear, C and
+        # Z set, D and I as on entry) for every character; P $E7 on entry the same.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        for ch in (0x41, 0x61, 0x31, 0x20, 0x7E, 0x7F, 0xC1, 0xE1, 0xB1, 0xFF,
+                   0x0D, 0x0A, 0x08, 0x8D, 0x88, 0x19, 0x0B, 0x1D, 0x1F, 0x1C, 0x00, 0x0E, 0x0F):
+            m.bus.kbd_latch = 0xD1          # a key with bit 6 set: soft-switch BITs see it
+            for p in (0x24, 0xE7):
+                with self.subTest(ch=ch, p=p):
+                    r = m.call("PWRITE3", a=ch, x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
+                    self.assertEqual((r.outcome, r.a, r.x), (RETURNED, 0x00, 0x00))
+                    self.assertEqual(r.p & 0xC3, 0x03, "N, V clear; Z, C set")
+                    self.assertEqual(r.p & 0x0C, p & 0x0C, "D and I as on entry")
+
+    def test_init_and_bad_status_returns(self):
+        # basic.corpus.014 answer 7: init returns A $00, X $00, P $37 (also from
+        # P $E7); status request 2 returns X $03 with C clear (P $34).
+        m = text_machine()
+        m.bus.kbd_latch = 0xD1
+        for p in (0x24, 0xE7):
+            with self.subTest(p=p):
+                r = m.call("PINIT3", x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
+                self.assertEqual((r.outcome, r.a, r.x, r.p & 0xC3), (RETURNED, 0x00, 0x00, 0x03))
+        r = self.pcall(m, "PSTAT3", a=2)
+        self.assertEqual((r.x, r.p & 0x01), (0x03, 0x00))
+
     def test_init_write_gotoxy_read_status(self):
         m = text_machine()
         r = self.pcall(m, "PINIT3")

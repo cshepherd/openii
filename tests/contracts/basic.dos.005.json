@@ -8,7 +8,10 @@
   "text_window": true,
   "a": "C1",
   "x": "12",
-  "y": "34"
+  "y": "34",
+  "mem": {
+   "00F3": "00"
+  }
  },
  "assert": {
   "returns": true,
@@ -37,7 +40,7 @@
   },
   "reviewer": "cshepherd",
   "date": "2026-12-10",
-  "notes": "Entry P was $24 for observed (the lab's default); observed p is $35."
+  "notes": "Entry P was $24 for observed (the lab's default); observed p is $35. Setup $F3 = $00 added (owner, 2026-12-13): the lab measured at the BASIC prompt after a cold start, where FLSHMK is $00 (answer 2: $C1 went out as $C1); the runner otherwise starts from the power-on pattern ($F3 $FF), which basic.corpus.014 answer 2 shows sets every printable character to $FF."
  },
  "questions": [
   "The reference returned P = $35 (C set): is C always set, whatever A?",

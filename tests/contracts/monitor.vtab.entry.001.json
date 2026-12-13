@@ -36,7 +36,9 @@
     "0028": "8006"
    }
   },
-  "masks": {},
+  "masks": {
+   "p": "3D"
+  },
   "answers": {
    "1": "BASL/BASH $0680 (row 5). With WNDLFT = 5: $0685 (the window's left edge is added).",
    "2": "A $80, X $5A, Y $A5, P $34; S after the return is the same as before the call.",
@@ -48,6 +50,6 @@
   },
   "reviewer": "cshepherd",
   "date": "2026-12-11",
-  "notes": "Reference only. "
+  "notes": "Reference only.  Mask p $3D (owner, 2026-12-13): N, V and Z on return follow a floating-bus byte read from $C015 during the call (basic.corpus.014 answer 3); the observed $34 had that byte $0D. C, D and I are compared."
  }
 }
