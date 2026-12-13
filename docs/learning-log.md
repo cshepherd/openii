@@ -15,7 +15,10 @@ switches go $C056, $C053, $C050, $C053, with no $C054. It also sets
 WNDBTM to 24, CH to 0, V2 to 39 and $2E to $F0. GRS now does all of that,
 for 12 bytes. $2E gets a third name in defs.s (GRMASK) for this use.
 
-The four '?OUT OF DATA' titles reach ordinary screens on the reference.
+After these four, those titles stop with '?OUT OF MEMORY ERROR IN 0'
+instead, each having entered $E6FE, $E752 and $E2F2 once. basic.corpus.008
+asks for the state at those entries, so the inputs can be replayed on
+OpenII. The four '?OUT OF DATA' titles reach ordinary screens on the reference.
 Their paths name addresses no contract has asked about yet ($F1D8, $F259,
 $F7EA, $DB57, $D553, $E646 and others): the next contract's questions.
 
