@@ -974,6 +974,11 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertEqual(word(s.m, ERRLIN), 20)
         self.assertEqual(s.out("PRINT PEEK(216) > 127"), ["0"])    # a typed line ends ONERR
 
+    def test_forced_onerr_in_direct_mode_reports_the_error(self):
+        # ONERR applies only while a program runs.  (The reference hung on
+        # this line, basic.onerr.001 answer 3; OpenII reports the error.)
+        self.assertEqual(self.s.out("POKE 216,128: X=1/0"), ["", "?DIVISION BY ZERO ERROR"])
+
     def test_cold_start_jumps_in_page_zero(self):                  # basic.start.001 answers 4-5
         s = self.s
         s.type("10 PRINT 5")

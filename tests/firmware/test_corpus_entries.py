@@ -915,6 +915,31 @@ class TestArithmetic(Entries):
         self.assertEqual(r.outcome, RETURNED, r.detail)
         return r
 
+    def test_efae_is_rnd_of_the_fac(self):
+        # basic.corpus.005 answer 2 (h): BASIC evaluates RND at $EFAE.  A
+        # title's own call gets the same routine: the FAC is the argument and
+        # the result, the sequence is BASIC's, and X on entry does not matter.
+        s = self.s
+        s.type("X = RND(-7)")
+        want = [float(s.out("PRINT RND(1)")[0]) for _ in range(2)]
+        seeded = float(s.out("PRINT RND(-7)")[0])
+        s.type("X = RND(-7)")                         # the same sequence again
+        got = []
+        for x in (0x00, 0x77):
+            self.setfac(1.0)
+            self.ok("BAS_EFAE", a=0x5A, x=x, y=0x88)
+            got.append(self.facv())
+        for g, w in zip(got, want):
+            self.assertAlmostEqual(g, w, places=8)
+            self.assertTrue(0 <= g < 1)
+        self.assertNotEqual(got[0], got[1])
+        self.setfac(0.0)                              # RND(0): the last one again
+        self.ok("BAS_EFAE", x=0x77)
+        self.assertEqual(self.facv(), got[1])
+        self.setfac(-7.0)                             # a negative argument seeds
+        self.ok("BAS_EFAE", x=0x00)
+        self.assertAlmostEqual(self.facv(), seeded, places=8)
+
     def test_e9e3_loads_arg(self):
         m = self.m
         for f, a in ((2.5, 3.0), (-2.5, 6.0), (0.0, -0.75)):

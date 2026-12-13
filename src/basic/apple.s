@@ -88,13 +88,10 @@ TRCNUM      LDX   CURLIN
 * ONERRT: carry set if an error now goes to the ONERR GOTO line: the flag
 * is on (bit 7 of $D8, AS p.135) and a program is running.  Clobbers A.
 ONERRT      LDA   {CURLIN+$01}
-            EOR   #$FF
-            BEQ   :no               ; direct mode: report it
-            BIT   ERRFLG
-            BMI   :yes
-:no         CLC
-            RTS
-:yes        SEC
+            INC                     ; direct mode: $00, so carry comes out clear
+            BEQ   :c
+            LDA   ERRFLG
+:c          ASL
             RTS
 
 *@unit

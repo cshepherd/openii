@@ -828,6 +828,16 @@
    "note": "Negates FAC unless zero; returns A = FACSGN; X, Y kept. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_EFAE",
+   "addr": "EFAE",
+   "kind": "call",
+   "impl": "jump",
+   "target": "RND",
+   "source": "LAB: contract basic.corpus.005 answer 2 (h), reference-measured, owner-reviewed ticket 2026-12-12: where BASIC evaluates RND",
+   "verify": true,
+   "note": "RND of the FAC, as BASIC's own dispatch enters it. BATNAP3O, beachlanding and mr_do call it from their own code; what a direct call returns in the registers is asked in basic.corpus.018."
+  },
+  {
    "name": "BAS_F000",
    "addr": "F000",
    "kind": "call",

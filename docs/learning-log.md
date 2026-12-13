@@ -33,7 +33,9 @@ caught at another phase of an animation. Two traps to remember:
   changes behaviour with no change of ours: $F893 fell into RESET before
   and into the character writer after. 20 such addresses are in the latest
   recordings; basic.corpus.018 and .019 ask for them. $EFAE is RND
-  (basic.corpus.005) and is one byte short of packing.
+  (basic.corpus.005). It was one byte short of packing until the ONERR
+  test went from 14 bytes to 9 (the carry is shifted out of the flag, or
+  out of zero in direct mode); RND's unit is now pinned on $EFAE.
 
 ## 2026-12-13 — the lab's survey and root causes
 
