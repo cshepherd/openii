@@ -569,6 +569,16 @@
    "note": "FAC := FAC + ARG, with $AB the signs exclusive-ored; A and the flags on entry not used. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_E90F",
+   "addr": "E90F",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SHFTR8",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "X = a number's exponent address, A = the extension byte, Y = minus a bit count: Z set returns with C cleared; else the mantissa and A shift right -Y bits, the top bit copied. Returns Y 0, Z set, N C clear. Visible Computer."
+  },
+  {
    "name": "BAS_E97F",
    "addr": "E97F",
    "kind": "call",
@@ -1013,6 +1023,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "SCALE ($E7) := X; A, X, Y kept. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F730",
+   "addr": "F730",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SHPLK",
+   "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "X = shape number (0 to the count, else ?ILLEGAL QUANTITY): $1A-$1B := the shape's address, then CHRGOT; returns A = ROT, X = $1A, Y = 2X+1, C clear. Computer Crosswords."
   },
   {
    "name": "BAS_F7EA",

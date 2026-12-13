@@ -196,7 +196,7 @@ LX2         EQU   ARGEXP ; line: end X, 16-bit
 LY2         EQU   {ARGEXP+$02}  ; line: end Y
 LABX        EQU   {ARGEXP+$03}  ; line: |dX|, 16-bit
 LABY        EQU   {ARGEXP+$05}  ; line: |dY|
-SPTR        EQU   ARGEXP ; shape: pointer to the current byte, 16-bit
+SPTR        EQU   HCLP   ; shape: pointer to the current byte, 16-bit ($1A-$1B, as $F730 leaves it: basic.corpus.014 answer 1)
 SBYTE       EQU   {ARGEXP+$02}  ; shape: what is left of the current byte
 DSEC        EQU   {ARGEXP+$03}  ; shape: the current section
 DCNT        EQU   {ARGEXP+$04}  ; shape: SCALE repeats left

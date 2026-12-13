@@ -1655,6 +1655,59 @@ class TestCorpus014(Entries):
                 self.assertEqual(self.sent(), bytes(c | 0x80 for c in out))
                 self.assertEqual((word(m, TXTPTR), r.x, r.y), (TXT + after, 0x00, y))
 
+    def test_e90f_z_set_returns_at_once(self):
+        # answer 1: Z set on entry: only C cleared; A, X, Y, the rest kept
+        m = self.m
+        m.poke(0x9E, [0x12, 0x34, 0x56, 0x78])
+        for p in (0x37, 0x77, 0xF7):
+            with self.subTest(p=p):
+                r = self.call("BAS_E90F", a=0x5A, x=0x9D, y=0xFB, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (0x5A, 0x9D, 0xFB, (p & ~1) | 0x30))
+                self.assertEqual(list(m.peek(0x9E, 4)), [0x12, 0x34, 0x56, 0x78])
+
+    def test_e90f_shifts_right_copying_the_top_bit(self):
+        # answer 1: the mantissa at X+1..X+4 and A right -Y bits, the top bit
+        # copied; Y 0, A the new extension, X kept, Z set, N C clear, V kept
+        m = self.m
+        for x, mant, y, want, a in ((0x9D, 0x12345678, 0xFB, 0x0091A2B3, 0xC0),
+                                    (0xA5, 0x9ABCDEF0, 0xFB, 0xFCD5E6F7, 0x80),
+                                    (0x9D, 0x12345678, 0xFF, 0x091A2B3C, 0x00),
+                                    (0x9D, 0x12345678, 0x00, 0x00000000, 0x00)):
+            for p in (0x30, 0x70):
+                with self.subTest(x=hex(x), y=hex(y), p=p):
+                    m.poke(x + 1, list(mant.to_bytes(4, "big")))
+                    r = self.call("BAS_E90F", a=0x00, x=x, y=y, p=p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(int.from_bytes(bytes(m.peek(x + 1, 4)), "big"), want)
+                    self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (a, x, 0x00, 0x02 | (p & 0x40)))
+
+    def test_f730_finds_the_shape(self):
+        # answer 1: table at $60B0, 3 shapes at offsets $0008, $0150, $036A:
+        # $1A-$1B := the shape; A = ROT, X = $1A, Y = 2X + 1, C clear; X = 0
+        # takes the count byte and the next as the offset
+        m = self.m
+        m.poke(0x60B0, [0x03, 0x00, 0x08, 0x00, 0x50, 0x01, 0x6A, 0x03])
+        m.poke(0xE8, [0xB0, 0x60])
+        m.poke(0xF9, [0x00])
+        self.text(b"")
+        for x, addr in ((1, 0x60B8), (2, 0x6200), (3, 0x641A), (0, 0x60B3)):
+            with self.subTest(x=x):
+                r = self.call("BAS_F730", a=0x60, x=x, y=0x00, p=0x75)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, 0x1A), addr)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, addr & 0xFF, 2 * x + 1, 0x02))
+        m.poke(0x6000, [200])                               # shape 130: its offset at
+        m.poke(0x6000 + 260, [0x34, 0x12])                  #   table + 260, past a page
+        m.poke(0xE8, [0x00, 0x60])
+        r = self.call("BAS_F730", x=130)
+        self.assertEqual((word(m, 0x1A), r.y), (0x7234, 261 & 0xFF))
+        m.poke(0xE8, [0xB0, 0x60])
+        m.poke(0xF9, [0x90])
+        r = self.call("BAS_F730", x=2)
+        self.assertEqual((r.a, r.p & 0x83), (0x90, 0x80), "A = ROT, N from it")
+        self.error(self.call("BAS_F730", x=4), "?ILLEGAL QUANTITY ERROR")
+
     def test_ed19_prints_in_and_the_line_number(self):
         # answer 1: " IN " and CURLIN unsigned, no return; A = the last digit as
         # $DB5C returns it, X $00, Y = the number of digits, P $37.

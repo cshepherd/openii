@@ -251,7 +251,9 @@ ROLSHF
             ROR   $04,X                  ; ONE MO TIME.
             ROR                          ; ROTATE ARGUMENT 1 BIT RIGHT.
 SHFTR7      INY
-            BNE   SHFTR3                 ; $$$ ( MOST EXPENSIVE ! )
+* OpenII: SHFTR8 is $E90F's target (basic.corpus.014 answer 1): Z set,
+* return with C cleared; else shift [X+1:X+4] and A right -Y bits.
+SHFTR8      BNE   SHFTR3                 ; $$$ ( MOST EXPENSIVE ! )
 SHFTRT      CLC                          ; CLEAR OUTPUT OF FACOV.
             RTS
 *@unit

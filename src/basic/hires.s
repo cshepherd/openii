@@ -214,37 +214,47 @@ HDRAWM      PHA
             STA   DMODE
             TXA
             BEQ   :bad
-            LDY   #$00
-            CMP   (HSHAPE),Y
-            BEQ   :ok
-            BCS   :bad
-:ok         ASL                     ; table + 2n, 16-bit
-            STA   SPTR
-            LDA   #$00
-            ROL
-            STA   {SPTR+$01}
-            CLC
-            LDA   SPTR
-            ADC   HSHAPE
-            STA   SPTR
-            LDA   {SPTR+$01}
-            ADC   {HSHAPE+$01}
-            STA   {SPTR+$01}
-            LDA   (SPTR),Y          ; the offset, low then high
-            TAX
-            INY
-            LDA   (SPTR),Y
-            TAY
-            CLC
-            TXA
-            ADC   HSHAPE
-            STA   SPTR
-            TYA
-            ADC   {HSHAPE+$01}
-            STA   {SPTR+$01}
+            JSR   SHPLK
             LDX   #$06
             JMP   HCALLX
 :bad        JMP   FCERR
+
+*@unit
+* SHPLK ($F730's target): X = a shape number, 0 to the table's count (its
+* first byte; more is ?ILLEGAL QUANTITY).  SPTR ($1A-$1B) := the table +
+* the 16-bit offset at table + 2X (X = 0: the count byte and the next),
+* then CHRGOT.  Returns A = ROT with N and Z from it, X = the new $1A, Y =
+* 2X + 1, C clear (basic.corpus.014 answer 1).
+SHPLK       TXA
+            LDY   #$00
+            CMP   (HSHAPE),Y
+            BEQ   :ok
+            BCS   SHPBAD
+:ok         ASL
+            TAY                     ; 2X; C: table + 2X's page carry
+            LDA   HSHAPE
+            STA   SPTR
+            LDA   {HSHAPE+$01}
+            ADC   #$00
+            STA   {SPTR+$01}
+            INY
+            LDA   (SPTR),Y          ; the offset, high
+            TAX
+            DEY
+            LDA   (SPTR),Y          ; and low
+            CLC
+            ADC   HSHAPE
+            STA   SPTR
+            TXA
+            ADC   {HSHAPE+$01}
+            STA   {SPTR+$01}
+            INY
+            LDX   SPTR
+            JSR   CHRGOT
+            LDA   HROT
+            CLC
+            RTS
+SHPBAD      JMP   FCERR
 
 *@unit
 * The hi-res core's leaf routines, moved from the internal ROM (hgrcore.s)
