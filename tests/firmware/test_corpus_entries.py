@@ -1259,24 +1259,40 @@ class TestCorpus010(Entries):
                 self.assertEqual(f[4], 0, "$A1 left $00")
 
     def test_ebf2_makes_a_32_bit_integer(self):
+        # basic.corpus.010 answer 1 (made with $AC $55, .011 answer 1) and
+        # .011 answer 1: (value, $AC on entry, result, $AC on return)
         m = self.m
-        for v, want in ((173.6, 0x000000AD), (0.7, 0), (70000, 0x00011170), (2147483000, 0x7FFFFD78),
-                        (-2.5, 0xFFFFFFFD), (0, 0), (5e9, 0)):
-            # -70000 gave -70001 on the reference, with $AC on entry not given:
-            # our negation includes $AC, so the result depends on it (question
-            # in basic.corpus.011).
-            with self.subTest(v=v):
+        for v, ac, want, ac_out in ((173.6, 0x55, 0x000000AD, None), (0.7, 0x55, 0, None),
+                                    (70000, 0x55, 0x00011170, None), (2147483000, 0x55, 0x7FFFFD78, None),
+                                    (5e9, 0x55, 0, None), (-2.5, 0x55, 0xFFFFFFFD, 0xFF),
+                                    (-70000, 0x55, 0xFFFEEE8F, 0xFF), (-70000, 0x00, 0xFFFEEE90, 0x00),
+                                    (-70000, 0x80, 0xFFFEEE8F, 0xFF), (-70000, 0x01, 0xFFFEEE8F, 0xFF),
+                                    (-1.0, 0x00, 0xFFFFFFFF, 0x00), (-256.0, 0x00, 0xFFFFFF00, 0x00),
+                                    (-2.5, 0x00, 0xFFFFFFFD, 0x00), (70000, 0x80, 0x00011170, 0x00)):
+            with self.subTest(v=v, ac=ac):
                 f = fac(v)
                 m.poke(0x9D, f)
-                m.poke(0xAC, 0)
+                m.poke(0xAC, ac)
                 r = self.call("BAS_EBF2", a=0x12, x=0x34, y=0x56)
                 self.assertEqual(r.outcome, RETURNED, r.detail)
                 self.assertEqual(int.from_bytes(bytes(m.peek(0x9E, 4)), "big"), want)
-                if v != 0:
-                    self.assertEqual(list(m.peek(0x9D, 1)) + list(m.peek(0xA2, 1)), [f[0], f[5]],
-                                     "exponent and FACSGN kept")
-                    self.assertEqual(m.cpu.x, 0x9D)   # X for FAC 0 not given
-                self.assertEqual(m.cpu.y, 0)
+                self.assertEqual(list(m.peek(0x9D, 1)) + list(m.peek(0xA2, 1)), [f[0], f[5]],
+                                 "exponent and FACSGN kept")
+                if ac_out is not None:
+                    self.assertEqual(m.peek(0xAC, 1)[0], ac_out, "$AC on return")
+                self.assertEqual((m.cpu.x, m.cpu.y), (0x9D, 0))
+
+    def test_ebf2_with_fac_zero(self):
+        # basic.corpus.011 answer 2
+        m = self.m
+        m.poke(0x9D, [0x00, 0x12, 0x34, 0x56, 0x78, 0x00])
+        m.poke(0xAC, 0x55)
+        r = self.call("BAS_EBF2", a=0x12, x=0x34, y=0x56)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x9E, 4)), [0, 0, 0, 0])
+        self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x00, 0x34, 0x00))
+        self.assertEqual(m.cpu.get_p() & 0xC3, 0x36 & 0xC3)
+        self.assertEqual(m.peek(0xAC, 1)[0], 0x55)
 
     def test_da6b_stores_an_integer(self):
         m = self.m

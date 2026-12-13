@@ -1,7 +1,7 @@
 {
  "id": "basic.corpus.011",
  "entry": "MON_FBFC",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "basic.corpus.010 answer 1 (reference-measured, owner-reviewed 2026-12-12), compared with OpenII.",
  "description": "basic.corpus.010 answer 1 gives $EBF2 (FAC to a 32-bit integer) -70000 -> $FF $FE $EE $8F (-70001) and -2.5 -> -3, but not the value of FACX $AC on entry. OpenII's conversion takes $AC into the negation: with $AC = $00 it gives -70000 for an exact -70000, and with $AC nonzero -70001. Also not given: X on return for FAC 0. This contract's runnable entry is $FBFC, answered in basic.corpus.006 answer 2: it needs no new measurement.",
  "setup": {
@@ -16,5 +16,23 @@
   "$EBF2 with the FAC exactly -70000 (exponent $91, mantissa $88 $B8 $00 $00, FACSGN $FF): $9E-$A1 and $AC on return, once with $AC = $00 on entry and once with $AC = $80. Also -1.0 and -256.0 with $AC = $00. And what $AC held on entry in basic.corpus.010's -70000 and -2.5 measurements, if recorded.",
   "$EBF2 with FAC 0 (exponent $00): X, Y and $AC on return, entered with X $34 and $AC $55.",
   "By the project owner's standing decision (as for basic.corpus.001-010) these answers come from the lab's black-box measurement, not from reading the titles' code, ROM listings or third-party books."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "12",
+   "x": "34",
+   "y": "56"
+  },
+  "masks": {},
+  "answers": {
+   "1": "FAC exactly -70000 (exponent $91, mantissa $88 $B8 $00 $00, FACSGN $FF). With $AC $00 on entry: $9E-$A1 = $FF $FE $EE $90 (-70000), $AC $00 on return. With $AC $80: $FF $FE $EE $8F (-70001), $AC $FF. The same -70001 and $AC $FF came with $AC $55 and with $AC $01. So for a negative FAC, a nonzero $AC on entry counts as a fraction. With $AC $00: -1.0 gave $FF $FF $FF $FF and -256.0 gave $FF $FF $FF $00, both exact, with $AC $00 on return. -2.5 gave $FF $FF $FF $FD (-3) whether $AC was $00 (it stayed $00) or $55 (it became $FF). For a positive FAC $AC makes no difference: 70000 with $AC $80 gave $00 $01 $11 $70, $AC $00. In every case X $9D and Y $00 on return, the exponent $9D and FACSGN unchanged. basic.corpus.010's -70000 and -2.5 measurements were made with $AC $55 on entry.",
+   "2": "FAC 0 (exponent $00, other FAC bytes $12 $34 $56 $78, FACSGN $00), entered with X $34 and $AC $55: $9E-$A1 become $00 $00 $00 $00. On return X $34 (unchanged), Y $00, A $00, P $36, and $AC still $55.",
+   "3": "Yes: everything here comes from black-box runs, with $EBF2 called directly with chosen FAC and $AC values. No ROM listing and no book was read."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-12",
+  "notes": "observed: $FBFC with this contract's setup, as measured for basic.corpus.006. Reference only."
+ }
 }

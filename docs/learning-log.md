@@ -15,6 +15,10 @@ changed code of the same size instead. One measured case is not pinned: -70000 g
 -70001 on the reference, with $AC on entry unrecorded. Our negation takes
 $AC in, so the result depends on it. basic.corpus.011 asks, rather than
 guessing from what INT needs.
+basic.corpus.011: $AC counts as a fraction for a negative FAC (nonzero
+gives -70001, $00 gives -70000). The 010 measurements had $AC $55. OpenII
+matched every case unchanged; the tests now pin $AC in and out and the
+zero path (X and $AC kept).
 
 ## 2026-12-12 — basic.corpus.009: $F114
 
