@@ -4,6 +4,18 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — triage of the 148 failing titles
+
+No failing title entered a ROM address we lack an entry for. 46 were
+counted as failed boots only because our banner stayed on a text page
+hidden behind a picture: a title that has switched to graphics is now
+RUNNING, with its mode. That leaves 97 (172 of 269 no longer fail).
+Many look like disks no IIe would boot: data disks the manifest already
+flags, BRKs at $0801 from empty boot sectors, and the card's boot loop
+on unreadable images. basic.corpus.013 asks the lab for each one's
+reference outcome rather than assuming. What stays different becomes the
+work list (seven BREAKs at $9D86; traps at $C808 and $C9C7).
+
 ## 2026-12-13 — the corpus records the display mode
 
 "(blank text page)" was all the corpus could say about a title showing a

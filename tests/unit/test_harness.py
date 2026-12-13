@@ -133,6 +133,14 @@ class TestDisplayMode(unittest.TestCase):
         trap = blank[:5] + ["OPENII: UNSUPPORTED ROM ENTRY $F123"] + blank[6:]
         self.assertEqual(corpus.outcome(trap, {}, g)[0], "TRAP", "the firmware's report still wins")
 
+    def test_our_banner_under_a_picture_is_not_a_failed_boot(self):
+        from tools import corpus
+        banner = ["OPENII ROM - M4"] + [" " * 40] * 23
+        g = dict(text=False, mixed=False, page2=False, hires=True, altchar=False, col80=False)
+        self.assertEqual(corpus.outcome(banner, {}, g), ("RUNNING", "(hi-res page 1)"))
+        self.assertEqual(corpus.outcome(banner, {}, {**g, "text": True}), ("NO_BOOT", ""))
+        self.assertEqual(corpus.outcome(banner, {}, None), ("NO_BOOT", ""))
+
     def test_probe_reads_only_the_status_switches(self):
         lua = (Path(mame.__file__).parent / "lua" / "probe.lua").read_text()
         self.assertIn("assert(a >= 0xC01A and a <= 0xC01F", lua)

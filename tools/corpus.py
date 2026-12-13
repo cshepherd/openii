@@ -34,7 +34,8 @@ Candidate outcomes:
   BREAK           the default BRK display appeared (a BRK outside ROM)
   MONITOR         the Monitor prompt, with neither of the above
   RUNNING         the screen is the disk's, not the firmware's
-  NO_BOOT         the firmware's banner and nothing else
+  NO_BOOT         the firmware's banner and nothing else, on a text screen
+                  (a graphics mode hides the text page: RUNNING, with the mode)
   HARNESS_ERROR   the run itself failed
 
 Exit: 0 ran (informational), 1 harness errors, 2 NOT_RUN (no manifest, no
@@ -317,12 +318,13 @@ def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = N
     body = [ln.rstrip() for ln in lines if ln.strip()]
     if "*" in body:
         return "MONITOR", ""
-    if body and all(ln.startswith("OPENII ROM") for ln in body):
-        return "NO_BOOT", ""
     if mode and not mode["text"]:
-        # Full-screen graphics hide the text page; a mixed screen shows rows 20-23.
+        # Full-screen graphics hide the text page; a mixed screen shows rows
+        # 20-23.  A banner left on a hidden text page is not a failed boot.
         shown = [ln.rstrip() for ln in lines[20:24] if ln.strip()] if mode["mixed"] else []
         return "RUNNING", shown[0][:40] if shown else f"({mode_name(mode)})"
+    if body and all(ln.startswith("OPENII ROM") for ln in body):
+        return "NO_BOOT", ""
     return "RUNNING", body[0][:40] if body else "(blank text page)"
 
 
