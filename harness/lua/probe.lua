@@ -158,9 +158,23 @@ local function write_entries()
   if nentries >= MAX_ENTRIES then out:write("ENTRIES_FULL\n") end
 end
 
+-- The display switches, from the IIe's status reads: bit 7 of $C01A TEXT,
+-- $C01B MIXED, $C01C PAGE2, $C01D HIRES, $C01E ALTCHAR, $C01F 80COL.  Only
+-- these: $C010 would clear the keyboard strobe.  Bits 0-6 are the floating
+-- bus and are dropped.
+local function mode_bits()
+  local t = {}
+  for a = 0xC01A, 0xC01F do
+    assert(a >= 0xC01A and a <= 0xC01F, "status read outside $C01A-$C01F")
+    t[#t + 1] = string.format("%02X", space:read_u8(a) & 0x80)
+  end
+  return table.concat(t, " ")
+end
+
 local function snap(label)
   out:write("SNAP " .. label .. "\n")
   for _, row in ipairs(text_rows()) do out:write("ROW " .. row .. "\n") end
+  out:write("MODE " .. mode_bits() .. "\n")
   local rows80 = text_rows80()
   if #rows80 == 0 then out:write("NOAUX\n") end
   for _, row in ipairs(rows80) do out:write("ROW80 " .. row .. "\n") end

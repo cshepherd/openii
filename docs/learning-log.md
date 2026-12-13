@@ -4,6 +4,20 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — the corpus records the display mode
+
+"(blank text page)" was all the corpus could say about a title showing a
+picture: it read only the text page. The probe now adds bit 7 of
+$C01A-$C01F (TEXT, MIXED, PAGE2, HIRES, ALTCHAR, 80COL) to each snapshot.
+It never reads $C010, which clears the keyboard strobe, and drops the
+floating-bus bits. MAME's video device exposes no save items to Lua, so
+the status reads were the way in. A MAME test types HGR, then TEXT and a
+PRINT, to show the mode follows and no key is lost. The first tests let
+two mutants through (both parse cases set MIXED and PAGE2 together; no
+mixed screen had text above its window), so they were tightened. With it,
+f15se, both Mind Probers and DARKHORN show hi-res page 1 at 15 s, as the
+reference does.
+
 ## 2026-12-13 — $EC4A, missed in the 008 round
 
 basic.corpus.001 answer 3 had $EC4A (the number reader), and 008 named it

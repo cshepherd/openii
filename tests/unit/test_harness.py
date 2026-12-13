@@ -95,6 +95,49 @@ class TestProbe80(unittest.TestCase):
         self.assertIn('assert(a >= 0x0400 and a < 0x0800', lua)
 
 
+class TestDisplayMode(unittest.TestCase):
+    """The probe reports the display switches with each snapshot (bit 7 of
+    the IIe's status reads $C01A-$C01F, never $C010, which clears the
+    keyboard strobe)."""
+
+    def test_mode_parsed_per_snapshot(self):
+        r = mame._parse("SNAP a\nROW 00\nMODE 80 00 00 00 00 00\nSNAP b\nMODE 00 00 80 80 00 00\n"
+                        "STATUS DONE\n", "", 0.0)
+        self.assertEqual(r.modes["a"], {"text": True, "mixed": False, "page2": False,
+                                        "hires": False, "altchar": False, "col80": False})
+        self.assertEqual(r.modes["b"], {"text": False, "mixed": False, "page2": True,
+                                        "hires": True, "altchar": False, "col80": False})
+
+    def test_mode_names(self):
+        from tools import corpus
+        m = dict(text=False, mixed=False, page2=False, hires=True, altchar=False, col80=False)
+        self.assertEqual(corpus.mode_name(m), "hi-res page 1")
+        self.assertEqual(corpus.mode_name({**m, "page2": True, "mixed": True}), "hi-res page 2, mixed")
+        self.assertEqual(corpus.mode_name({**m, "hires": False}), "lo-res page 1")
+        self.assertEqual(corpus.mode_name({**m, "text": True}), "text page 1")
+        self.assertEqual(corpus.mode_name({**m, "text": True, "col80": True}), "text, 80 columns")
+        self.assertEqual(corpus.mode_name(None), "")
+
+    def test_a_full_graphics_screen_is_not_a_blank_text_page(self):
+        from tools import corpus
+        blank = [" " * 40] * 24
+        g = dict(text=False, mixed=False, page2=False, hires=True, altchar=False, col80=False)
+        self.assertEqual(corpus.outcome(blank, {}, g), ("RUNNING", "(hi-res page 1)"))
+        self.assertEqual(corpus.outcome(blank, {}, None), ("RUNNING", "(blank text page)"))
+        words = blank[:3] + ["HIDDEN BEHIND THE PICTURE"] + blank[4:22] + ["PRESS ANY KEY", " " * 40]
+        self.assertEqual(corpus.outcome(words, {}, g), ("RUNNING", "(hi-res page 1)"))
+        mixed = {**g, "mixed": True}
+        self.assertEqual(corpus.outcome(words[:20] + ["PRESS ANY KEY"] + blank[21:], {}, mixed),
+                         ("RUNNING", "PRESS ANY KEY"), "the text window of a mixed screen")
+        self.assertEqual(corpus.outcome(blank, {}, mixed), ("RUNNING", "(hi-res page 1, mixed)"))
+        trap = blank[:5] + ["OPENII: UNSUPPORTED ROM ENTRY $F123"] + blank[6:]
+        self.assertEqual(corpus.outcome(trap, {}, g)[0], "TRAP", "the firmware's report still wins")
+
+    def test_probe_reads_only_the_status_switches(self):
+        lua = (Path(mame.__file__).parent / "lua" / "probe.lua").read_text()
+        self.assertIn("assert(a >= 0xC01A and a <= 0xC01F", lua)
+
+
 class TestSimTier(unittest.TestCase):
     def test_wait_text_times_out_rather_than_passing(self):
         s = copy.deepcopy(SCN)
@@ -171,6 +214,26 @@ class TestMameEntries(unittest.TestCase):
         self.assertTrue(any(e["kind"] == "return" and e["caller"] == 0x0317 for e in r.entries),
                         "the final RTS back into the Monitor")
         self.assertFalse(r.entries_full)
+
+    def test_display_mode_follows_hgr_and_text(self):
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+            {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+            {"op": "wait_frames", "n": 60},
+            {"op": "snapshot", "label": "start"},
+            {"op": "type", "text": "HGR\r"},
+            {"op": "wait_frames", "n": 240},
+            {"op": "snapshot", "label": "hgr"},
+            {"op": "type", "text": "TEXT\rPRINT 6*7\r"},
+            {"op": "wait_text", "text": "42", "timeout_frames": 600},
+            {"op": "snapshot", "label": "text"}]}
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+        self.assertEqual(r.status, "DONE", r.detail)
+        self.assertTrue(r.modes["start"]["text"])
+        self.assertEqual({k: r.modes["hgr"][k] for k in ("text", "mixed", "page2", "hires")},
+                         {"text": False, "mixed": True, "page2": False, "hires": True})
+        self.assertTrue(r.modes["text"]["text"], "and the keys typed after the reads all arrived")
 
     def test_without_the_step_nothing_is_recorded(self):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()

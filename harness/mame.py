@@ -121,6 +121,8 @@ class MameRun:
     snapshots80: dict[str, list[bytes]] = field(default_factory=dict)
     noaux: bool = False
     peeks: dict[str, bytes] = field(default_factory=dict)
+    # display switches per snapshot: text, mixed, page2, hires, altchar, col80
+    modes: dict[str, dict[str, bool]] = field(default_factory=dict)
     # record_entries: transfers from RAM into the candidate ROM, as
     # {"target", "caller", "kind" (call/jump/return/brk/other), "n", "frame"}
     entries: list[dict] = field(default_factory=list)
@@ -254,6 +256,9 @@ def _parse(text: str, log: str, wall: float) -> MameRun:
             r.snapshots[current].append(bytes.fromhex(parts[1]))
         elif tag == "ROW80" and current is not None:
             r.snapshots80.setdefault(current, []).append(bytes.fromhex(parts[1]))
+        elif tag == "MODE" and current is not None:
+            bits = [int(x, 16) & 0x80 != 0 for x in ln.split()[1:7]]
+            r.modes[current] = dict(zip(("text", "mixed", "page2", "hires", "altchar", "col80"), bits))
         elif tag == "NOAUX":
             r.noaux = True
         elif tag == "ENTRY":

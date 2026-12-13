@@ -293,9 +293,19 @@ TRAP_RE = re.compile(r"OPENII: UNSUPPORTED ROM ENTRY \$([0-9A-F]{4})")
 BREAK_RE = re.compile(r"^[0-9A-F]{4}-  A=[0-9A-F]{2} X=")
 
 
-def outcome(lines: list[str], entry_names: dict[int, str]) -> tuple[str, str]:
+def mode_name(m: dict | None) -> str:
+    """The display switches as words: 'text page 1', 'hi-res page 2, mixed'."""
+    if not m:
+        return ""
+    page = "page 2" if m["page2"] and not m["col80"] else "page 1"
+    if m["text"]:
+        return "text, 80 columns" if m["col80"] else f"text {page}"
+    return f"{'hi-res' if m['hires'] else 'lo-res'} {page}" + (", mixed" if m["mixed"] else "")
+
+
+def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = None) -> tuple[str, str]:
     """Classify a candidate screen.  Order matters: the firmware's own reports
-    win over anything else on the screen."""
+    win over anything else on the screen, even one a graphics mode hides."""
     text = "\n".join(lines)
     m = TRAP_RE.search(text)
     if m:
@@ -309,6 +319,10 @@ def outcome(lines: list[str], entry_names: dict[int, str]) -> tuple[str, str]:
         return "MONITOR", ""
     if body and all(ln.startswith("OPENII ROM") for ln in body):
         return "NO_BOOT", ""
+    if mode and not mode["text"]:
+        # Full-screen graphics hide the text page; a mixed screen shows rows 20-23.
+        shown = [ln.rstrip() for ln in lines[20:24] if ln.strip()] if mode["mixed"] else []
+        return "RUNNING", shown[0][:40] if shown else f"({mode_name(mode)})"
     return "RUNNING", body[0][:40] if body else "(blank text page)"
 
 
@@ -386,8 +400,9 @@ def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: di
         res["entries_full"] = r.entries_full
     for label, rows in r.snapshots.items():
         lines = ["".join(decode_char(c) for c in row) for row in rows]
-        kind, where = outcome(lines, entry_names)
-        res["milestones"][label] = {"outcome": kind, "where": where,
+        mode = r.modes.get(label)
+        kind, where = outcome(lines, entry_names, mode)
+        res["milestones"][label] = {"outcome": kind, "where": where, "mode": mode_name(mode),
                                     "screen_sha": hashlib.sha256(b"".join(rows)).hexdigest()[:16]}
     final = res["milestones"][f"t{marks[-1]}"] if res["milestones"] else {"outcome": "HARNESS_ERROR", "where": "no snapshot"}
     # The first firmware report wins: a trap at 5 s is the first divergence even if the screen moved on.
