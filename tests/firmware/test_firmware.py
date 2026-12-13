@@ -199,6 +199,8 @@ class TestUnsupportedIsLoud(unittest.TestCase):
         r = m.run(500_000, trap_rom_brk=False, stop_when_waiting=True)
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
         self.assertTrue(any(f"UNSUPPORTED ROM ENTRY ${addr:04X}" in ln for ln in m.screen()), m.screen())
+        # the cursor was after BASIC's prompt: the report starts a row of its own
+        self.assertTrue(any(ln.startswith("OPENII: UNSUPPORTED ROM ENTRY") for ln in m.screen()), m.screen())
 
     def test_user_brk_goes_through_brkv(self):
         m = booted()

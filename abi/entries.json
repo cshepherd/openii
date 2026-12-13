@@ -1081,10 +1081,11 @@
    "name": "MON_F831",
    "addr": "F831",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "Returns at once, nothing changed. CompleteGraphicsSystem TypeSets disks."
+   "note": "Returns at once, nothing changed. CompleteGraphicsSystem TypeSets disks.",
+   "target": "VLRTS"
   },
   {
    "name": "CLRSCR",
@@ -1527,19 +1528,17 @@
    "name": "GETLNZ",
    "addr": "FD67",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "REF82 p.218; TRM87",
-   "verify": false,
-   "falls_into": "GETLN"
+   "verify": false
   },
   {
    "name": "GETLN",
    "addr": "FD6A",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "spec-seed; TRM87 p.56",
-   "verify": false,
-   "falls_into": "GETLN1"
+   "verify": false
   },
   {
    "name": "GETLN1",
@@ -1563,10 +1562,9 @@
    "name": "CROUT1",
    "addr": "FD8B",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "REF82 p.218; TRM87",
-   "verify": false,
-   "falls_into": "CROUT"
+   "verify": false
   },
   {
    "name": "CROUT",
@@ -1596,10 +1594,9 @@
    "name": "COUT",
    "addr": "FDED",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "spec-seed; TRM87",
-   "verify": false,
-   "falls_into": "COUT1"
+   "verify": false
   },
   {
    "name": "COUT1",

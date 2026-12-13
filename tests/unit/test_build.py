@@ -110,8 +110,8 @@ class TestBuildChecksFail(unittest.TestCase):
         return image
 
     def test_inline_entry_overrunning_the_next_is_an_assembly_error(self):
-        # COUT is inline and exactly 3 bytes; COUT1 follows at +3.
-        self.edit("src/entries/COUT.s", "JMP   (CSWL)", "NOP\n            JMP   (CSWL)")
+        # PRBLNK is inline and exactly 2 bytes; PRBL2 follows at +2.
+        self.edit("src/entries/PRBLNK.s", "LDX   #3", "NOP\n            LDX   #3")
         with self.assertRaisesRegex(build.BuildError, "negative"):
             self.assemble()
 
@@ -180,9 +180,9 @@ class TestBuildChecksFail(unittest.TestCase):
         _, image, text = build.layout_and_assemble(self.target, e, asm)
         rows = build.listing_mod.parse(text)
         syms = build.listing_mod.symbols(rows)
-        syms["COUT"] += 1
+        syms["WAIT"] += 1
         errs = build.check_image(image, rows, syms, self.target, e)
-        self.assertTrue(any("COUT" in x and "declared" in x for x in errs), errs)
+        self.assertTrue(any("WAIT" in x and "declared" in x for x in errs), errs)
 
     def test_missing_entry_is_refused(self):
         asm = self.tmp / "build/asm"
@@ -379,6 +379,15 @@ class TestPinning(unittest.TestCase):
         es = [self.entry(), self.entry("E016", "LATER", "F")]
         self.assertEqual(build.pin_units(self.TARGET, es, [u], occ), {"E": u, "F": u})
         self.assertEqual((u.covers, occ), (["E", "F"], set(range(0xE010, 0xE01C))))
+
+    def test_a_covered_entry_without_room_for_a_jump_frees_nothing(self):
+        # F is one byte before G: pass 1 gave it no JMP, so pinning must not
+        # take G's JMP out of the occupied bytes
+        u = self.unit("ROUTINE", 7, {"ROUTINE": 0, "LAST": 6})
+        es = [self.entry(), self.entry("E016", "LAST", "F"), self.entry("E017", "ELSEWHERE", "G")]
+        occ = self.jmps(0xE010, 0xE017)
+        self.assertEqual(build.pin_units(self.TARGET, es, [u], occ), {"E": u, "F": u})
+        self.assertEqual(occ, set(range(0xE010, 0xE017)) | self.jmps(0xE017))
 
     def test_an_entry_whose_jump_the_unit_would_cover_wrongly_stops_it(self):
         u = self.unit("ROUTINE", 12, {"ROUTINE": 0, "LATER": 6})

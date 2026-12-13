@@ -22,26 +22,19 @@ VTAB_I      LDA   CV
 * Preserves X, Y.  Returns A = BASL, with N, Z and C clear: the last step
 * is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).
 BASCALC     PHA
-            LSR
+            LSR                     ; C: an odd row
             AND   #$03
             ORA   #$04
             DEC                     ; BASH - 1: INCed last
             STA   BASH
             PLA
-            PHA
             AND   #$18
-            STA   BASL
+            BCC   :even
+            ADC   #$7F              ; + $80, carry clear
+:even       STA   BASL
             ASL
-            ASL
-            CLC
-            ADC   BASL
-            STA   BASL
-            PLA
-            LSR
-            LDA   #0
-            ROR
-            ORA   BASL
-            CLC
+            ASL                     ; (row&$18)*4: the $80 is shifted out,
+            ADC   BASL              ;   so carry is clear here and after
             ADC   WNDLFT            ; no carry: BASL + WNDLFT < $100
             STA   BASL
             INC   BASH              ; $04-$07: N and Z clear

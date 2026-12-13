@@ -146,7 +146,10 @@ class TestGoAndRegisters(unittest.TestCase):
     def test_ctrl_e_shows_and_opens_registers(self):
         self.m.poke(SAVEA, [0x0A, 0xFF, 0xD8, 0xB0, 0xF8])
         type_line(self.m, b"\x05")
-        self.assertIn("A=0A X=FF Y=D8 P=B0 S=F8", lines(self.m))
+        ls = lines(self.m)
+        self.assertIn("A=0A X=FF Y=D8 P=B0 S=F8", ls)
+        # the cursor is at the left after the command line: no blank row first
+        self.assertEqual(ls[ls.index("A=0A X=FF Y=D8 P=B0 S=F8") - 1], "*")
         type_line(self.m, ":11 22")
         self.assertEqual(self.m.peek(SAVEA, 2), b"\x11\x22")
 
@@ -424,11 +427,25 @@ class TestLineInput(unittest.TestCase):
         r = self.getln(b"B" * 256 + b"OK\r")
         self.assertEqual(r.x, 2, "a 256-character line is cancelled")
 
+    def test_editing_does_not_rely_on_the_output_hook_keeping_a(self):
+        # every key but Return is echoed before it is acted on; a hook (DOS's,
+        # a card's) need not hand the character back in A
+        m = self.m
+        m.poke(0x0900, [0x20, m.syms["COUT1"] & 0xFF, m.syms["COUT1"] >> 8, 0xA9, 0x00, 0x60])
+        m.poke(0x36, [0x00, 0x09])
+        r = self.getln(b"AB\x08C\r")
+        self.assertEqual((r.x, m.peek(0x200, 3)), (2, b"\xC1\xC3\x8D"))
+        r = self.getln(b"AB\x18OK\r")
+        self.assertEqual((r.x, m.peek(0x200, 3)), (2, b"\xCF\xCB\x8D"))
+        self.assertIn("\\", "".join(m.screen()), "ctrl-X's backslash")
+
     def test_getlnz_returns_first(self):
         self.m.poke(CH, 5)
-        self.m.bus.type_keys(b"\r")
+        self.m.poke(row_base(0) + 10, [0xD8] * 10)      # the return is CROUT's:
+        self.m.bus.type_keys(b"\r")                     #   the row is not cleared
         self.m.call("GETLNZ")
         self.assertEqual(self.m.screen()[1][0], ">")
+        self.assertEqual(self.m.screen()[0][10:20], "X" * 10)
 
     def test_getln1_has_no_prompt(self):
         self.m.bus.type_keys(b"Q\r")

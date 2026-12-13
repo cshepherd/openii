@@ -458,11 +458,7 @@ GRS         LDA   LORES             ; $C056, $C053, $C050, $C053, as the
             STA   WNDTOP
             LDA   #24               ; the window's bottom too, and the cursor at
             STA   WNDBTM            ;   column 0 (basic.corpus.007 answer 1)
-            STZ   CH
-            LDA   #39               ; GR leaves V2 39 and $2E $F0 too
-            STA   V2
-            LDA   #$F0
-            STA   GRMASK
+            STZ   CH                ; (V2 39 and $2E $F0 are CLRTOP's)
             JMP   TABV23
 
 *@unit

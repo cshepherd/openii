@@ -33,19 +33,14 @@ CURCOL      BIT   RD80VID
             RTS
 
 *@unit
-* NEWOUT: start a fresh output line unless the cursor is already at the left.
-NEWOUT      JSR   CURCOL
-            BEQ   NEWOUTX
-* CROUT: a carriage return through COUT.
-CROUT_I     LDA   #CHR_CR
-            JMP   COUT
-NEWOUTX     RTS
-
-*@unit
-* PRNTAX: A then X as four hex digits.  (PRNTYX is inline: TYA, falling in.)
+* PRNTAX ($F941): A then X as four hex digits: exactly the seven bytes
+* before PRBLNK.  (PRNTYX is inline: TYA, falling in.)
 PRNTAX_I    JSR   PRBYTE_I
             TXA
-* PRBYTE: A as two hex digits through COUT.  Clobbers A.
+            JMP   PRBYTE_I
+
+*@unit
+* PRBYTE ($FDDA): A as two hex digits through COUT.  Clobbers A.
 PRBYTE_I    PHA
             LSR
             LSR
@@ -53,13 +48,16 @@ PRBYTE_I    PHA
             LSR
             JSR   PRHEX_I
             PLA
-* PRHEX: the low nibble of A as one hex digit through COUT.  Clobbers A.
+* PRHEX ($FDE3): the low nibble of A as one hex digit through COUT.
+* Clobbers A.
 PRHEX_I     AND   #$0F
             ORA   #$B0
             CMP   #$BA
-            BCC   :out
+            BCC   COUT_I
             ADC   #$06
-:out        JMP   COUT
+* COUT ($FDED): A through the output hook CSW.  The three routines are
+* the 22 bytes from $FDDA to COUT1.
+COUT_I      JMP   (CSWL)
 
 *@unit
 * PRBL2: X blanks through COUT; X = 0 gives 256.  (PRBLNK is inline: X = 3.)
@@ -188,8 +186,9 @@ VERIFY_I    LDA   (A1L)
 * form; putting it back is the hook's job (monitor.rdkey.dispatch.001).  On
 * the 80-column display it draws nothing (text80.cursor.002 answer 2).
 * $FD10 (RDKEYH) is the hook alone, A, X and Y as given.
-RDKEY_I     LDY   CH
-            LDA   (BASL),Y
+* The unit is laid around the two entries: RDKEY's four bytes at $FD0C,
+* then the hook's jump at $FD10; the cursor's code is before them.
+RDKSHOW     LDA   (BASL),Y
             BIT   RD80VID
             BMI   RDKEYH
             PHA
@@ -197,6 +196,9 @@ RDKEY_I     LDY   CH
             ORA   #$40
             STA   (BASL),Y
             PLA
+            BRA   RDKEYH
+RDKEY_I     LDY   CH
+            BRA   RDKSHOW
 RDKEYH      JMP   (KSWL)
 
 *@unit
@@ -205,9 +207,9 @@ RDKEYH      JMP   (KSWL)
 * back at CH, clears the strobe, returns the key in A with bit 7 set.
 * Preserves X.  Clobbers Y.
 KEYIN_I     PHA                     ; the cell's character
-:on         LDA   #$FF              ; the cursor: the cell alternates between
-            JSR   KEYWAIT           ;   $FF and A, about four times a second
-            BCS   KEYGOT            ;   (monitor.keyin.key.001 answers 2, 3)
+:on         JSR   KEYWAITF          ; the cursor: the cell alternates between
+            BCS   KEYGOT            ;   $FF and A, about four times a second
+*                                       (monitor.keyin.key.001 answers 2, 3)
             PLA
             PHA
             JSR   KEYWAIT
@@ -223,6 +225,9 @@ KEYGOT      PLA                     ; A stays in the cell; Y = CH
 *@unit
 * KEYWAIT: A into the cell at CH, then wait for a key (C=1) or for 64
 * carries out of RNDL, about a quarter of a second (C=0).  Stirs RNDL/RNDH.
+* KEYWAITF: the same with $FF, the cursor's block (KEYIN is then the 26
+* bytes from $FD1B to RDCHAR).
+KEYWAITF    LDA   #$FF
 KEYWAIT     LDY   CH
             JSR   STORECELL
             LDY   #64
@@ -274,10 +279,9 @@ RDCHAR_I    JSR   RDKEY
 
 *@unit
 * GETLN1: read a line into INBUF through RDCHAR, echoing, with no prompt.
-* (GETLN is inline: COUT the PROMPT, falling in.  GETLNZ: CROUT first.)
-* Every key is stored first, then acted on and echoed through COUT, controls
-* included (monitor.fd75.getln.001 answers 4-6; GETLN and GETLN1 alike,
-* monitor.getln.edit.001 answer 2):
+* Every key is stored first; all but Return are then echoed through COUT,
+* controls included, and acted on (monitor.fd75.getln.001 answers 4-6;
+* GETLN and GETLN1 alike, monitor.getln.edit.001 answer 2):
 *   left arrow   echoed, back one, below the starting index too; from index
 *                0 it cancels: return, prompt again, no backslash
 *   right arrow  the character under the cursor, bit 7 clear
@@ -286,7 +290,17 @@ RDCHAR_I    JSR   RDKEY
 * Return clears the rest of the row (answer 4) and ends the line: X at it,
 * A = $8D, Y = the cleared row's end (the window's width in 40 columns) and
 * N, Z, C clear (answer 3).
+* The unit runs from GETLNZ at $FD67 to past NEWOUT, laid around the
+* entries inside it: GETLNX at $FD75, CROUT1 at $FD8B and CROUT at $FD8E.
+* GETLNZ ($FD67): a return, then GETLN.  GETLN ($FD6A): COUT the prompt,
+* then GETLN1 ($FD6F).
+GETLNZ_I    JSR   CROUT_I
+GETLN_I     LDA   PROMPT
+            JSR   COUT
 GETLN1_I    LDX   #0
+            BEQ   GETLNX            ; always
+            DB    $00               ; (spare)
+GLBACK      DEX                     ; left arrow: back one
 * GETLNX ($FD75): the same from buffer index X, with no prompt
 * (monitor.fd75.getln.001).  Integer BASIC reads its lines here
 * (reset.f8only.001 answer 7).
@@ -294,37 +308,45 @@ GETLNX      JSR   RDCHAR_I
             LSR   MSLOT             ; each key shifts $07F8 right one bit
 *                                     (text40.scroll.wide.001 answer 1)
             CMP   #CHR_FWD
-            BNE   :store
-            JSR   CURCOL            ; the 80-column display: COL80
-            TAY
-            JSR   LOADCELL
-            JSR   SCR2ASC
-            AND   #$7F
-:store      STA   INBUF,X
+            BEQ   GLPICK
+GLSTOR      STA   INBUF,X
             CMP   #CHR_CR
-            BEQ   :done
+            BEQ   GLDONE
+            JSR   COUT              ; every other key is echoed, then acted on
+            BRA   GLREST
+* CROUT1 ($FD8B): blank to the end of the line, then CROUT.
+CROUT1_I    JSR   CLREOL
+* CROUT ($FD8E): a carriage return through COUT.
+CROUT_I     LDA   #CHR_CR
+            JMP   COUT
+GLREST      LDA   INBUF,X           ; (the hook need not keep A)
             CMP   #CHR_BS
-            BEQ   :back
+            BEQ   GLLEFT
             CMP   #CHR_CANCEL
-            BEQ   :cancel
-            JSR   COUT
+            BEQ   GLBSL
             CPX   #$F8
             BCC   :more
             JSR   BELL_I
 :more       INX
             BNE   GETLNX
-            BRA   :bsl              ; the 256th character: cancel
-:cancel     JSR   COUT              ; the ctrl-X itself
-:bsl        LDA   #"\"
+GLBSL       LDA   #"\"             ; ctrl-X, or the 256th character: cancel
             JSR   COUT
-:redo       JSR   CROUT_I
-            JMP   GETLN
-:back       JSR   COUT              ; the left arrow itself
-            TXA
-            BEQ   :redo
-            DEX
-            BRA   GETLNX
-:done       JSR   CROUT1            ; the rest of the row, then Return
+GLREDO      JSR   CROUT_I
+            BRA   GETLN_I
+GLLEFT      TXA
+            BNE   GLBACK
+            BEQ   GLREDO            ; from index 0 it cancels, no backslash
+GLDONE      JSR   CROUT1_I          ; the rest of the row, then Return
             CPY   #$00              ; N, Z from Y; C clear
             CLC
+            RTS
+GLPICK      JSR   CURCOL            ; right arrow: the character under the
+            TAY                     ;   cursor (the 80-column display: COL80)
+            JSR   LOADCELL
+            JSR   SCR2ASC
+            AND   #$7F
+            BRA   GLSTOR
+* NEWOUT: start a fresh output line unless the cursor is already at the left.
+NEWOUT      JSR   CURCOL
+            BNE   CROUT_I
             RTS

@@ -1,8 +1,8 @@
 *==============================================================================
 * hclr.s -- HSTEPY and HCOLADJ, leaves of the hi-res code (hires.s,
-* hgrcore.s), and ZFAC0 ($F000).  In $F800-$FFF9 for room; they use only
-* zero page.  (The page fill, once here, is HFILLC
-* in hgrcore.s.)  Original OpenII code.
+* hgrcore.s), HCOLOR='s table and ZFAC0 ($F000).  In $F800-$FFF9 for room;
+* they use only zero page.  (The page fill, once here, is HFILLC in
+* hgrcore.s.)  Original OpenII code.
 *==============================================================================
 
 *@unit
@@ -52,3 +52,8 @@ HCOLADJ     STA   HTMP
             EOR   #$7F
             STA   HTMP
 :done       RTS
+
+*@unit
+* HCTAB: HCOLOR= 0-7's bytes, the pattern for an even byte column
+* ($F6F0 and HCOLOR= read it: basic.hires.f6f0.001).
+HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF

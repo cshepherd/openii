@@ -28,8 +28,7 @@ HCOLX       CPX   #$08
             BCS   :bad
             JMP   BAS_F6F0          ; the colour byte (basic.hires.f6f0.001)
 :bad        JMP   FCERR
-*@unit
-HCTAB       DB    $00,$2A,$55,$7F,$80,$AA,$D5,$FF
+* (HCTAB, HCOLOR='s eight bytes, is in hclr.s.)
 
 *@unit
 * Entries programs call directly (basic.disks.001 answers 2, 4), A = the

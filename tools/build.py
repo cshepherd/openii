@@ -180,7 +180,10 @@ def pin_units(target: dict, entries: list[dict], units: list[Unit], occupied: se
     `occupied` (which holds the JMPs' bytes) is updated.  A unit's labels
     are `labels` (offsets), or else just `first` at 0.  Returns entry name ->
     unit, the covered entries included; check_image() then checks that each
-    target did land on its entry."""
+    target did land on its entry.  An entry less than three bytes before the
+    next has no JMP in pass 1 (generate_master), so it frees no bytes."""
+    at = sorted(h(x["addr"]) for x in entries)
+    has_jmp = {a for i, a in enumerate(at) if (at[i + 1] if i + 1 < len(at) else 0x10000) - a >= 3}
     spans = {i: [(h(sp["start"]), h(sp["end"])) for sp in pk["spans"]] for i, pk in enumerate(packs(target))}
     where: dict[str, tuple[Unit, int]] = {}
     for u in units:
@@ -203,7 +206,7 @@ def pin_units(target: dict, entries: list[dict], units: list[Unit], occupied: se
         room = set(range(base, base + u.size))
         covered = [x for x in jumps if x["name"] not in pinned and where.get(tgt(x), (None, 0))[0] is u
                    and base + where[tgt(x)][1] == h(x["addr"])]
-        jmps = {a for x in covered for a in range(h(x["addr"]), h(x["addr"]) + 3)}
+        jmps = {a for x in covered if h(x["addr"]) in has_jmp for a in range(h(x["addr"]), h(x["addr"]) + 3)}
         if (room - jmps) & occupied:
             continue
         occupied.difference_update(jmps)

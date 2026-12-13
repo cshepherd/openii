@@ -4,6 +4,37 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — compaction: code laid on its entries; comparing two builds
+
+53 jump entries cost 159 bytes. Laying a routine on its own entry address
+removes the jump: lo-res (PLOT, HLINE, VLINE in one unit), hex printing
+(PRBYTE falling into PRHEX and COUT), RDKEY with its hook jump, and the
+whole line editor from GETLNZ to NEWOUT as one unit. 45 bytes came back
+with two entries added ($E51B, $E6F8): $F800-$FFF9 has 71 free (39
+before, one 39-byte hole), BASIC 77 (64 before, no gap above 6). `pin_units`
+counted a jump's three bytes as freed for a covered entry that never had
+room for one; the test for that is in `test_build.py`.
+
+Speed came with it (harness cycles, reference in brackets): HLINE 1828
+(1831), from 4584; VLINE 5265 (5433); PLOT 94 (98); SCRN 81 (84). The row
+address routine now returns the row's low bit in carry, so PLOT picks its
+nibble mask without a second shift. BASCALC is 59, from 79 (about 40).
+
+Comparing builds on the corpus: run both on every title and compare the
+outcome and the screen hashes, not this build against yesterday's journal.
+1,341 of 1,422 titles were identical at 5 and 15 s; 42 of the other 81
+converged by 60 s. The rest were the six catalog listers $E51B fixed,
+titles whose own code enters an address we do not serve, and screens
+caught at another phase of an animation. Two traps to remember:
+
+- Returns from CHRGET in zero page into the ROM move with every layout.
+  Compare only entries made by code at $0200 and above.
+- An unserved address lands in whatever the layout put there, so the title
+  changes behaviour with no change of ours: $F893 fell into RESET before
+  and into the character writer after. 20 such addresses are in the latest
+  recordings; basic.corpus.018 and .019 ask for them. $EFAE is RND
+  (basic.corpus.005) and is one byte short of packing.
+
 ## 2026-12-13 — the lab's survey and root causes
 
 The lab surveyed 1,959 images against the reference (OpenII matched 1,683

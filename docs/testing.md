@@ -115,6 +115,12 @@ existing scenario's snapshot (free) over a new boot. Name every slot in
   temporary directories sit behind a `/var` → `/private/var` symlink.
 - Merlin32 expressions evaluate left to right; use `{}` for grouping (fgx
   `docs/merlin32-reference.md`).
+- The build assembles twice: pass 1 lays every packed unit end to end at
+  `$1000` to measure it, pass 2 places them. A short branch from one unit to
+  another, or to a fixed entry, is out of range in pass 1 even when the final
+  addresses are close ("Bad Jump ... Too long"). Routines that branch to each
+  other go in one unit, laid around the entries inside it (`io.s`, GETLNZ to
+  NEWOUT); between units, use `JMP`/`JSR`.
 - MAME's Lua `emu.add_machine_frame_notifier` returns a subscription that
   **must stay referenced** (keep it in a global). Device handles taken at
   script load time are not safe; `probe.lua` takes them in the first callback.
