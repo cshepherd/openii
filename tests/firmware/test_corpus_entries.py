@@ -1449,7 +1449,8 @@ class TestCorpus014(Entries):
                 self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x05, 0x00, 0x08, 0x00))
 
     def test_dfe3_finds_an_existing_variable(self):
-        # the Home Filer demo: 'OP%' made (VARNAM $CF $D0), then found again
+        # the Home Filer demo: 'OP%' made (VARNAM $CF $D0), then found again;
+        # X the entry's high byte (basic.corpus.017 answer 2)
         m = self.m
         self.text(b"OP%")
         self.call("BAS_DFE3")
@@ -1458,9 +1459,128 @@ class TestCorpus014(Entries):
         self.assertEqual(r.outcome, RETURNED, r.detail)
         self.assertEqual(tuple(m.peek(0x81, 2)), (0xCF, 0xD0))
         self.assertEqual((word(m, ARYTAB), word(m, 0x83)), (0x080A, 0x0805), "not made twice")
-        # X when the variable already exists was not measured (every example
-        # of answer 6 makes one): not checked
-        self.assertEqual((r.a, r.y, r.p & 0xC3), (0x05, 0x08, 0x00))
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x05, 0x08, 0x08, 0x00))
+
+    def make(self, *names):
+        for n in names:
+            self.text(n)
+            self.assertEqual(self.call("BAS_DFE3").outcome, RETURNED, n)
+
+    def test_dfe3_found_as_basic_corpus_017_measured(self):
+        # answer 2: five reals at $0803, $080A ... $081F, ARYTAB $0826.  Found:
+        # A/Y = VARPNT, X = the entry's high byte, N Z C clear, the table not
+        # moved, TXTPTR after the name; a new one: X $00, ARYTAB up by 7
+        m = self.m
+        self.make(b"A", b"B", b"C", b"D", b"E")
+        self.assertEqual((word(m, ARYTAB), word(m, STREND)), (0x0826, 0x0826))
+        for name, entry in ((b"A", 0x0803), (b"B", 0x080A), (b"C", 0x0811), (b"E", 0x081F)):
+            with self.subTest(name=name):
+                self.text(name)
+                r = self.call("BAS_DFE3", a=0x5A, x=0x77, y=0x66, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), ((entry + 2) & 0xFF, 0x08, 0x08, 0x00))
+                self.assertEqual((word(m, 0x83), word(m, 0x9B)), (entry + 2, entry), "VARPNT, LOWTR")
+                self.assertEqual((tuple(m.peek(0x81, 2)), word(m, TXTPTR)), ((name[0], 0x00), TXT + 1))
+                self.assertEqual((word(m, ARYTAB), word(m, STREND)), (0x0826, 0x0826))
+        self.text(b"F")
+        r = self.call("BAS_DFE3", p=0x34)
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x28, 0x00, 0x08, 0x00))
+        self.assertEqual((word(m, ARYTAB), word(m, STREND)), (0x082D, 0x082D))
+
+    def test_dfe3_found_by_type_and_past_an_array(self):
+        # answer 2: I% and S$ found as the second and third entries; I alone
+        # is another variable; an array after the table changes nothing
+        m = self.m
+        self.make(b"A", b"I%", b"S$")
+        self.text(b"I%")
+        r = self.call("BAS_DFE3")
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x0C, 0x08, 0x08, 0x00))
+        self.assertEqual((word(m, 0x83), m.peek(0x12)[0], tuple(m.peek(0x81, 2)), word(m, TXTPTR)),
+                         (0x080C, 0x80, (0xC9, 0x80), TXT + 2))
+        self.text(b"S$")
+        r = self.call("BAS_DFE3")
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x13, 0x08, 0x08, 0x00))
+        self.assertEqual((word(m, 0x83), m.peek(VALTYP)[0], word(m, TXTPTR)), (0x0813, 0xFF, TXT + 2))
+        top = word(m, ARYTAB)
+        self.text(b"I")
+        r = self.call("BAS_DFE3")
+        self.assertEqual((r.x, word(m, ARYTAB)), (0x00, top + 7), "I is not I%")
+        self.setUp()
+        m = self.m
+        self.make(b"A", b"Q(3)")
+        self.text(b"A")
+        r = self.call("BAS_DFE3")
+        self.assertEqual((r.a, r.x, r.y), (0x05, 0x08, 0x08))
+
+    def test_dfe3_found_across_a_page(self):
+        # answer 2: 37 reals from $0803: D6, the 37th, is at $08FF, its value
+        # at $0901: A $01, X $08 (the entry's page), Y $09, C set
+        m = self.m
+        names = [f"{c}{d}".encode() for c in "ABC" for d in range(10)] + [f"D{d}".encode() for d in range(7)]
+        self.make(*names)
+        for name, want in ((b"D6", (0x01, 0x08, 0x09, 0x01)), (b"D5", (0xFA, 0x08, 0x08, 0x00)),
+                           (b"A0", (0x05, 0x08, 0x08, 0x00))):
+            with self.subTest(name=name):
+                self.text(name)
+                r = self.call("BAS_DFE3", p=0x34)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), want)
+        self.assertEqual((word(m, 0x83), word(m, 0x9B)), (0x0805, 0x0803))
+        self.text(b"D7")
+        r = self.call("BAS_DFE3", p=0x34)
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x08, 0x00, 0x09, 0x00))
+
+    def test_e6f8_reads_a_byte(self):
+        # basic.corpus.017 answer 1: the expression at TXTPTR as a byte in X,
+        # truncated; Y 0; A and N Z C as CHRGOT leaves them for the character
+        # after it, TXTPTR on it; A X Y on entry not used
+        m = self.m
+        P, M, T = bytes([0xC8]), bytes([0xC9]), bytes([0xCA])
+        cases = ((b"5", 0x05, 0x00, 0x03), (b"0", 0x00, 0x00, 0x03), (b"255", 0xFF, 0x00, 0x03),
+                 (b"3.7", 0x03, 0x00, 0x03), (b"255.9", 0xFF, 0x00, 0x03), (b"(7)", 0x07, 0x00, 0x03),
+                 (b"2" + P + b"3", 0x05, 0x00, 0x03), (b"300" + M + b"100", 0xC8, 0x00, 0x03),
+                 (M + b"0", 0x00, 0x00, 0x03), (b"5,6", 0x05, 0x2C, 0x01), (b"5:", 0x05, 0x3A, 0x03),
+                 (b"5X", 0x05, 0x58, 0x01), (b"2+3", 0x02, 0x2B, None), (b" 42", 0x2A, 0x00, 0x03),
+                 (b"1;", 0x01, 0x3B, 0x01), (b"N" + P + b"12\xC5", 0x0C, 0xC5, 0x81))
+        for text, x, a, flags in cases:
+            for regs in ((0x00, 0x00, 0x00, 0x22), (0xFF, 0xFF, 0xFF, 0xF7), (0x5A, 0x77, 0x88, 0x34)):
+                with self.subTest(text=text, regs=regs):
+                    self.text(text)
+                    m.poke(VALTYP, [0xFF])
+                    r = self.call("BAS_E6F8", a=regs[0], x=regs[1], y=regs[2], p=regs[3])
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((r.x, r.y, r.a), (x, 0x00, a))
+                    if flags is not None:
+                        self.assertEqual(r.p & 0xC3, flags)
+                    self.assertEqual(r.p & 0x04, regs[3] & 0x04, "I as on entry")
+                    after = TXT + len(text) - (0 if a == 0 else len(text) - text.index(bytes([a])))
+                    self.assertEqual((word(m, TXTPTR), m.peek(VALTYP)[0]), (after, 0x00))
+
+    def test_e6f8_leaves_the_value_in_the_fac_and_reads_variables(self):
+        # answer 1: the FAC holds the integer: the exponent, $00 $00, then the
+        # value at $A0-$A1; a variable A holding 200 gives $C8
+        m = self.m
+        for text, fac in ((b"5", [0x83, 0, 0, 0, 0x05]), (b"255", [0x88, 0, 0, 0, 0xFF]), (b"1", [0x81, 0, 0, 0, 0x01])):
+            self.text(text)
+            self.call("BAS_E6F8")
+            self.assertEqual(list(m.peek(0x9D, 5)), fac, text)
+        self.make(b"A")
+        m.poke(word(m, 0x83), [0x88, 0x48, 0x00, 0x00, 0x00])        # 200
+        self.text(b"A")
+        r = self.call("BAS_E6F8")
+        self.assertEqual((r.x, r.y, r.a), (0xC8, 0x00, 0x00))
+
+    def test_e6f8_errors(self):
+        # answer 1: above 255 or negative (even -.5): ?ILLEGAL QUANTITY; a
+        # string: ?TYPE MISMATCH; no expression: ?SYNTAX ERROR
+        M, T = bytes([0xC9]), bytes([0xCA])
+        for text, msg in ((b"256", "?ILLEGAL QUANTITY ERROR"), (b"65535", "?ILLEGAL QUANTITY ERROR"),
+                          (b"1E3", "?ILLEGAL QUANTITY ERROR"), (M + b"1", "?ILLEGAL QUANTITY ERROR"),
+                          (M + b".5", "?ILLEGAL QUANTITY ERROR"), (b"10" + T + b"30", "?ILLEGAL QUANTITY ERROR"),
+                          (b'"X"', "?TYPE MISMATCH ERROR"), (b"", "?SYNTAX ERROR"), (b",", "?SYNTAX ERROR")):
+            with self.subTest(text=text):
+                self.setUp()
+                self.text(text)
+                self.error(self.call("BAS_E6F8"), msg)
 
     def test_dfe3_array_and_bad_name(self):
         # 'Q(3)': the array Q, 11 reals (STREND $0803 to $0841), element $0819,
@@ -1654,6 +1774,22 @@ class TestCorpus014(Entries):
                 self.assertEqual(r.outcome, RETURNED, r.detail)
                 self.assertEqual(self.sent(), bytes(c | 0x80 for c in out))
                 self.assertEqual((word(m, TXTPTR), r.x, r.y), (TXT + after, 0x00, y))
+
+    def test_e51b_adds_8f_to_index(self):
+        # answer 5: INDEX $5E-$5F += the byte at $8F; A, X = the new INDEX
+        # (low, high), Y 0, Z set, N clear, C the low byte's carry; A and X
+        # on entry are not used
+        m = self.m
+        for step, before, after, carry in ((3, 0x0858, 0x085B, 0), (3, 0x08FE, 0x0901, 1), (3, 0xFFFF, 0x0002, 1),
+                                           (5, 0x0858, 0x085D, 0), (0, 0x0858, 0x0858, 0), (0xFE, 0x0858, 0x0956, 1),
+                                           (3, 0x085B, 0x085E, 0)):
+            with self.subTest(step=step, before=hex(before)):
+                m.poke(0x8F, [step])
+                m.poke(0x5E, [before & 0xFF, before >> 8])
+                r = self.call("BAS_E51B", a=0x00, x=0xFE, y=0x77, p=0xB5 if carry == 0 else 0xB4)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, 0x5E), after)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0x83), (after & 0xFF, after >> 8, 0x00, 0x02 | carry))
 
     def test_e90f_z_set_returns_at_once(self):
         # answer 1: Z set on entry: only C cleared; A, X, Y, the rest kept
