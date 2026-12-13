@@ -444,6 +444,21 @@ class TestLineInput(unittest.TestCase):
         self.assertEqual(r.a, 0xDA)
         self.assertEqual(m.peek(CH, 2), bytes([14, 4]))
 
+    def test_each_escape_move(self):
+        # the manual's escape moves, one key at a time from (10,5): A B C D
+        # end escape mode, I J K M stay in it (ESC ends it)
+        moves = {b"A": (1, 0), b"B": (-1, 0), b"C": (0, 1), b"D": (0, -1),
+                 b"I": (0, -1), b"J": (-1, 0), b"K": (1, 0), b"M": (0, 1)}
+        for key, (dx, dy) in moves.items():
+            with self.subTest(key=key):
+                m = text_machine()
+                m.poke(CH, [10, 5])
+                m.call("VTAB")
+                m.bus.type_keys(b"\x1b" + key + (b"\x1bQ" if key in b"IJKM" else b"Q"))
+                r = m.call("RDCHAR")
+                self.assertEqual(r.a, 0xD1)
+                self.assertEqual(m.peek(CH, 2), bytes([10 + dx, 5 + dy]))
+
     def test_escape_at_clears(self):
         m = self.m
         m.poke(row_base(3), [0xC1] * 40)

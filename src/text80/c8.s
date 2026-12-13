@@ -101,30 +101,30 @@ WRAP80      PHA                     ; the function code
 * ROMIN: if language-card RAM is being read, read the ROM instead (same
 * bank).  Returns A = 0 nothing changed, 4 bank 1 RAM was read, 2 bank 2:
 * MSTATE's bits for them.  Keeps C (WRAP80 relies on it).
-ROMIN       BIT   RDLCRAM
+ROMIN       LDA   #0
+            BIT   RDLCRAM
             BPL   :none
             BIT   RDLCBNK2
             BPL   :b1
             BIT   LCROMBK2
             LDA   #2
-            RTS
+:none       RTS
 :b1         BIT   LCROMBK1
             LDA   #4
-            RTS
-:none       LDA   #0
             RTS
 
 * ROMOUT: undo ROMIN (A = its code).  The write-enable state cannot be read
 * back; RAM is restored readable AND writable.  Contract text80.lcstate.
-ROMOUT      CMP   #2
-            BCC   :none
-            BNE   :b1
-            BIT   LCRAMWBK2
-            BIT   LCRAMWBK2
-            RTS
-:b1         BIT   LCRAMWBK1
-            BIT   LCRAMWBK1
+* Clobbers A and X; keeps Y (RESTATE relies on it).
+ROMOUT      LSR                     ; 0, 1 (bank 2), 2 (bank 1)
+            TAX
+            BEQ   :none
+            LDA   :sw-1,X
+            TAX
+            BIT   $C000,X           ; twice: RAM read and write-enabled
+            BIT   $C000,X
 :none       RTS
+:sw         DB    <LCRAMWBK2,<LCRAMWBK1
 
 * ---- interrupts ---------------------------------------------------------------
 * Frame on the interrupted stack after IRQ80's pushes (S = frame base):

@@ -50,17 +50,19 @@ XESCAPE     TYA
 :hit        PHX
             TXA
             ASL
-            TAX
+            CMP   #ESCSTAY*2        ; I J K M: the moves of D B A C, four
+            BCC   :one              ;   entries back (C set: SBC exact)
+            SBC   #8
+:one        TAX
             JSR   :go
             PLX
             CPX   #ESCSTAY
             RTS
 :go         JMP   (ESCTAB,X)
-ESCCHARS    ASC   "@ABCDEFIJKM"
+ESCCHARS    ASC   "@EFDBACIJKM"
 ESCCOUNT    EQU   11
 ESCSTAY     EQU   7
-ESCTAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
-            DA    UPLINE,BACKSP,ADVANCE,LINEFEED
+ESCTAB      DA    HOME_I,CLREOL,CLREOP_I,UPLINE,BACKSP,ADVANCE,LINEFEED
 
 * ---- the examine/dump/store/arithmetic handler: in A = MODE, C = a number
 * preceded the command (dispatched by CXCMD, monc3.s) ----------------------

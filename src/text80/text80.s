@@ -210,13 +210,14 @@ SCRCODE     BIT   INVFLG
 * BASIC-only ones.  Index 0 stays $8D: an unknown control's C is from the
 * compare with it.
 C80CHARS    DB    $8D,$8A,$88,$87                     ; 0-3: act even when off
-            DB    $91,$92,$95,$98,$9B                 ; 4-8: BASIC only
+            DB    $91,$92,$95                         ; 4-6: BASIC only
+            DB    $98,$9B                             ; 7-8: both (basic.corpus.015 answer 3)
             DB    $8B,$8C,$8E,$8F,$99,$9A,$9C,$9D,$9F ; 9-17: both
             DB    $96,$97                             ; 18-19: BASIC's
             DB    $85,$86,$8D,$96,$97,$9E,$87,$88,$8A ; 20-28: Pascal's
 C80COUNT    EQU   20
 P80TOP      EQU   28
-P80LOW      EQU   9
+P80LOW      EQU   7
 C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
             DA    SET40,SET80,QUIT80,MTOFF80,MTON80
             DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
@@ -238,12 +239,6 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
             BIT   KBDSTRB
 :cr         JMP   NEWLINE
 
-NORM80      LDA   #$80
-            TSB   INVFLG
-            RTS
-INV80       LDA   #$80
-            TRB   INVFLG
-            RTS
 * (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
 * the M80 bits: M80SET, M80CLR below)
 HOMECUR     STZ   CH
@@ -329,14 +324,14 @@ E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
 
 * PINIT: firmware on (hooks untouched), 80x24, cleared, cursor shown.
 * Leaves $04FB $81, $077B $00, $07FB $04 (text80.holes.002 answer 1).
-PINIT80     LDA   #$A1              ; Pascal, cursor not yet shown: PCURON
-            STA   M80               ;   below draws it and leaves $81
+PINIT80     LDA   #$91              ; Pascal, the cursor off (not on the
+            STA   M80               ;   screen): the write of $05 below
             STZ   CRMARK
             LDA   #$04
             STA   GOTOX
             JSR   SET80
-            JSR   PCURON
-            BRA   PDONE             ; A $00, X $00, C and Z set, V clear
+            LDA   #$05              ; shows it and leaves $81, $32 $FF; A
+            BRA   PWRITE80          ;   $00, X $00, C and Z set, V clear
 
 * PREAD: a key, bit 7 clear.
 PREAD80     LDA   KBD
@@ -352,25 +347,30 @@ PSTAT80     LDX   #0
             BCC   :yes              ; 0
             BNE   :bad
             BIT   KBD
-            BMI   :yes
-            CLC
-            RTS
+            BPL   :no
 :yes        SEC
             RTS
 :bad        LDX   #3
-            CLC                     ; basic.corpus.014 answer 7
+:no         CLC                     ; basic.corpus.014 answer 7
             RTS
 
-* PWRITE: A through the Pascal screen rules.  Init and write return A $00,
+* PWRITE: A through the Pascal screen rules; normal or inverse is bit 2 of
+* $04FB, never $32's own value.  Init and write return A $00,
 * X $00, C and Z set, V clear (basic.corpus.014 answer 7; WRAP80 takes N
 * and Z from A).  Status and read leave V to the soft-switch BITs, where the
 * reference keeps the caller's: not matched.
 PWRITE80    PHA
-            JSR   PCUROFF
+            LDY   #$FF              ; $32 := $FF, or $7F while bit 2 of
+            LDA   #$04              ;   $04FB (inverse) is set, every call
+            BIT   M80               ;   (basic.corpus.015 answers 1, 3)
+            BEQ   :inv
+            LDY   #$7F
+:inv        STY   INVFLG
+            JSR   PCURTOG           ; the cursor off the screen
             PLA
             PHA
             JSR   PWRITE1
-            JSR   PCURON
+            JSR   PCURTOG           ; and back, unless now turned off
             PLA
 PDONE       LDA   #0
             TAX
@@ -381,7 +381,7 @@ PDONE       LDA   #0
 PWRITE1     ORA   #$80
             TAY
             LDA   M80
-            AND   #$18
+            AND   #$48              ; b3 x pending, b6 y pending
             BEQ   :normal
             AND   #$08
             BEQ   :gety
@@ -390,10 +390,10 @@ PWRITE1     ORA   #$80
             SBC   #$A0
             STA   GOTOX
             LDA   M80
-            EOR   #$18              ; x done, y next
+            EOR   #$48              ; x done, y next
             STA   M80
             RTS
-:gety       LDA   #$18
+:gety       LDA   #$48
             TRB   M80
             TYA
             SEC
@@ -431,35 +431,42 @@ PWRITE1     ORA   #$80
 PCR         STZ   CH
             RTS
 * M80's bits on (M80SET) and off (M80CLR); BRA keeps the flags.
+* NORM80, INV80: ctrl-N and ctrl-O ($0E and $0F): INVFLG's bit 7, and bit
+* 2 of M80, which the Pascal write's state is (basic.corpus.015 answer 3).
+NORM80      LDA   #$80
+            TSB   INVFLG
+            LDA   #$04
+            BRA   M80CLR
+INV80       LDA   #$80
+            TRB   INVFLG
+            LDA   #$04
+            BRA   M80SET
 MTOFF80     LDA   #$01
             BRA   M80SET
 CTLOFF80    LDA   #$02
             BRA   M80SET
 PGOTO       LDA   #$08
             BRA   M80SET
-PCURHIDE    LDA   #$04
+PCURHIDE    LDA   #$10              ; b4 (basic.corpus.015 answer 3)
 M80SET      TSB   M80
             RTS
 MTON80      LDA   #$01
             BRA   M80CLR
 CTLON80     LDA   #$02
             BRA   M80CLR
-PCURSHOW    LDA   #$04
+PCURSHOW    LDA   #$10
 M80CLR      TRB   M80
             RTS
 
-* PCURON / PCUROFF: the Pascal cursor, shown between writes unless ctrl-F
-* turned it off: the cell toggled between normal and inverse (PCTOG), so
-* nothing needs saving.  b5 of $04FB is set while it is not on the screen.
-PCUROFF     LDA   #$20              ; b5 on; Z: it was off, so the cursor
-            TSB   M80               ;   is on the screen
-            BEQ   PCTOG
-PCNONE      RTS
-PCURON      LDA   M80
-            AND   #$24
-            CMP   #$20              ; (A = $20 if equal)
-            BNE   PCNONE            ; off (b2), or already shown (b5 clear)
-            TRB   M80
+* PCURTOG: the Pascal cursor, on the screen between writes exactly while
+* b4 of $04FB is clear ($06 sets it, $05 clears it: basic.corpus.015
+* answer 3; no other bit records it).  Write toggles it off before its work
+* and on after: the cell between normal and inverse (PCTOG), so nothing
+* needs saving.  With $06 or $05 in between, b4 has changed and the second
+* toggle is skipped or made alone, as the screen needs.
+PCURTOG     LDA   #$10
+            BIT   M80
+            BNE   PCNONE
 
 * PCTOG: the cell at CH between its normal and inverse forms, an exchange
 * that undoes itself: $20-$3F/$A0-$BF and $60-$7F/$E0-$FF by bit 7,
@@ -471,3 +478,4 @@ PCTOG       LDY   CH
             EOR   #$40
 :b7         EOR   #$80
             JMP   STORECELL
+PCNONE      RTS

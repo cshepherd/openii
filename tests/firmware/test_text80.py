@@ -419,8 +419,9 @@ class TestPascal(unittest.TestCase):
 
     def test_pascal_controls_are_its_own(self):
         # TRM87 Table 3-10: ctrl-V scrolls up, ctrl-W down (the BASIC rules'
-        # other way round); the BASIC-only controls (ctrl-Q, R, U, X, ])
-        # do nothing here.  They share one table with BASIC's (text80.s).
+        # other way round); the BASIC-only controls (ctrl-Q, R, U) do
+        # nothing here (ctrl-X and ctrl-[ do: basic.corpus.015 answer 3,
+        # TestPascalInverse).  They share one table with BASIC's (text80.s).
         m = text_machine()
         self.pcall(m, "PINIT3")
         for b in b"\x06\x1e" + bytes([32 + 3, 32 + 5]) + b"X":   # cursor off, X at (3,5)
@@ -432,7 +433,7 @@ class TestPascal(unittest.TestCase):
         self.pcall(m, "PWRITE3", a=0x16)                          # ctrl-V twice
         self.assertEqual(screen80(m)[4], "   X", "ctrl-V scrolls up")
         before = (screen80(m), m.peek(0x04FB)[0], m.peek(0x32)[0], m.peek(0x21)[0])
-        for b in (0x11, 0x12, 0x15, 0x18, 0x1B):
+        for b in (0x11, 0x12, 0x15):
             self.pcall(m, "PWRITE3", a=b)
             self.assertTrue(m.bus.sw.col80, f"${b:02X}: still 80 columns")
             self.assertEqual((screen80(m), m.peek(0x04FB)[0], m.peek(0x32)[0], m.peek(0x21)[0]),
@@ -631,3 +632,109 @@ class TestMonitorIn80(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPascalInverse(unittest.TestCase):
+    """basic.corpus.015: the Pascal write's normal/inverse state is bit 2 of
+    $04FB; write sets $32 to $FF or $7F on every call; $32 and the rest of
+    zero page make no difference."""
+
+    def pcall(self, m, name, a=0):
+        return m.call(name, a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
+
+    def cell(self, m, row, col):
+        """The byte at an 80-column cell: even columns aux, odd main."""
+        a = row_base(row) + col // 2
+        return m.bus.aux[a] if col % 2 == 0 else m.bus.main[a]
+
+    def write_at(self, m, row, col, chars):
+        self.pcall(m, "PWRITE3", a=0x1E)
+        self.pcall(m, "PWRITE3", a=0x20 + col)
+        self.pcall(m, "PWRITE3", a=0x20 + row)
+        for ch in chars:
+            self.pcall(m, "PWRITE3", a=ch)
+
+    def test_zero_page_32_makes_no_difference(self):
+        # answer 1: 'o' $EF, 'A' $C1, '1' $B1, $EF $EF whatever $32 held; $32 := $FF
+        for inv in (0x00, 0x3F, 0x7F, 0xDA, 0xFF):
+            with self.subTest(inv=inv):
+                m = text_machine()
+                self.pcall(m, "PINIT3")
+                self.pcall(m, "PWRITE3", a=0x06)                 # cursor off: cells stay put
+                for k, ch in enumerate((0x6F, 0x41, 0x31, 0xEF)):
+                    m.poke(INVFLG, [inv])
+                    self.write_at(m, 3, 10 + k, [ch])
+                    self.assertEqual(m.peek(INVFLG)[0], 0xFF)
+                self.assertEqual([self.cell(m, 3, 10 + k) for k in range(4)], [0xEF, 0xC1, 0xB1, 0xEF])
+
+    def test_ctrl_o_and_ctrl_n(self):
+        # answer 3: $0F sets bit 2 ($81 -> $85) and $32 $7F; inverse stores
+        # $40-$5F as $00-$1F and the rest with bit 7 clear; $0E undoes it.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.assertEqual(m.peek(0x04FB)[0], 0x91)               # $06: bit 4 alone
+        self.pcall(m, "PWRITE3", a=0x0F)
+        self.assertEqual((m.peek(0x04FB)[0] & 0x05, m.peek(INVFLG)[0]), (0x05, 0x7F))
+        chars = [0x41, 0x61, 0x40, 0x60, 0x31, 0x5F, 0x7F, 0xC1, 0xE1]
+        want = [0x01, 0x61, 0x00, 0x60, 0x31, 0x1F, 0x7F, 0x01, 0x61]
+        m.poke(INVFLG, [0xFF])
+        self.write_at(m, 4, 0, chars)
+        self.assertEqual([self.cell(m, 4, k) for k in range(9)], want)
+        self.pcall(m, "PWRITE3", a=0x0E)
+        self.assertEqual((m.peek(0x04FB)[0] & 0x05, m.peek(INVFLG)[0]), (0x01, 0xFF))
+        m.poke(INVFLG, [0x00])
+        self.write_at(m, 5, 0, [0x41, 0x61, 0x40, 0x5F])
+        self.assertEqual([self.cell(m, 5, k) for k in range(4)], [0xC1, 0xE1, 0xC0, 0xDF])
+
+    def test_mousetext_and_cursor_bits(self):
+        # answer 3: $1B clears bit 0 ($40-$5F then stay in inverse), $18 sets
+        # it; $06 sets bit 4, $05 clears it.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.assertTrue(m.peek(0x04FB)[0] & 0x10)
+        self.pcall(m, "PWRITE3", a=0x1B)
+        self.assertFalse(m.peek(0x04FB)[0] & 0x01)
+        self.pcall(m, "PWRITE3", a=0x0F)
+        self.write_at(m, 6, 0, [0x41, 0x5F])
+        self.assertEqual([self.cell(m, 6, 0), self.cell(m, 6, 1)], [0x41, 0x5F])
+        self.pcall(m, "PWRITE3", a=0x18)
+        self.assertTrue(m.peek(0x04FB)[0] & 0x01)
+        self.pcall(m, "PWRITE3", a=0x05)
+        self.assertFalse(m.peek(0x04FB)[0] & 0x10)
+
+    def test_cursor_follows_bit_4(self):
+        # between writes the cursor (an inverse cell) is on the screen exactly
+        # while bit 4 is clear: $06 takes it off, $05 puts it back, a write
+        # with it off leaves no inverse cell, init shows it.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.assertEqual(self.cell(m, 0, 0), 0x20, "init: cursor at (0,0)")
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.assertEqual(self.cell(m, 0, 0), 0xA0, "$06: the cell back to normal")
+        self.pcall(m, "PWRITE3", a=ord("A"))
+        self.assertEqual([self.cell(m, 0, 0), self.cell(m, 0, 1)], [0xC1, 0xA0])
+        self.pcall(m, "PWRITE3", a=0x05)
+        self.assertEqual(self.cell(m, 0, 1), 0x20, "$05: cursor shown at (0,1)")
+        self.assertEqual(m.peek(0x04FB)[0], 0x81)
+        self.pcall(m, "PWRITE3", a=ord("B"))
+        self.assertEqual([self.cell(m, 0, 1), self.cell(m, 0, 2)], [0xC2, 0x20])
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.pcall(m, "PWRITE3", a=0x06)                          # twice: no toggle
+        self.pcall(m, "PINIT3")
+        self.assertEqual([self.cell(m, 0, 0), self.cell(m, 0, 2)], [0x20, 0xA0])
+        self.assertEqual(m.peek(0x04FB)[0], 0x81)
+
+    def test_init_resets_the_state(self):
+        # answer 3: after $0F, $1B and $06, init leaves $04FB $81, $32 $FF, 'A' $C1
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        for c in (0x0F, 0x1B, 0x06):
+            self.pcall(m, "PWRITE3", a=c)
+        m.poke(INVFLG, [0x12])
+        self.pcall(m, "PINIT3")
+        self.assertEqual((m.peek(0x04FB)[0], m.peek(INVFLG)[0]), (0x81, 0xFF))
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.write_at(m, 7, 3, [0x41])
+        self.assertEqual(self.cell(m, 7, 3), 0xC1)

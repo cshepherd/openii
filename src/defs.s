@@ -146,8 +146,8 @@ M80         EQU   $04FB             ; 80-col firmware mode; reset and ESC ctrl-Q
 *                                     ctrl-U $F7, BASIC $01 ($09 while waiting for a
 *                                     key), Pascal $81.  Active: b0 MouseText off,
 *                                     b1 controls off, b3 waiting (BASIC); Pascal:
-*                                     b2 cursor off, b3/b4 GOTOXY x/y pending, b5
-*                                     cursor not on the screen, b7 Pascal
+*                                     b2 inverse, b4 cursor off (basic.corpus.015),
+*                                     b3/b6 GOTOXY x/y pending, b7 Pascal
 COL80       EQU   $057B             ; the cursor's column while the firmware is on
 ROW80       EQU   $05FB             ; its row (a copy of CV)
 R80A        EQU   $067B             ; the A of the last BASIC call (the character)
