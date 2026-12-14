@@ -661,11 +661,19 @@ class TestProdosSignature(unittest.TestCase):
     def test_fb09_holds_an_original_signature_meeting_the_rule(self):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
         sig = rom[0xFB09 - 0xC000:0xFB11 - 0xC000]
-        self.assertEqual(bytes(c & 0x7F for c in sig), b"OpenIIz_")
+        self.assertEqual(bytes(c & 0x7F for c in sig), b"OpenII[]")
         self.assertEqual(prodos_signature_sum(sig), 0x75)
 
+    def test_the_signature_before_this_one_met_the_rule_too(self):
+        # 'OpenIIz_' until 2026-12-14: the bytes the lab patched into the
+        # reference (basic.dos.004 answers 2 and 3).  The same sum is why
+        # those answers still stand for 'OpenII[]'.
+        self.assertEqual(prodos_signature_sum(bytes(c | 0x80 for c in b"OpenIIz_")), 0x75)
+        self.assertNotEqual(prodos_signature_sum(bytes(c | 0x80 for c in b"OpenII[_")), 0x75)
+        self.assertNotEqual(prodos_signature_sum(bytes(c | 0x80 for c in b"OpenIIz]")), 0x75)
+
     def test_rule_fails_on_a_changed_byte_and_ignores_bit_5(self):
-        sig = bytes(c | 0x80 for c in b"OpenIIz_")
+        sig = bytes(c | 0x80 for c in b"OpenII[]")
         for i in range(8):
             flip = lambda mask: bytes(b ^ mask if j == i else b for j, b in enumerate(sig))
             self.assertNotEqual(prodos_signature_sum(flip(0x01)), 0x75, i)

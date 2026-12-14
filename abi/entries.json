@@ -1419,14 +1419,14 @@
    "addr": "FB09",
    "kind": "data",
    "impl": "data",
-   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule); LAB: basic.dos.004 answers 1-3 (confirmed)",
+   "source": "LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule); LAB: basic.dos.004 answers 1-3 (confirmed); owner decision 2026-12-14 ('OpenII[]' in place of 'OpenIIz_')",
    "verify": false,
-   "bytes": "CFF0E5EEC9C9FADF",
-   "note": "OpenII's own 8-byte signature, 'OpenIIz_' in high-bit ASCII, chosen so that the rule given in AF-A2FS post #29 holds: each byte with bit 5 masked added to an 8-bit sum that is rotated left through 9 bits, and (sum XOR $80) + 11 = 0, i.e. a sum of $75. Original text, not the reference's bytes. Confirmed (basic.dos.004): with these bytes patched into the reference ProDOS 1.1.1 and BASIC.SYSTEM 1.5 start normally, and with $FB09 XOR $01 they refuse; the candidate reaches the reference's MACHID on all 44 ProDOS versions in the archive, and the 166 archive images that read $FB09-$FB10 behave the same with these bytes.",
+   "bytes": "CFF0E5EEC9C9DBDD",
+   "note": "OpenII's own 8-byte signature, 'OpenII[]' in high-bit ASCII, which meets the rule given in AF-A2FS post #29: each byte with bit 5 masked added to an 8-bit sum that is rotated left through 9 bits, and (sum XOR $80) + 11 = 0, i.e. a sum of $75. Original text, not the reference's bytes. Until 2026-12-14 the last two characters were 'z_', with the same sum; the owner chose '[]'. The lab's confirmation (basic.dos.004) was made with 'OpenIIz_': with those bytes patched into the reference ProDOS 1.1.1 and BASIC.SYSTEM 1.5 start normally, and with $FB09 XOR $01 they refuse; the candidate reaches the reference's MACHID on all 44 ProDOS versions in the archive, and the 166 archive images that read $FB09-$FB10 behave the same with those bytes. With 'OpenII[]' OpenII's own runs of its development titles stand in for that (docs/learning-log.md, 2026-12-14).",
    "approved": {
     "by": "project owner",
-    "date": "2026-12-10",
-    "evidence": "owner decision 2026-12-10: an original signature meeting ProDOS's check instead of the reference's bytes (basic.dos.003 answer 4)"
+    "date": "2026-12-14",
+    "evidence": "owner decision 2026-12-14: 'OpenII[]' in place of 'OpenIIz_'; before that, owner decision 2026-12-10: an original signature meeting ProDOS's check instead of the reference's bytes (basic.dos.003 answer 4)"
    }
   },
   {

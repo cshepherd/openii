@@ -301,7 +301,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $F948 | `PRBLNK` | call | inline |  | TRM87 p.223; FFIDX |
 | $F94A | `PRBL2` | call | placed `PRBL2_I` |  | REF82 p.220; TRM87 p.223 |
 | $FA59 | `BRKDEF` | nonreturning | placed `BRKRPT_I` | yes | TRM87 Table 4-11 p.97 |
-| $FB09 | `SIG_FB09` | data | data |  | LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule); LAB: basic.dos.004 answers 1-3 (confirmed) |
+| $FB09 | `SIG_FB09` | data | data |  | LAB: contract basic.dos.003 answer 4 (ProDOS 1.1.1's loader reads $FB09-$FB10; one changed byte gives MACHID $02); AF-A2FS (the acceptance rule); LAB: basic.dos.004 answers 1-3 (confirmed); owner decision 2026-12-14 ('OpenII[]' in place of 'OpenIIz_') |
 | $FB1E | `PREAD` | call | placed `PREAD_I` | yes | spec-seed; TRM87 p.224; TRM87 pp.65-68, App. B |
 | $FB2F | `INIT` | call | JMP `INIT_I` |  | FFIDX |
 | $FB33 | `MON_FB33` | call | JMP `INITLR` |  | LAB: contract basic.corpus.001 answers 2 and 3, reference-measured, owner-reviewed ticket 2026-12-12 |

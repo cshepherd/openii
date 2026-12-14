@@ -4,6 +4,34 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — the signature at $FB09 reads 'OpenII[]'
+
+The owner's choice: 'OpenII[]' in place of 'OpenIIz_'. Two bytes change,
+$FB0F and $FB10 ($FA $DF to $DB $DD); no code moves. The sum ProDOS
+takes over the eight bytes is the same, $75: the seventh byte is one more
+and counts double by the time the eighth, two less, is added. Tests 770 to
+771; contracts 179 as before (basic.dos.004 now expects 207 221 from its
+two PEEKs).
+
+What the lab measured, it measured with 'OpenIIz_' (basic.dos.004 answers
+2 and 3: those bytes patched into the reference, and the 166 images that
+read them). That stands for the new bytes only as far as the rule is
+right, so OpenII's own runs were added, on its own image:
+
+- The build before against this one, 1,424 development titles for 30 s:
+  every screen at 5, 15 and 30 s the same. With no code moved there is no
+  timing to differ, and nothing did.
+- The control, the same titles with one bit of the signature wrong ($FB09
+  XOR $01): 65 differ, 62 ProDOS disks and 3 that the scan calls DOS 3.3.
+  37 say UNABLE TO EXECUTE BASIC SYSTEM, 15 ask for 128K, and 13 stop or
+  go on in some other way. So the comparison can see a refused signature,
+  on 65 titles, and with 'OpenII[]' it sees none.
+
+Not measured: the new bytes on the reference, and the held-out titles.
+A lab run would close that; none was asked for, since the rule has now
+passed twice with different bytes and failed on a changed bit both here
+and in the lab.
+
 ## 2026-12-14 — a held-out title fails at an address nobody listed
 
 Tickets basic.corpus.021, .022 and .023. Entries 211 to 212; contracts

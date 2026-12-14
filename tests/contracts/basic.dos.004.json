@@ -3,7 +3,7 @@
  "mode": "basic",
  "status": "property_only",
  "source": "LAB: basic.dos.003 answer 4 (reviewed ticket 2026-12-10); owner decision 2026-12-10 (abi/entries.json SIG_FB09)",
- "description": "$FB09-$FB10 hold OpenII's own signature, 'OpenIIz_' in high-bit ASCII, chosen to meet the acceptance rule the owner gives for ProDOS 1.1.1's read there (rotate-left sum of the bytes with bit 5 masked = $75) instead of the reference's bytes. Checked here: the first and last bytes, read from BASIC; property only, since the same PEEK on the reference would report the reference's own bytes. The lab's answers (ProDOS boots on the candidate; the rule holds on the reference) are in reference.answers.",
+ "description": "$FB09-$FB10 hold OpenII's own signature, 'OpenII[]' in high-bit ASCII ('OpenIIz_' until 2026-12-14: the lab's answers 2 and 3 below were measured with those bytes, which have the same sum), chosen to meet the acceptance rule the owner gives for ProDOS 1.1.1's read there (rotate-left sum of the bytes with bit 5 masked = $75) instead of the reference's bytes. Checked here: the first and last bytes, read from BASIC; property only, since the same PEEK on the reference would report the reference's own bytes. The lab's answers (ProDOS boots on the candidate; the rule holds on the reference) are in reference.answers.",
  "setup": {
   "lines": [
    "PRINT PEEK(64265);\" \";PEEK(64272)"
@@ -11,7 +11,7 @@
  },
  "assert": {
   "prints": [
-   "207 223",
+   "207 221",
    ""
   ]
  },
