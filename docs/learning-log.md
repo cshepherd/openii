@@ -6,8 +6,9 @@ module, emulator discrepancies. Newest first.
 
 ## 2026-12-14 — a held-out title fails at an address nobody listed
 
-No ticket and no change to the image. One contract more, pending
-(basic.corpus.022): 177, 175 reference-measured. Tests 743 to 745.
+No ticket and no change to the image. Two contracts more, pending
+(basic.corpus.022 and .023): 178, 175 reference-measured. Tests 743 to
+745.
 
 What came in. The lab's survey of the build that became fabdef6 found one
 disk that matched the reference before and fails now, HealthTest, and wrote
@@ -41,6 +42,29 @@ found by the lab's survey of fabdef6's build, since looked into. Runnable
 held-out titles 368 to 367, development 1,422 to 1,423. basic.corpus.020
 had named only development titles from the earlier report for the same
 reason.
+
+The same for best_of_muse, the same day. The lab's report of 2026-12-13
+said that this title reads the ROM byte at $E005 and, on the reference,
+then jumps to $D683; basic.corpus.020 left it out as held-out. The owner
+moved it too: a second held-out regression found by the lab's surveys (it
+matched on 665aa15's build and failed on cb3b097), held-out 366,
+development 1,424. CatsMeow, the third held-out title those reports name,
+stays where it is: it needed $D683, which development titles had already
+justified.
+
+Failure category: a ROM byte read as data. $E005 is the third byte of the
+warm-start entry. In OpenII that entry begins with a call of the stack
+reset, so the byte is the page the stack reset lies in, and it moved with
+the layout: $ED, then $D3, now $D6, held there since $D683 became a listed
+entry. With $D6 the title still takes its other path, a jump to $E5AD,
+which is not a listed entry and lies in the sine routine today (OpenII's
+own run, 40 s: hi-res page 1 from 10 s on; whether that is the right
+picture is the lab's to say). basic.corpus.023 asks what the title tests,
+as the set of values that send it to $D683, without the reference's value.
+If only one value will do, the lab is to say just that, and whether the
+value may be stated is the owner's decision. Any page from $D0 to $F7 can
+be met by the layout in original code: the warm start's first instruction
+only has to address something laid in that page.
 
 What the comparison here could not see. Before fabdef6 was committed its
 build was compared with e5b5e52's over the development partition at 5 and

@@ -275,6 +275,8 @@ def title_key(title: str) -> str:
 SEEN = {
     "healthtest": "2026-12-14: the lab's write-up of why it fails (it jumps to $DF83) was handed to I; "
                   "the owner moved it to dev (docs/learning-log.md)",
+    "bestofmuse": "2026-12-14: the lab's report of 2026-12-13 says it tests the ROM byte at $E005; "
+                  "the owner moved it to dev so that the question can be asked (basic.corpus.023)",
 }
 
 
