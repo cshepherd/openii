@@ -1,0 +1,22 @@
+{
+ "id": "basic.corpus.022",
+ "entry": "BAS_DF5D",
+ "status": "pending_reference_measurement",
+ "source": "LAB REPORT handed to I by the owner on 2026-12-14: 'HealthTest: the one disk that matched before and fails now', the lab's follow-up to its survey of 2026-12-13. A report is a map, not a reviewed answer: this contract turns its section 2 into questions. HealthTest (image 6745f79e940cc015) was a held-out title; on 2026-12-14 the owner moved it to the development partition, because its failure has been looked into (tools/corpus.py SEEN, docs/learning-log.md). From OpenII's own builds alone: $DF83 is not a listed entry. At this contract's commit it lies inside an instruction of the tape code, and run from there the bytes add one to $9F and set bits in $B1, the first byte of CHRGET, which is what the report saw. At e5b5e52 it lay in the catalogue code, and a call there returned.",
+ "description": "$DF83, which HealthTest jumps to from DOS's code in RAM with the ROM selected (the report). Only interfaces (registers, flags, S, zero page, memory changed), cycles, BASIC line numbers, RAM caller addresses and entry addresses are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code. The local run is only a stand-in: $DF5D, whose results the report says $DF83 returns for a result of 0, returns from the registers the title enters with.",
+ "setup": {
+  "a": "BF",
+  "x": "FF",
+  "y": "00"
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$DF83, stated as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory through the pointers it reads), what it returns or changes (A, X, Y, each flag, S, zero page, memory outside the stack), whether it can report an error, and where control goes after it; cycles. Called from machine code with A, X, Y and P each varied, to show whether any is read. The report: it compares the string whose descriptor $A0-$A1 points to with the string whose descriptor $A8-$A9 points to, $16 selects the relation, and it leaves 0 or 1 in the FAC with $DF5D's or $DF60's registers (basic.corpus.018 answer 7, basic.corpus.020 answer 5).",
+  "Examples that show each result. For each $16 from $00 to $07: a first string less than the second by a character (\"AB\", \"AC\"), equal (\"AB\", \"AB\"), greater (\"AC\", \"AB\"), a shorter prefix of the second (\"A\", \"AB\") and the reverse, an empty first string, an empty second, and both empty. For each: A X Y P on return, the FAC $9D-$A2, $AC, and cycles. Are characters compared as unsigned bytes (\"a\" against \"A\"; a byte with the top bit set against one without)? Does any bit of $16 above bit 2 change the result? What does $11 hold afterwards when it was $FF before, and when it was $00?",
+  "The strings' storage. With the first descriptor the newest temporary (its address in $53-$54, as BASIC leaves it after a string expression) and its text the lowest string in string space ($6F-$70 pointing to it): what $52, $53-$54 and $6F-$70 hold afterwards. The same with the second descriptor the newest temporary, and with both descriptors those of variables. (In the report's case $52-$57 and $6F-$70 are unchanged.)",
+  "HealthTest (image 6745f79e940cc015) jumps to $DF83 from $A17D about 16 s in (the report): A X Y P S on entry; $16, $52-$57, $9D-$A2, $A8-$A9 and $AC there; the address control goes to when $DF83 returns, and S there; every zero-page byte that differs when BASIC reaches its next statement (the report: line 35).",
+  "On the reference, after that return and up to 60 s: which ROM addresses does HealthTest enter from RAM that are not listed entries in docs/memory-layout.md at this contract's commit? For each, the caller's address in RAM, whether it is a call or a jump, and A X Y P S on entry."
+ ]
+}
