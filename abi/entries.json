@@ -464,9 +464,9 @@
    "kind": "call",
    "impl": "jump",
    "target": "FACZERO",
-   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.021 answer 1",
    "verify": false,
-   "note": "FAC := 0 (all six bytes), VALTYP := 0; returns A = X = Y = 0, Z and C set, N and V clear. f15se."
+   "note": "FAC := 0 (all six bytes), VALTYP := 0; returns A = X = Y = 0, Z and C set, N and V clear. f15se. $AC := $00 whatever it held; I as on entry."
   },
   {
    "name": "BAS_DF60",
@@ -474,9 +474,9 @@
    "kind": "call",
    "impl": "jump",
    "target": "FACONE",
-   "source": "LAB: contract basic.corpus.020 answer 5, reference-measured, owner-reviewed ticket 2026-12-13",
+   "source": "LAB: contract basic.corpus.020 answer 5, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.021 answer 1",
    "verify": false,
-   "note": "FAC := 1, VALTYP := 0; returns A $81, X $01, Y $00, N set, Z, C and V clear. f15se."
+   "note": "FAC := 1, VALTYP := 0; returns A $81, X $01, Y $00, N set, Z, C and V clear. f15se. $AC := $00 whatever it held; I as on entry."
   },
   {
    "name": "BAS_DFE3",

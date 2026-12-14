@@ -2281,9 +2281,8 @@ class TestCorpus018(Entries):
 
     def test_df5d_zeroes_the_fac(self):
         # answer 7: A = X = Y = 0, P $37, the FAC $9D-$A2 and VALTYP zero,
-        # whatever came in; nothing else in zero page.  OpenII also clears
-        # the FAC's rounding byte $AC, as its other conversions from an
-        # integer do: the lab's cases do not say what $AC held (not measured)
+        # whatever came in; nothing else in zero page but the FAC's rounding
+        # byte $AC, which is written with $00 (basic.corpus.021 answer 1)
         m = self.m
         for a, x, y, p, f in ((0xFF, 0x8D, 0x00, 0xB5, [0x8F, 0xFF, 0xFF, 0x00, 0x00, 0xFF]),
                               (0x01, 0x00, 0x00, 0x34, [0x8A, 0x00, 0x00, 0x00, 0x01, 0x00]),
@@ -2991,7 +2990,7 @@ class TestCorpus020(Entries):
                 self.assertEqual(r.outcome, RETURNED, r.detail)
                 self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x81, 0x01, 0x00, 0xB4))
                 self.assertEqual(list(m.peek(0x9D, 6)) + [m.peek(VALTYP)[0]], [0x81, 0x80, 0, 0, 0, 0, 0])
-                self.assertLessEqual(self.changed(zp), {VALTYP, 0xAC} | set(range(0x9D, 0xA3)))   # $AC: see $DF5D's test
+                self.assertLessEqual(self.changed(zp), {VALTYP, 0xAC} | set(range(0x9D, 0xA3)))   # $AC: TestCorpus021
                 self.assertLessEqual(r.cycles, 351)
 
     def test_df5d_and_df60_differ_only_in_the_value(self):
@@ -3006,3 +3005,80 @@ class TestCorpus020(Entries):
         self.assertEqual(m.addr("BAS_DF60") - m.addr("BAS_DF5D"), 3)
         self.assertLessEqual(abs((r1.cycles - r0.cycles) - 107), 8)
 
+
+class TestCorpus021(Entries):
+    """The FAC's rounding byte $AC after $DF5D and $DF60, and what $EB2B
+    then stores (basic.corpus.021 answers 1 and 2)."""
+
+    SEVEN = [0x83, 0xE0, 0x00, 0x00, 0x00, 0x00]
+    # registers on return entered with I set, the FAC, the five bytes $EB2B stores, the reference's cycles
+    WANT = {"BAS_DF60": ((0x81, 0x01, 0x00, 0xB4), [0x81, 0x80, 0, 0, 0, 0], [0x81, 0, 0, 0, 0], 351),
+            "BAS_DF5D": ((0x00, 0x00, 0x00, 0x37), [0] * 6, [0] * 5, 244)}
+
+    def enter(self, name, ac, p=0x24, f=None):
+        m = self.m
+        m.poke(0x9D, f or self.SEVEN)
+        m.poke(0xAC, ac)
+        m.poke(VALTYP, 0x00)
+        zp = bytes(m.peek(0, 0x100))
+        r = self.call(name, a=0x05, x=0x08, y=0x03, p=p)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r, {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
+
+    def test_both_write_zero_to_the_rounding_byte(self):
+        # answer 1: $AC holds $00 on return whatever it held before; the
+        # registers, the FAC and $11 as they always are; no other zero-page
+        # byte differs
+        m = self.m
+        for name, (regs, f, _, cycles) in self.WANT.items():
+            for ac in (0x80, 0xFF, 0x01, 0x7F, 0x00):
+                with self.subTest(entry=name, ac=ac):
+                    r, changed = self.enter(name, ac)
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), regs)
+                    self.assertEqual(list(m.peek(0x9D, 6)), f)
+                    self.assertEqual((m.peek(0xAC)[0], m.peek(VALTYP)[0]), (0x00, 0x00))
+                    self.assertLessEqual(changed, {0xAC} | set(range(0x9D, 0xA3)))
+                    self.assertLessEqual(r.cycles, cycles)
+
+    def test_the_i_flag_comes_back_as_it_went_in(self):
+        # answer 1: P $B4 and $37 entered with P $24 or $E7; entered with I
+        # clear (P $20), $B0 and $33
+        for name, (regs, *_) in self.WANT.items():
+            for p, want in ((0x24, regs[3]), (0xE7, regs[3]), (0x20, regs[3] & ~0x04)):
+                with self.subTest(entry=name, p=p):
+                    r, _ = self.enter(name, 0x80, p=p)
+                    self.assertEqual(r.p | 0x10, want)
+
+    def test_eb2b_then_stores_the_number_exactly(self):
+        # answer 2: X and Y the address, $EB2B after either entry: 1 or 0
+        # exactly, whatever $AC and the FAC held before, and $AC $00 after
+        m = self.m
+        before = ([(self.SEVEN, ac) for ac in (0x80, 0xFF, 0x01, 0x7F, 0x00)]
+                  + [(fac(-1.0), 0x80), (fac(0.0), 0x80), ([0x98, 0xFF, 0xFF, 0xFF, 0xFF, 0x00], 0x80)])
+        for name, (_, _, stored, _) in self.WANT.items():
+            for f, ac in before:
+                with self.subTest(entry=name, fac=f, ac=ac):
+                    self.enter(name, ac, f=f)
+                    m.poke(0x7000, [0xEE] * 5)
+                    self.assertEqual(self.call("BAS_EB2B", x=0x00, y=0x70).outcome, RETURNED)
+                    self.assertEqual((list(m.peek(0x7000, 5)), m.peek(0xAC)[0]), (stored, 0x00))
+
+    def test_eb2b_rounds_up_when_the_rounding_byte_is_80_or_more(self):
+        # answer 2, for comparison: $AC set by hand just before $EB2B.  From
+        # $80 up it adds one in the last place (for a FAC of 1 the FAC's own
+        # $A1 becomes $01); below $80 it adds nothing; a FAC of zero is
+        # stored as zero whatever $AC holds; $AC is $00 afterwards every time
+        m = self.m
+        one = [0x81, 0x80, 0, 0, 0, 0]
+        for f, plain in ((one, [0x81, 0, 0, 0, 0]), (self.SEVEN, [0x83, 0x60, 0, 0, 0]), ([0] * 6, [0] * 5)):
+            for ac in (0x00, 0x01, 0x7F, 0x80, 0xFF):
+                with self.subTest(fac=f, ac=ac):
+                    up = 1 if ac >= 0x80 and f[0] else 0
+                    m.poke(0x9D, f)
+                    m.poke(0xAC, ac)
+                    m.poke(0x7000, [0xEE] * 5)
+                    self.assertEqual(self.call("BAS_EB2B", x=0x00, y=0x70).outcome, RETURNED)
+                    self.assertEqual(list(m.peek(0x7000, 5)), plain[:4] + [plain[4] + up])
+                    self.assertEqual(m.peek(0xAC)[0], 0x00)
+                    if f is one:
+                        self.assertEqual(m.peek(0xA1)[0], up)

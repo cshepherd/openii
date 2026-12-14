@@ -203,8 +203,8 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $DEC0 | `BAS_DEC0` | call | placed `SYNCHR` |  | LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DEC9 | `BAS_DEC9` | nonreturning | placed `SNERR` |  | LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $DEE9 | `BAS_DEE9` | call | placed `INTFET` |  | LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
-| $DF5D | `BAS_DF5D` | call | placed `FACZERO` |  | LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13 |
-| $DF60 | `BAS_DF60` | call | placed `FACONE` |  | LAB: contract basic.corpus.020 answer 5, reference-measured, owner-reviewed ticket 2026-12-13 |
+| $DF5D | `BAS_DF5D` | call | placed `FACZERO` |  | LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.021 answer 1 |
+| $DF60 | `BAS_DF60` | call | placed `FACONE` |  | LAB: contract basic.corpus.020 answer 5, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.021 answer 1 |
 | $DFE3 | `BAS_DFE3` | call | JMP `PTRGET` |  | LAB: contract basic.corpus.014 answer 6, reference-measured, owner-reviewed ticket 2026-12-13; LAB: basic.corpus.016 answer 1 |
 | $E000 | `BASIC_COLD` | nonreturning | JMP `COLDST` | yes | spec-seed; FFIDX |
 | $E003 | `BASIC_WARM` | nonreturning | placed `WARMST` | yes | spec-seed; FFIDX |

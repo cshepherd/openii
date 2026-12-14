@@ -1,7 +1,7 @@
 {
  "id": "basic.corpus.021",
  "entry": "BAS_DF60",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "OpenII's implementation of $DF5D and $DF60 on 2026-12-13 (basic.corpus.018 answer 7, basic.corpus.020 answer 5). Both answers say that nothing else in zero page changed in the cases tried, and neither says what $AC, the FAC's rounding byte, held beforehand. OpenII serves both addresses with its conversion from a byte to a number, which clears $AC as its other conversions from an integer do; tests/firmware/test_corpus_entries.py allows that one byte and says it is not measured.",
  "description": "Whether $DF5D and $DF60 write $AC. Only registers, flags and zero-page bytes are asked for: no ROM code and no ROM bytes. The local run is the first case of question 1 and only checks that it returns.",
  "setup": {
@@ -19,5 +19,27 @@
  "questions": [
   "$DF60 entered as in the setup: the FAC $9D-$A2 = 7 ($83 $E0 $00 $00 $00 $00) and $AC = $80, A $05, X $08, Y $03. What does $AC hold on return, and does any zero-page byte other than $9D-$A2 and $11 differ? The same with $AC = $FF and with $AC = $01, and the same three cases for $DF5D.",
   "After each case of question 1, the value as BASIC stores it: with a variable's address in X (low) and Y (high), a call of $EB2B (basic.corpus.004 answer 3: the FAC to memory, rounded by $AC) gives which five bytes? This shows whether a rounding byte left over from an earlier calculation can reach the stored number."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "81",
+   "x": "01",
+   "y": "00",
+   "p": "B4",
+   "mem": {
+    "009D": "818000000000",
+    "00AC": "00"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured as the setup asks, called from lab code at the BASIC prompt after a cold start: the FAC $9D-$A2 = $83 $E0 $00 $00 $00 $00, A $05, X $08, Y $03, P $24, S $F0. P values are as MAME reports them, with bit 4 set. $DF60 with $AC = $80: $AC holds $00 on return. It returns A=$81 X=$01 Y=$00 P=$B4 with the FAC = $81 $80 $00 $00 $00 $00 and $11 = $00, in 351 cycles, S as before the call. With $AC = $FF and with $AC = $01: the same in every respect, and $AC = $00 on return (also tried: $7F and $00). $DF5D with $AC = $80, $FF and $01 (and $7F and $00): $AC holds $00 on return in every case; it returns A=$00 X=$00 Y=$00 P=$37 with the FAC = $00 $00 $00 $00 $00 $00 and $11 = $00, in 244 cycles. So both write $AC, always with $00, and the value it held beforehand changes nothing: every read of $AC made inside either routine saw $00, so the old value is replaced before it is used. No other zero-page byte differs. Comparing all 256 bytes before and after each call, the only ones that changed are among $9D-$A2, and $AC when it was not $00 already ($11 was $00 beforehand and is written with $00). A log of every write outside the stack page shows the same list and nothing more: $11, $9D-$A2 and $AC. Entered with P $E7 the results are the same (P=$B4 and P=$37). Entered with I clear (P $20) P comes back $B0 from $DF60 and $33 from $DF5D: I is as on entry. OpenII's choice, to clear $AC, is what the reference does.",
+   "2": "Lab code called the routine and then $EB2B with X = $00 and Y = $70; the five bytes at $7000 held $EE beforehand. After $DF60, in all three cases of question 1 ($AC = $80, $FF and $01, and also $7F and $00): $81 $00 $00 $00 $00, the number 1 exactly. After $DF5D, in the same cases: $00 $00 $00 $00 $00, zero. The same from other FACs beforehand with $AC = $80 (-1, 0, and $98 $FF $FF $FF $FF $00): 1 after $DF60 and 0 after $DF5D, exactly. $AC is $00 after $EB2B as well. So a rounding byte left over from an earlier calculation does not reach the stored number through these two addresses: it has been cleared before $EB2B looks at it. For comparison, what $EB2B stores when $AC is set by hand just before it. With the FAC already 1 ($81 $80 $00 $00 $00 $00): $AC = $00, $01 or $7F stores $81 $00 $00 $00 $00; $AC = $80 or $FF stores $81 $00 $00 $00 $01, one unit up in the last place, and the FAC's own $A1 becomes $01. With the FAC 7: $83 $60 $00 $00 $00 for $AC below $80, and $83 $60 $00 $00 $01 for $80 and $FF. With the FAC zero $AC makes no difference: $00 $00 $00 $00 $00. $EB2B leaves $AC = $00 every time. The second of those is what a $DF60 that left $AC alone would store after a calculation that left $80 or more there."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-13",
+  "notes": "Reference only: 68 direct calls, raw results in the lab's runs/c21; no ROM code was read and no title was run. The observed block is the contract's setup as it stands, entered with P $24, which the setup does not give: bit 2 of P (I) comes back as on entry, so with I clear P reads $B0. For review. (a) The FAC bytes quoted are the numbers 1, 7 and 0 in the documented format, and the five-byte values are those numbers as BASIC stores them. (b) The $00 written to $AC is a result a caller can see, asked for by the question; it is given as the interface, not as a byte read from the ROM. (c) The code that chains the two calls is the lab's own."
+ }
 }

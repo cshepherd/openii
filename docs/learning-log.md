@@ -6,9 +6,21 @@ module, emulator discrepancies. Newest first.
 
 ## 2026-12-14 — a held-out title fails at an address nobody listed
 
-No ticket and no change to the image. Two contracts more, pending
-(basic.corpus.022 and .023): 178, 175 reference-measured. Tests 743 to
-745.
+Ticket basic.corpus.021, and no change to the image. Two contracts more,
+pending (basic.corpus.022 and .023): 178, 176 reference-measured. Tests
+743 to 749.
+
+The ticket. $DF5D and $DF60 always write $00 to $AC, the FAC's rounding
+byte, whatever it held, and $EB2B then stores 1 or 0 exactly. That is what
+OpenII did, by choice and unmeasured, since the two became a load and a
+jump to the conversion from a byte (the section below); the two tests that
+allowed $AC as "not measured" now cite the answer. New from the ticket: I
+comes back as it went in, and $EB2B's rounding with $AC set by hand ($80
+and above add one in the last place, a FAC of zero is stored as zero).
+OpenII matched all 45 cases before a test was written. Four tests; eight
+mutations, all caught. Two of the eight replace two that would not build
+because they made the code longer. Cycles 347 and 240 against 351 and 244,
+as before.
 
 What came in. The lab's survey of the build that became fabdef6 found one
 disk that matched the reference before and fails now, HealthTest, and wrote
