@@ -64,7 +64,24 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             BRA   MONLINE
 :bad        JSR   BELL_I
             BRA   MONLINE
-:go         JMP   (CMDTAB,X)
+* The commands before CMDCXN (moncx.s CMDCHARS) are handled in the internal
+* ROM (monc3.s CXCMD); A = MODE and C pass through, the new mode comes
+* back in A.  The test keeps C for the handlers.
+:go         PHP
+            CPX   #CMDCXN*2
+            BCS   :tab
+            PLP
+            TXA
+            TAY
+            LDX   #$12
+            JSR   HCALLX
+            LDA   MODE
+            RTS
+:tab        PLP
+            JSR   :jmp              ; every handler in CMDTAB that returns
+            LDA   #M_NONE           ;   leaves no mode
+            RTS
+:jmp        JMP   (CMDTAB-CMDCXN-CMDCXN,X)
 
 *@unit
 * A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).
@@ -76,26 +93,15 @@ A2TOA1      LDA   A2L
             STA   A3H
             RTS
 
-* ---- handlers: in A = MODE, C = a number preceded the command -------------
-
-*@unit
-* CMDCX: the handlers in the internal ROM (moncx.s CXCMD), for CMDTAB index
-* X; A = MODE and C pass through, the new mode comes back in A.
-CMDCX       TXA
-            TAY
-            LDX   #$12
-            JSR   HCALLX
-            LDA   MODE
-            RTS
+* ---- handlers: in A = MODE, C = a number preceded the command; those in
+* CMDTAB that return come back to MONITEM's M_NONE ---------------------------
 
 *@unit
 CMD_GO
             BCC   :go
             JSR   A2TOA1
 :go         JSR   :call
-            JSR   IOSAVE_I
-            LDA   #M_NONE
-            RTS
+            JMP   IOSAVE_I
 :call       JSR   IOREST_I
             JMP   (A1L)
 
@@ -109,9 +115,7 @@ CMD_LIST
             LDA   A2H
             STA   PCH
 :cont       LDX   #$10
-CMDHC       JSR   HCALLX
-            LDA   #M_NONE
-            RTS
+CMDHC       JMP   HCALLX
 * S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
 CMD_SRCH    LDX   #$20
             BRA   CMDHC
@@ -196,32 +200,6 @@ XINTCX      STA   SETINTCX
             RTS
 
 *@unit
-* (Each its own small unit: they fill the packer's small gaps.)
-CMD_MOVE    JSR   MOVE_I
-            LDA   #M_NONE
-            RTS
-
-*@unit
-CMD_VERIFY  JSR   VERIFY_I
-            LDA   #M_NONE
-            RTS
-
-*@unit
-
-*@unit
-CMD_USER    JSR   USRADR
-            LDA   #M_NONE
-            RTS
-
-*@unit
-
-*@unit
-CMD_BASIC   JMP   BASIC_COLD
-
-*@unit
-CMD_CONT    JMP   BASIC_WARM
-
-*@unit
 * W and R: A1..A2 to and from cassette ("300.303W": A1 from the dot, A2 the
 * number before the letter, as for M and V), through WRITE and READ's work
 * (CASSGO, READ.s; READ says ERR on a bad check).  The rest of the line goes
@@ -235,9 +213,7 @@ CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
             INY                     ;   1 after one
 :none       TAX
             SEC
-            JSR   CASSGO
-            LDA   #M_NONE
-            RTS
+            JMP   CASSGO
 
 *@unit
 * XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
@@ -256,15 +232,18 @@ CMD_MINI    LDA   #"!"
             LDX   #$24
             JSR   HCALLX
             BCC   :line
+            PLA                     ; MONITEM's two calls
+            PLA
             PLA
             PLA
             JMP   MON_I
 
 *@unit
-CMDTAB      DA    CMDCX,CMDCX       ; RETURN, space   } in moncx.s,
-            DA    CMDCX,CMDCX,CMDCX,CMDCX,CMDCX  ; . : + - <  } through CMDCX
-            DA    CMD_GO,CMD_MOVE,CMD_VERIFY,CMDCX,CMDCX  ; I N: moncx.s too
-            DA    CMDCX,CMDCX,CMDCX,CMD_USER,CMD_BASIC,CMD_CONT  ; ctrl-E, P, K
-            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI  ; L S W R !
-            ERR   *-CMDTAB-46       ; CMDTAB must have CMDCOUNT entries
+* CMDTAB: by CMDCHARS (moncx.s) from CMDCXN on: G M V ctrl-Y ctrl-B ctrl-C
+* L S W R !
+* (M V ctrl-Y ctrl-B ctrl-C straight to MOVE, VERIFY, the user vector and
+* BASIC's cold and warm starts, which reset the stack.)
+CMDTAB      DA    CMD_GO,MOVE_I,VERIFY_I,USRADR,BASIC_COLD,BASIC_WARM
+            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI
+            ERR   *-CMDTAB-CMDCOUNT-CMDCOUNT+CMDCXN+CMDCXN  ; one entry a character from CMDCXN
 

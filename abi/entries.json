@@ -2107,6 +2107,15 @@
    "impl": "jump",
    "source": "spec-seed; REF82 p.87; FFIDX (MONZ)",
    "verify": false
+  },
+  {
+   "name": "MON_FEB9",
+   "addr": "FEB9",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.027 answer 1, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "CALL -327: A X Y P from $45-$48, then to the address in $3A-$3B with nothing pushed (its RTS returns to $FEB9's caller); S unchanged, no memory written. WingsOutOfShadow, vaults_of_zurich."
   }
  ]
 }

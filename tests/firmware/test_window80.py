@@ -377,10 +377,7 @@ class TestRowHole(unittest.TestCase):
                            ("VTAB 5", (99, 3, 0, 4))):
             self.assertEqual(self.after(call), want, call)
 
-    @unittest.expectedFailure
     def test_scroll_sets_it(self):
-        # NOT MET, for room: the 10 bytes it takes do not fit the Monitor's
-        # region (its free bytes are in pieces of 1 to 4)
         self.assertEqual(self.after("CALL -912"), (11, 3, 0, 11))
 
 

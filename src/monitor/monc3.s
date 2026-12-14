@@ -5,9 +5,10 @@
 * comes here.  Original OpenII code.
 *==============================================================================
 
-* CXCMD: command handler Y (its CMDTAB index, monitor.s), from CMDCX: A =
-* MODE and C = a number came first, as the handlers take them; the mode they
-* return goes to MODE, which CMDCX hands back.
+* CXCMD: command handler Y (twice its CMDCHARS index, moncx.s, below
+* CMDCXN), from MONITEM (monitor.s): A = MODE and C = a number came first,
+* as the handlers take them; the mode they return goes to MODE, which
+* MONITEM reloads.
 CXCMD       TYA
             TAX
             LDA   MODE
@@ -17,9 +18,10 @@ CXCMD       TYA
 :go         JMP   (ICMDTAB,X)
 ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_SET,ICMD_SET
             DA    ICMD_SET,ICMD_LT
-            DA    ICMD_END,ICMD_END,ICMD_END  ; G M V: not through CMDCX
-            DA    XINVCMD,XNORMCMD,XREGCMD    ; I N ctrl-E (monmsg.s)
-            DA    CXPRIN,CXPRIN               ; ctrl-P ctrl-K (moncx.s)
+            DA    XINVCMD,XNORMCMD            ; I N (monmsg.s)
+            DA    CXPRIN,CXPRIN               ; ctrl-P ($12) ctrl-K ($14) (moncx.s)
+            DA    XREGCMD                     ; ctrl-E (monmsg.s)
+            ERR   *-ICMDTAB-CMDCXN-CMDCXN     ; one entry a CMDCHARS character before CMDCXN
 
 * MGETNUM: hex digits at INBUF,Y into A2 (the last four count).  C=1 if there
 * was at least one.  Returns Y past them.  Clobbers A, X.

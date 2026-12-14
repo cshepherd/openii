@@ -30,9 +30,15 @@ CXITEM      LDY   MONIDX
             TAX
             PLP
             RTS
+* Those handled in the internal ROM (CXCMD, monc3.s) first, up to CMDCXN;
+* then those in monitor.s's CMDTAB.
 CMDCHARS    DB    CHR_CR,CHR_SPACE
-            ASC   ".:+-<GMVIN"
-            DB    $85,$90,$8B,$99,$82,$83        ; ctrl-E P K Y B C
+            ASC   ".:+-<IN"
+            DB    $90,$8B,$85                    ; ctrl-P K E: CXPRIN tells P
+*                                                  from K by bit 2 of X
+CMDCXN      EQU   12
+            ASC   "GMV"
+            DB    $99,$82,$83                    ; ctrl-Y B C
             ASC   "LSWR!"
 CMDCOUNT    EQU   23
 

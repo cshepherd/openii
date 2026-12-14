@@ -706,6 +706,18 @@ class TestMiniAssembler(unittest.TestCase):
         self.assertEqual(ls[i + 1].strip(), "^", ls[i + 1])
         return ls[i + 1].index("^")
 
+    def test_leaving_it_leaves_the_stack_as_the_monitor_had_it(self):
+        # the Monitor's prompt, then "!", a line, an empty line: the prompt
+        # again with S where it was (each use would otherwise leak)
+        m = monitor()
+        m.bus.type_keys(b"\r")
+        self.assertEqual(m.run(5_000_000, stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+        sp = m.cpu.sp
+        for _ in range(3):
+            m.bus.type_keys(b"!\r300:NOP\r\r")
+            self.assertEqual(m.run(20_000_000, stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+            self.assertEqual(m.cpu.sp, sp)
+
     def test_the_contract_session(self):
         m, out = self.mini("300:LDA #01", " STA 0400", " BNE 0300", " XYZ", hook=True)
         self.assertEqual(m.peek(0x0300, 7), bytes.fromhex("A9018D0004D0F9"))

@@ -4,6 +4,65 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — Monitor compaction, first step: $FEB9, $FE9E, $FEA1, SCROLL's $05FB
+
+Entries 217 of 220 listed (216 before). Image 16,001 bytes used (15,998
+before this step's three entries and the $05FB write; 16,019 at 9938aae). Of
+basic.corpus.027's NOT MET, $F830 is still open, along with
+text80.window.002's odd-left-edge scroll and full-height HOME.
+
+**Where the room came from.** Pack 0 ($F800-$FFF9) had 37 bytes free, ~15
+of them in gaps of one or two bytes that no unit fits. Pinning $FEB9's 13
+bytes failed to pack; an exact search (outside the build) showed that no
+order of the units fits, not just that the search ran out of steps. What
+paid:
+- Monitor dispatch. The commands handled in the internal ROM (CXCMD)
+  now come first in CMDCHARS, so one compare with CMDCXN routes them. The
+  rest go straight through CMDTAB. M, V, ctrl-Y, ctrl-B and ctrl-C name
+  their routines directly (MOVE_I, VERIFY_I, USRADR, BASIC's starts), with
+  no 3-byte stub each, because MONITEM's caller sets M_NONE after any
+  handler that returns. -17 in the command table, about -25 in stubs; -6
+  in c3's table.
+- Splitting text40's unit before BASCALW, so the packer can use a gap it
+  could not fill before.
+
+**What the reordering broke, and how the tests found it.**
+- The CPX that splits the dispatch clobbered C, the "a number came first"
+  flag: 38 Monitor tests failed until a PHP/PLP was added round it.
+- CXPRIN tells ctrl-P from ctrl-K by bit 2 of X. In the new order the pair
+  had to sit at positions where that bit still tells them apart.
+- The mini-assembler leaves through four PLAs, since MONITEM's two calls now
+  sit under it. No test noticed a mutation to two: one now checks that S
+  is unchanged at the prompt after three `!` sessions.
+
+**The packer learned page boundaries.** Repacking moved the 40-column
+clear's loop across a page boundary, which costs a cycle per cell (960 a
+HOME). The TestCost tripwire caught it. Units can now carry `*@samepage FROM
+TO`. After packing, a gap whose units break such a pair is put in another
+order, keeping the packer's choice of gap, and the build is refused when no
+order works. Three unit tests check this and fail with the repair off.
+
+**$FE9E and $FEA1 sit inside OUTPORT.** Answer 3 makes $FE9E a branch on
+the caller's Z, and $FEA1 the slot case. OUTPORT is now laid out with
+both addresses starting instructions. The test of A, then OUTPORT's CLC,
+come just before $FE9E, followed by a one-byte NOP so that $FEA1 starts
+an instruction. The tail sets Z and clears N with a BIT of the $00 operand of
+`LDY #$00`, which leaves C alone (both entries keep C). SETKBD_I now does
+its own CLC. Mutations: the old CMP/CLC tail fails the C check; BNE for
+BEQ fails 169 tests; SEC in SETKBD_I fails only the
+monitor.setkbd.entry.001 contract, so the unit tests do not see it, but the
+contracts do. Answer 3 also says Z on return follows the low four bits of
+A. Every measured return, the titles' and OUTPORT's own, has Z set, so
+the tests check Z set. The answer's $C015/$C007/$C006 accesses are not
+copied: OUTPORT has no need of the internal ROM.
+
+**$F830 stays NOT MET, for timing.** It is the offset byte of VLINE's
+loop branch, which runs as INC $60,X. Making it a harmless byte (a 2-byte
+read, $F5 $60) means the loop's target moves off $F827, which costs 2
+cycles a row. VLINE matches the reference's 461 cycles exactly today
+(monitor.lores.002 answer 2), and that test fails with the change. It is
+left until a layout is found that keeps both.
+
 ## 2026-12-14 — basic.corpus.027: what the CALL ranking found
 
 One ticket; contracts 185, 184 reference-measured. Entries 216 of 219

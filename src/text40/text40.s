@@ -29,6 +29,8 @@ VTAB_I      LDA   CV
             LSR   BASH              ; $04-$07 out and back:
             ROL   BASH              ;   N, Z and C clear
             RTS
+
+*@unit
 * BASCALW: BASL/BASH := the base of row A plus WNDLFT, or plus half of it
 * with the 80-column display on.  Returns A = BASL, C clear.  Preserves
 * X, Y.
@@ -105,10 +107,6 @@ SETWND      STA   WNDTOP
             RTS
 
 *@unit
-* CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
-CLREOLX     JSR   CLEOLZ_I
-            SEC
-            RTS
 * CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and
 * text80.s's ctrl-Q): CLEOLZ from column 0.
 CLRROW0     LDY   #0
@@ -124,12 +122,18 @@ CLEOLZ_I    BIT   RD80VID
             JSR   HCALLX
             PLX
 :narrow     LDA   #CHR_SPACE
-:loop       CPY   WNDWDTH
-            BCS   :done
+* (A loop on two pages costs a cycle a cell: 960 a 40-column HOME.)
+*@samepage CLRLOOP CLRLEND
+CLRLOOP     CPY   WNDWDTH
+            BCS   CLRLEND
             STA   (BASL),Y          ; 40 columns: STORECELL's narrow case
             INY
-            BNE   :loop
-:done       CLC                     ; Y = WNDWDTH, Z set, C clear
+            BNE   CLRLOOP
+CLRLEND     CLC                     ; Y = WNDWDTH, Z set, C clear
+            RTS
+* CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
+CLREOLX     JSR   CLEOLZ_I
+            SEC
             RTS
 
 *@unit

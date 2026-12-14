@@ -9,11 +9,13 @@
 
 *@unit
 * SETKBD: KSW := KEYIN and $3E := 0, returning as OUTPORT does: X = $38,
-* Y/A = KEYIN, Z set, N and C clear (monitor.setkbd.entry.001).
+* Y/A = KEYIN, Z set, N and C clear (monitor.setkbd.entry.001).  OUTSET
+* keeps C.
 SETKBD_I    STZ   A2L
             LDX   #KSWL
             LDY   #<KEYIN
             LDA   #>KEYIN
+            CLC
             JMP   OUTSET
 
 *@unit
@@ -21,6 +23,13 @@ SETKBD_I    STZ   A2L
 BELL_I      LDA   #CHR_BELL
             JMP   COUT
 
+
+*@unit
+* ROWCV: ROW80 ($05FB) := CV, for SCROLL on the 80-column display (which
+* SCROLL, in its room at $FC70, tests itself).  Preserves A, X; clobbers Y.
+ROWCV       LDY   CV
+            STY   ROW80
+            RTS
 
 *@unit
 * CLRCOL: the column CLREOL and CLREOP clear from.  On the 80-column

@@ -362,6 +362,33 @@ class TestPlacement(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):
             build.pack_in_order(self.units(60, 60), [(0, 99)])
 
+    def looped(self, size, start, end):
+        u = build.Unit("L", "m.s", Path("l.s"), size, 0, labels={"A": start, "B": end})
+        u.samepage = [("A", "B")]
+        return u
+
+    def test_a_samepage_pair_is_kept_on_one_page_by_reordering_its_gap(self):
+        # At $00F0 after a 10-byte unit the loop's pair (+2, +10) is at
+        # $00FC-$0104: two pages.  The first place that keeps it on one is
+        # the gap's start: $00F2-$00FA.
+        a, b = self.units(10, 20)
+        lp = self.looped(12, 2, 10)
+        got = build.keep_pages({0xF0: [a, lp, b]})
+        self.assertEqual([u.name for u in got[0xF0]], ["L", "U0", "U1"])
+        self.assertEqual(build.page_faults(0xF0, got[0xF0]), [])
+        self.assertEqual(build.page_faults(0xF0, [a, lp, b]), ["A-B at $00FC-$0104 (m.s)"])
+
+    def test_a_samepage_pair_no_order_can_keep_is_refused(self):
+        # alone in its gap, at $00FA: the pair at $00FC-$0104, nowhere else to go
+        with self.assertRaisesRegex(build.BuildError, "keeps on one page"):
+            build.keep_pages({0xFA: [self.looped(12, 2, 10)]})
+
+    def test_a_samepage_label_must_be_the_units_own(self):
+        u = self.looped(12, 2, 10)
+        u.samepage = [("A", "C")]
+        with self.assertRaisesRegex(build.BuildError, "names C"):
+            build.keep_pages({0xF0: [u]})
+
     def test_spans_are_filled_in_the_order_given(self):
         target = {"regions": [], "pack": [{"order": "source", "modules": [],
                                            "spans": [{"start": "E000", "end": "E0FF"}, {"start": "D000", "end": "D0FF"}]}]}

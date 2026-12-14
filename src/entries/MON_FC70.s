@@ -3,11 +3,13 @@
 * and BAS2L ($2A-$2B, the last row copied) on the bottom row plus WNDLFT,
 * A = BASL, Y = WNDWDTH (basic.corpus.004 answer 4).  A window of fewer
 * than two rows: its row is blanked and BAS2L is that row too
-* (text80.window.002 answer 7).  Not met, for room: on the 80-column
-* display the reference's SCROLL also sets $05FB to CV (answer 6).
-* Original OpenII code.
+* (text80.window.002 answer 7).  On the 80-column display $05FB takes CV
+* (answer 6).  Original OpenII code.
 SCROLL      PHX
-            LDA   WNDTOP
+            BIT   RD80VID
+            BPL   :go
+            JSR   ROWCV             ; $05FB := CV (text80.window.002 answer 6)
+:go         LDA   WNDTOP
             TAX
             JSR   BASCALW           ; BASL: the window's top row
 :row        LDA   BASL              ; the row to fill is the one just read:

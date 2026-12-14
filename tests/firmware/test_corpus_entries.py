@@ -3716,11 +3716,8 @@ class TestCorpus027(Entries):
                     sw = m.bus.sw
                     self.assertEqual((sw.text, sw.hires, sw.page2, sw.mixed), (False, True, False, mixed_after))
 
-    # ---- NOT MET, for room: $FEB9, $F830, $FE9E, $FEA1 need code at fixed
-    # addresses in the Monitor's region, whose free bytes are in pieces of
-    # 1 to 6 (pinning 13 bytes at $FEB9 leaves a 17-byte unit no gap takes)
+    # ---- $FEB9, $FE9E and $FEA1 (answers 1, 3, 4).  NOT MET: $F830
 
-    @unittest.expectedFailure
     def test_feb9_loads_the_registers_and_goes_through_pcl(self):
         # answer 1: A X Y P from $45-$48, on to ($3A) with nothing pushed
         m = self.m
@@ -3734,6 +3731,10 @@ class TestCorpus027(Entries):
 
     @unittest.expectedFailure
     def test_f830_clears_the_lores_screen_and_nothing_else(self):
+        # NOT MET: $F830 is the offset of VLINE's loop branch, which runs as
+        # INC $60,X.  Making it a harmless byte moves the loop's target off
+        # $F827, which costs VLINE 2 cycles a row: VLINE matches the
+        # reference's 461 cycles exactly (monitor.lores.002 answer 2).
         # answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0, $2E $F0,
         # A $2F, Y $FF, X kept, N and C set
         m = self.m
@@ -3746,13 +3747,23 @@ class TestCorpus027(Entries):
             before[a] = v
         self.assertEqual(bytes(m.peek(0, 0x100)), bytes(before), "zero page")
 
-    @unittest.expectedFailure
     def test_fe9e_and_fea1_set_a_hook(self):
         # answers 3, 4: Z set at $FE9E: (X) := Y, $FD; Z clear, or $FEA1:
-        # (X) := $00, A OR $C0, and A returns that byte, Y $00
+        # (X) := $00, A OR $C0, and A returns that byte, Y $00.  C kept; Z
+        # set and N clear as in every measured return (BROADSID P $37 to
+        # $37, CaveOfTime1 and 2 $B4 to $36); V masked.
         m = self.m
         r = self.call(0xFE9E, a=0xD0, x=0x98, y=0x07, p=0x37)
         self.assertEqual((r.outcome, list(m.peek(0x98, 2)), r.a, r.x, r.y), (RETURNED, [0x07, 0xFD], 0xFD, 0x98, 0x07))
+        self.assertEqual(r.p & 0x83, 0x03)
         for addr in (0xFE9E, 0xFEA1):
-            r = self.call(addr, a=0x07, x=0x36, y=0x0F, p=0x34)
-            self.assertEqual((r.outcome, list(m.peek(0x36, 2)), r.a, r.x, r.y), (RETURNED, [0x00, 0xC7], 0xC7, 0x36, 0x00))
+            for c in (0, 1):
+                with self.subTest(addr=hex(addr), c=c):
+                    r = self.call(addr, a=0x07, x=0x36, y=0x0F, p=0xB4 | c)
+                    self.assertEqual((r.outcome, list(m.peek(0x36, 2)), r.a, r.x, r.y),
+                                     (RETURNED, [0x00, 0xC7], 0xC7, 0x36, 0x00))
+                    self.assertEqual(r.p & 0x83, 0x02 | c)
+        # X = $FF wraps: the high byte to $00
+        m.poke(0x00, [0x55])
+        r = self.call(0xFEA1, a=0x07, x=0xFF, y=0x0F, p=0xB4)
+        self.assertEqual((m.peek(0xFF)[0], m.peek(0x00)[0]), (0x00, 0xC7))
