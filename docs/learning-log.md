@@ -4,6 +4,29 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — three decisions of the owner's
+
+- $F9A9 stays unserved. Pegasus_2 does not run on the reference either
+  (basic.corpus.019 answer 4), so there is nothing to gain, and a break
+  put there on purpose would be the one byte in the image chosen by
+  someone who had read the struck part of that ticket's first version.
+  The title goes on landing in whatever the layout puts there: a
+  difference in a build comparison that names Pegasus_2 is this, and is
+  not looked into again.
+- A ROM byte that a title reads and tests: the lab may state the value
+  the title accepts, and a contract may ask for it. The byte tested, as a
+  value software requires; not the bytes round it and never code.
+  `docs/lab-brief.md` says so now. `tools/bytesweep.py` stays for the
+  cases where nobody has said.
+- The four held-out titles whose diagnosis reached this side (HealthTest,
+  best_of_muse, MicroBarMate1, WarezLister) stay in the development
+  partition. A fifth is asked about first.
+
+`CLAUDE.md`, `README.md` and `docs/testing.md` gave the test tiers' times
+as they were months ago (the suite "~3 s", contracts "<1 s", smoke
+"~5 s"). Measured on the gate at 3fc5c74: 209 s, 39 s, 29 s, and 4.6
+minutes for the whole gate. One module of BASIC tests takes 29 s.
+
 ## 2026-12-14 — three string routines and one instruction at $FE12
 
 Ticket basic.corpus.024, for the two titles that the first true 30 s

@@ -5,11 +5,11 @@
 | tier | what | cost | catches |
 |---|---|---|---|
 | build checks | `tools/build.py` | <1 s | overruns, misplaced entries, non-65C02 opcodes, undeclared zero-page/page-3 use, bad vectors, a reference CRC, image/listing disagreement |
-| unit + firmware | `python3 -m unittest discover -s tests -t .` | ~3 s | CPU and bus model regressions; firmware properties from public docs (every screen cell, every PRBYTE value, the WAIT formula, window-bounded scroll, screen holes untouched, stack balance) |
+| unit + firmware | `python3 -m unittest discover -s tests -t .` | ~3.5 min | CPU and bus model regressions; firmware properties from public docs (every screen cell, every PRBYTE value, the WAIT formula, window-bounded scroll, screen holes untouched, stack balance) |
 | memory layout | `tools/layout.py` (`--check`) | ~1 s | `docs/memory-layout.md` out of step with the build: rerun it after any change that moves or resizes code (the unit tests compare it) |
-| contracts | `tools/contracts.py` | <1 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
+| contracts | `tools/contracts.py` | ~40 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
 | CPU conformance | `tools/cpu_conformance.py` | ~40 s | the simulator's 65C02 against Klaus Dormann's published suites; the gate runs it only when `harness/cpu65c02.py` changed |
-| smoke | `tools/smoke.py` | ~5 s | scenarios on the simulator **and** MAME; screens must agree between tiers |
+| smoke | `tools/smoke.py` | ~30 s | scenarios on the simulator **and** MAME; screens must agree between tiers |
 | corpus | `tools/corpus.py scan DIR` then `run --jobs 8 [--resume]` | ~0.35 s an image at 8 jobs (1.5-2 s each) | the user's own disk images (plain, gzip or zip; ShrinkIt not read) booted with the candidate (Disk II, slot 6); outcomes clustered by first unsupported entry, ranked by distinct titles. One title in five is held out by a hash of its name: `run` skips it, `run --held-out` validates on it alone. A held-out title whose failure was looked into is named in `SEEN` with the date and the reason, and runs with the rest from then on. Not in the gate: the images are local. Reference side NOT_RUN (lab role), so no verdict |
 
 ## Disks

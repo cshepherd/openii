@@ -85,6 +85,14 @@ exact byte sequence is a real interoperability requirement (something other
 software reads), say so in `notes` and flag it for review. The spec allows
 such exceptions only with review.
 
+One case is decided (the owner, 2026-12-14): when a program reads a ROM byte
+and tests its value, state the value it accepts, with the address and the
+program that tests it. It is a fact about what software requires, as an
+identification byte is. (basic.corpus.023 withheld the value at $E005 and I
+found it by trying all 256 values on OpenII's own image; that detour is not
+needed again.) This covers the byte or bytes the program tests, as values it
+accepts: not the bytes around them, and never code.
+
 ## Tickets: the only way back
 
 One JSON file per contract, written to `~/openii-lab/tickets/draft/`:

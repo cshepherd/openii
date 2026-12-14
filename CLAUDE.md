@@ -27,10 +27,11 @@ OpenII is clean-room firmware for the enhanced Apple IIe (spec: `OpenII-spec.md`
 
 ```bash
 python3 tools/build.py          # dist/: image, halves, symbols, manifest
-python3 -m unittest discover -s tests -t .   # ~3 s: unit, firmware, harness self-tests
-python3 tools/contracts.py      # contracts: PASS / FAIL / UNSUPPORTED, reference denominators
-python3 tools/smoke.py          # sim + MAME tiers, must agree
-python3 tools/gate.py           # all of it, writes .gate/<sha>.json; exit 75 = lock held, retry
+python3 -m unittest discover -s tests -t .   # ~3.5 min: unit, firmware, harness self-tests
+python3 -m unittest tests.firmware.test_basic  # one module while working (seconds to half a minute)
+python3 tools/contracts.py      # ~40 s. contracts: PASS / FAIL / UNSUPPORTED, reference denominators
+python3 tools/smoke.py          # ~30 s. sim + MAME tiers, must agree
+python3 tools/gate.py           # ~5 min. all of it, writes .gate/<sha>.json; exit 75 = lock held, retry
 ```
 
 - Read the gate's VERDICT line, not just `$?`. `incomplete` (exit 3) is not green.

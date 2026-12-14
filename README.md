@@ -59,7 +59,7 @@ identities, source digest, byte budget; no timestamps).
 ## Test
 
 ```bash
-make test-unit       # ~3 s: CPU core, IIe model, build self-tests, firmware properties, harness self-tests
+make test-unit       # ~3.5 min: CPU core, IIe model, build self-tests, firmware properties, harness self-tests
 make test-contracts  # spec-section-8 contracts: PASS / FAIL / UNSUPPORTED, with reference denominators
 make test-smoke      # scenarios on the simulator AND MAME; the two tiers must agree
 make test-cpu        # Klaus Dormann's 6502/65C02 suites against the simulator's CPU (~40 s)
