@@ -1443,6 +1443,14 @@ STKINI      LDX   #TEMPST                ; INITIALIZE STRING TEMPORARIES.
             STA   SUBFLG                 ; ALLOW SUBSCRIPTS.
 STKRTS      RTS
 *@unit
+* OpenII: $DF5D leaves 0 in the FAC and $DF60 leaves 1, as numbers (VALTYP
+* 0), with SNGFLT's registers: A = the exponent, X = the value, Y = 0
+* (basic.corpus.018 answer 7, basic.corpus.020 answer 5).
+FACZERO     LDY   #$00
+            DB    $2C                    ; BIT abs: skip the next load
+FACONE      LDY   #$01
+            JMP   SNGFLT
+*@unit
 * OpenII: STXTPT is at $D697 (basic.corpus.014 answer 1).
 STXTPT      CLC
             LDA   TXTTAB

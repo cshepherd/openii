@@ -512,8 +512,8 @@ class TestStackBalance(unittest.TestCase):
                 continue
             if e["name"] == "BAS_D665":    # resets the stack by design (basic.dos.001)
                 continue
-            if e["name"] in ("BAS_D64B", "BAS_D66C"):  # return with S $F8 by design (basic.
-                continue                   #   corpus.001 answer 1, .003 answer 1; test_corpus_entries)
+            if e["name"] in ("BAS_D64B", "BAS_D66C", "BAS_D683"):  # return with S $F8 by design (basic.
+                continue                   #   corpus.001 answer 1, .003 answer 1, .020 answer 1; test_corpus_entries)
             if e["name"] in ("BAS_DD7B", "BAS_DEBE", "BAS_DEC0",  # CHRGET, or BASIC's
                              "BAS_DD6C", "BAS_DD67", "BAS_E105",
                              "BAS_E5FD", "BAS_E484",   # (and BASIC's tables)  #   error handler:
@@ -548,14 +548,16 @@ class TestStackBalance(unittest.TestCase):
                 m.poke(0x3000, [0x00])
             if e["name"] == "BAS_D898":    # CONT's end: OLDTEXT's high byte $00 is
                 m.poke(0x79, [0x01, 0x08]) #   ?CAN'T CONTINUE (basic.corpus.018 answer 7)
-            if e["name"] in ("BAS_F605", "BAS_F661"):   # the shape at $1A-$1B: an
-                m.poke(0x1A, [0x00, 0x30])              #   empty one
-                m.poke(0x3000, [0x00])
+            if e["name"] in ("BAS_F605", "BAS_F661"):   # the shape at $1A-$1B: one
+                m.poke(0x1A, [0x00, 0x30])              #   move at SCALE 1 (its first
+                m.poke(0x3000, [0x00, 0x00])            #   byte is drawn whatever it is)
+                m.poke(0xE7, [0x01])
             x = 3 if e["name"] == "BAS_F259" else 0   # VTAB's end: X 0 is ?ILLEGAL QUANTITY
             y = 0
-            if e["name"] == "BAS_F601":    # the shape at X, Y: an empty one
+            if e["name"] in ("BAS_F601", "BAS_F65D"):  # the shape at X, Y: the same
                 y = 0x30
-                m.poke(0x3000, [0x00])
+                m.poke(0x3000, [0x00, 0x00])
+                m.poke(0xE7, [0x01])
             r = m.call(e["name"], a=0x05, x=x, y=y, sp=0xF0, max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])

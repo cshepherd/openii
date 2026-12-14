@@ -223,7 +223,9 @@ XDRAWS      LDA   #$80
 * position, A = the rotation; ROT ($F9) is not read.  HDRAWA ($F605): the
 * same with the shape's address already in SPTR ($1A-$1B).  Both return
 * A = X = 0, Y = $E5, Z set, SPTR on the shape's closing $00 and $E0-$E2
-* as they were (basic.corpus.018 answer 2, basic.corpus.006 answer 1).
+* as they were (basic.corpus.018 answer 2, basic.corpus.006 answer 1); C
+* is set when the shape plotted a dot and clear when it only moved
+* (basic.corpus.020 answer 3).
 HDRAWXY     STX   SPTR
             STY   {SPTR+$01}
 HDRAWA      LDX   #$00
@@ -231,10 +233,15 @@ HDRAWB      STX   DMODE
             TAY                     ; HSHPC takes the rotation in Y
             LDX   #$06
             JSR   HCALLX
+            LDA   DQ                ; bit 2: a dot was plotted
+            CMP   #$04
             JMP   HXYRET
 
 *@unit
-* XDRAWA ($F661): HDRAWA for XDRAW (basic.corpus.006 answer 1).
+* XDRAWXY ($F65D) and XDRAWA ($F661): HDRAWXY and HDRAWA for XDRAW
+* (basic.corpus.020 answer 3, basic.corpus.006 answer 1).
+XDRAWXY     STX   SPTR
+            STY   {SPTR+$01}
 XDRAWA      LDX   #$80
             JMP   HDRAWB
 

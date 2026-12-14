@@ -4,11 +4,119 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — five more addresses; a shape's first byte; a line feed below the window
+
+Tickets basic.corpus.020 and monitor.lf.002. Entries 206 to 211; contracts
+175, all reference-measured, and one new one pending (basic.corpus.021);
+tests 722 to 743. (The section below said 723, and so does the message of
+commit ff394fa: one too many.) The image is 5 bytes smaller: 15,985 used.
+Free: $F800-$FFF9 64 (55 before), BASIC 65 (67), $C400 1 (3), $C800 12.
+
+What the tickets changed.
+
+- $D683 and $F280. OpenII's stack reset and FLASH lay on these addresses
+  already, by the layout alone. The lab's interfaces match what the code
+  did, so both are listed entries now and the build holds them there. No
+  byte changed.
+- $F65D stores X and Y in $1A-$1B and is then $F661: four bytes ahead of
+  it, in one unit.
+- $FCB4 adds one to A4 and falls into $FCBA. MOVE and VERIFY call it in
+  place of their own six bytes each: 12 bytes back, the same 53 cycles a
+  byte, and MOVE now fits on $FE2C with no jump.
+- $DF60 leaves 1 in the FAC, three bytes into $DF5D, which leaves 0. Both
+  are now a load of Y and a jump to the conversion from a byte: 8 bytes for
+  the two where $DF5D alone took 14. Registers, flags and the FAC are the
+  lab's for both; 240 and 347 cycles against 244 and 351, the same 107
+  apart.
+- Shapes. The first byte is drawn before any test for the end, so a shape
+  that begins with $00 moves up once and ends at the next $00. The carry on
+  return says whether a dot was plotted. That is one flag bit, kept in the
+  spare bits of the byte that holds the quarter turns: 2 bytes in $C400 and
+  4 in BASIC.
+- The line feed needed no change. OpenII's unmeasured choice (scroll the
+  window, leave CV, put BASL on CV's row) is what the reference does in all
+  eight cases, through COUT1 as well, and in the BASIC sequence after
+  POKE 35,20. Five tests hold it now.
+
+How close. Registers, flags and memory as the lab gives them for every case
+in both tickets. Cycles, OpenII against the reference: $D683 43 (47), $F280
+25 (25), $FCB4 40, 44 and 48 (the same), $F65D 6 more than $F661 (the
+same); a line feed that scrolls 16,747 (15,141), from WNDTOP 5 12,577
+(11,394), without a scroll 110 (170). Shapes are the outlier: a shape of
+two $00 bytes 711 (192), two dots 1,439 (362), speedy_majong's first shape
+37,327 (8,894, the lab's figure for both, on e5b5e52). From those: about
+640 cycles before the first vector (the reference about 105), 70 a move
+(87) and 400 a plotted dot (130): the entry's fixed work is six times the
+reference's, and every dot recomputes its address from the coordinates.
+On e5b5e52 the lab found the seven disks matching the reference's screens
+at 10 to 40 s all the same, but a title that draws many shapes runs
+visibly slower. This is now the first speed item, and it has to be paid
+for in $C400, which has one byte free.
+
+Not measured. Both answers on $DF5D and $DF60 say nothing else in zero
+page changed, and neither says what $AC, the FAC's rounding byte, held
+beforehand. The conversion OpenII now uses clears $AC, as a number made
+from an integer should have it: the store at $EB2B rounds by that byte
+(basic.corpus.004 answer 3). The tests allow that one byte and say so;
+basic.corpus.021 asks.
+
+Mutations. 35 of the new code and of the line feed, run against the new
+tests and the Monitor's: 33 caught. The other two change no behaviour: a
+control, and one that adds two bytes to the stack reset and costs four
+cycles, within the reference's 47 (the build still packed).
+
+Test mistakes worth keeping.
+
+- Two XDRAWs of a shape that does not end where it began do not restore the
+  page: the second starts where the first ended (basic.hires.pen.001).
+  $1A-$1B must also be set again: the entry leaves it on the closing $00,
+  and now that the first byte is always drawn, a second call draws from
+  there.
+- The stack-balance test drew "an empty shape" of one $00. With the first
+  byte always drawn that runs on into whatever follows: it timed out. The
+  lab hit the same thing in the contract's own setup and said so in the
+  ticket's notes.
+- An error message begins with a carriage return: the row before it is
+  blank.
+
+The corpus, this build against e5b5e52, development partition. 1,405 of
+1,422 titles identical at 5 and 15 s. The other 17, run for 60 s on both
+builds: 6 are the same by then; 8 have the same outcome and another
+screen (five catalogue marquees one to three characters apart; a caret one
+cell along; cia_utils, whose text is the same and whose screen hash is
+not; and MindPursuit2, which breaks at $0904 on both with A one apart); 3
+have another outcome:
+
+- OilRig runs. Its BRK at $1FE3 followed the unserved $FCB4; the reference
+  executes none.
+- ZoomGrafix is running on both; the gap that moves round its border is
+  elsewhere.
+- Pegasus_2 jumps to $F9A9, which is not an entry (the isolation section
+  below). On e5b5e52 the byte there was a zero operand inside the Monitor's
+  G command, so it trapped as an unsupported entry; on this build another
+  byte of the same routine is there and the title ends in a loop of
+  register lines on a lo-res screen, which is what basic.corpus.019 answer
+  4 describes for the reference. Both are accidents of the layout. Whether
+  to put a break there on purpose is the owner's decision.
+
+The marquees: BASIC's own speed is the same on both builds to a tenth of a
+percent (seven small programs in the simulator, their first 65
+statements), so the difference is where the boot happened to meet the
+disk, not the interpreter.
+
+Process. The lab's message that the tickets were ready was not taken as
+review: the owner was asked, and the files vetted and imported were the
+ones written at 21:49. The import tool's checks passed; every title named
+is in the development partition; the lab's candidate run used the build at
+e5b5e52 (its hashes match dist/). One sentence in basic.corpus.020 answer
+5 can be read two ways (f15se's second use of $DF60 comes back "with the
+same registers and FAC"); the implementation follows the 18 direct calls.
+
 ## 2026-12-13 — seventeen entries from three tickets; a packer that searches
 
 Tickets monitor.lores.002, basic.corpus.018 and basic.corpus.019 (the
 revised versions), with basic.corpus.006 answer 1 for the shape entries.
-Entries 189 to 206; contracts 173 to 175 (two pending); tests 674 to 723.
+Entries 189 to 206; contracts 173 to 175 (two pending); tests 674 to 722.
 The image is 30 bytes larger: 15,990 used. Free: $F800-$FFF9 55 (71
 before), BASIC 67 (82), $C400 3, $C800 12.
 

@@ -62,6 +62,10 @@ HFILLC      LDA   HTMP
 * is skipped when it and every later one in the byte are zero; a zero byte
 * ends the shape (AS p.92).  In A and B, bit 2 means plot before moving;
 * C only moves.  Directions: 0 up, 1 right, 2 down, 3 left.
+* The first byte is drawn before any test for the end, so a shape that
+* begins with $00 moves up once and ends at the next $00
+* (basic.corpus.020 answer 3).  Bit 2 of DQ is set once a dot is plotted;
+* the callers return it in C.
 HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
 :save       LDA   HGRX,X            ;   on in the same order)
             STA   DSAVX,X
@@ -81,8 +85,7 @@ HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
             LSR
             AND   #$03
             STA   DQ
-:byte       LDA   (SPTR)
-            BEQ   :end
+            LDA   (SPTR)
 :sec        STA   SBYTE             ; A, then B and C while what is left
             AND   #$07              ;   is not zero (C: 1-3, no plot bit)
             JSR   HVEC
@@ -94,8 +97,9 @@ HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
             INC   SPTR
             BNE   :byte
             INC   {SPTR+$01}
-            BRA   :byte
-:end        JSR   HPOSC             ; the position: where the last move left
+:byte       LDA   (SPTR)
+            BNE   :sec
+            JSR   HPOSC             ; the position: where the last move left
                                     ;   it (basic.hires.pen.001 answers 1, 3)
             LDX   #2                ; $E0-$E2 keep the start
 :back       LDA   DSAVX,X
@@ -112,7 +116,8 @@ HVEC        STA   DSEC
 :rep        LDA   DSEC
             AND   #$04
             BEQ   :move
-            JSR   HSDOT
+            TSB   DQ                ; a dot is plotted (the add below
+            JSR   HSDOT             ;   takes DQ's low two bits)
 :move       LDA   DSEC              ; (direction + 1) & 3: 1 up, 2 right,
             SEC                     ;   3 down, 0 left; halved, C is
             ADC   DQ                ;   vertical and A - 1 the step's

@@ -182,6 +182,16 @@
    "note": "Clears the variables, keeps the program: ARYTAB and STREND := VARTAB, FRETOP := MEMSIZ, DATPTR := TXTTAB-1, TEMPPT $55, SUBFLG and $7A 0; returns to the address on top of the stack with S $F8, A $00, X $F8, Z set. The SSI titles jump to it after $D64B; ProGolf, StoneOfSysyphus."
   },
   {
+   "name": "BAS_D683",
+   "addr": "D683",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STKINI",
+   "source": "LAB: contract basic.corpus.020 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Empties the stack and returns to its caller: S $F8, TEMPPT $55, SUBFLG and $7A 0; returns A $00, X $F8, Y = the return address's low byte as stacked, Z set, C and V kept. CALL 54915 in BASIC programs: AST MultiI_O Utilities, ShiftySam, computer_quarterback, fighter_command."
+  },
+  {
    "name": "BAS_D697",
    "addr": "D697",
    "kind": "call",
@@ -452,10 +462,21 @@
    "name": "BAS_DF5D",
    "addr": "DF5D",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
+   "target": "FACZERO",
    "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "FAC := 0 (all six bytes), VALTYP := 0; returns A = X = Y = 0, Z and C set, N and V clear. f15se."
+  },
+  {
+   "name": "BAS_DF60",
+   "addr": "DF60",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FACONE",
+   "source": "LAB: contract basic.corpus.020 answer 5, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "FAC := 1, VALTYP := 0; returns A $81, X $01, Y $00, N set, Z, C and V clear. f15se."
   },
   {
    "name": "BAS_DFE3",
@@ -987,6 +1008,16 @@
    "note": "INVERSE: INVFLG $32 := $3F; returns A $3F, X $00, Y kept. MindProberA, MatheMagic."
   },
   {
+   "name": "BAS_F280",
+   "addr": "F280",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FLASHS",
+   "source": "LAB: contract basic.corpus.020 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Flashing text, as the FLASH statement: INVFLG $7F, $F3 := $40; returns A $7F, X $40, Y kept, N and Z clear, C and V kept. mastertype2, MatheMagic."
+  },
+  {
    "name": "BAS_F390",
    "addr": "F390",
    "kind": "call",
@@ -1123,6 +1154,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "DRAW the shape at $1A-$1B from the plotting position, A = rotation; returns A = X = 0. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F65D",
+   "addr": "F65D",
+   "kind": "call",
+   "impl": "jump",
+   "target": "XDRAWXY",
+   "source": "LAB: contract basic.corpus.020 answer 3, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "XDRAW the shape at X (low), Y (high) from the plotting position, A = rotation: $F661 after storing X and Y in $1A-$1B. speedy_majong uses $F661."
   },
   {
    "name": "BAS_F661",
@@ -1660,6 +1701,16 @@
    "impl": "inline",
    "source": "spec-seed; TRM87",
    "verify": false
+  },
+  {
+   "name": "MON_FCB4",
+   "addr": "FCB4",
+   "kind": "call",
+   "impl": "jump",
+   "target": "NXTA4",
+   "source": "LAB: contract basic.corpus.020 answer 4, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "A4 ($42-$43) + 1, then $FCBA: C := A1 >= A2, A1 + 1; X and Y kept. OilRig."
   },
   {
    "name": "MON_FCBA",

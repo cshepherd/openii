@@ -6,7 +6,7 @@ $0800 is the program's own page."""
 
 import unittest
 
-from harness.machine import RETURNED, WAITING_FOR_KEY
+from harness.machine import RETURNED, STOPPED_AT, WAITING_FOR_KEY
 
 from .test_basic import Session, word
 
@@ -45,7 +45,7 @@ class Entries(unittest.TestCase):
         kw.setdefault("sp", 0xF0)
         kw.setdefault("stop_when_waiting", True)   # an error ends at the prompt
         r = self.m.call(name, trampoline=TRAMP, **kw)
-        if r.outcome == RETURNED and name not in ("BAS_D64B", "BAS_D66C"):   # these reset S
+        if r.outcome == RETURNED and name not in ("BAS_D64B", "BAS_D66C", "BAS_D683"):   # these reset S
             self.assertEqual(r.sp, kw["sp"], f"{name} leaves S where the JSR found it")
         return r
 
@@ -2090,9 +2090,9 @@ class TestCorpus019(Entries):
                 self.assertEqual((r.p | 0x10, m.peek(0x25)[0]), (0x34, 23))
 
     def test_a_line_feed_below_the_window_scrolls_it_and_stays(self):
-        # not measured (monitor.lf.002 question 1): with the cursor already
-        # past the window's bottom (POKE 35,20 on row 23), OpenII scrolls the
-        # window, leaves CV and keeps BASL on CV's row
+        # monitor.lf.002 answer 2: with the cursor already past the window's
+        # bottom (POKE 35,20 on row 23) the window scrolls, CV is left and
+        # BASL is on CV's row (TestLf002 has the lab's cases)
         m = self.m
         self.window(row=23, ch=5, bottom=20)
         m.poke(0x0400, [0xC1] * 40)
@@ -2281,7 +2281,9 @@ class TestCorpus018(Entries):
 
     def test_df5d_zeroes_the_fac(self):
         # answer 7: A = X = Y = 0, P $37, the FAC $9D-$A2 and VALTYP zero,
-        # whatever came in; nothing else in zero page
+        # whatever came in; nothing else in zero page.  OpenII also clears
+        # the FAC's rounding byte $AC, as its other conversions from an
+        # integer do: the lab's cases do not say what $AC held (not measured)
         m = self.m
         for a, x, y, p, f in ((0xFF, 0x8D, 0x00, 0xB5, [0x8F, 0xFF, 0xFF, 0x00, 0x00, 0xFF]),
                               (0x01, 0x00, 0x00, 0x34, [0x8A, 0x00, 0x00, 0x00, 0x01, 0x00]),
@@ -2295,7 +2297,7 @@ class TestCorpus018(Entries):
                 self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, 0x00, 0x37))
                 self.assertEqual(list(m.peek(0x9D, 6)) + [m.peek(VALTYP)[0]], [0] * 7)
                 changed = {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
-                self.assertLessEqual(changed, {VALTYP} | set(range(0x9D, 0xA3)))
+                self.assertLessEqual(changed, {VALTYP, 0xAC} | set(range(0x9D, 0xA3)))
                 self.assertLessEqual(r.cycles, 244)
 
     def test_e74c_is_a_comma_and_a_byte(self):
@@ -2543,3 +2545,464 @@ class TestCorpus018(Entries):
             before = list(m.peek(0xE0, 3))
             self.s.type("CALL 62923")
             self.assertEqual(list(m.peek(0xE0, 3)), before)
+
+
+class TestLf002(Entries):
+    """A line feed with the cursor on the window's bottom edge or below it
+    (monitor.lf.002).  The lab's setup: the window 0/40/0/24 and a blank
+    page, then WNDBTM $14, CH $05 and the CV of the case, BASL/BASH left at
+    $0400; row r holds the letter 'A' + r in columns 0, 20 and 39."""
+
+    BLANK = bytes([0xA0] * 40)
+
+    @staticmethod
+    def base(row):
+        return 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28
+
+    def fill(self, cv, top=0, bottom=0x14):
+        m = self.m
+        m.poke(0x20, [0, 40, top, bottom, 5, cv])           # WNDLFT WNDWDTH WNDTOP WNDBTM CH CV
+        m.poke(0x28, [0x00, 0x04])
+        m.poke(0x32, [0xFF])
+        for r in range(24):
+            row = bytearray(self.BLANK)
+            row[0] = row[20] = row[39] = 0xC1 + r
+            m.poke(self.base(r), row)
+        return self.rows()
+
+    def rows(self):
+        return [bytes(self.m.peek(self.base(r), 40)) for r in range(24)]
+
+    def scrolled(self, before, top=0, bottom=0x14):
+        """Rows top to bottom-2 take the row below; row bottom-1 is blank."""
+        return before[:top] + before[top + 1:bottom] + [self.BLANK] + before[bottom:]
+
+    def changed(self, zp):
+        return {i for i, (o, n) in enumerate(zip(zp, self.m.peek(0, 0x100))) if o != n}
+
+    def test_on_the_edge_or_below_it_the_window_scrolls_and_cv_stays(self):
+        # answer 1: (CV: BASL/BASH after).  CV as it was, A = BASL, X kept,
+        # Y $28, P $35 whatever the flags were; 800 cells written and no
+        # screen hole; $2A-$2B end on row 19.  The reference: 15,140 cycles
+        m = self.m
+        for cv, base in ((0x17, 0x07D0), (0x14, 0x0650), (0x15, 0x06D0), (0x13, 0x05D0), (0x16, 0x0750),
+                         (0x18, 0x0478)):
+            for p in (0x24, 0xE7):
+                with self.subTest(cv=cv, p=p):
+                    before = self.fill(cv)
+                    page, zp = bytearray(m.peek(0x0400, 0x400)), bytes(m.peek(0, 0x100))
+                    for r, row in enumerate(self.scrolled(before)):
+                        page[self.base(r) - 0x400:self.base(r) - 0x400 + 40] = row
+                    r = self.call("LF", a=0x00, x=0x5A, y=0xA5, p=p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(bytes(m.peek(0x0400, 0x400)), bytes(page))
+                    self.assertEqual((m.peek(0x25)[0], m.peek(0x24)[0], word(m, 0x28), word(m, 0x2A)),
+                                     (cv, 5, base, 0x05D0))
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (base & 0xFF, 0x5A, 0x28, 0x35))
+                    self.assertLessEqual(self.changed(zp), {0x25, 0x28, 0x29, 0x2A, 0x2B})
+                    self.assertLess(r.cycles, 17_000)
+
+    def test_inside_the_window_the_cursor_moves_down(self):
+        # answer 1: CV $12 goes to $13 and CV $FF to $00, with no scroll:
+        # A = BASL, X and Y kept, P $34; 170 and 169 cycles
+        m = self.m
+        for cv, after, base, cycles in ((0x12, 0x13, 0x05D0, 170), (0xFF, 0x00, 0x0400, 169)):
+            with self.subTest(cv=cv):
+                before = self.fill(cv)
+                zp = bytes(m.peek(0, 0x100))
+                r = self.call("LF", a=0x00, x=0x5A, y=0xA5, p=0x24)
+                self.assertEqual(self.rows(), before)
+                self.assertEqual((m.peek(0x25)[0], m.peek(0x24)[0], word(m, 0x28)), (after, 5, base))
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (base & 0xFF, 0x5A, 0xA5, 0x34))
+                self.assertLessEqual(self.changed(zp), {0x25, 0x28, 0x29})
+                self.assertLessEqual(r.cycles, cycles)
+
+    def test_the_scroll_starts_at_the_windows_top(self):
+        # answer 1: WNDTOP 5, CV $17: rows 5 to 18 take the row below, row 19
+        # is blanked, rows 0 to 4 and 20 to 23 stay.  The reference: 11,394
+        before = self.fill(0x17, top=5)
+        r = self.call("LF", a=0x00, x=0x5A, y=0xA5)
+        self.assertEqual(self.rows(), self.scrolled(before, top=5))
+        self.assertEqual(self.rows()[:5] + self.rows()[20:], before[:5] + before[20:])
+        self.assertEqual((self.m.peek(0x25)[0], word(self.m, 0x28)), (0x17, 0x07D0))
+        self.assertLess(r.cycles, 12_700)
+
+    def test_through_cout1(self):
+        # answer 2: $8D and $8A through $FDF0 give answer 1's line feed; $8D
+        # puts CH at 0 first.  A, X and Y come back as given, P $B5 after a
+        # scroll and $B4 without one; Y is saved at $35
+        m = self.m
+        for a, ch in ((0x8D, 0), (0x8A, 5)):
+            for cv, after, base, scroll in ((0x17, 0x17, 0x07D0, True), (0x14, 0x14, 0x0650, True),
+                                            (0x15, 0x15, 0x06D0, True), (0x13, 0x13, 0x05D0, True),
+                                            (0x12, 0x13, 0x05D0, False)):
+                with self.subTest(a=a, cv=cv):
+                    before = self.fill(cv)
+                    zp = bytes(m.peek(0, 0x100))
+                    r = self.call("COUT1", a=a, x=0x5A, y=0xA5, p=0x35)
+                    self.assertEqual(self.rows(), self.scrolled(before) if scroll else before)
+                    self.assertEqual((m.peek(0x25)[0], m.peek(0x24)[0], word(m, 0x28), m.peek(0x35)[0]),
+                                     (after, ch, base, 0xA5))
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x5A, 0xA5, 0xB5 if scroll else 0xB4))
+                    self.assertLessEqual(self.changed(zp), {0x24, 0x25, 0x28, 0x29, 0x2A, 0x2B, 0x35})
+                    if not scroll:
+                        self.assertLessEqual(r.cycles, 259 if a == 0x8D else 252)
+
+    def test_basic_after_poke_35_20_on_row_23(self):
+        # answer 3: VTAB 23 puts the prompt on row 23.  POKE 35,20 typed
+        # there: its Return scrolls the whole screen, the return before the
+        # prompt rows 0 to 19 only, and the prompt is written on row 23.
+        # From then on every line is typed on row 23 and stays there, rows
+        # 20 to 22 never move, and what a PRINT prints at row 23, column 0,
+        # is overwritten by the prompt
+        s, m = self.s, self.m
+        row = m.peek(0x25)[0]
+        self.assertGreaterEqual(row, 2)
+        s.type("VTAB 23")
+        scr = s.screen()
+        self.assertEqual((scr[row], scr[23], m.peek(0x25)[0]), ("]VTAB 23", "]", 23))
+        s.type("POKE 35,20")
+        scr = s.screen()
+        self.assertEqual((scr[row - 2], scr[22], scr[23], m.peek(0x25)[0]), ("]VTAB 23", "]POKE 35,20", "]", 23))
+        self.assertEqual([t for i, t in enumerate(scr) if i not in (row - 2, 22, 23)], [""] * 21)
+        for letter in "ABC":
+            with self.subTest(letter=letter):
+                s.type(f'PRINT "{letter}"')
+                scr = s.screen()
+                self.assertEqual(scr[:22], [""] * 22)
+                self.assertEqual((scr[22], scr[23]), ("]POKE 35,20", f'] RINT "{letter}"'))  # the cursor is on the P
+                self.assertEqual((m.peek(0x25)[0], m.peek(0x24)[0]), (23, 1))
+
+
+class TestCorpus020(Entries):
+    """Addresses from the lab's report on newly failing disks and from
+    OpenII's own 60 s runs (basic.corpus.020).  The lab's P values have bit 4
+    set; the cycles are from its JSR to the return."""
+
+    A1L, A2L, A4L = 0x3C, 0x3E, 0x42
+    SQUARE, SLIDE = TestCorpus018.SQUARE, TestCorpus018.SLIDE
+    TABLE, SHAPE = TestCorpus018.TABLE, TestCorpus018.SHAPE
+    hgr, page = TestCorpus018.hgr, TestCorpus018.page
+
+    def changed(self, zp):
+        return {i for i, (o, n) in enumerate(zip(zp, self.m.peek(0, 0x100))) if o != n}
+
+    # ---- $D683 (answer 1)
+
+    def test_d683_empties_the_stack_and_returns(self):
+        # S $F8 whatever it was; A $00, X $F8, Y = the low byte of the
+        # return address as stacked, Z set and N clear, C and V as on entry;
+        # TEMPPT $52 = $55, $7A and SUBFLG $14 = 0, and ERRFLG $D8 is kept; 47 cycles
+        m = self.m
+        for sp in (0xF0, 0xC0):
+            for p, out in ((0x24, 0x36), (0xE7, 0x77)):
+                with self.subTest(sp=sp, p=p):
+                    m.poke(0x52, [0x5B])
+                    m.poke(0x7A, [0x41])
+                    m.poke(0x14, [0x80])
+                    m.poke(0xD8, [0x80])
+                    zp = bytes(m.peek(0, 0x100))
+                    r = self.call("BAS_D683", a=0x12, x=0x34, y=0x56, p=p, sp=sp)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((r.sp, r.a, r.x, r.y, r.p | 0x10), (0xF8, 0x00, 0xF8, (TRAMP + 2) & 0xFF, out))
+                    self.assertEqual([m.peek(a)[0] for a in (0x52, 0x7A, 0x14, 0xD8)], [0x55, 0x00, 0x00, 0x80])
+                    self.assertEqual(self.changed(zp), {0x52, 0x7A, 0x14})
+                    self.assertLessEqual(r.cycles, 47)
+
+    def test_d683_by_a_jump_returns_to_what_is_on_the_stack(self):
+        # (b): jumped to from code that was itself called, control goes back
+        # after that call (50 cycles); with $60 and $FF pushed first it goes
+        # to $6100 with A $00, Y $FF.  S $F8 each time, from both depths
+        m = self.m
+        m.poke(0x0310, [0x4C, 0x83, 0xD6])                              # JMP $D683
+        m.poke(0x0320, [0xA9, 0x60, 0x48, 0xA9, 0xFF, 0x48, 0x4C, 0x83, 0xD6])
+        self.assertEqual(m.addr("BAS_D683"), 0xD683)
+        for sp in (0xF0, 0xC0):
+            with self.subTest(sp=sp):
+                r = m.call(0x0310, sp=sp, trampoline=TRAMP)
+                self.assertEqual((r.outcome, r.sp, r.a, r.y), (RETURNED, 0xF8, 0x00, (TRAMP + 2) & 0xFF))
+                self.assertLessEqual(r.cycles, 50)
+                m.cpu.pc, m.cpu.sp = 0x0320, sp
+                r = m.run(1000, stop_at={0x6100})
+                self.assertEqual((r.outcome, r.pc, r.sp, r.a, r.y), (STOPPED_AT, 0x6100, 0xF8, 0x00, 0xFF))
+
+    S_STUB = [0xBA, 0x8E, 0x10, 0x03, 0x60]                             # TSX / STX $0310 / RTS
+
+    def test_call_54915_at_the_top_of_a_program_goes_on(self):
+        # (c): the next statement runs; S in a CALL is 246 before and after
+        s = self.s
+        s.m.poke(0x0300, self.S_STUB)
+        for line in ('10 PRINT "A":CALL 768:S=PEEK(784):CALL 54915:CALL 768:PRINT "B";S;PEEK(784)', '20 PRINT "C"'):
+            s.type(line)
+        self.assertEqual(s.out("RUN"), ["A", "B246246", "C"])
+
+    def test_call_54915_in_a_subroutine_forgets_gosub_and_for(self):
+        # (c): two GOSUBs and a FOR deep, S in a CALL is 214 before and 246
+        # after, and then RETURN and NEXT find nothing; without the CALL the
+        # program runs to its end
+        for last, error in (("RETURN", "?RETURN WITHOUT GOSUB ERROR IN 200"), ("NEXT", "?NEXT WITHOUT FOR ERROR IN 200")):
+            for call, want in (("CALL 54915:", ["214", "246", "", error]), ("", ["214", "214", "END"])):
+                with self.subTest(last=last, call=call):
+                    self.setUp()
+                    s = self.s
+                    s.m.poke(0x0300, self.S_STUB)
+                    for line in ("10 GOSUB 100", '20 PRINT "END":END', "100 FOR I=1 TO 1:GOSUB 200:NEXT:RETURN",
+                                 f"200 CALL 768:PRINT PEEK(784):{call}CALL 768:PRINT PEEK(784):{last}"):
+                        s.type(line)
+                    if not call and last == "NEXT":
+                        continue                    # NEXT in the subroutine ends the loop there: not the lab's program
+                    self.assertEqual(s.out("RUN"), want)
+
+    def test_call_54915_at_the_prompt(self):
+        # (c): nothing is printed and the prompt comes back; variables,
+        # arrays and strings are kept; CONT has nothing to continue
+        s = self.s
+        self.assertEqual(s.out("CALL 54915"), [])
+        self.assertEqual(s.out("PRINT 5"), ["5"])
+        self.assertEqual(s.out('A$="X"+"Y":B=5:DIM C(3):C(1)=7:CALL 54915:PRINT A$;B;C(1)'), ["XY57"])
+        for typed, want in (("CALL 54915", ["", "?CAN'T CONTINUE ERROR"]), ("PRINT 9", ["2"])):
+            with self.subTest(typed=typed):
+                self.setUp()
+                s = self.s
+                s.type("10 PRINT 1:STOP:PRINT 2")
+                self.assertEqual(s.out("RUN"), ["1", "BREAK IN 10"])
+                s.type(typed)
+                self.assertEqual(s.out("CONT"), want)
+
+    def test_call_54915_keeps_data_and_onerr(self):
+        # (c): the DATA pointer; ERRFLG 128 before and after, the next
+        # line's error still reaching the handler with code 133; in a
+        # handler RESUME still resumes
+        s = self.s
+        for line in ("10 READ A:CALL 54915:READ B:PRINT A;B", "20 DATA 1,2,3"):
+            s.type(line)
+        self.assertEqual(s.out("RUN"), ["12"])
+        self.setUp()
+        s = self.s
+        for line in ("10 ONERR GOTO 100", "20 PRINT PEEK(216):CALL 54915:PRINT PEEK(216)", "30 PRINT 1/0", "40 END",
+                     '100 PRINT "E";PEEK(222):END'):
+            s.type(line)
+        self.assertEqual(s.out("RUN"), ["128", "128", "E133"])
+        self.setUp()
+        s = self.s
+        for line in ("10 ONERR GOTO 100", "20 IF X=0 THEN PRINT 1/0", '30 PRINT "BACK":END',
+                     "100 X=1:PRINT PEEK(216):CALL 54915:PRINT PEEK(216):RESUME"):
+            s.type(line)
+        self.assertEqual(s.out("RUN"), ["128", "128", "BACK"])
+
+    # ---- $F280 (answer 2)
+
+    def test_f280_is_flash(self):
+        # INVFLG $32 = $7F and $F3 = $40 whatever they were; A $7F, X $40, Y
+        # kept, N and Z clear, C, V and I as on entry; nothing else written;
+        # 25 cycles.  The last two cases: mastertype2's call and MatheMagic's
+        m = self.m
+        for (a, x, y, p, out), (inv, f3) in zip(((0x12, 0x34, 0x56, 0x37, 0x35), (0x00, 0x00, 0x00, 0x24, 0x34),
+                                                 (0xFF, 0xFF, 0xFF, 0xE7, 0x75), (0x80, 0x01, 0x7F, 0xA6, 0x34),
+                                                 (0x20, 0x86, 0x0E, 0x37, 0x35), (0x81, 0x01, 0x00, 0x37, 0x35)),
+                                                ((0xFF, 0x00), (0x3F, 0x00), (0x00, 0xFF), (0x7F, 0x40), (0xFF, 0x00),
+                                                 (0xFF, 0x00))):
+            with self.subTest(p=p, inv=inv):
+                m.poke(0x32, [inv])
+                m.poke(0xF3, [f3])
+                zp = bytes(m.peek(0, 0x100))
+                r = self.call("BAS_F280", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x7F, 0x40, y, out))
+                self.assertEqual((m.peek(0x32)[0], m.peek(0xF3)[0]), (0x7F, 0x40))
+                self.assertLessEqual(self.changed(zp), {0x32, 0xF3})
+                self.assertEqual(r.cycles, 25)
+
+    def test_flash_inverse_and_normal_statements(self):
+        # answer 2: $32 and $F3 after each
+        s, m = self.s, self.m
+        for line, want in (("FLASH", (0x7F, 0x40)), ("INVERSE", (0x3F, 0x00)), ("NORMAL", (0xFF, 0x00)),
+                           ("FLASH", (0x7F, 0x40)), ("NORMAL", (0xFF, 0x00))):
+            with self.subTest(line=line):
+                s.type(line)
+                self.assertEqual((m.peek(0x32)[0], m.peek(0xF3)[0]), want)
+
+    # ---- $F65D and $F661 (answer 3)
+
+    def xdraw(self, entry, shape, rot=0, scale=1, p=0x24, at=None):
+        """A fresh page with HPLOT 100,100, the shape's bytes at `at`, then
+        the entry; returns the machine and the call's result."""
+        at = at or self.SHAPE
+        m = self.hgr(shape, scale)
+        m.poke(0xF9, 0x25)                                  # ROT is not read
+        m.poke(at, shape)
+        if entry == "BAS_F65D":
+            m.poke(0x1A, [self.TABLE & 0xFF, self.TABLE >> 8])      # not used
+            r = self.call(entry, a=rot, x=at & 0xFF, y=at >> 8, p=p)
+        else:
+            m.poke(0x1A, [at & 0xFF, at >> 8])
+            r = self.call(entry, a=rot, x=0x77, y=0x66, p=p)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return m, r
+
+    def test_f65d_is_f661_with_the_address_in_x_y(self):
+        # the page equals XDRAW's byte for byte; A = the rotation's low six
+        # bits; A = X = 0, Y = $E5, P $37; $1A-$1B on the closing $00 and
+        # $E0-$E2 kept; the flags on entry are not used; 6 cycles over $F661
+        end = self.SHAPE + len(self.SQUARE) - 1
+        for rot, scale in ((0, 1), (16, 1), (0, 3), (8, 3), (0x50, 1)):
+            for p in (0x24, 0xE7):
+                with self.subTest(rot=rot, scale=scale, p=p):
+                    self.hgr(self.SQUARE, scale)
+                    self.s.type(f"ROT={rot & 0x3F}")
+                    self.s.type("XDRAW 1")
+                    want = self.page()
+                    m, r = self.xdraw("BAS_F65D", self.SQUARE, rot, scale, p)
+                    self.assertEqual(self.page(), want)
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, m.peek(0xE5)[0], 0x37))
+                    self.assertEqual((word(m, 0x1A), list(m.peek(0xE0, 3))), (end, [100, 0, 100]))
+                    m, r2 = self.xdraw("BAS_F661", self.SQUARE, rot, scale, p)
+                    self.assertEqual(self.page(), want)
+                    self.assertEqual(r.cycles - r2.cycles, 6)
+
+    def test_f661_returns_the_column_and_whether_it_plotted(self):
+        # Y = the value left in $E5; A = X = 0; Z set, N and V clear; C set
+        # when the shape plotted a dot and clear when it only moved,
+        # whatever the flags were.  SLIDE ends five to the right: $E5 from
+        # $0E to $0F
+        for entry in ("BAS_F661", "BAS_F65D", "BAS_F605", "BAS_F601"):
+            for shape, p_out, col in ((self.SQUARE, 0x37, 0x0E), (self.SLIDE, 0x36, 0x0F)):
+                for p in (0x24, 0xE7):
+                    with self.subTest(entry=entry, plots=p_out & 1, p=p):
+                        m = self.hgr(shape)
+                        m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+                        x, y = (self.SHAPE & 0xFF, self.SHAPE >> 8) if entry in ("BAS_F65D", "BAS_F601") else (0x77, 0x66)
+                        r = self.call(entry, a=0, x=x, y=y, p=p)
+                        self.assertEqual(r.outcome, RETURNED, r.detail)
+                        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, col, p_out))
+                        self.assertEqual((m.peek(0xE5)[0], word(m, 0x1A)), (col, self.SHAPE + len(shape) - 1))
+
+    def where(self):
+        """The position the shape ended on, as CALL 62923 reads it back."""
+        self.call("BAS_F5CB")
+        e0 = self.m.peek(0xE0, 3)
+        return e0[0] | e0[1] << 8, e0[2]
+
+    def test_a_shapes_first_byte_is_drawn_before_any_test_for_the_end(self):
+        # the end of a shape is the first $00 after its first byte.  $00
+        # $00: one move up (SCALE rows) and nothing plotted, $1A-$1B on the
+        # second byte, P $36; a $24 after that is not reached
+        for shape in ([0x00, 0x00], [0x00, 0x00, 0x24, 0x00]):
+            for scale in (1, 3):
+                for entry in ("BAS_F661", "BAS_F65D", "BAS_F605", "BAS_F601"):
+                    with self.subTest(shape=shape, scale=scale, entry=entry):
+                        m = self.hgr(shape, scale)
+                        before = self.page()
+                        m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+                        x, y = (self.SHAPE & 0xFF, self.SHAPE >> 8) if entry in ("BAS_F65D", "BAS_F601") else (0x77, 0x66)
+                        r = self.call(entry, a=0, x=x, y=y)
+                        self.assertEqual(r.outcome, RETURNED, r.detail)
+                        self.assertEqual((self.page(), word(m, 0x1A)), (before, self.SHAPE + 1))
+                        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, m.peek(0xE5)[0], 0x36))
+                        self.assertEqual(self.where(), (100, 100 - scale))
+
+    def dots(self):
+        """The lit dots of page 1, as (x, y)."""
+        page, lit = self.page(), set()
+        for y in range(192):
+            base = (y & 7) << 10 | (y >> 3 & 7) << 7 | (y >> 6) * 0x28
+            for col in range(40):
+                lit |= {(col * 7 + bit, y) for bit in range(7) if page[base + col] >> bit & 1}
+        return lit
+
+    def test_a_shape_goes_on_after_a_first_byte_of_zero(self):
+        # $00 $24 $00: the move up, then two dots going up, $1A-$1B two on,
+        # P $37.  $24 $00: two dots from the start, $1A-$1B one on.  The
+        # page has HPLOT 100,100's dot: DRAW lights dots, XDRAW inverts them
+        start = {(100, 100)}
+        for shape, ys, end in (([0x00, 0x24, 0x00], (99, 98), 97), ([0x24, 0x00], (100, 99), 98)):
+            drawn = {(100, y) for y in ys}
+            for entry, want in (("BAS_F605", start | drawn), ("BAS_F661", start ^ drawn)):
+                with self.subTest(shape=shape, entry=entry):
+                    m = self.hgr(shape)
+                    self.assertEqual(self.dots(), start)
+                    m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+                    r = self.call(entry, a=0, x=0x77, y=0x66)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(self.dots(), want)
+                    self.assertEqual((word(m, 0x1A), r.p | 0x10), (self.SHAPE + len(shape) - 1, 0x37))
+                    self.assertEqual(self.where(), (100, end))
+
+    def test_speedy_majongs_first_xdraw_returns_as_measured(self):
+        # the title's jump to $F661 comes back with A = X = 0, Y $23 (the
+        # column of 245) and P $37; $E0-$E2 as they were
+        m = self.hgr(self.SQUARE)
+        self.s.type("HPLOT 245,94")
+        m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+        r = self.call("BAS_F661", a=0x00, x=0x8B, y=0xBF, p=0x34)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, 0x23, 0x37))
+        self.assertEqual(list(m.peek(0xE0, 3)), [0xF5, 0x00, 0x5E])
+
+    # ---- $FCB4 (answer 4)
+
+    def test_fcb4_steps_a4_and_is_fcba(self):
+        # (A1, A2, A4: A, P, A1 after, A4 after, cycles).  X and Y kept; the
+        # flags on entry are not used; $42, and $43 on a wrap, besides
+        # $FCBA's $3C and $3D.  The last three: OilRig's calls
+        m = self.m
+        for a1, a2, a4, a, p, a1n, a4n, cycles in (
+                (0x1000, 0x2000, 0x1000, 0xF0, 0x34, 0x1001, 0x1001, 40),
+                (0x2000, 0x1000, 0x1000, 0x10, 0x35, 0x2001, 0x1001, 40),
+                (0x1234, 0x1234, 0x10FF, 0x00, 0x35, 0x1235, 0x1100, 44),
+                (0x10FF, 0x2000, 0x10FF, 0xF0, 0x34, 0x1100, 0x1100, 48),
+                (0xFFFF, 0xFFFF, 0xFFFF, 0x00, 0x37, 0x0000, 0x0000, 48),
+                (0xFFFF, 0x0000, 0x1000, 0xFF, 0x37, 0x0000, 0x1001, 44),
+                (0x0000, 0xFFFF, 0xFFFF, 0x00, 0x34, 0x0001, 0x0000, 44),
+                (0x7F00, 0xFF00, 0x00FF, 0x80, 0x74, 0x7F01, 0x0100, 44),
+                (0xFF00, 0x7F00, 0x7FFF, 0x80, 0x35, 0xFF01, 0x8000, 44),
+                (0x1000, 0x1001, 0x1000, 0xFF, 0x34, 0x1001, 0x1001, 40),
+                (0x12FF, 0x12FF, 0x12FF, 0x00, 0x35, 0x1300, 0x1300, 48),
+                (0x1080, 0x1000, 0x807F, 0x00, 0xB5, 0x1081, 0x8080, 40),
+                (0x1FCE, 0x44E9, 0x1000, 0xDA, 0xB4, 0x1FCF, 0x1001, 40),
+                (0x1FCF, 0x44E9, 0x1001, 0xDA, 0xB4, 0x1FD0, 0x1002, 40),
+                (0x118C, 0x7E4A, 0x101B, 0x93, 0xB4, 0x118D, 0x101C, 40)):
+            for entry_p in (0x24, 0xE7):
+                with self.subTest(a1=a1, a2=a2, a4=a4, p=entry_p):
+                    m.poke(self.A1L, [a1 & 0xFF, a1 >> 8, a2 & 0xFF, a2 >> 8])
+                    m.poke(self.A4L, [a4 & 0xFF, a4 >> 8])
+                    zp = bytes(m.peek(0, 0x100))
+                    r = self.call("MON_FCB4", a=0x42, x=0x08, y=0x04, p=entry_p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x08, 0x04, p))
+                    self.assertEqual((word(m, self.A1L), word(m, self.A2L), word(m, self.A4L)), (a1n, a2, a4n))
+                    self.assertLessEqual(self.changed(zp), {0x3C, 0x3D, 0x42, 0x43})
+                    self.assertEqual(r.cycles, cycles)
+
+    # ---- $DF60 (answer 5)
+
+    def test_df60_leaves_one_in_the_fac(self):
+        # the FAC = 1 ($81 $80 and zeros) and VALTYP 0 whatever came in; A
+        # $81, X $01, Y $00, P $B4; nothing else in zero page; 351 cycles.
+        # The first case is f15se's first use
+        m = self.m
+        for a, x, y, p, f in ((0x00, 0x01, 0x00, 0x37, [0x00, 0x00, 0x00, 0x00, 0x01, 0x00]),
+                              (0xFF, 0x8D, 0xFF, 0xF7, fac(7.0)), (0x80, 0x08, 0x03, 0x24, fac(-1.0)),
+                              (0x05, 0x00, 0x01, 0x76, fac(0.0)), (0x01, 0x00, 0x00, 0x35, [0x8A, 0, 0, 0, 0, 0])):
+            with self.subTest(a=a, p=p):
+                m.poke(0x9D, f)
+                m.poke(VALTYP, 0xFF)
+                zp = bytes(m.peek(0, 0x100))
+                r = self.call("BAS_DF60", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x81, 0x01, 0x00, 0xB4))
+                self.assertEqual(list(m.peek(0x9D, 6)) + [m.peek(VALTYP)[0]], [0x81, 0x80, 0, 0, 0, 0, 0])
+                self.assertLessEqual(self.changed(zp), {VALTYP, 0xAC} | set(range(0x9D, 0xA3)))   # $AC: see $DF5D's test
+                self.assertLessEqual(r.cycles, 351)
+
+    def test_df5d_and_df60_differ_only_in_the_value(self):
+        # answer 5: $DF5D leaves 0 and $DF60 leaves 1, 107 cycles later
+        m = self.m
+        m.poke(0x9D, fac(7.0))
+        r0 = self.call("BAS_DF5D", a=0x05, x=0x08, y=0x03)
+        zero = list(m.peek(0x9D, 6))
+        m.poke(0x9D, fac(7.0))
+        r1 = self.call("BAS_DF60", a=0x05, x=0x08, y=0x03)
+        self.assertEqual((zero, list(m.peek(0x9D, 6))), ([0] * 6, [0x81, 0x80, 0, 0, 0, 0]))
+        self.assertEqual(m.addr("BAS_DF60") - m.addr("BAS_DF5D"), 3)
+        self.assertLessEqual(abs((r1.cycles - r0.cycles) - 107), 8)
+

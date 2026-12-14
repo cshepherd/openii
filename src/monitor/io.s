@@ -129,7 +129,11 @@ IOREST_I    LDA   SAVEP
             RTS
 
 *@unit
-* NXTA1: C := (A1 >= A2), then A1 := A1 + 1.  Preserves X, Y.
+* NXTA4 ($FCB4): A4 := A4 + 1, then NXTA1 (basic.corpus.020 answer 4).
+* NXTA1 ($FCBA): C := (A1 >= A2), then A1 := A1 + 1.  Both preserve X, Y.
+NXTA4       INC   A4L
+            BNE   NXTA1
+            INC   A4H
 NXTA1       LDA   A1L
             CMP   A2L
             LDA   A1H
@@ -142,14 +146,11 @@ NXTA1       LDA   A1L
 *@unit
 * MOVE: copy A1..A2 inclusive to A4, ascending (so a destination inside the
 * source replicates a pattern, as documented).  Leaves A1 = A2+1 and A4 past
-* the copy.  A4's step is inline: 53 cycles a byte against the reference's 54
-* (basic.disks.timing.001 answer 3: 65 with the call).
+* the copy.  NXTA4 steps A4 on the way into NXTA1: 53 cycles a byte against
+* the reference's 54 (basic.disks.timing.001 answer 3).
 MOVE_I      LDA   (A1L)
             STA   (A4L)
-            INC   A4L
-            BNE   :next
-            INC   A4H
-:next       JSR   NXTA1
+            JSR   NXTA4
             BCC   MOVE_I
             RTS
 
@@ -172,10 +173,7 @@ VERIFY_I    LDA   (A1L)
             LDA   #")"
             JSR   COUT
             LDX   A1L               ; X: the last difference's low byte
-:same       INC   A4L               ;   (monitor.verify.x.001 answer 2)
-            BNE   :nx
-            INC   A4H
-:nx         JSR   NXTA1
+:same       JSR   NXTA4             ;   (monitor.verify.x.001 answer 2)
             BCC   VERIFY_I
             RTS
 

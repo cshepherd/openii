@@ -1,7 +1,7 @@
 {
  "id": "monitor.lf.002",
  "entry": "LF",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "OpenII's text-output rewrite of 2026-12-13 (COUT1's tail, $FDF6, and the scroll's return: basic.corpus.019 answer 6). monitor.lf.entry.001 measures a line feed inside the window and one that scrolls from the window's last row; no contract has the cursor already at or below the bottom, which a program gets by POKE 35,n with the cursor lower down. OpenII's choice today is in tests/firmware/test_corpus_entries.py (test_a_line_feed_below_the_window_scrolls_it_and_stays).",
  "description": "A line feed with the cursor at or below the text window's bottom edge (CV >= WNDBTM). Only registers, flags, zero page, text-page memory by row and column, printed text and cycles are asked for: no ROM code. The local run is the first case of question 1 and only checks that it returns.",
  "setup": {
@@ -20,5 +20,28 @@
   "$FC66 LF with the window 0/40/0/20 (WNDBTM $14) and CV $17 (row 23), CH 5, as in the setup, with different text on rows 0, 1, 19, 20 and 23: which rows of text page 1 change and how; CV, CH and BASL/BASH after; A, X, Y and P on return; cycles. The same from CV $14 (equal to WNDBTM) and CV $15, and from CV $13 (the window's last row) for comparison.",
   "The same four cases through COUT1 ($FDF0) with A = $8D (a carriage return) and again with A = $8A (a line feed), entered with P $35: the rows that change, CV, CH and BASL/BASH after, and A, X, Y and P on return.",
   "From BASIC, with the cursor on row 23: POKE 35,20 and then PRINT \"A\", PRINT \"B\" and PRINT \"C\" as three typed lines: the rows on which the typed lines, the letters and the prompts appear, and CV ($25) after each line."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "D0",
+   "x": "5A",
+   "y": "28",
+   "p": "35",
+   "mem": {
+    "0024": "0517",
+    "0028": "D007"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Measured as the contract's setup asks: the text_window setup (window 0/40/0/24, CH = CV = 0, BASL/BASH $0400, INVFLG $FF, every visible cell $A0), then WNDBTM $14, CH $05 and the CV of the case, with BASL/BASH left at $0400; A $00, X $5A, Y $A5, P $24, S $F0. P values are as MAME reports them, with bit 4 set. For the text, row r held the letter 'A' + r in columns 0, 20 and 39: once on all 24 rows and once on rows 0, 1, 19, 20 and 23 only, with the same result. CV $17: the window scrolls and the cursor row does not move. Rows 0 to 18 each take the contents of the row below (row 0 now shows what row 1 held, row 18 what row 19 held), row 19 becomes blank ($A0 across), and rows 20 to 23 are unchanged, row 23 included. 800 cells are written (20 rows of 40) and no screen-hole byte. After: CV $17 (written twice: one up and back), CH $05, BASL/BASH $D0 $07, the address of row 23. Returns A $D0 (BASL), X $5A, Y $28, P $35; 15,141 cycles. Entered with P $E7 the result is the same, P $35. CV $14 (equal to WNDBTM): the same scroll; CV stays $14; BASL/BASH $50 $06 (row 20); A $50, X $5A, Y $28, P $35; 15,140 cycles. CV $15: the same scroll; CV stays $15; BASL/BASH $D0 $06 (row 21); A $D0, X $5A, Y $28, P $35; 15,141 cycles. CV $13, the window's last row: the same scroll; CV stays $13; BASL/BASH $D0 $05 (row 19); A $D0, X $5A, Y $28, P $35; 15,141 cycles. So a cursor on the bottom edge or below it is treated exactly as one on the window's last row: the window scrolls one row, CV is left where it was, and BASL/BASH are set for CV's row. Also tried: CV $16: the same, BASL/BASH $50 $07, A $50, 15,140 cycles. CV $18, past the screen: the same scroll, CV $18, BASL/BASH $78 $04 (what $FBC1 gives for a 25th row), A $78, 15,140 cycles. CV $12, inside the window: no scroll, CV $13, BASL/BASH $D0 $05, A $D0, X $5A, Y $A5, P $34, 170 cycles. CV $FF: CV becomes $00 with no scroll, BASL/BASH $00 $04, A $00, Y $A5, P $34, 169 cycles. With WNDTOP 5 and CV $17: rows 5 to 18 take the row below, row 19 is blanked, rows 0 to 4 and 20 to 23 are unchanged; 600 cells written; 11,394 cycles. Zero page written by a scroll: $25, $28, $29, $2A and $2B ($2A-$2B end as $D0 $05, the address of row 19); the stack page below the return address is used as working space ($01E6-$01EE). Soft switches, in order: $C015 read, $C007 written, $C01F read 20 times (15 with WNDTOP 5), $C01E read, $C01F read, $C006 written.",
+   "2": "Through $FDF0 the four cases give exactly the line feed of answer 1; the setup is the same with P $35 on entry. A = $8D: CH becomes $00, then the same scroll (rows 0 to 18 take the row below, row 19 blank, rows 20 to 23 unchanged). CV is left as it was ($17, $14, $15, $13) and BASL/BASH are those of answer 1 ($D0 $07, $50 $06, $D0 $06, $D0 $05). Returns A $8D, X $5A, Y $A5, P $B5 in all four. 15,230 cycles for CV $17, $15 and $13, and 15,229 for CV $14. A = $8A: CH stays $05; the same scroll, CV and BASL/BASH. Returns A $8A, X $5A, Y $A5, P $B5 in all four. 15,223 cycles, and 15,222 for CV $14. Zero page written besides answer 1's: $35 (Y is saved there: $A5), and $24 for $8D. Soft switches: as answer 1, after a read of $C01F and, for $8D, a read of $C000. Inside the window for comparison (CV $12): no scroll, CV $13, BASL/BASH $D0 $05; $8D gives CH $00, P $B4, 259 cycles; $8A gives CH $05, P $B4, 252 cycles; A, X and Y come back as given.",
+   "3": "Cold start, then VTAB 23 typed to put the cursor on row 23: after it ']VTAB 23' is on row 2 and the prompt on row 23, CV $17. POKE 35,20 is then typed on row 23. Its Return scrolls the whole screen, the window still being 24 rows, so the typed line moves to row 22. The POKE runs, and the carriage return before the prompt scrolls rows 0 to 19 only; the prompt is written on row 23. After the line: ']VTAB 23' on row 0 (it was on row 2), ']POKE 35,20' on row 22, the prompt and cursor on row 23, everything else blank; CV $17. PRINT \"A\": the typed characters are echoed on row 23 after the prompt. Its Return scrolls rows 0 to 19 once; rows 20 to 23 do not move. The letter A is written at row 23, column 0, over the prompt character. Rows 0 to 19 scroll twice more (PRINT's own carriage return, and the one before the prompt), and the prompt is written at row 23, column 0, over the A. So the letter is not left on the screen and the typed text is: row 23 reads ']PRINT \"A\"' with the cursor on column 1, row 22 is still ']POKE 35,20', and rows 0 to 21 are blank (']VTAB 23' has scrolled off the top). CV $17. PRINT \"B\" and PRINT \"C\": the same each time. The typed characters overwrite row 23 from column 1, rows 0 to 19 scroll three times, and the letter at row 23, column 0, is replaced by the prompt. Row 23 ends as ']PRINT \"B\"' and then ']PRINT \"C\"'; row 22 does not change; CV is $17 after each line. From the POKE on, every character is written on row 23 and CV never changes."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-13",
+  "notes": "Reference only; 35 direct calls and seven BASIC runs, raw results in the lab's runs/lf2. The observed block is the contract's setup run as it stands, with a blank page: the same scroll (800 cells rewritten with $A0), CV $17, BASL/BASH $D0 $07. The contract's source names OpenII's choice only by a test title (a line feed below the window scrolls it and stays); the lab has not read that test. Row and column numbers were checked against the cell addresses."
+ }
 }
