@@ -243,6 +243,11 @@ def _mame_step(s: dict) -> dict:
     if op == "snapshot":
         return {"op": "snapshot", "label": s["label"]}
     if op == "record_entries":
+        if "call_via" in s:     # BASIC's CALL jump (CALLJ): a candidate ROM address
+            via = int(str(s["call_via"]), 16)
+            if not 0xC100 <= via <= 0xFFFF:
+                raise ValueError(f"call_via ${via:04X}: a ROM address")
+            return {"op": "record_entries", "call_via": via}
         return {"op": "record_entries"}
     if op == "record_rom_reads":
         return {"op": "record_rom_reads"}

@@ -272,6 +272,32 @@ class TestMameEntries(unittest.TestCase):
                         "the final RTS back into the Monitor")
         self.assertFalse(r.entries_full)
 
+    def test_basic_call_targets_in_rom_are_recorded(self):
+        # BASIC's CALL leaves from the ROM (CALLJ), so the RAM rule misses
+        # it; with call_via the ROM target is recorded, kind "basic", caller
+        # $0000.  CALL 768 goes to RAM ($0300: RTS): not recorded.  Without
+        # call_via nothing of the kind is recorded (the check can fail).
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]
+
+        def run(**rec):
+            scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+                {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+                {"op": "wait_frames", "n": 60},
+                {"op": "record_entries", **rec},
+                {"op": "type", "text": "POKE 768,96: CALL 768: CALL -936: PRINT 6*7\r"},
+                {"op": "wait_text", "text": "42", "timeout_frames": 900}]}
+            r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+            self.assertEqual(r.status, "DONE", r.detail)
+            return [e for e in r.entries if e["kind"] == "basic"]
+
+        got = run(call_via=syms["CALLJ"])
+        self.assertEqual([(e["target"], e["caller"], e["n"]) for e in got], [(0xFC58, 0x0000, 1)], got)
+        self.assertEqual(run(), [])
+        with self.assertRaises(ValueError):
+            mame._mame_step({"op": "record_entries", "call_via": "0300"})
+
     def test_display_mode_follows_hgr_and_text(self):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())

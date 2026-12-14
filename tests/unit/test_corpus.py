@@ -311,9 +311,11 @@ class TestEntryReport(unittest.TestCase):
                                              {"target": 0xE000, "caller": 0x0900, "kind": "return"},
                                              {"target": 0xC340, "caller": 0x0801, "kind": "brk"}]},
                {"title": "Two", "entries": [{"target": 0xE752, "caller": 0x4000, "kind": "jump"},
-                                             {"target": 0xD123, "caller": 0x4000, "kind": "call"}]}]
+                                             {"target": 0xD123, "caller": 0x4000, "kind": "call"},
+                                             {"target": 0xF64C, "caller": 0x0090, "kind": "jump"},
+                                             {"target": 0xFEB9, "caller": 0x0000, "kind": "basic"}]}]
         rep = corpus.entry_report(res, {0xFC58: "HOME"}, {"FOO": 0xE740, "BAR": 0xD123})
-        self.assertEqual(len(rep), 3, rep)
+        self.assertEqual(len(rep), 4, rep)
         self.assertIn("2 title(s)  $E752  call/jump", rep[1])
         self.assertIn("(OpenII: FOO+18)", rep[1])
         self.assertIn("$D123", rep[2])
@@ -321,6 +323,8 @@ class TestEntryReport(unittest.TestCase):
         self.assertNotIn("FC58", "\n".join(rep), "documented entries are not questions")
         self.assertNotIn("E000", "\n".join(rep), "returns are not entries")
         self.assertNotIn("C340", "\n".join(rep), "a BRK enters through the vector")
+        self.assertNotIn("F64C", "\n".join(rep), "BASIC's function dispatch is the ROM's own")
+        self.assertIn("$FEB9  basic", rep[3], "a BASIC CALL is a question")
 
 
 class TestOutcome(unittest.TestCase):

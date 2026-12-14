@@ -4,6 +4,33 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — the entry recorder learns BASIC's CALL
+
+Contract basic.corpus.027; contracts 185, 183 reference-measured.
+
+WingsOutOfShadow and vaults_of_zurich ran on one build of the 80-column
+work and broke on the next, and `--entries` showed nothing to explain
+it. Both do CALL -327, $FEB9, which OpenII does not list. The recorder
+counts a transfer into the ROM when the instruction before it was
+fetched from RAM; BASIC's CALL jumps from the ROM (`JMP (POKER)`), so
+every address a BASIC program CALLs had been invisible to the ranking
+since the ranking began. The jump now has a label (`CALLJ`, no byte
+changed), the recorder takes its address (`record_entries` `call_via`)
+and records the next candidate-ROM fetch after it as kind "basic", and
+`tools/corpus.py` passes this build's `CALLJ`. A self-test runs `CALL
+768` (RAM: not recorded) and `CALL -936` (recorded), and fails without
+`call_via`; two breaks of the Lua rule were each caught.
+
+The same run showed that most of the ranking was noise: BASIC's own
+function dispatch, a JMP in zero page ($90, JMPER) to the routine of
+CHR$, PEEK, LEN and the rest, counted as a jump from RAM into the ROM.
+461 titles "entered" $F64C that way. Those are where each ROM keeps its
+functions, not addresses a program chose, and the ranking leaves them
+out now. What is left, from the 30 s run of the development partition:
+four CALL targets ($FEB9, $F3DE, $F3DB, $F830), $FF15 from 20 Algebra
+Mentor disks, and a tail of addresses one or two titles call. Those not
+asked about before are basic.corpus.027.
+
 ## 2026-12-14 — what text80.window.001 left open; a boot block's cursor; neon
 
 Three tickets: text80.window.002, reset.slotboot.002 and basic.corpus.026.

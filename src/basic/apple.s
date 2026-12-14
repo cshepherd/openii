@@ -413,7 +413,9 @@ FCERRB      JMP   FCERR
 * CALL a, -65535 to 65535 (AS p.43): JSR there; its RTS goes on.
 CALLS       JSR   FRMNUM
 CALLX       JSR   GETADR            ; $F1D8 (basic.corpus.008 answer 1)
-            JMP   (POKER)
+* CALLJ: the jump to the CALL's address.  harness/lua/probe.lua's entry
+* recorder watches it (record_entries call_via), as it leaves from the ROM.
+CALLJ       JMP   (POKER)
 
 * & (AS p.122): the token's dispatch is AMPERV-1 ($3F5): see basic.s STMDSP.
 

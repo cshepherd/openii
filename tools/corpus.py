@@ -8,8 +8,9 @@
                                 [--entries] [--rom-reads] [--failed]
 
 --entries records every transfer of control from RAM into the candidate ROM
-(harness record_entries) and ranks the ROM addresses called or jumped to
-that are not documented entries, by distinct titles: the lab's questions.
+(harness record_entries), and every ROM address a BASIC program CALLs, and
+ranks the addresses that are not documented entries, by distinct titles:
+the lab's questions.
 --rom-reads records the candidate ROM addresses that code in RAM reads as
 data (harness record_rom_reads: addresses and counts, never bytes).
 --failed reruns only images whose last result with this ROM was not a
@@ -392,19 +393,29 @@ def where_in(addr: int, syms: dict[str, int]) -> str:
     return k if v == addr else f"{k}+{addr - v}"
 
 
+# BASIC's function dispatch: a JMP in zero page (JMPER, src/basic/zp.s) to the
+# function's routine, the reference's to its own.  Those are where each ROM
+# keeps its functions, not addresses a program chose.
+JMPER = 0x0090
+
+
 def entry_report(results: list[dict], documented: dict[int, str], syms: dict[str, int]) -> list[str]:
-    """ROM addresses that RAM code called or jumped to, not documented
-    entries, ranked by distinct titles.  Left out: returns into ROM, and
-    BRKs (they enter through the vector: the BREAK outcome shows them)."""
+    """ROM addresses that RAM code called or jumped to, or that a BASIC
+    program CALLed (kind "basic"), not documented entries, ranked by
+    distinct titles.  Left out: returns into ROM, BRKs (they enter through
+    the vector: the BREAK outcome shows them), and BASIC's own function
+    dispatch (a jump from JMPER)."""
     by: dict[int, dict] = {}
     for r in results:
         for e in r.get("entries", []):
             if e["kind"] in ("return", "brk") or e["target"] in documented:
                 continue
+            if e["kind"] == "jump" and e["caller"] == JMPER:
+                continue
             b = by.setdefault(e["target"], {"titles": set(), "kinds": set()})
             b["titles"].add(r["title"].lower())
             b["kinds"].add(e["kind"])
-    out = ["corpus: undocumented ROM addresses entered from RAM, ranked by distinct titles"]
+    out = ["corpus: undocumented ROM addresses entered from RAM or by CALL, ranked by distinct titles"]
     for t, b in sorted(by.items(), key=lambda kv: (-len(kv[1]["titles"]), kv[0])):
         out.append(f"  {len(b['titles']):3d} title(s)  ${t:04X}  {'/'.join(sorted(b['kinds'])):<10} "
                    f"(OpenII: {where_in(t, syms)})  {', '.join(sorted(b['titles']))[:60]}")
@@ -421,9 +432,14 @@ def snapshot_times(seconds: int) -> list[int]:
 
 
 def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str],
-              entries: bool = False, rom_reads: bool = False) -> dict:
+              entries: bool = False, rom_reads: bool = False, call_via: int | None = None) -> dict:
+    """call_via: this build's CALLJ, BASIC's jump to a CALL's address, so that
+    --entries also records the ROM addresses BASIC programs CALL."""
     marks = snapshot_times(seconds)
-    steps = ([{"op": "record_entries"}] if entries else []) + ([{"op": "record_rom_reads"}] if rom_reads else [])
+    rec = {"op": "record_entries"}
+    if call_via is not None:
+        rec["call_via"] = f"{call_via:04X}"
+    steps = ([rec] if entries else []) + ([{"op": "record_rom_reads"}] if rom_reads else [])
     last = 0
     for s in marks:
         steps += [{"op": "wait_frames", "n": (s - last) * 60}, {"op": "snapshot", "label": f"t{s}"}]
@@ -569,7 +585,8 @@ def main() -> int:
     t0 = time.time()
 
     def one(img: dict) -> dict:
-        res = run_image(img, rom, target, a.seconds, names, entries=a.entries, rom_reads=a.rom_reads)
+        res = run_image(img, rom, target, a.seconds, names, entries=a.entries, rom_reads=a.rom_reads,
+                        call_via=int(syms["CALLJ"], 16))
         with lock:
             results.append(res)
             print(f"corpus: [{len(results)}/{len(todo)} {time.time() - t0:6.0f}s] {img['title'][:34]:<34} "

@@ -120,29 +120,42 @@ end
 -- region's: only that verdict leaves MAME, never a byte.  A language-card
 -- copy of the candidate's own code would count as ROM.  The caller's opcode
 -- (RAM) gives the kind; nothing else about the caller is read.
+-- call_via (optional): the candidate's address of BASIC's JMP to a CALL's
+-- address (CALLJ).  That transfer leaves from the ROM, so the rule above
+-- misses it; a candidate-ROM fetch straight after a fetch at call_via is
+-- recorded as kind "basic", caller $0000 (the caller is a BASIC line).
 local entries, nentries = {}, 0
 local MAX_ENTRIES = 4000
 local KIND = {[0x20] = "call", [0x4C] = "jump", [0x6C] = "jump", [0x7C] = "jump",
               [0x60] = "return", [0x40] = "return", [0x00] = "brk"}
-local function start_entries()
+local function record_entry(key, kind)
+  local e = entries[key]
+  if e then
+    e.n = e.n + 1
+  elseif nentries < MAX_ENTRIES then
+    nentries = nentries + 1
+    entries[key] = {n = 1, kind = kind, frame = screen:frame_number()}
+  end
+end
+local function start_entries(call_via)
   if openii_entry_tap then return end
   local reg = machine.memory.regions[":maincpu"]
   local last_op, last_code = 0xFFFF, 0   -- recording starts with no RAM caller
+  local after_call = false
   local state_pc = cpu.state["PC"]
   openii_entry_tap = space:install_read_tap(0x0000, 0xFFFF, "openii_entries", function(off, data, mask)
     if off ~= state_pc.value then return data end
+    local was_call = after_call
+    after_call = (call_via ~= nil and off == call_via)
     if off < 0xC000 then
       last_op, last_code = off, data & 0xFF
     elseif off >= 0xC100 then
-      if last_op < 0xC000 and reg and reg:read_u8(off - 0xC000) == (data & 0xFF) then
+      local candidate = reg and reg:read_u8(off - 0xC000) == (data & 0xFF)
+      if was_call and candidate then
+        record_entry(off * 65536, "basic")
+      elseif last_op < 0xC000 and candidate then
         local key = off * 65536 + last_op
-        local e = entries[key]
-        if e then
-          e.n = e.n + 1
-        elseif nentries < MAX_ENTRIES then
-          nentries = nentries + 1
-          entries[key] = {n = 1, kind = KIND[last_code] or "other", frame = screen:frame_number()}
-        end
+        record_entry(key, KIND[last_code] or "other")
       end
       last_op = 0xFFFF   -- now in ROM (or a card's): not RAM
     end
@@ -335,7 +348,7 @@ openii_probe_sub = emu.add_machine_frame_notifier(function()
     start_screen_writes()
     step = step + 1
   elseif s.op == "record_entries" then
-    start_entries()
+    start_entries(s.call_via)
     step = step + 1
   elseif s.op == "snapshot" then
     snap(s.label)
