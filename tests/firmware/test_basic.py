@@ -74,8 +74,8 @@ class TestStart(unittest.TestCase):
         self.assertEqual(m.peek(0x0800, 3), bytes(3))
         self.assertEqual(m.peek(ERRFLG)[0], 0)
         self.assertEqual(m.peek(0x0A)[0], 0x4C)                   # USR's JMP (p.45)
-        self.assertEqual(m.peek(0x00)[0], 0x4C)                   # the prompt, and
-        self.assertEqual(m.peek(0x03)[0], 0x4C)                   # string output (basic.start.001)
+        self.assertEqual(m.peek(0x00, 3), bytes([0x4C, 0x3C, 0xD4]))   # the prompt, and
+        self.assertEqual(m.peek(0x03, 3), bytes([0x4C, 0x3A, 0xDB]))   # string output (basic.start.001 answer 4)
 
     def test_cold_start_leaves_the_ampersand_jump_alone(self):
         # basic.start.001 answer 3: $3F5-$3F7 are not written (DOS sets them).
@@ -188,6 +188,15 @@ class TestErrors(unittest.TestCase):
         s = Session()
         self.assertEqual(s.out("10 PRINT 1: STOP: PRINT 2", "RUN"), ["1", "BREAK IN 10"])  # p.39
         self.assertEqual(s.out("CONT"), ["2"])
+
+
+    def test_stop_and_end_take_nothing_after_them(self):
+        # AS pp.38-39 give neither a parameter: what follows is a syntax
+        # error at that statement, and the program does not stop quietly
+        for word_ in ("STOP", "END"):
+            with self.subTest(word=word_):
+                s = Session()
+                self.assertEqual(s.out(f"10 PRINT 1: {word_} 5: PRINT 2", "RUN"), ["1", "", "?SYNTAX ERROR IN 10"])
 
     def test_ctrl_c_under_onerr_is_code_255(self):
         s = Session()

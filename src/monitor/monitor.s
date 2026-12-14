@@ -119,8 +119,15 @@ CMD_SRCH    LDX   #$20
 *@unit
 * INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on
 * return (monitor.f88e.insds.001).
+* $F893 (INSRTS) is called by three Tangled Tales data disks, which use
+* nothing it returns: any routine there that returns serves them
+* (basic.corpus.019 answer 3).  It is an RTS, which INSLEN steps over as
+* the operand of a BIT ($6060, in RAM: read and ignored).
 INSLEN_I    STA   INSOP
             LDX   #$0E
+            DB    $2C               ; BIT abs: the next two bytes
+INSRTS      RTS                     ; $F893
+            DB    $60
             JMP   HCALLX
 
 *@unit

@@ -56,7 +56,8 @@ HFILLC      LDA   HTMP
             CMP   #$FC              ; C: bits 1-6 of HTMP all set
             RTS
 
-* HSHPC: draw the shape at SPTR from the pen.  Each byte holds sections
+* HSHPC: draw the shape at SPTR from the pen, Y = the rotation (bits 4-5
+* count).  Each byte holds sections
 * A (bits 0-2), B (bits 3-5), C (bits 6-7), done in that order; a section
 * is skipped when it and every later one in the byte are zero; a zero byte
 * ends the shape (AS p.92).  In A and B, bit 2 means plot before moving;
@@ -71,7 +72,9 @@ HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
             STZ   HCOLL
             JSR   HPENXY            ; start at the plotting position, which
                                     ;   a DRAW without AT inherits
-            LDA   HROT              ; quarter turns, clockwise (AS p.99)
+            TYA                     ; the rotation, as the caller gave it
+                                    ;   (HPENXY keeps Y): quarter turns,
+                                    ;   clockwise (AS p.99)
             LSR
             LSR
             LSR

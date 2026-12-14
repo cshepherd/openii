@@ -965,15 +965,6 @@ DECBLT      DEC   {HIGHTR+$01}
 * NUMLEV LOCATIONS NEED NOT CALL THIS.
 * ON EXIT:
 * [A] AND [X] HAVE BEEN MODIFIED.
-GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
-            ADC   #{{{$02*NUMLEV}+{$03*ADDPRC}}+$0D} ; MAKE SURE 2*NUMLEV+13 LOCS
-* (13 BECAUSE OF FBUFFR)
-            BCS   OMERR                  ; WILL REMAIN IN STACK.
-            STA   INDEX
-            TSX                          ; GET STACKED.
-            CPX   INDEX                  ; COMPARE.
-            BCC   OMERR                  ; IF STACK.LE.INDEX1, OM.
-            RTS
 * [Y,A] IS A CERTAIN ADDRESS. "REASON" MAKES SURE
 * IT IS LESS THAN [FRETOP].
 REASON      CPY   {FRETOP+$01}
@@ -1035,9 +1026,11 @@ ERRFIN      JSR   STROUT                 ; OUTPUT IT.
 * (basic.start.001 answer 8).  Entered with S at most 6 below where DOS
 * reset it ($D4F2): this CR reaches the output hook after just 6 bytes
 * (basic.dos.001; OUTDO delays after the character, not before).
+* MAIN is $D43C, which DOS 3.3 enters for the prompt with the program,
+* variables and ONERR kept (basic.dos.001), and MAINNC $D43F.
 READY
 MAIN        JSR   CRDO
-MAINNC      LDA   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
+MAINNC      LDX   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             JSR   INLINP                 ; GET A LINE FROM TERMINAL.
             BIT   RUNFLG                 ; OpenII: a run-only program runs
             BMI   RUNONLY                ; at any line (basic.tape.001 answer 2)
@@ -1051,10 +1044,25 @@ MAINNC      LDA   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             BEQ   MAIN                   ; IF BLANK LINE, GET ANOTHER.
             LDX   #$FF                   ; SET DIRECT LINE NUMBER.
             STX   {CURLIN+$01}
-            BCC   MAIN1                  ; IS A LINE NUMBER. NOT DIRECT.
+            BCC   MAIN1J                 ; IS A LINE NUMBER. NOT DIRECT.
             JSR   CRUNCH                 ; COMPACTIFY.
             JMP   GONE                   ; EXECUTE IT.
 RUNONLY     JMP   FINI
+MAIN1J      JMP   MAIN1
+* OpenII: GETSTK is here, at the end of the unit, so that MAIN can sit on
+* $D43C.
+GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
+            ADC   #{{{$02*NUMLEV}+{$03*ADDPRC}}+$0D} ; MAKE SURE 2*NUMLEV+13 LOCS
+* (13 BECAUSE OF FBUFFR)
+            BCS   OMERR                  ; WILL REMAIN IN STACK.
+            STA   INDEX
+            TSX                          ; GET STACKED.
+            CPX   INDEX                  ; COMPARE.
+            BCC   OMERR                  ; IF STACK.LE.INDEX1, OM.
+            RTS
+*@unit
+* OpenII: a unit of its own, so that neither half needs a gap of 300 bytes
+* between the pinned entries.
 MAIN1       JSR   LINGET                 ; READ LINE NUMBER INTO "LINNUM".
             JSR   CRUNCH
             STY   COUNT                  ; RETAIN CHARACTER COUNT.
@@ -1179,17 +1187,18 @@ LNKRTS      RTS
 * ARE TYPED, NO ECHOING IS DONE UNTIL A BACKARROW OR @ OR CR
 * IS TYPED. CONTROL-G WILL BE TYPED FOR EACH EXTRA CHARACTER.
 * THE ROUTINE IS ENTERED AT INLIN.
-* OpenII: INLINP prompts with the character in A (Monitor GETLN), INLIN
-* reads without a prompt (GETLN1).
-INLINP      STA   CQPRMP
+* OpenII: INLINP ($D52E) prompts with the character in X (Monitor GETLN),
+* INL80 ($D52C) with $80, which shows nothing; INPUT with its own prompt
+* reads through GETLN1 and INLEND.  The line comes back with bit 7 clear
+* and $00 where the return was, A = $00 and Y:X = $01FF (basic.corpus.018
+* answer 2).
+INL80       LDX   #$80
+INLINP      STX   CQPRMP
             JSR   GETLN                  ; GET A LINE ONTO PAGE 2 (OpenII: no CR first)
-            BRA   INLEND
-INLIN       JSR   GETLN1
-INLEND      CPX   #$EF
+INLEND      CPX   #$EF                   ; (after GETLN1 too: INPUT's own prompt)
             BCC   GDBUFS                 ; NOT TOO MANY CHARACTERS (OpenII: upstream BCS)
             LDX   #$EF
-GDBUFS      LDA   #$00                   ; PUT A ZERO AT THE END
-            STA   BUF,X
+GDBUFS      STZ   BUF,X                  ; PUT A ZERO AT THE END
             TXA
             BEQ   NOCHR
 LOPBHT      LDA   {BUF-$01},X
@@ -1197,7 +1206,7 @@ LOPBHT      LDA   {BUF-$01},X
             STA   {BUF-$01},X
             DEX
             BNE   LOPBHT
-NOCHR       LDA   #$00
+NOCHR       TXA                          ; $00
             LDX   #<{BUF-$01}            ; POINT AT THE BEGINNING
             LDY   #>{BUF-$01}
             RTS
@@ -1375,8 +1384,12 @@ FLNRTS      RTS                          ; RETURN TO CALLER.
 * THE "NEW" COMMAND CLEARS THE PROGRAM TEXT AS WELL
 * AS VARIABLE SPACE.
 SCRATH      BNE   FLNRTS                 ; MAKE SURE THERE IS A TERMINATOR.
+* OpenII: SCRTCH is at $D64B, RUNC at $D665 and CLEARC at $D66C, where
+* programs and DOS enter them (basic.corpus.001, basic.dos.001,
+* basic.corpus.003): the code between is laid out to that, with the end of
+* the program ($AF-$B0) set in line.
 SCRTCH      LDA   #$00                   ; GET A CLEARER.
-            TAY                          ; SET UP INDEX.
+            LDY   #$00                   ; SET UP INDEX.
             STA   (TXTTAB),Y             ; CLEAR	FIRST LINK.
             INY
             STA   (TXTTAB),Y
@@ -1384,10 +1397,14 @@ SCRTCH      LDA   #$00                   ; GET A CLEARER.
             CLC
             ADC   #$02
             STA   VARTAB                 ; SETUP [VARTAB].
+            STA   PRGEND                 ; OpenII: THE END OF PROGRAM ($AF)
             LDA   {TXTTAB+$01}
             ADC   #$00
             STA   {VARTAB+$01}
-            JSR   SETPGE                 ; OpenII: THE END OF PROGRAM ($AF)
+            STA   {PRGEND+$01}
+* RUNC ($D665): run state reset: TXTPTR, DATA and CONT reset, variables
+* and strings freed (ARYTAB, STREND := VARTAB; FRETOP := MEMSIZ), the stack
+* reset under the caller's return; returns A = 0, which DOS stores.
 RUNC        JSR   STXTPT
             LDA   #$00                   ; SET ZERO FLAG
 * THIS CODE IS FOR THE CLEAR COMMAND.
@@ -1689,13 +1706,13 @@ ISCRTS      RTS
 ISCNTC      LDA   $C000                  ; CHECK THE CHARACTER
             CMP   #$83
             BEQ   ISCCAP
-            RTS
+STOPRT      RTS
 ISCCAP      JSR   CTRLC                  ; OpenII: ONERR takes ctrl-C as code 255
             JSR   INCHR
             CMP   #$03                   ; OpenII: upstream CMP #$83 never matched
 STOP        BCS   STOPC                  ; MAKE [C] NONZERO AS A FLAG.
 END         CLC
-STOPC       BNE   CONTRT                 ; RETURN IF NOT CONT-C OR
+STOPC       BNE   STOPRT                 ; RETURN IF NOT CONT-C OR
 * IF NO TERMINATOR FOR STOP OR END.
 * [C]=0 SO WILL NOT PRINT "BREAK".
             LDA   TXTPTR
@@ -1717,8 +1734,12 @@ ENDCON      BCC   GORDY                  ; CARRY CLEAR SO DON'T PRINT "BREAK".
             LDY   #>BRKTXT
             JMP   ERRFIN
 GORDY       JMP   READY                  ; TYPE "READY".
+*@unit
+* OpenII: CONTX ($D898) is CONT for a caller: TXTPTR and CURLIN from
+* OLDTXT and OLDLIN, A/Y = OLDLIN, X = the error's code (basic.corpus.018
+* answer 7).
 CONT        BNE   CONTRT                 ; MAKE SURE THERE IS A TERMINATOR.
-            LDX   #ERRCN                 ; CONTINUE ERROR.
+CONTX       LDX   #ERRCN                 ; CONTINUE ERROR.
             LDY   {OLDTXT+$01}           ; A STORED TXTPTR OF ZERO IS SETUP
 * BY STKINI AND INDICATES THERE IS
 * NOTHING TO CONTINUE.
@@ -2158,14 +2179,15 @@ INPUT
             JSR   SYNCHR
             JSR   STRPRT                 ; PRINT IT OUT.
             JSR   INPSET
-            JSR   INLIN                  ; NO "?"
+            JSR   GETLN1                 ; NO "?"
+            JSR   INLEND
             BRA   INPGOT
 * OpenII: "?" goes out before the direct-mode check (direct INPUT shows
 * "?" and then the error), and before the line is read with $80 as the
 * prompt (basic.input.prefix.001 answers 1-3, the stand-in observation).
 NOTQTI      JSR   OUTQST
             JSR   INPSET
-            JSR   QIN80
+            JSR   INL80
             BRA   INPGOT
 GETAGN      JSR   QINLIN                 ; TYPE "?" AND INPUT A LINE OF TEXT.
 INPGOT      LDA   BUF
@@ -2181,8 +2203,7 @@ INPSET      JSR   ERRDIR                 ; USE COMMON ROUTINE SINCE DEF DIRECT
 * OpenII: "?" through OUTDO, then the line with the prompt $80: what
 * BASIC.SYSTEM's hooks see (basic.input.prefix.001 answer 2).
 QINLIN      JSR   OUTQST                 ; "?"
-QIN80       LDA   #$80                   ; OpenII: $D52C
-            JMP   INLINP
+            JMP   INL80
 READST      LDX   DATPTR                 ; GET LAST DATA LOCATION.
             LDY   {DATPTR+$01}
             DB    $A9                    ; LDAI TYA TO MAKE IT NONZERO.
@@ -3923,9 +3944,9 @@ CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answe
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
-* OpenII: five spare bytes, so CONINT, CONINB and GETADR fall on $E6FB,
-* $E6FE and $E752.
-            DS    5
+* OpenII: four spare bytes, so CONINT, CONINB, COMBYT and GETADR fall on
+* $E6FB, $E6FE, $E74C and $E752.
+            DS    4
 * THE "VAL" FUNCTION TAKES A STRING AND TURNS IT INTO
 * A NUMBER BY INTERPRETING THE ASCII DIGITS ETCQ
 * EXCEPT FOR THE PROBLEM THAT A TERMINATOR MUST BE SUPPLIED
@@ -3968,8 +3989,8 @@ VALRTS      RTS                          ; ALL DONE WITH STRINGS.
 *----------------------------------------------------------------------
 GETNUM      JSR   FRMNUM                 ; GET ADDRESS.
             JSR   GETADR                 ; GET THAT LOCATION.
-COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.
-            BRA   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
+COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.  ($E74C)
+            JMP   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
 GETADR      LDA   FACEXP                 ; OpenII: SIZE FIRST, SO -65536 IS
             CMP   #$91                   ; REFUSED (basic.corpus.002 answer 5)
             BCS   GOFUC                  ; FUNCTION CALL ERROR.

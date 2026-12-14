@@ -1,27 +1,53 @@
 {
-  "id": "monitor.lores.002",
-  "entry": "HLINE",
-  "status": "pending_reference_measurement",
-  "source": "OpenII's lo-res rewrite of 2026-12-13 (PLOT, HLINE and VLINE laid on $F800, $F819 and $F828): the measured cases (monitor.hline.entry.001, monitor.vline.entry.001, monitor.lores.001) all have the start at or before the end. basic.timing.entries.001 answer 2 ($FBC1 called from RAM by 4 images).",
-  "description": "Lo-res and row-address details no contract has measured: the lines entered with their start past their end, the flags PLOT and SCRN return, and $FBC1 called directly. Only registers, flags, zero page, screen memory and cycles are asked for: no ROM code. The local run is the first case of question 1 and only checks that it returns.",
-  "setup": {
-    "text_window": true,
-    "a": "05",
-    "y": "0C",
-    "x": "5A",
-    "mem": {
-      "002C": "0A",
-      "0030": "DD"
-    }
+ "id": "monitor.lores.002",
+ "entry": "HLINE",
+ "status": "measured",
+ "source": "OpenII's lo-res rewrite of 2026-12-13 (PLOT, HLINE and VLINE laid on $F800, $F819 and $F828): the measured cases (monitor.hline.entry.001, monitor.vline.entry.001, monitor.lores.001) all have the start at or before the end. basic.timing.entries.001 answer 2 ($FBC1 called from RAM by 4 images).",
+ "description": "Lo-res and row-address details no contract has measured: the lines entered with their start past their end, the flags PLOT and SCRN return, and $FBC1 called directly. Only registers, flags, zero page, screen memory and cycles are asked for: no ROM code. The local run is the first case of question 1 and only checks that it returns.",
+ "setup": {
+  "text_window": true,
+  "a": "05",
+  "y": "0C",
+  "x": "5A",
+  "mem": {
+   "002C": "0A",
+   "0030": "DD"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$F819 HLINE entered with Y greater than H2 ($2C), as in the setup (row 5, Y $0C, H2 $0A, COLOR $DD, every cell $A0): which cells of text page 1 change; A, X, Y and P on return; $26-$27 and $2E; cycles. The same with Y $0B (H2 + 1) and with Y $30 (past the row's 40 columns) and H2 $0A.",
+  "$F828 VLINE entered with A greater than V2 ($2D): column 5, A $0C, V2 $0A, COLOR $DD: which cells change; A, X, Y and P on return; cycles. The same with A $0B (V2 + 1), and with A $2E and V2 $31 (rows 46 to 49, past the 48 rows): which memory is written.",
+  "$F800 PLOT: P on return, entered with P $24 and with P $25, for an even row and an odd row (row 10 and row 11, column 5, COLOR $DD over $F0): is C changed, and what are N and Z taken from?",
+  "$F871 SCRN: P on return for rows 4 and 5 of column 3 with $0503 = $5A, and again with $0503 = $F0 and $0F, entered with P $24 and with P $25: what C, N and Z are taken from.",
+  "$FBC1 called directly with A = $05, $06, $0C and $17, window left 0 and again with WNDLFT $20 = 3: BASL/BASH $28-$29, A, X, Y and P on return (N, Z and C in each case, entered with P $24 and with P $E7); any other zero-page byte written; cycles. With A = $18 and $FF (past the 24 rows): the same."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "D0",
+   "x": "5A",
+   "y": "0C",
+   "p": "35",
+   "mem": {
+    "050C": "D0",
+    "0026": "0005",
+    "002E": "F0"
+   }
   },
-  "assert": {
-    "returns": true
+  "masks": {},
+  "answers": {
+   "1": "Measured as the contract's text_window setup asks (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF, every visible cell of text page 1 set to $A0), then each case's registers and memory, called from the lab's own stub with S = $F0 and P = $24 unless said. P values are as MAME reports them, with bit 4 set (entry $24 reads back as $34). HLINE plots one cell and returns: with the start at or past H2 it plots the starting column and stops there; it does not run on or wrap. Row 5, Y $0C, H2 $0A, COLOR $DD: $050C (text row 2, column 12) goes from $A0 to $D0 (lo-res row 5 is the upper nibble) and nothing else on the page changes. Returns A $D0 (the byte stored), X $5A, Y $0C (not advanced), P $35; $26-$27 = $00 $05, $2E = $F0; 116 cycles; S as before the call. Y $0B (H2 + 1): the same at $050B: A $D0, X $5A, Y $0B, P $35, $26-$27 $00 $05, $2E $F0, 116 cycles. Y $30: one cell again, at the row's base address plus $30: $0530, which is text row 10, column 8 (lo-res row 21), $A0 to $D0; A $D0, X $5A, Y $30, P $35, $26-$27 $00 $05, $2E $F0, 116 cycles. No column check is made. Also tried, each one cell and 116 cycles: Y $0A (equal to H2): $050A, P $37. Y $27: $0527, P $35. Y $28: $0528 (text row 10, column 0), P $35. Y $90: $0590 (text row 3, column 16), P $B5. Flags on return: C set in every case; Z set only when Y equals H2; N set only for Y $90. That is what comparing the last column plotted with H2 gives (N from the 8-bit difference). V is as PLOT leaves it (answer 3): row 5 is odd, so V is clear even when set on entry (P $E6 on entry gave $35). The six stack bytes below the return address ($01E9-$01EE) are used as working space.",
+   "2": "VLINE plots one cell and returns, as HLINE does. Column 5, A $0C, V2 $0A, COLOR $DD: $0705 (text row 6, column 5; lo-res row 12 is its low nibble) goes from $A0 to $AD; nothing else on the page changes. Returns A $0C (the row, not advanced), X $5A, Y $05, P $35; $26-$27 = $00 $07, $2E = $0F; 121 cycles. A $0B (V2 + 1): $0685 (text row 5; lo-res row 11 is its upper nibble) goes to $D0; A $0B, X $5A, Y $05, P $35; $26-$27 = $80 $06, $2E = $F0; 123 cycles. A $0A (equal to V2): $0685 goes to $AD, P $37, 122 cycles. A $2E with V2 $31: four plots, rows 46 to 49, with no row check. Rows 46 and 47 set $07D5 (text row 23, column 5) to $DD. Rows 48 and 49 write $047D twice, leaving $DD there: the row address for a 25th text row comes out as $0478, the same value $FBC1 gives for A $18 (answer 5), and $047D is one of the screen holes, not a visible cell. No visible cell other than $07D5 changes, and no other memory is written but $26, $27, $2E and the stack working space ($01E8-$01EE). Returns A $31, X $5A, Y $05, P $37; $26-$27 = $78 $04, $2E = $F0; 461 cycles. Single rows for comparison: A and V2 both $2F: $07D5 goes to $D0, 123 cycles, P $37. A and V2 both $30: only $047D is written (its low nibble; it held $FF and became $FD), 121 cycles, P $37. A $8C with V2 $0A: one plot, at $0705 (the row address repeats), A $8C, P $B5, 121 cycles. Flags on return: as after comparing the last row plotted with V2: C set in every case, Z set when they are equal, N from the 8-bit difference. V is as PLOT leaves it for the last row (answer 3): A $0C entered with P $E6 returned $75.",
+   "3": "C is changed: PLOT returns with C clear whatever it was on entry. Row 10 (even), column 5, COLOR $DD over $F0: the cell becomes $FD; A $FD, X $5A, Y $05, P $B4 entered with P $24 and the same entered with P $25. Row 11 (odd): the cell becomes $D0; A $D0, P $B4 from both. N and Z are from the byte stored in the cell, which is also A on return. More cases (COLOR over the cell: A, P): row 10: $00 over $00: $00, $36. $00 over $F0: $F0, $B4. $00 over $0F: $00, $36. $DD over $00: $0D, $34. $77 over $00: $07, $34. Row 11: $00 over $00: $00, $36. $00 over $F0: $00, $36. $00 over $0F: $0F, $34. $DD over $00: $D0, $B4. $77 over $00: $70, $34. V depends on the row: kept on an even row, clear after an odd row. Entered with P $E7 (N, V, Z and C set) and COLOR $DD over $A0, all 24 even rows 0-46 returned P $F4 (A $AD) and all 24 odd rows 1-47 returned P $B4 (A $D0). I stayed set and D clear (not tried otherwise). X and Y are unchanged. Zero page written: $26, $27 and $2E only. Cycles: 97, 98, 98, 99 for rows 0, 1, 2, 3, repeating every four rows (row 10: 98, row 11: 99).",
+   "4": "Column 3 (cell $0503 is text row 2; row 4 is its low nibble and row 5 its high nibble). The results are the same entered with P $24 and with P $25, so C on entry is not used. $0503 = $5A: row 4 returns A $0A, P $34; row 5 returns A $05, P $35. $0503 = $F0: row 4 A $00, P $36; row 5 A $0F, P $34. $0503 = $0F: row 4 A $0F, P $34; row 5 A $00, P $37. Also $00: A $00, P $36 on both rows; $FF: row 4 A $0F, P $34; row 5 A $0F, P $35. So: N is always clear (A is 0-15). Z is set when the colour returned is 0. C is clear for an even row; for an odd row it equals bit 3 of the screen byte (set for $5A, $0F and $FF, clear for $F0 and $00). V is kept: entered with P $E7, $5A returned P $74 for row 4 and $75 for row 5. X and Y are unchanged. Zero page written: $26-$27 only (the row address, $00 $05 here); $2E is not written. Cycles: 77 for the even row, 84 for the odd row.",
+   "5": "$FBC1 takes the text row in A and stores that row's address in BASL/BASH; nothing else is read. X, Y and the flags on entry do not matter, and the window's left edge is not added: WNDLFT 0 and 3 gave identical results in every case. A $05: $28-$29 = $80 $06 ($0680). A $06: $00 $07. A $0C: $28 $06. A $17: $D0 $07. Returns A = the low byte (BASL), X and Y unchanged ($5A and $77 here). Flags: C is clear on return, entered clear or set. Even row: N clear, V as on entry, Z set when BASL is $00 (rows 0, 2, 4 and 6): A $06 returns P $36 entered with $24 and $76 entered with $E7; A $0C returns $34 and $74. Odd row: N and V both set, Z clear: A $05 and A $17 return P $F4 entered with $24 and with $E7. All 24 rows 0-23 were tried with both entry values and follow this. No other zero page is written: only $28 and $29, and one stack byte below the return address as working space. Cycles: 46 for an even row, 47 for an odd row. Past the 24 rows there is no check: A $18 gives $28-$29 = $78 $04 ($0478, the screen-hole bytes of the first row group), A $78, P $34 entered with $24 and $74 with $E7, 46 cycles. A $FF gives $F8 $07 ($07F8), A $F8, P $F4 from both, 47 cycles."
   },
-  "questions": [
-    "$F819 HLINE entered with Y greater than H2 ($2C), as in the setup (row 5, Y $0C, H2 $0A, COLOR $DD, every cell $A0): which cells of text page 1 change; A, X, Y and P on return; $26-$27 and $2E; cycles. The same with Y $0B (H2 + 1) and with Y $30 (past the row's 40 columns) and H2 $0A.",
-    "$F828 VLINE entered with A greater than V2 ($2D): column 5, A $0C, V2 $0A, COLOR $DD: which cells change; A, X, Y and P on return; cycles. The same with A $0B (V2 + 1), and with A $2E and V2 $31 (rows 46 to 49, past the 48 rows): which memory is written.",
-    "$F800 PLOT: P on return, entered with P $24 and with P $25, for an even row and an odd row (row 10 and row 11, column 5, COLOR $DD over $F0): is C changed, and what are N and Z taken from?",
-    "$F871 SCRN: P on return for rows 4 and 5 of column 3 with $0503 = $5A, and again with $0503 = $F0 and $0F, entered with P $24 and with P $25: what C, N and Z are taken from.",
-    "$FBC1 called directly with A = $05, $06, $0C and $17, window left 0 and again with WNDLFT $20 = 3: BASL/BASH $28-$29, A, X, Y and P on return (N, Z and C in each case, entered with P $24 and with P $E7); any other zero-page byte written; cycles. With A = $18 and $FF (past the 24 rows): the same."
-  ]
+  "reviewer": "cshepherd",
+  "date": "2026-12-13",
+  "notes": "Reference only; 170 direct calls, raw results in the lab's runs/lo2. The observed block is the contract's setup (the first case of question 1). The cells named as screen holes ($047D) held $FF in the lab's cold-started machine; only the nibble written is the reference's doing."
+ }
 }

@@ -286,8 +286,9 @@ class TestPlacement(unittest.TestCase):
         # 3+3 and the 7 then holds only one 5.  The search finds 5 | 4+3 | 5+3.
         units, gaps = self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)]
         self.assertIsNone(build.pack_fill(units, gaps))
-        placed = build.pack(units, gaps)
-        self.assertEqual(sorted(sum(u.size for u in us) for us in placed.values()), [5, 7, 8])
+        for search in (build.pack_search, build.pack):
+            placed = search(units, gaps)
+            self.assertEqual(sorted(sum(u.size for u in us) for us in placed.values()), [5, 7, 8])
 
     def test_size_order_refuses_room_that_only_adds_up(self):
         # 20 bytes into two gaps of 10, but no two of 7, 7, 6 share one.
@@ -295,9 +296,67 @@ class TestPlacement(unittest.TestCase):
             build.pack(self.units(7, 7, 6), [(0, 9), (100, 109)])
 
     def test_size_order_search_gives_up_after_its_step_limit(self):
-        with mock.patch.object(build, "PACK_SEARCH_STEPS", 3):
+        with mock.patch.object(build, "PACK_SEARCH_STEPS", 3), mock.patch.object(build, "PACK_TIER_STEPS", 0):
             with self.assertRaisesRegex(build.BuildError, "fits no gap"):
                 build.pack(self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)])
+
+    # Pack 1 on 2026-12-13, when six entries were added: the gaps between
+    # its pinned units and fixed entries in address order, and its other
+    # units, largest first.  57 bytes to spare.
+    P1_GAPS = [915, 8, 125, 46, 3, 11, 174, 2, 301, 57, 7, 35, 13, 29, 146, 5, 11, 33, 4, 55, 26, 63, 2, 100,
+               120, 26, 248, 4, 1, 193, 148, 182, 28, 12, 35, 2, 51, 1, 53, 31, 20, 18, 279, 26, 24, 203, 173,
+               123, 9, 11, 266, 6, 60, 13, 60, 217, 130, 13, 79, 134, 1, 43, 3, 135, 19]
+    P1_UNITS = [481, 400, 286, 246, 240, 206, 199, 178, 164, 144, 144, 128, 110, 104, 104, 101, 98, 78, 73, 67,
+                66, 64, 64, 61, 59, 59, 59, 57, 55, 55, 51, 50, 50, 49, 45, 43, 41, 36, 34, 32, 30, 29, 28, 28,
+                28, 25, 25, 25, 24, 24, 24, 24, 23, 22, 20, 20, 19, 18, 17, 17, 17, 17, 16, 16, 15, 15, 14, 13,
+                13, 13, 11, 11, 10, 9, 9, 9, 8, 8, 7, 7, 7, 6, 5, 4, 3, 0]
+
+    def p1(self):
+        gaps = [(0x1000 * i, 0x1000 * i + size - 1) for i, size in enumerate(self.P1_GAPS)]
+        return self.units(*self.P1_UNITS), gaps
+
+    def assert_packed(self, placed, units, gaps):
+        self.assertEqual(sorted(u.name for us in placed.values() for u in us), sorted(u.name for u in units))
+        room = {lo: hi - lo + 1 for lo, hi in gaps}
+        for lo, us in placed.items():
+            self.assertLessEqual(sum(u.size for u in us), room[lo], f"gap ${lo:04X}")
+
+    def test_size_order_searches_the_large_units_and_fills_the_rest(self):
+        # Filling strands the 206-byte unit, and the search over all 85 in
+        # order does not get there (24 s for its two million steps; 20,000
+        # here).  The tiers do, in a few dozen fills.
+        units, gaps = self.p1()
+        self.assertIsNone(build.pack_fill(units, gaps))
+        with mock.patch.object(build, "PACK_SEARCH_STEPS", 20_000):
+            self.assertIsNone(build.pack_search(units, gaps))
+            with mock.patch.object(build, "PACK_TIER_STEPS", 0):
+                with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+                    build.pack(units, gaps)
+            placed = build.pack(units, gaps)
+            self.assertEqual(placed, build.pack(units, gaps), "and the same each time")
+        self.assert_packed(placed, units, gaps)
+
+    def test_tiers_stop_at_their_budget(self):
+        units, gaps = self.p1()
+        with mock.patch.object(build, "PACK_TIER_FILLS", 3):
+            self.assertIsNone(build.pack_tiers(units, gaps))
+        with mock.patch.object(build, "PACK_TIER_STEPS", 5):
+            self.assertIsNone(build.pack_tiers(units, gaps))
+
+    def test_tiers_need_room_that_is_there(self):
+        # 28 bytes into 10, 10 and 8, but only one 7 has a 3 to fill its 10
+        self.assertIsNone(build.pack_tiers(self.units(7, 7, 7, 3, 2, 2), [(0, 9), (100, 109), (200, 207)]))
+        units, gaps = self.units(7, 6, 5, 4, 3, 3), [(0, 9), (100, 109), (200, 207)]
+        self.assert_packed(build.pack_tiers(units, gaps), units, gaps)
+
+    def test_a_unit_of_no_bytes_is_placed_by_every_fallback(self):
+        # (an EQU-only unit; filling once left it over, as it adds to no sum)
+        units, gaps = self.units(5, 5, 4, 3, 3, 0), [(0, 5), (100, 106), (200, 207)]
+        for fallback in (build.pack_tiers, build.pack_search, build.pack):
+            with self.subTest(fallback=fallback.__name__):
+                self.assert_packed(fallback(units, gaps), units, gaps)
+        units, gaps = self.units(6, 5, 5, 5, 0), [(0, 9), (100, 110)]
+        self.assert_packed(build.pack_fill(units, gaps), units, gaps)
 
     def test_source_order_overflow_is_refused(self):
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):

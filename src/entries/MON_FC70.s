@@ -13,13 +13,13 @@ SCROLL      PHX
             JSR   BAS2CALC
             DEX
             TXA
-            JSR   BASCALC
+            JSR   BASCALW
             JSR   COPYROW
             INX
             BNE   :row
 :last       DEX
             TXA
-            JSR   BASCALC
+            JSR   BASCALW
             JSR   CLRROW0           ; Y := WNDWDTH
             PLX
             LDA   BASL

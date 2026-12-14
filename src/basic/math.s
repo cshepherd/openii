@@ -960,8 +960,11 @@ FOUT1       STA   {FBUFFR-$01},Y         ; STORE THE CHARACTER.
             INY
             LDA   #$30                   ; GET ZERO TO TYPE IF FAC=0.
             LDX   FACEXP
-            BNE   JCC15
-            JMP   FOUT19
+            BEQ   FOUTZ
+            JMP   JCC15
+FOUTZ       JMP   FOUT19
+*@unit
+* OpenII: a unit of its own (see MAIN1 in basic.s).
 JCC15
             LDA   #$00
             CPX   #$80                   ; IS NUMBER .LT. 1.0 ?

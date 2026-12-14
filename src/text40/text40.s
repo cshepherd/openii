@@ -15,29 +15,42 @@
 *@unit
 * TABV: A -> CV, then VTAB.  Preserves X, Y.
 TABV_I      STA   CV
-* VTAB_I: BASL/BASH := base of row CV.  Preserves X, Y.  (The VTAB entry is
-* inline: LDA CV falling into VTABZ.)
-VTAB_I      LDA   CV
-* BASCALC: A = row -> BASL/BASH.  Row offset is (row&7)*$80 + (row>>3)*$28.
+* VTAB_I: BASL/BASH := base of row CV, the window's left edge added.
 * Preserves X, Y.  Returns A = BASL, with N, Z and C clear: the last step
-* is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).
+* is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).  (The VTAB
+* entry is inline: LDA CV falling into VTABZ.)
+VTAB_I      LDA   CV
+            JSR   BASCALW
+            LSR   BASH              ; $04-$07 out and back:
+            ROL   BASH              ;   N, Z and C clear
+            RTS
+* BASCALW: BASL/BASH := the base of row A plus WNDLFT.  Returns A = BASL,
+* C clear.  Preserves X, Y.
+BASCALW     JSR   BASCALC
+            ADC   WNDLFT            ; no carry in or out: BASL + WNDLFT < $100
+            STA   BASL
+            RTS
+
+*@unit
+* BASCALC ($FBC1): A = row -> BASL/BASH, that row's address with no window
+* offset and no range check.  Row offset is (row&7)*$80 + (row>>3)*$28.
+* Returns A = BASL and C clear; N and Z from BASL; V set for an odd row and
+* kept for an even one.  Preserves X, Y; one byte of stack
+* (monitor.lores.002 answer 5: 46 and 47 cycles with the call).
 BASCALC     PHA
             LSR                     ; C: an odd row
             AND   #$03
             ORA   #$04
-            DEC                     ; BASH - 1: INCed last
             STA   BASH
             PLA
             AND   #$18
             BCC   :even
-            ADC   #$7F              ; + $80, carry clear
+            ADC   #$7F              ; + $80
 :even       STA   BASL
             ASL
-            ASL                     ; (row&$18)*4: the $80 is shifted out,
-            ADC   BASL              ;   so carry is clear here and after
-            ADC   WNDLFT            ; no carry: BASL + WNDLFT < $100
+            ASL                     ; (row&$18)*4: the $80 goes out, C clear
+            ORA   BASL
             STA   BASL
-            INC   BASH              ; $04-$07: N and Z clear
             RTS
 
 *@unit
@@ -188,18 +201,18 @@ SCROLLDN    LDX   WNDBTM
             JSR   BAS2CALC
             INX
             TXA
-            JSR   BASCALC
+            JSR   BASCALW
             JSR   COPYROW
             BRA   :row
 :first      LDA   WNDTOP
-            JSR   BASCALC
+            JSR   BASCALW
             LDY   #0
             JSR   CLEOLZ_I
             JMP   VTAB_I
 
 *@unit
 * BAS2CALC: BAS2L/BAS2H := the base of row A.  Preserves X.
-BAS2CALC    JSR   BASCALC
+BAS2CALC    JSR   BASCALW
             LDA   BASL
             STA   BAS2L
             LDA   BASH
@@ -231,32 +244,28 @@ COPYROW     BIT   RD80VID
 * answers 2, 3.  N and Z come from Y (it is reloaded last), C as the
 * character's path left it: clear for a printed one or a return, set for
 * the bell (monitor.prhex.entry.001, .prntyx, .crout1, .bell, .prerr).
-COUT1_I     STY   YSAV1
+* COUTZ ($FDF6) is the same without the mask: A goes to the screen and
+* comes back as given (basic.corpus.019 answer 6; David's Midnight Magic).
+COUT1_I     CMP   #$A0
+            BCC   COUTZ
+            AND   INVFLG            ; never $80-$9F after the mask
+COUTZ       STY   YSAV1
             PHX
             PHA
-            CMP   #$A0
-            BCC   :keep
-            AND   INVFLG
-:keep       TAX                     ; what A returns
-            PLA
-            PHX
-            JSR   PUTCHR
+            JSR   STOADV
             PLA
             PLX
             LDY   YSAV1
             RTS
 
 *@unit
-* PUTCHR: one character to the 40-column window.  Clobbers A, X, Y.
-* $80-$9F are controls; $A0-$FF print masked by INVFLG; $00-$7F are stored
-* as they are, screen codes (monitor.cout1.print.001 answers 2, 3).
-PUTCHR      CMP   #$A0
-            BCC   STOADV
-            AND   INVFLG            ; never $80-$9F after the mask
-* STOADV ($FBFD): A at the cursor exactly as given, then advance; $80-$9F
-* are controls, with Y = the character.  After PUTRAW, A = the new CH and
-* Y = the old one, N set, Z and C clear (ADVANCE's compare), or BASCALC's
-* return after a wrap (basic.corpus.014 answer 4).
+* STOADV ($FBFD): one character to the 40-column window: A at the cursor
+* exactly as given, then advance; $80-$9F are controls, with Y = the
+* character.  Clobbers A, X, Y.  $00-$7F are stored as they are, screen
+* codes; COUT1 applies INVFLG to $A0-$FF first (monitor.cout1.print.001
+* answers 2, 3).  After PUTRAW, A = the new CH and Y = the old one, N set,
+* Z and C clear (ADVANCE's compare), or VTAB's return after a wrap
+* (basic.corpus.014 answer 4).
 STOADV      TAY
             CMP   #$A0
             BCS   PUTRAW
@@ -290,7 +299,12 @@ LINEFEED    INC   CV
             CMP   WNDBTM
             BCC   LFVTAB
             DEC   CV
-SCRLVT      JSR   SCROLL            ; (also text80.s's ctrl-W)
+* SCRLVT (also text80.s's ctrl-W): C comes back set after a scroll, as
+* COUT1 returns it (basic.corpus.019 answer 6).
+SCRLVT      JSR   SCROLL
+            JSR   VTAB_I
+            SEC
+            RTS
 LFVTAB      JMP   VTAB_I
 
 * UPLINE: cursor up a line, stopping at the window top.

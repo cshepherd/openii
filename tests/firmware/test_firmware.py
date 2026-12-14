@@ -527,6 +527,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   start (TestNumberReader checks its S)
             if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
                 continue                   #   test_cassette checks both
+            if e["name"] == "BAS_E74C":    # a comma, then GETBYT: CHRGET again
+                continue                   #   (TestCorpus018 checks its S)
             m = text_machine()
             m.bus.type_keys("\r")
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY
@@ -541,8 +543,20 @@ class TestStackBalance(unittest.TestCase):
             if e["name"] == "BAS_F1D8":    # CALL's transfer goes to the FAC's address:
                 m.poke(0x9D, [0x8E, 0xC0, 0, 0, 0, 0])   #   12288, an RTS there
                 m.poke(0x3000, [0x60])
+            if e["name"] == "BAS_D995":    # the statement's end is looked for from
+                m.poke(0xB8, [0x00, 0x30]) #   TXTPTR: the end of a line there
+                m.poke(0x3000, [0x00])
+            if e["name"] == "BAS_D898":    # CONT's end: OLDTEXT's high byte $00 is
+                m.poke(0x79, [0x01, 0x08]) #   ?CAN'T CONTINUE (basic.corpus.018 answer 7)
+            if e["name"] in ("BAS_F605", "BAS_F661"):   # the shape at $1A-$1B: an
+                m.poke(0x1A, [0x00, 0x30])              #   empty one
+                m.poke(0x3000, [0x00])
             x = 3 if e["name"] == "BAS_F259" else 0   # VTAB's end: X 0 is ?ILLEGAL QUANTITY
-            r = m.call(e["name"], a=0x05, x=x, sp=0xF0, max_cycles=2_000_000)
+            y = 0
+            if e["name"] == "BAS_F601":    # the shape at X, Y: an empty one
+                y = 0x30
+                m.poke(0x3000, [0x00])
+            r = m.call(e["name"], a=0x05, x=x, y=y, sp=0xF0, max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])
 

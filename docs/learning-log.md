@@ -4,6 +4,135 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-13 — seventeen entries from three tickets; a packer that searches
+
+Tickets monitor.lores.002, basic.corpus.018 and basic.corpus.019 (the
+revised versions), with basic.corpus.006 answer 1 for the shape entries.
+Entries 189 to 206; contracts 173 to 175 (two pending); tests 674 to 723.
+The image is 30 bytes larger: 15,990 used. Free: $F800-$FFF9 55 (71
+before), BASIC 67 (82), $C400 3, $C800 12.
+
+What the tickets changed.
+
+- Lo-res. A line entered with its start past its end plots one block and
+  returns; VLINE's last row is not range-checked. PLOT and SCRN return the
+  flags measured, by the row's parity. $F847 and $FBC1 are the two row
+  address routines without the window's left edge, 24 bytes each, V kept;
+  $F866 is SETCOL after its mask.
+- Text. A carriage return that scrolls comes back with carry set. $FDF6 is
+  COUT1 after its inverse mask. $F893 returns at once. $FCBA is NXTA1.
+- BASIC. $D52E reads a line with the prompt in X, and $D52C is the same
+  with $80: the reader is 36 bytes (44 before) and sits on both. $D898 is
+  CONT after its check, $D995 and $D998 are DATA and its add, $DEC9 the
+  syntax error, $DF5D zeroes the FAC, $E74C is a comma and a byte, $E7AA
+  subtracts, $F5CB reads the hi-res position back from the cursor, $F601,
+  $F605 and $F661 draw a shape by address.
+
+How close. Registers, flags and cycles as the lab gives them, for every
+example in the tickets, except: $DF5D takes 78 cycles (244), $F5CB 103 to
+149 (92 to 138), $E74C and $E6F8 15 more than the reference each, $E7AA
+within one cycle either way (a branch across a page), RND positive 3,065
+to 3,471 by the seed (3,236 from the reference's). A shape costs about 500
+cycles a plotted vector here; the lab's eight-vector shape took 2,354 on
+the reference. That is the next speed item after HPLOT's lines, and wants
+its own timing contract.
+
+What the tests found beyond the tickets. A mutant that sent the jump at
+$00 past the prompt's carriage return survived, and so did one that let
+STOP and END swallow what follows them. The test written for the first
+showed that the jump at $03 led to OpenII's own address for string output,
+not to $DB3A as basic.start.001 answer 4 has it: fixed. The same answer's
+neighbour is not fixed: USR's jump at $0A leads to $E1A8 here and to $E199
+on the reference (answer 5). Serving $E199 needs the INTEVL group laid out
+again, which is on the list. 56 mutants on the BASIC side and 21 on the
+Monitor side: all are caught now, except three controls that change no
+behaviour and two that the build refuses (a neighbour of each is caught).
+
+Layout lessons.
+
+- One byte. BRA became JMP in the comma routine and the unit that holds
+  five entries slid off four of them: 15 bytes of jumps for one byte. A
+  build that reported which entries cost a jump, and why, would have shown
+  it at once; the scratch script that did is worth moving into the tool.
+- A routine can sit on its entry if what precedes it in its unit moves to
+  the end: the stack check went behind MAIN's unit and MAIN is $D43C.
+  SCRTCH, RUNC and CLEARC sit on $D64B, $D665 and $D66C with the end-of-
+  program store in line. FLASH shares NORMAL's two stores.
+- A short branch between two units assembles in the measuring pass and
+  fails in the placed one. Keep both ends in one unit.
+- The packer had best fit, then gap filling, then a search over every unit
+  in order. With 65 gaps, 86 units and 57 bytes to spare none of them
+  packed, though a packing existed. `pack_tiers` searches over the largest
+  units only and fills the rest: the 19th choice packs it, in 20 ms. The
+  real sizes are a test case. A build that cannot pack is told so in about
+  26 s (24 of them the old search).
+- 67 free bytes in BASIC are not 67 usable bytes. Three more bytes in the
+  wrong unit and nothing packs: the room is slivers of one to four bytes
+  between pinned entries. The next entries need compaction first, and the
+  compaction should remove slivers, not only bytes.
+
+The corpus, this build against cb3b097, development partition. 1,339 of
+1,422 titles identical at 5 and 15 s. Of the other 83, run for 60 s on
+both: 39 the same by then; 22 the same outcome with a moving screen at
+another point (the four looked at: a marquee, a spinner, a picture being
+drawn); 22 another outcome. Fifteen of those get further: Apples British
+Columbia, StrangeBrew, FlyingColorsIIIb, iwtoolkit, f15se, Millionaire,
+WingsOutOfShadow, PersonToPerson, both Dungeon disks, both Shifty Sam
+disks, fighter_command, computer_quarterback and mastertype2. Three trap
+at another address of the same kind (BigMac, two Epyx disks). Pegasus_2
+now stops at $F9A9, as the ticket says the reference does. OilRig gets
+past its $FCBA loop, calls $FCB4, which is not served, and breaks. ZoomGrafix
+and chatmau1 show other text at 60 s and were not looked into.
+
+The lab's note on ten disks that matched the earlier survey build and fail
+on cb3b097 (a map, not a ticket). Its four causes are $D683, a ROM byte one
+title tests, $F280 and $F661. $F661 came with basic.corpus.006. The other
+two addresses are OpenII's stack reset and FLASH, and in this build both
+routines lie exactly there, because of how the listed entries around them
+fall. Seven of the ten are in the development partition and all seven are
+past their failure on this build. Neither address is listed: nothing holds
+them there until basic.corpus.020 is answered. Two of the ten are
+held-out titles, one of them the title with the byte test, so that
+question is not asked and nothing was done for it.
+
+Recorder: a jump from $0090 is BASIC's own function dispatch, and a call
+into $D000-$FFFF with the language card switched in is the title's own
+code. Both still show as unlisted entries (FlyingColorsIIIb's $D931, the
+Pascal disks' $FF15).
+
+## 2026-12-13 — isolation incident: two tickets read before their revision
+
+What happened. The lab put basic.corpus.018 and basic.corpus.019 in its
+ready folder. I read both to vet them before asking the owner to approve
+the import. The owner then had both revised for clean-room concerns, and
+I read the revisions and imported those. So the implementing side has
+seen three things the reviewed tickets no longer carry:
+
+- 018 answer 6: the reference's power-on random seed, the FAC bytes that
+  follow from it and the numbers RND prints from it (constants of the
+  reference's);
+- 019 answer 3: the values $F893 returns and its timing for given inputs
+  (a mapping through a table inside the reference);
+- 019 answer 4: which instruction at $F9A9 breaks, and the register line
+  the break prints.
+
+None of it is written anywhere in this repository: not in code, tests,
+contracts, documents or memory notes. None of it has been used. OpenII's
+RND seed is the one the MIT BASIC source carries, in place before either
+ticket. $F893 returns at once and changes nothing, which is all the
+revised answer asks ("any routine there that returns serves them").
+Nothing is implemented at $F9A9: the title does not run on the reference
+either.
+
+For review: the three places to look at are RND's seed (`INITAT` in
+`src/basic/apple.s`), `INSRTS` in `src/monitor/monitor.s`, and the absence
+of anything at $F9A9.
+
+What changes. A ticket in the ready folder is not a reviewed ticket: the
+owner's review is what makes it one, and until now I read first and asked
+second. From here I ask the owner whether a new ticket has been reviewed
+before opening it, and I read only the version the owner approves.
+
 ## 2026-12-13 — compaction: code laid on its entries; comparing two builds
 
 53 jump entries cost 159 bytes. Laying a routine on its own entry address

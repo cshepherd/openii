@@ -263,9 +263,11 @@ def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]
     """Best fit, largest unit first: each unit goes to the gap it leaves the
     least room in (the lowest such gap on a tie).  When that strands a unit
     (the room is there, but in pieces), pack_fill fills the gaps smallest
-    first; if that strands one too, a backtracking search over the same
-    order (best fit tried first, one gap per distinct room left) finds a fit
-    if there is one within PACK_SEARCH_STEPS.  Deterministic each way."""
+    first; if that strands one too, pack_tiers searches over the largest
+    units and fills the rest; and last a backtracking search over all of
+    them in the same order (best fit tried first, one gap per distinct room
+    left) finds a fit if there is one within PACK_SEARCH_STEPS.
+    Deterministic each way."""
     order = sorted(units, key=lambda u: (-u.size, u.name))
     room = [[lo, hi, lo] for lo, hi in gaps]          # next free, end, gap start
     placed: dict[int, list[Unit]] = {}
@@ -273,6 +275,8 @@ def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]
         fits = [g for g in room if g[1] - g[0] + 1 >= u.size]
         if not fits:
             got = pack_fill(order, gaps)
+            if got is None:
+                got = pack_tiers(order, gaps)
             if got is None:
                 got = pack_search(order, gaps)
             if got is not None:
@@ -292,8 +296,10 @@ def pack_fill(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[
     first found taking units in `order`).  Fixed entries leave many small
     gaps, and best fit, largest first, leaves the small units that could
     have filled them stranded (2026-12-12: pack 0 with $FB33-$FB36, where
-    the search found nothing in 20M steps).  None when a unit is left over."""
-    left = list(order)
+    the search found nothing in 20M steps).  None when a unit is left over.
+    A unit of no bytes goes with the first units placed: it adds to no sum."""
+    left = [u for u in order if u.size]
+    empty = [u for u in order if not u.size]
     placed: dict[int, list[Unit]] = {}
     for lo, hi in sorted(gaps, key=lambda g: (g[1] - g[0], g[0])):
         cap = hi - lo + 1
@@ -307,7 +313,89 @@ def pack_fill(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[
         if best:
             placed[lo] = [left[i] for i in best]
             left = [u for i, u in enumerate(left) if i not in best]
-    return None if left else placed
+    if left:
+        return None
+    if empty:
+        first = min(placed) if placed else min(lo for lo, _ in gaps)
+        placed[first] = empty + placed.get(first, [])
+    return placed
+
+
+PACK_TIER_FILLS = 2_000
+PACK_TIER_STEPS = 200_000
+
+
+def pack_tiers(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:
+    """pack()'s second fallback: the largest units by depth-first search
+    (best fit tried first, one gap per distinct room left), and for each
+    complete choice the smaller units by pack_fill in what the large ones
+    left.  The large tier is the 4 largest, then 8, 16 and so on while some
+    are left for pack_fill.  All tiers together stop after PACK_TIER_FILLS
+    complete choices or PACK_TIER_STEPS placements (about two seconds), so
+    a build that cannot pack is still told so soon.
+    pack_fill alone lets the small gaps take the units a large gap needed
+    beside its large unit, and pack_search alone spends its steps on the
+    small units (2026-12-13: pack 1 with 65 gaps, 86 units and 57 bytes to
+    spare, which neither packs and this does at its 19th choice:
+    tests/unit/test_build.py has the sizes)."""
+    units = [u for u in order if u.size]
+    empty = [u for u in order if not u.size]
+    fills = steps = 0
+    k = 4
+    while k < len(units):
+        big, small = units[:k], units[k:]
+        k *= 2
+        after = [0] * (len(big) + 1)                 # bytes of large units still to place
+        for i in range(len(big) - 1, -1, -1):
+            after[i] = after[i + 1] + big[i].size
+        small_total = sum(u.size for u in small)
+        smallest = small[-1].size
+        left = [hi - lo + 1 for lo, hi in gaps]
+        choice: list[int] = []
+        found: dict[int, list[Unit]] | None = None
+
+        def place(i: int) -> bool:
+            nonlocal fills, steps, found
+            if i == len(big):
+                fills += 1
+                rest = [(hi - left[g] + 1, hi) for g, (lo, hi) in enumerate(gaps) if left[g]]
+                got = pack_fill(small, rest)
+                if got is None:
+                    return False
+                found = {}
+                for u, g in zip(big, choice):
+                    found.setdefault(gaps[g][0], []).append(u)
+                for g, (lo, hi) in enumerate(gaps):
+                    found.setdefault(lo, []).extend(got.get(hi - left[g] + 1, []))
+                found = {lo: us for lo, us in found.items() if us}
+                return True
+            size, tried = big[i].size, set()
+            for g in sorted(range(len(left)), key=lambda g: (left[g], gaps[g][0])):
+                if left[g] < size or left[g] in tried:
+                    continue
+                if fills >= PACK_TIER_FILLS or steps >= PACK_TIER_STEPS:
+                    return False
+                steps += 1
+                tried.add(left[g])
+                left[g] -= size
+                choice.append(g)
+                # room too small for any small unit is lost: enough must remain
+                usable = sum(x for x in left if x >= smallest)
+                if usable - after[i + 1] >= small_total and place(i + 1):
+                    return True
+                choice.pop()
+                left[g] += size
+            return False
+
+        if place(0):
+            assert found is not None
+            if empty:
+                first = min(found)
+                found[first] = empty + found[first]
+            return found
+        if fills >= PACK_TIER_FILLS or steps >= PACK_TIER_STEPS:
+            break
+    return None
 
 
 def pack_search(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:

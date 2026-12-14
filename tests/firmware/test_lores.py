@@ -106,17 +106,28 @@ class TestLores(unittest.TestCase):
         self.assertEqual((r.y, r.p & 0x03), (7, 0x03))
 
     def test_hline_entered_past_h2_plots_one_block(self):
-        # not measured (monitor.lores.002 question 1): OpenII plots the one
-        # block and returns, Y as given, and writes nothing else
+        # monitor.lores.002 answer 1: row 5, H2 $0A, COLOR $DD over $A0: one
+        # cell at the row's base + Y, no column check; A the byte stored, X
+        # and Y as given, C set, Z only when Y = H2, N from Y - H2; 116 cycles
+        for y, p in ((0x0C, 0x35), (0x0B, 0x35), (0x30, 0x35), (0x0A, 0x37), (0x27, 0x35), (0x28, 0x35),
+                     (0x90, 0xB5)):
+            with self.subTest(y=y):
+                m = text_machine(fill=0xA0)
+                m.poke(H2, [0x0A])
+                m.poke(COLOR, [0xDD])
+                before = bytearray(m.peek(0x0400, 0x400))
+                r = m.call("HLINE", a=0x05, y=y, x=0x5A, p=0x24, max_cycles=2_000)
+                self.assertEqual(r.outcome, RETURNED)
+                before[0x0100 + y] = 0xD0
+                self.assertEqual(bytes(m.peek(0x0400, 0x400)), bytes(before))
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0xD0, 0x5A, y, p))
+                self.assertEqual((m.peek(GRMASK)[0], list(m.peek(GBASL, 2))), (0xF0, [0x00, 0x05]))
+                self.assertEqual(r.cycles, 116)
+        # an odd row: V comes back clear, as PLOT leaves it
         m = text_machine(fill=0xA0)
         m.poke(H2, [0x0A])
         m.poke(COLOR, [0xDD])
-        before = bytearray(m.peek(0x0400, 0x400))
-        r = m.call("HLINE", a=0x05, y=0x0C, x=0x5A, max_cycles=2_000)
-        self.assertEqual(r.outcome, RETURNED)
-        before[0x050C - 0x0400] = 0xD0
-        self.assertEqual(bytes(m.peek(0x0400, 0x400)), bytes(before))
-        self.assertEqual((r.x, r.y, r.p & 0x01), (0x5A, 0x0C, 0x01))
+        self.assertEqual(m.call("HLINE", a=0x05, y=0x0C, x=0x5A, p=0xE6).p | 0x10, 0x35)
 
     def test_vline_as_measured(self):
         # monitor.vline.entry.001: column 5, rows 2-10, COLOR $DD over $A0;
@@ -132,11 +143,148 @@ class TestLores(unittest.TestCase):
         self.assertEqual((m.peek(GRMASK)[0], list(m.peek(GBASL, 2))), (0x0F, [0x80, 0x06]))
 
     def test_vline_from_below_v2_plots_one_block(self):
-        self.call("SETCOL", a=6)
-        self.m.poke(V2, [3])
-        r = self.call("VLINE", a=9, y=2)
-        self.assertEqual([block(self.m, 2, rw) for rw in (8, 9, 10)], [0, 6, 0])
-        self.assertEqual((r.a, r.p & 0x03), (9, 0x01))
+        # monitor.lores.002 answer 2: column 5, COLOR $DD over $A0: a PLOT, then
+        # the row against V2; A the last row, C set, Z when it is V2, N from
+        # the difference.  No row check: rows 48 and 49 go to $0478's row.
+        for a, v2, cell, byte, p, base, mask, cycles in (
+                (0x0C, 0x0A, 0x0705, 0xAD, 0x35, [0x00, 0x07], 0x0F, 121),
+                (0x0B, 0x0A, 0x0685, 0xD0, 0x35, [0x80, 0x06], 0xF0, 123),
+                (0x0A, 0x0A, 0x0685, 0xAD, 0x37, [0x80, 0x06], 0x0F, 122),
+                (0x2F, 0x2F, 0x07D5, 0xD0, 0x37, [0xD0, 0x07], 0xF0, 123),
+                (0x30, 0x30, 0x047D, 0xFD, 0x37, [0x78, 0x04], 0x0F, 121),
+                (0x8C, 0x0A, 0x0705, 0xAD, 0xB5, [0x00, 0x07], 0x0F, 121)):
+            with self.subTest(a=a, v2=v2):
+                m = text_machine(fill=0xA0)
+                m.poke(V2, [v2])
+                m.poke(COLOR, [0xDD])
+                m.poke(0x047D, [0xFF])                    # a screen hole
+                before = bytearray(m.peek(0x0400, 0x400))
+                r = m.call("VLINE", a=a, y=0x05, x=0x5A, p=0x24, max_cycles=2_000)
+                self.assertEqual(r.outcome, RETURNED)
+                before[cell - 0x0400] = byte
+                self.assertEqual(bytes(m.peek(0x0400, 0x400)), bytes(before))
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x5A, 0x05, p))
+                self.assertEqual((m.peek(GRMASK)[0], list(m.peek(GBASL, 2))), (mask, base))
+                self.assertEqual(r.cycles, cycles)
+
+    def test_vline_past_the_last_row_is_not_checked(self):
+        # monitor.lores.002 answer 2: A $2E, V2 $31: rows 46-49; 48 and 49 are
+        # both nibbles of $047D.  461 cycles.  Zero page: $26, $27, $2E.
+        m = text_machine(fill=0xA0)
+        m.poke(V2, [0x31])
+        m.poke(COLOR, [0xDD])
+        before = bytearray(m.peek(0x0400, 0x400))
+        zp = bytes(m.peek(0x00, 0x100))
+        r = m.call("VLINE", a=0x2E, y=0x05, x=0x5A, p=0x24, max_cycles=5_000)
+        self.assertEqual(r.outcome, RETURNED)
+        before[0x07D5 - 0x0400] = before[0x047D - 0x0400] = 0xDD
+        self.assertEqual(bytes(m.peek(0x0400, 0x400)), bytes(before))
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x31, 0x5A, 0x05, 0x37))
+        self.assertEqual((m.peek(GRMASK)[0], list(m.peek(GBASL, 2))), (0xF0, [0x78, 0x04]))
+        self.assertEqual(r.cycles, 461)
+        self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n} - {0x26, 0x27, 0x2E},
+                         set())
+        # an even row keeps V
+        m.poke(V2, [0x0A])
+        self.assertEqual(m.call("VLINE", a=0x0C, y=0x05, x=0x5A, p=0xE6).p | 0x10, 0x75)
+
+    def test_plot_flags_as_measured(self):
+        # monitor.lores.002 answer 3: C clear whatever it was; N and Z from the
+        # byte stored, which is A; rows 10 and 11, column 5
+        for row, colour, old, a, p in (
+                (10, 0xDD, 0xF0, 0xFD, 0xB4), (11, 0xDD, 0xF0, 0xD0, 0xB4),
+                (10, 0x00, 0x00, 0x00, 0x36), (10, 0x00, 0xF0, 0xF0, 0xB4), (10, 0x00, 0x0F, 0x00, 0x36),
+                (10, 0xDD, 0x00, 0x0D, 0x34), (10, 0x77, 0x00, 0x07, 0x34),
+                (11, 0x00, 0x00, 0x00, 0x36), (11, 0x00, 0xF0, 0x00, 0x36), (11, 0x00, 0x0F, 0x0F, 0x34),
+                (11, 0xDD, 0x00, 0xD0, 0xB4), (11, 0x77, 0x00, 0x70, 0x34)):
+            for entry_p in (0x24, 0x25):
+                with self.subTest(row=row, colour=colour, old=old, p=entry_p):
+                    m = self.m
+                    m.poke(COLOR, [colour])
+                    m.poke(0x0685, [old])
+                    r = self.call("PLOT", a=row, y=0x05, x=0x5A, p=entry_p)
+                    self.assertEqual((r.a, m.peek(0x0685)[0], r.x, r.y, r.p | 0x10), (a, a, 0x5A, 0x05, p))
+
+    def test_plot_keeps_v_on_an_even_row_and_clears_it_on_an_odd_one(self):
+        # monitor.lores.002 answer 3: entered with P $E7, COLOR $DD over $A0:
+        # $F4 for every even row and $B4 for every odd one; zero page $26,
+        # $27 and $2E only; 97, 98, 98, 99 cycles for rows 0-3, repeating
+        m = text_machine(fill=0xA0)
+        m.poke(COLOR, [0xDD])
+        for row in range(48):
+            with self.subTest(row=row):
+                zp = bytes(m.peek(0x00, 0x100))
+                r = m.call("PLOT", a=row, y=row % 40, x=0x5A, p=0xE7)
+                self.assertEqual(r.outcome, RETURNED)
+                self.assertEqual((r.a, r.p | 0x10), ((0xD0, 0xB4) if row & 1 else (0xAD, 0xF4)))
+                self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n}
+                                 - {0x26, 0x27, 0x2E}, set())
+                self.assertEqual(r.cycles, (97, 98, 98, 99)[row & 3])
+
+    def test_scrn_flags_as_measured(self):
+        # monitor.lores.002 answer 4: column 3, rows 4 and 5 (the two nibbles
+        # of $0503).  N clear, Z for colour 0, V kept; C clear for the even
+        # row and bit 3 of the screen byte for the odd one; C on entry unused.
+        # $26-$27 written, $2E not; 77 and 84 cycles.
+        m = self.m
+        for byte, (a4, p4), (a5, p5) in ((0x5A, (0x0A, 0x34), (0x05, 0x35)), (0xF0, (0x00, 0x36), (0x0F, 0x34)),
+                                         (0x0F, (0x0F, 0x34), (0x00, 0x37)), (0x00, (0x00, 0x36), (0x00, 0x36)),
+                                         (0xFF, (0x0F, 0x34), (0x0F, 0x35))):
+            for row, a, p, cycles in ((4, a4, p4, 77), (5, a5, p5, 84)):
+                for entry_p in (0x24, 0x25, 0xE7):
+                    with self.subTest(byte=byte, row=row, p=entry_p):
+                        m.poke(0x0503, [byte])
+                        m.poke(GBASL, [0xEE, 0xEE, ])
+                        m.poke(GRMASK, [0x5C])
+                        r = self.call("SCRN", a=row, y=0x03, x=0x5A, p=entry_p)
+                        want = p | 0x40 if entry_p & 0x40 else p
+                        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x5A, 0x03, want))
+                        self.assertEqual((list(m.peek(GBASL, 2)), m.peek(GRMASK)[0], m.peek(0x0503)[0]),
+                                         ([0x00, 0x05], 0x5C, byte))
+                        self.assertEqual(r.cycles, cycles)
+
+    def test_f847_is_the_row_address_for_gbasl(self):
+        # basic.corpus.019 answer 1: A = a text row -> $26-$27; A = the low
+        # byte, C clear; an even row: N clear, V kept, Z for a low byte of 0;
+        # an odd one: N and V set.  No range check.  46 and 47 cycles.
+        m = self.m
+        for a, lo, hi, p24, pe7 in ((0x00, 0x00, 0x04, 0x36, 0x76), (0x01, 0x80, 0x04, 0xF4, 0xF4),
+                                    (0x02, 0x00, 0x05, 0x36, 0x76), (0x07, 0x80, 0x07, 0xF4, 0xF4),
+                                    (0x08, 0x28, 0x04, 0x34, 0x74), (0x17, 0xD0, 0x07, 0xF4, 0xF4),
+                                    (0x18, 0x78, 0x04, 0x34, 0x74), (0x2F, 0xA8, 0x07, 0xF4, 0xF4),
+                                    (0xFF, 0xF8, 0x07, 0xF4, 0xF4)):
+            for entry_p, p in ((0x24, p24), (0xE7, pe7), (0x25, p24)):
+                with self.subTest(a=a, p=entry_p):
+                    m.poke(GBASL, [0xEE, 0xEE])
+                    zp = bytes(m.peek(0x00, 0x100))
+                    r = self.call("MON_F847", a=a, x=0x60, y=0xFF, p=entry_p)
+                    self.assertEqual((list(m.peek(GBASL, 2)), r.a, r.x, r.y, r.p | 0x10), ([lo, hi], lo, 0x60, 0xFF, p))
+                    self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n},
+                                     {0x26, 0x27})
+                    self.assertEqual(r.cycles, 47 if a & 1 else 46)
+        for a, same in ((0x30, 0x10), (0x80, 0x00), (0x2F, 0x0F)):
+            self.call("MON_F847", a=same)
+            want = list(m.peek(GBASL, 2))
+            self.call("MON_F847", a=a)
+            self.assertEqual(list(m.peek(GBASL, 2)), want, a)
+
+    def test_f866_is_setcol_without_the_mask(self):
+        # basic.corpus.019 answer 2: COLOR := A OR A*16, A too; N and Z from
+        # it, C = bit 4 of A as given, V kept; $30 only; 29 cycles
+        m = self.m
+        for a, colour, p24, pe7 in ((0x00, 0x00, 0x36, 0x76), (0x05, 0x55, 0x34, 0x74), (0x0F, 0xFF, 0xB4, 0xF4),
+                                    (0x50, 0x50, 0x35, 0x75), (0xA5, 0xF5, 0xB4, 0xF4), (0xFF, 0xFF, 0xB5, 0xF5),
+                                    (0x08, 0x88, 0xB4, 0xF4), (0x10, 0x10, 0x35, 0x75), (0x80, 0x80, 0xB4, 0xF4),
+                                    (0x09, 0x99, 0xB4, 0xF4)):
+            for entry_p, p in ((0x24, p24), (0xE7, pe7)):
+                with self.subTest(a=a, p=entry_p):
+                    m.poke(COLOR, [0x3C])
+                    zp = bytes(m.peek(0x00, 0x100))
+                    r = self.call("MON_F866", a=a, x=0x60, y=0x01, p=entry_p)
+                    self.assertEqual((m.peek(COLOR)[0], r.a, r.x, r.y, r.p | 0x10), (colour, colour, 0x60, 0x01, p))
+                    self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n}
+                                     - {COLOR}, set())
+                    self.assertEqual(r.cycles, 29)
 
     def test_f831_returns_at_once(self):
         # basic.corpus.008 answer 2: nothing changed

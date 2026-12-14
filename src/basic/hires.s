@@ -117,32 +117,16 @@ HMOVE       LDA   LINNUM
             JMP   HCALLX
 
 *@unit
-* HPENXY: the plotting position, as $26-$27 (the row's address), $E5 (the
-* byte column) and $30 (the dot's bit) hold it, back into HGRX/HGRY.  The
-* position lives only in those bytes (basic.hires.pen.001 answer 2): DRAW
-* without AT and HPLOT TO start from it.  Called from hgrcore.s.
-* x = 7 x $E5 + the dot's bit number.
-HPENXY      LDA   HMASK
-            LDX   #$FF
-:bit        INX
-            LSR
-            BCS   :gotb
-            CPX   #$06
-            BCC   :bit
-:gotb       TXA
-            STZ   {HGRX+$01}
-            LDY   HCOLB
-            BEQ   :xd
-:x7         CLC
-            ADC   #$07
-            BCC   :nc
-            INC   {HGRX+$01}
-:nc         DEY
-            BNE   :x7
-:xd         STA   HGRX
+* HPENXY ($F5CB): the plotting position, as $26-$27 (the row's address),
+* $E5 (the byte column) and $30 (the dot's bit) hold it, back into
+* HGRX/HGRY.  The position lives only in those bytes (basic.hires.pen.001
+* answer 2): DRAW without AT and HPLOT TO start from it, and a program
+* calls this after DRAW to read where the shape ended (basic.corpus.018
+* answer 4).  Returns A = x's low byte, C set for 256 or more; keeps Y.
+* Called from hgrcore.s.
 * y: bits 0-2 from $27 bits 2-4, bit 3 from $26 bit 7, bits 4-5 from $27
 * bits 0-1, bits 6-7 from $26 bits 5-6 (HPOSN's map, inverted).
-            LDA   HBASL
+HPENXY      LDA   HBASL
             ASL
             LDA   HBASH
             AND   #$03
@@ -160,7 +144,26 @@ HPENXY      LDA   HMASK
             AND   #$60
             ASL
             TSB   HGRY
-            RTS
+* x = 7 x $E5 + the number of the highest bit set in $30's bits 0-6 (0
+* when none is).
+            LDA   HMASK
+            AND   #$7F
+            LDX   #$FF
+:bit        INX
+            LSR
+            BNE   :bit
+            STX   HGRX
+            LDA   HCOLB             ; n, 0-39: 2n, 3n, 6n fit a byte
+            ASL
+            ADC   HCOLB
+            ASL
+            ADC   HGRX
+            ADC   HCOLB             ; 7n + the bit; C: 256 or more
+            STA   HGRX
+            STZ   {HGRX+$01}
+            BCC   :lo
+            INC   {HGRX+$01}
+:lo         RTS
 
 *@unit
 * HDOT: plot the pen's dot in colour byte A; it becomes the last dot.
@@ -172,13 +175,15 @@ HDOTB       JSR   HPOSN             ; (HLINC: in HLASTC already)
 * HLINE53 ($F53A): a line from the plotting position to (A + 256 X, Y) in
 * the colour in $1C, exactly as HPLOT TO there (basic.hires.f53a.001
 * answers 1-4); returns X = 0, Y = the end dot's byte column ($E5), Z set,
-* N clear (answer 5).
+* N clear (answer 5).  HXYRET: the same return for the shape entries,
+* which also give A = 0 (basic.corpus.006 answer 1, 018 answer 2).
 HLINE53     STA   LX2
             STX   {LX2+$01}
             STY   LY2
             JSR   HLINEC
-            LDY   HCOLB
+HXYRET      LDY   HCOLB
             LDX   #$00
+            TXA
             RTS
 
 *@unit
@@ -197,9 +202,9 @@ HLINTO      STX   LY2
 * DRAW n [AT x,y] and XDRAW n [AT x,y] (AS pp.92-99).  n is 1 to the table's
 * count (its first byte); shape n's offset from the table is at table+2n.
 DRAWS       LDA   #$00
-            BEQ   HDRAWM
+            DB    $2C               ; BIT abs: skip XDRAW's load
 XDRAWS      LDA   #$80
-HDRAWM      PHA
+            PHA
             JSR   GETBYT
             PHX
             JSR   CHRGOT
@@ -208,15 +213,30 @@ HDRAWM      PHA
             JSR   CHRGET
             JSR   HGETXY
             JSR   HMOVE
-:here       PLX                    ; n
-            PLA
-            STA   DMODE
-            TXA
+:here       PLX                     ; n
             BEQ   :bad
-            JSR   SHPLK
-            LDX   #$06
-            JMP   HCALLX
+            JSR   SHPLK             ; A = ROT
+            PLX                     ; $00 DRAW, $80 XDRAW
+            BRA   HDRAWB
 :bad        JMP   FCERR
+* HDRAWXY ($F601): DRAW the shape at X (low), Y (high) from the plotting
+* position, A = the rotation; ROT ($F9) is not read.  HDRAWA ($F605): the
+* same with the shape's address already in SPTR ($1A-$1B).  Both return
+* A = X = 0, Y = $E5, Z set, SPTR on the shape's closing $00 and $E0-$E2
+* as they were (basic.corpus.018 answer 2, basic.corpus.006 answer 1).
+HDRAWXY     STX   SPTR
+            STY   {SPTR+$01}
+HDRAWA      LDX   #$00
+HDRAWB      STX   DMODE
+            TAY                     ; HSHPC takes the rotation in Y
+            LDX   #$06
+            JSR   HCALLX
+            JMP   HXYRET
+
+*@unit
+* XDRAWA ($F661): HDRAWA for XDRAW (basic.corpus.006 answer 1).
+XDRAWA      LDX   #$80
+            JMP   HDRAWB
 
 *@unit
 * SHPLK ($F730's target): X = a shape number, 0 to the table's count (its

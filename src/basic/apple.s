@@ -22,12 +22,12 @@ COLDST      LDX   #$FF
             STA   RDYJSR
             STA   JMPER
             STA   USRPOK            ; $0A: USR (AS p.45)
-            LDA   #<DOSPRM          ; $00: the prompt, program kept
-            LDY   #>DOSPRM          ; (basic.start.001 answer 4); $3F5,
+            LDA   #<BAS_D43C        ; $00: the prompt, program kept
+            LDY   #>BAS_D43C        ; (basic.start.001 answer 4); $3F5,
             STA   {START+$01}       ; &'s jump, is left alone (answer 3)
             STY   {START+$02}
-            LDA   #<STROUT
-            LDY   #>STROUT
+            LDA   #<BAS_DB3A        ; $03: string output, by its entry's
+            LDY   #>BAS_DB3A        ;   address (basic.start.001 answer 4)
             STA   {RDYJSR+$01}
             STY   {RDYJSR+$02}
             LDA   #<FCERR           ; no USR routine yet
@@ -335,15 +335,6 @@ NORMS       EQU   DOSNRM            ; (the same: DOSNRM and DOSINV below)
 INVS        EQU   DOSINV
 
 *@unit
-* FLASH: INVFLG $7F (the character set's flashing half); contract
-* basic.text.001.
-FLASHS      LDA   #$40
-            STA   FLSHMK
-            LDA   #$7F
-            STA   INVFLG
-            RTS
-
-*@unit
 * HTAB n, 1-255: column n of the logical line; past the window's width it
 * goes on down (AS p.50).
 HTABS       JSR   GETBYT
@@ -629,16 +620,8 @@ N65536      DB    $91,$00,$00,$00,$00
 * The BASIC entries DOS 3.3 uses (contract basic.dos.001, reference-
 * measured; the addresses are DOS's, abi/entries.json).
 
-* DOSPRM ($D43C): the prompt; program, variables and ONERR kept.
-DOSPRM      JMP   MAIN
-
-*@unit
-* DOSRST ($D665): run state reset: TXTPTR, DATA and CONT reset, variables
-* and strings freed (ARYTAB, STREND := VARTAB; FRETOP := MEMSIZ), the stack
-* reset under the caller's return; returns A = 0, which DOS stores.
-DOSRST      JMP   RUNC
-
-*@unit
+* ($D43C, the prompt with the program, variables and ONERR kept, is MAIN
+* itself; $D665 is RUNC: basic.s.)
 * DOSRUN ($D7D2): run statements from TXTPTR (TXTTAB-1: the whole program).
 DOSRUN      JMP   NEWSTT
 
@@ -696,6 +679,11 @@ DOSNRM      LDA   #$FF
             BNE   DOSTXT
 DOSINV      LDA   #$3F
 DOSTXT      LDX   #$00
-            STX   FLSHMK
+DOSSTO      STX   FLSHMK
             STA   INVFLG
             RTS
+* FLASH: INVFLG $7F (the character set's flashing half) and $F3 $40
+* (basic.text.001, basic.dos.003 answer 2).
+FLASHS      LDA   #$7F
+            LDX   #$40
+            BRA   DOSSTO

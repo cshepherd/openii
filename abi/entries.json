@@ -87,7 +87,7 @@
    "addr": "D43C",
    "kind": "nonreturning",
    "impl": "jump",
-   "target": "DOSPRM",
+   "target": "MAIN",
    "source": "LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by DOS 3.3's table or code: the prompt; program, variables and ONERR kept."
@@ -117,10 +117,20 @@
    "addr": "D52C",
    "kind": "call",
    "impl": "jump",
-   "target": "QIN80",
+   "target": "INL80",
    "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "INPUT's line read: prompt $33 $80, a line through KSW into $0200 (bit 7 clear, $00 at the end); returns A $00, X $FF, Y $01. DARKHORN, PEARL1, MindProberA."
+  },
+  {
+   "name": "BAS_D52E",
+   "addr": "D52E",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INLINP",
+   "source": "LAB: contract basic.corpus.018 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Reads a line with X as the prompt character ($33): into $0200, bit 7 clear, $00 at the end; returns A $00, X $FF, Y $01. $D52C is the same with X $80. StrangeBrew."
   },
   {
    "name": "BAS_D553",
@@ -156,7 +166,7 @@
    "addr": "D665",
    "kind": "call",
    "impl": "jump",
-   "target": "DOSRST",
+   "target": "RUNC",
    "source": "LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by DOS 3.3's table or code: run state reset; returns A=0."
@@ -239,6 +249,36 @@
    "source": "LAB: contract basic.dos.001, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
    "note": "Fixed by DOS 3.3's table or code: DOS's error X: ONERR, or a BREAK stop if A=3, else returns."
+  },
+  {
+   "name": "BAS_D898",
+   "addr": "D898",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CONTX",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Continues a stopped program: TXTPTR := $79-$7A, CURLIN := $77-$78; returns A/Y = that line, X $D2, C kept; ?CAN'T CONTINUE when $7A is 0. Millionaire."
+  },
+  {
+   "name": "BAS_D995",
+   "addr": "D995",
+   "kind": "call",
+   "impl": "jump",
+   "target": "DATA",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "TXTPTR to the end of the statement (a colon outside quotes, or the line's $00); returns A = TXTPTR low, Y = bytes passed, X $3A ($00 inside an open quote); writes $0D-$0E. video_vegas."
+  },
+  {
+   "name": "BAS_D998",
+   "addr": "D998",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ADDON",
+   "source": "LAB: contract basic.corpus.018 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "TXTPTR := TXTPTR + Y; A = the new low byte, C the carry into the high byte; X, Y kept. FlyingColorsIIIb, iwtoolkit, WingsOutOfShadow."
   },
   {
    "name": "BAS_DA65",
@@ -389,6 +429,16 @@
    "note": "A must be the current character: then CHRGET's next character and flags, Y $00, X kept; else ?SYNTAX ERROR."
   },
   {
+   "name": "BAS_DEC9",
+   "addr": "DEC9",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "SNERR",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "The syntax-error exit: never returns; ?SYNTAX ERROR [IN line], or the ONERR handler with code 16."
+  },
+  {
    "name": "BAS_DEE9",
    "addr": "DEE9",
    "kind": "call",
@@ -397,6 +447,15 @@
    "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Integer variable fetch: FAC from the high-first 16 bits at ($A0); A exponent, Y 0. MatheMagic, f15se."
+  },
+  {
+   "name": "BAS_DF5D",
+   "addr": "DF5D",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "FAC := 0 (all six bytes), VALTYP := 0; returns A = X = Y = 0, Z and C set, N and V clear. f15se."
   },
   {
    "name": "BAS_DFE3",
@@ -539,6 +598,16 @@
    "note": "CONINT after its POSINT: $A0 must be 0 (else ?ILLEGAL QUANTITY ERROR); X := $A1; returns the current character with CHRGOT's flags, Y and the FAC kept. AnAppleADay1, MatheMagic, MindProberA."
   },
   {
+   "name": "BAS_E74C",
+   "addr": "E74C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "COMBYT",
+   "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "A comma at TXTPTR (else ?SYNTAX ERROR), then a byte expression as $E6F8: X = the value, Y $00, A = the next character with CHRGOT's flags. Transitions1."
+  },
+  {
    "name": "BAS_E752",
    "addr": "E752",
    "kind": "call",
@@ -567,6 +636,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "FAC := the packed number at A, Y minus FAC; ARG holds the number, INDEX its address. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_E7AA",
+   "addr": "E7AA",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FSUBT",
+   "source": "LAB: contract basic.corpus.018 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "FAC := ARG - FAC, both unpacked; ?OVERFLOW ERROR when too large. StrangeBrew."
   },
   {
    "name": "BAS_E7BE",
@@ -833,8 +912,8 @@
    "kind": "call",
    "impl": "jump",
    "target": "RND",
-   "source": "LAB: contract basic.corpus.005 answer 2 (h), reference-measured, owner-reviewed ticket 2026-12-12: where BASIC evaluates RND",
-   "verify": true,
+   "source": "LAB: contract basic.corpus.005 answer 2 (h), reference-measured, owner-reviewed ticket 2026-12-12: where BASIC evaluates RND; contract basic.corpus.018 answer 6, owner-reviewed ticket 2026-12-13",
+   "verify": false,
    "note": "RND of the FAC, as BASIC's own dispatch enters it. BATNAP3O, beachlanding and mr_do call it from their own code; what a direct call returns in the registers is asked in basic.corpus.018."
   },
   {
@@ -1016,6 +1095,46 @@
    "target": "HLINE53"
   },
   {
+   "name": "BAS_F5CB",
+   "addr": "F5CB",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HPENXY",
+   "source": "LAB: contract basic.corpus.018 answer 4, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "$E0-$E2 := the hi-res cursor ($26-$27, $E5, $30) as x and y; returns A = x low, Y kept. CALL 62923 after DRAW reads where the shape ended. Apples British Columbia games."
+  },
+  {
+   "name": "BAS_F601",
+   "addr": "F601",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HDRAWXY",
+   "source": "LAB: contract basic.corpus.018 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "DRAW the shape at X (low), Y (high) from the plotting position, A = rotation (ROT not read); returns A = X = 0, Y = $E5, Z set, $1A-$1B on the shape's closing $00. StrangeBrew, Physik2."
+  },
+  {
+   "name": "BAS_F605",
+   "addr": "F605",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HDRAWA",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "DRAW the shape at $1A-$1B from the plotting position, A = rotation; returns A = X = 0. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F661",
+   "addr": "F661",
+   "kind": "call",
+   "impl": "jump",
+   "target": "XDRAWA",
+   "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "verify": false,
+   "note": "XDRAW the shape at $1A-$1B from the plotting position, A = rotation. ComputerCrosswords-Dell."
+  },
+  {
    "name": "BAS_F6EC",
    "addr": "F6EC",
    "kind": "call",
@@ -1086,10 +1205,11 @@
    "name": "MON_F818",
    "addr": "F818",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "Returns at once, nothing changed. GEMSTON1, Space Shuttle."
+   "note": "Returns at once, nothing changed. GEMSTON1, Space Shuttle.",
+   "target": "PLOTRTS"
   },
   {
    "name": "HLINE",
@@ -1134,6 +1254,16 @@
    "verify": false
   },
   {
+   "name": "MON_F847",
+   "addr": "F847",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GBASCALC",
+   "source": "LAB: contract basic.corpus.019 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "A = text row -> $26-$27 = that row's address, as $FBC1 does for $28-$29; A = the low byte, C clear, V set for an odd row, X and Y kept. Gumball."
+  },
+  {
    "name": "NEXTCOL",
    "addr": "F85F",
    "kind": "call",
@@ -1148,6 +1278,16 @@
    "impl": "jump",
    "source": "spec-seed; TRM87 p.68,225; TRM87 pp.65-68, App. B",
    "verify": false
+  },
+  {
+   "name": "MON_F866",
+   "addr": "F866",
+   "kind": "call",
+   "impl": "jump",
+   "target": "SETCOL2",
+   "source": "LAB: contract basic.corpus.019 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "SETCOL without the mask: COLOR := A OR A*16, also A on return; C = bit 4 of A. Gumball."
   },
   {
    "name": "SCRN",
@@ -1166,6 +1306,16 @@
    "source": "LAB: contract basic.disks.001 answer 4 and basic.hires.002 answer 5, reference-measured, owner-reviewed tickets 2026-12-10",
    "verify": false,
    "note": "An opcode in A: $2F := its length less one. Make402 reads only $2F (basic.hires.002 answer 5); the reference also writes $2E and $2A, which OpenII leaves alone."
+  },
+  {
+   "name": "MON_F893",
+   "addr": "F893",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INSRTS",
+   "source": "LAB: contract basic.corpus.019 answer 3, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "Inside a longer routine on the reference; the three Tangled Tales data disks that call it use nothing it returns. OpenII returns at once."
   },
   {
    "name": "PRNTYX",
@@ -1364,9 +1514,9 @@
    "kind": "call",
    "impl": "jump",
    "target": "BASCALC",
-   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
+   "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12; contract monitor.lores.002 answer 5, owner-reviewed ticket 2026-12-13",
    "verify": false,
-   "note": "A = text row -> BASL/BASH on page 1 (24: $0478, $FF: $07F8); returns A = BASL, X, Y kept, carry clear, CV kept. Measured with WNDLFT 0: OpenII's BASCALC adds WNDLFT (text40.bascalc.wndlft)."
+   "note": "A = text row -> BASL/BASH on page 1, the window's left edge not added (24: $0478, $FF: $07F8); returns A = BASL, X, Y kept, carry clear, N and Z from BASL, V set for an odd row; CV kept."
   },
   {
    "name": "BELL1",
@@ -1512,6 +1662,16 @@
    "verify": false
   },
   {
+   "name": "MON_FCBA",
+   "addr": "FCBA",
+   "kind": "call",
+   "impl": "jump",
+   "target": "NXTA1",
+   "source": "LAB: contract basic.corpus.019 answer 5, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "C := A1 ($3C-$3D) >= A2 ($3E-$3F), then A1 + 1; A = the high bytes' difference, N and Z from the last byte incremented, X and Y kept. OilRig; PersonToPerson through its language-card copy of the Monitor."
+  },
+  {
    "name": "RDKEY",
    "addr": "FD0C",
    "kind": "call",
@@ -1635,6 +1795,16 @@
    "impl": "jump",
    "source": "spec-seed; TRM87",
    "verify": false
+  },
+  {
+   "name": "MON_FDF6",
+   "addr": "FDF6",
+   "kind": "call",
+   "impl": "jump",
+   "target": "COUTZ",
+   "source": "LAB: contract basic.corpus.019 answer 6, reference-measured, owner-reviewed ticket 2026-12-13",
+   "verify": false,
+   "note": "COUT1 without the INVFLG mask: A to the screen as given (controls act), A, X and Y returned as given, Y saved at $35. David's Midnight Magic, Spyhunter & Mario."
   },
   {
    "name": "IDROUTINE",

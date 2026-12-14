@@ -281,6 +281,34 @@ class TestMonitorGroup(Entries):
                 self.assertFalse(self.flags()["c"])
                 self.assertEqual(m.peek(self.CV)[0], 9, "CV not changed")
 
+    def test_row_address_as_measured(self):
+        # monitor.lores.002 answer 5: the window's left edge is not added; A =
+        # BASL, C clear; an even row: N clear, V kept, Z for a BASL of $00; an
+        # odd one: N and V set; $28 and $29 only; 46 and 47 cycles
+        m = self.m
+        for row, want, p24, pe7 in ((0x05, 0x0680, 0xF4, 0xF4), (0x06, 0x0700, 0x36, 0x76),
+                                    (0x0C, 0x0628, 0x34, 0x74), (0x17, 0x07D0, 0xF4, 0xF4),
+                                    (0x18, 0x0478, 0x34, 0x74), (0xFF, 0x07F8, 0xF4, 0xF4)):
+            for left in (0, 3):
+                for entry_p, p in ((0x24, p24), (0xE7, pe7)):
+                    with self.subTest(row=row, left=left, p=entry_p):
+                        m.poke(self.WNDLFT, left)
+                        m.poke(self.BASL, [0xEE, 0xEE])
+                        zp = bytes(m.peek(0x00, 0x100))
+                        r = self.call("MON_FBC1", a=row, x=0x5A, y=0x77, p=entry_p)
+                        self.assertEqual(r.outcome, RETURNED, r.detail)
+                        self.assertEqual(word(m, self.BASL), want)
+                        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (want & 0xFF, 0x5A, 0x77, p))
+                        self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n},
+                                         {0x28, 0x29})
+                        self.assertEqual(r.cycles, 47 if row & 1 else 46)
+        for row in range(24):                              # every row follows the rule
+            for entry_p in (0x24, 0xE7):
+                r = self.call("MON_FBC1", a=row, p=entry_p)
+                base = 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28
+                want = 0xF4 if row & 1 else 0x34 | (entry_p & 0x40) | (0x02 if not base & 0xFF else 0)
+                self.assertEqual((word(m, self.BASL), r.p | 0x10), (base, want), (row, entry_p))
+
     def test_up_a_row(self):
         m = self.m
         m.poke(self.WNDLFT, [0, 40, 2, 24, 7, 5])        # WNDLFT..CV: top 2, CH 7, CV 5
@@ -1947,3 +1975,571 @@ class TestCorpus014(Entries):
                             self.assertEqual(word(m, 0x28), want)
                             self.assertEqual((r.a, r.x, r.y), (want & 0xFF, 0x07, 0x99))
                             self.assertEqual(r.p & 0xCF, (p & 0x0D) | 0x02, "Z set, N V clear, C D I kept")
+
+
+class TestCorpus019(Entries):
+    """Monitor addresses the corpus calls (basic.corpus.019)."""
+
+    A1L, A2L = 0x3C, 0x3E
+
+    def window(self, left=0, width=40, row=5, ch=0, bottom=24):
+        m = self.m
+        m.poke(0x20, [left, width, 0, bottom, ch, row])    # WNDLFT WNDWDTH WNDTOP WNDBTM CH CV
+        base = 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28 + left
+        m.poke(0x28, [base & 0xFF, base >> 8])
+        return base
+
+    def test_f893_returns(self):
+        # answer 3: the titles use nothing it returns; OpenII's returns at
+        # once and changes nothing
+        m = self.m
+        before = bytes(m.peek(0x0000, 0x100)) + bytes(m.peek(0x0400, 0x400))
+        r = self.call("MON_F893", a=0x12, x=0x60, y=0xFF, p=0xB4, sp=0xFB)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x12, 0x60, 0xFF, 0xB4))
+        self.assertEqual(bytes(m.peek(0x0000, 0x100)) + bytes(m.peek(0x0400, 0x400)), before)
+        self.assertLess(r.cycles, 20)
+
+    def test_fcba_compares_a1_with_a2_and_steps_a1(self):
+        # answer 5: C := A1 >= A2 before the step; A = the high bytes'
+        # difference less the borrow, V its overflow; N and Z from the last
+        # byte incremented; X, Y kept; $3C, and $3D on a wrap; 32 or 36 cycles
+        m = self.m
+        for a1, a2, a, p, after in ((0x1000, 0x2000, 0xF0, 0x34, 0x1001), (0x2000, 0x1000, 0x10, 0x35, 0x2001),
+                                    (0x1234, 0x1234, 0x00, 0x35, 0x1235), (0x10FF, 0x2000, 0xF0, 0x34, 0x1100),
+                                    (0x12FF, 0x12FF, 0x00, 0x35, 0x1300), (0x1080, 0x1000, 0x00, 0xB5, 0x1081),
+                                    (0x1000, 0x1001, 0xFF, 0x34, 0x1001), (0x7F00, 0xFF00, 0x80, 0x74, 0x7F01),
+                                    (0xFF00, 0x7F00, 0x80, 0x35, 0xFF01), (0x0000, 0xFFFF, 0x00, 0x34, 0x0001),
+                                    (0xFFFF, 0xFFFF, 0x00, 0x37, 0x0000), (0xFFFF, 0x0000, 0xFF, 0x37, 0x0000),
+                                    (0x7FCE, 0x7FFF, 0xFF, 0xB4, 0x7FCF), (0x8FFF, 0x8FFF, 0x00, 0xB5, 0x9000),
+                                    (0x26FD, 0x26FD, 0x00, 0xB5, 0x26FE), (0x271C, 0x26FD, 0x00, 0x35, 0x271D)):
+            for entry_p in (0x24, 0xE7):
+                with self.subTest(a1=a1, a2=a2, p=entry_p):
+                    m.poke(self.A1L, [a1 & 0xFF, a1 >> 8, a2 & 0xFF, a2 >> 8])
+                    zp = bytes(m.peek(0x00, 0x100))
+                    r = self.call("MON_FCBA", a=0x26, x=0x08, y=0x04, p=entry_p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x08, 0x04, p))
+                    self.assertEqual((word(m, self.A1L), word(m, self.A2L)), (after, a2))
+                    self.assertEqual({i for i, (o, n) in enumerate(zip(zp, m.peek(0x00, 0x100))) if o != n}
+                                     - {0x3C, 0x3D}, set())
+                    self.assertEqual(r.cycles, 36 if a1 & 0xFF == 0xFF else 32)
+
+    def test_fdf6_prints_a_as_given(self):
+        # answer 6: COUT1 without the INVFLG mask.  A, X and Y come back as
+        # given, Y is saved at $35, CH moves on; N and Z are Y's and C is clear
+        # after an ordinary character, whatever the flags were
+        m = self.m
+        m.poke(0x32, [0x3F])
+        for a in (0xC1, 0x41, 0x01, 0x20, 0xA0, 0xE1, 0xFF):
+            for entry_p in (0x24, 0xE7):
+                with self.subTest(a=a, p=entry_p):
+                    base = self.window(row=3, ch=7)
+                    r = self.call("MON_FDF6", a=a, x=0x12, y=0x21, p=entry_p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((m.peek(base + 7)[0], m.peek(0x24)[0], m.peek(0x35)[0]), (a, 8, 0x21))
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x12, 0x21, 0x34))
+        base = self.window(row=3, ch=7)
+        self.call("COUT1", a=0xC1, x=0x12, y=0x21)          # $FDF0 masks: $01
+        self.assertEqual(m.peek(base + 7)[0], 0x01)
+        base = self.window(row=3, ch=39)                    # the last column wraps
+        self.call("MON_FDF6", a=0xDB, y=0x21)
+        self.assertEqual((m.peek(base + 39)[0], m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (0xDB, 0, 4, 0x0600))
+
+    def test_fdf6_controls_act_as_in_cout1(self):
+        # answer 6: $8D, $8A, $88 and $87 act and $9B prints nothing; C is set
+        # after a backspace, the bell or a scroll and clear after a return
+        m = self.m
+        screen = lambda: bytes(m.peek(0x0400, 0x400))
+        self.window(row=1, ch=0x12)
+        before = screen()
+        r = self.call("MON_FDF6", a=0x8D, x=0xFF, y=0xFF, p=0xB5)      # davids_midnight_magic's first
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x8D, 0xFF, 0xFF, 0xB4))
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28), m.peek(0x35)[0]), (0, 2, 0x0500, 0xFF))
+        self.assertEqual(screen(), before)
+        self.window(row=4, ch=9)
+        r = self.call("MON_FDF6", a=0x8A, x=0x12, y=0x21)
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28), r.p | 0x10), (9, 5, 0x0680, 0x34))
+        self.window(row=4, ch=9)
+        r = self.call("MON_FDF6", a=0x88, x=0x12, y=0x21)
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], r.a, r.x, r.y, r.p | 0x10), (8, 4, 0x88, 0x12, 0x21, 0x35))
+        self.window(row=4, ch=9)
+        before = screen()
+        r = self.call("MON_FDF6", a=0x9B, x=0x12, y=0x21)
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], screen()), (9, 4, before))
+        m.bus.events.clear()
+        r = self.call("MON_FDF6", a=0x87, x=0x12, y=0x21)
+        self.assertEqual(len([e for e in m.bus.events if e.addr == 0xC030]), 192)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10, screen()), (0x87, 0x12, 0x21, 0x35, before))
+
+    def test_a_return_that_scrolls_comes_back_with_carry_set(self):
+        # answer 6 ($35 after a scroll), and basic.corpus.018 answer 4: a
+        # title's $FDF0 with a return, A=$8D X=$40 Y=$01, comes back P=$35
+        m = self.m
+        for entry in ("COUT1", "MON_FDF6"):
+            with self.subTest(entry=entry):
+                self.window(row=23, ch=5)
+                m.poke(0x0400, [0xC1] * 40)
+                m.poke(0x0480, [0xC2] * 40)
+                r = self.call(entry, a=0x8D, x=0x40, y=0x01, p=0x35)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x8D, 0x40, 0x01, 0x35))
+                self.assertEqual((m.peek(0x0400)[0], m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)),
+                                 (0xC2, 0, 23, 0x07D0))
+                self.window(row=22, ch=5)                   # no scroll: carry clear
+                r = self.call(entry, a=0x8D, x=0x40, y=0x01, p=0x35)
+                self.assertEqual((r.p | 0x10, m.peek(0x25)[0]), (0x34, 23))
+
+    def test_a_line_feed_below_the_window_scrolls_it_and_stays(self):
+        # not measured (monitor.lf.002 question 1): with the cursor already
+        # past the window's bottom (POKE 35,20 on row 23), OpenII scrolls the
+        # window, leaves CV and keeps BASL on CV's row
+        m = self.m
+        self.window(row=23, ch=5, bottom=20)
+        m.poke(0x0400, [0xC1] * 40)
+        m.poke(0x0480, [0xC2] * 40)
+        m.poke(0x07D0, [0xC3] * 40)
+        r = self.call("COUT1", a=0x8D, x=0x40, y=0x01)
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (0, 23, 0x07D0))
+        self.assertEqual((m.peek(0x0400)[0], m.peek(0x05D0)[0], m.peek(0x07D0)[0]), (0xC2, 0xA0, 0xC3))
+        self.assertEqual(r.p & 0x01, 0x01)
+
+
+
+class TestCorpus018(Entries):
+    """BASIC addresses the corpus calls (basic.corpus.018 answers 1, 2, 4, 6
+    and 7; basic.corpus.006 answer 1 for $F605 and $F661).  The lab's P
+    values have bit 4 set; the cycles are from its JSR to the return."""
+
+    MINUS = bytes([0xC9])
+    OLDLIN, OLDTEXT = 0x77, 0x79
+
+    def test_d998_adds_y_to_txtptr(self):
+        # answer 1: (TXTPTR, Y: TXTPTR after, A, P); 25 cycles, 29 on a carry
+        m = self.m
+        for tp, y, after, a, p in ((0x0909, 0x03, 0x090C, 0x0C, 0x34), (0x0909, 0x00, 0x0909, 0x09, 0x34),
+                                   (0x0909, 0x80, 0x0989, 0x89, 0xB4), (0x0909, 0xFF, 0x0A08, 0x08, 0x35),
+                                   (0x10FE, 0x03, 0x1101, 0x01, 0x35), (0x10FF, 0x01, 0x1100, 0x00, 0x35),
+                                   (0x12F0, 0x10, 0x1300, 0x00, 0x35), (0x1000, 0x00, 0x1000, 0x00, 0x36),
+                                   (0x1270, 0x20, 0x1290, 0x90, 0xF4), (0xFFFE, 0x05, 0x0003, 0x03, 0x37)):
+            for p_in in (0x34, 0xF7):               # the flags on entry are not used: the carry is not added
+                with self.subTest(tp=tp, y=y, p_in=p_in):
+                    m.poke(TXTPTR, [tp & 0xFF, tp >> 8])
+                    zp = bytes(m.peek(0, 0x100))
+                    r = self.call("BAS_D998", a=0x22, x=0x12, y=y, p=p_in)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(word(m, TXTPTR), after)
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x12, y, p))
+                    self.assertEqual(r.cycles, 29 if p & 0x01 else 25)
+                    changed = {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
+                    self.assertLessEqual(changed, {0xB8, 0xB9})
+
+    def test_d995_moves_txtptr_to_the_statements_end(self):
+        # answer 7: a colon outside quotes or the line's end; Y = the bytes
+        # passed, A = TXTPTR's new low byte, X $3A, or $00 inside an open
+        # quote; $0D-$0E are working bytes
+        m = self.m
+        fifty = b"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20"
+        self.assertEqual(len(fifty), 50)
+        for text, n, x, cycles in ((b"ABC:DEF", 3, 0x3A, 133), (b"ABC", 3, 0x3A, None),
+                                   (b'A"B:C"D:E', 7, 0x3A, None), (b":X", 0, 0x3A, None),
+                                   (b"", 0, 0x3A, 71), (b'AB"C:D', 6, 0x00, None),
+                                   (b'"":""":Q', 2, 0x3A, None), (fifty + b":", 50, 0x3A, 1026),
+                                   (b"A" + bytes([0xBA]) + b"B:", 3, 0x3A, None)):   # a token is a byte like another
+            with self.subTest(text=text):
+                self.text(text)
+                zp = bytes(m.peek(0, 0x100))
+                r = self.call("BAS_D995", a=0x00, x=0x02, y=0x02, p=0x37)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, TXTPTR), TXT + n)
+                self.assertEqual((r.a, r.x, r.y), ((TXT + n) & 0xFF, x, n))
+                self.assertEqual(list(m.peek(0x0D, 2)), [0x00, 0x3A] if x else [0x3A, 0x00])
+                changed = {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
+                self.assertLessEqual(changed, {0x0D, 0x0E, 0xB8, 0xB9})
+                if cycles:
+                    self.assertEqual(r.cycles, cycles)
+
+    def test_d995_as_video_vegas_enters_it(self):
+        # answer 7: TXTPTR $0957 to $0979, A=$79 X=$3A Y=$22 P=$34
+        m = self.m
+        m.poke(0x0957, list(b"X" * 0x22 + b":"))
+        m.poke(TXTPTR, [0x57, 0x09])
+        r = self.call("BAS_D995", a=0x00, x=0x02, y=0x02, p=0x37)
+        self.assertEqual((word(m, TXTPTR), r.a, r.x, r.y, r.p | 0x10), (0x0979, 0x79, 0x3A, 0x22, 0x34))
+
+    def line(self, entry, x, keys):
+        m = self.m
+        m.poke(0x0200, [0xEE] * 16)
+        m.bus.type_keys(keys)
+        self.row = m.peek(0x25)[0]
+        r = self.call(entry, a=0x17, x=x, y=0x09, p=0x36)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0xFF, 0x01, 0x34))
+        return r
+
+    def test_d52e_reads_a_line_with_the_prompt_in_x(self):
+        # answer 2: X is stored in $33 and shown; the line goes to $0200
+        # with bit 7 clear and $00 for the return
+        m = self.m
+        for x, keys, shown in ((0xBF, b"HELLO", "?HELLO"), (0xDD, b'A1,B2 "C"', ']A1,B2 "C"'),
+                               (0x80, b"HI", "HI"), (0xBF, b"", "?"), (0xC1, b"Z", "AZ")):
+            with self.subTest(x=x, keys=keys):
+                self.setUp()
+                m = self.m
+                self.s.type("HOME")
+                self.line("BAS_D52E", x, keys + b"\r")
+                self.assertEqual(m.peek(0x33)[0], x)
+                self.assertEqual(bytes(m.peek(0x0200, len(keys) + 1)), keys + b"\x00")
+                self.assertEqual(self.s.screen()[self.row][1:], shown, "after HOME's own ]")
+
+    def test_d52e_prompt_zero_is_an_inverse_at_sign(self):
+        m = self.m
+        self.s.type("HOME")
+        col = m.peek(0x24)[0]
+        base = word(m, 0x28)
+        self.line("BAS_D52E", 0x00, b"Z\r")
+        self.assertEqual(list(m.peek(base + col, 2)), [0x00, 0xDA], "the prompt, then the Z typed")
+
+    def test_d52c_is_d52e_with_no_prompt(self):
+        m = self.m
+        self.s.type("HOME")
+        self.line("BAS_D52C", 0xBF, b"HI\r")
+        self.assertEqual(m.peek(0x33)[0], 0x80)
+        self.assertEqual(bytes(m.peek(0x0200, 3)), b"HI\x00")
+        self.assertEqual(self.s.screen()[self.row][1:], "HI")
+
+    def test_input_with_its_own_prompt_still_reads_a_line(self):
+        # INPUT "..."; reads through the same line reader, past its prompt
+        s = self.s
+        s.type('10 INPUT "NAME ";A$: PRINT "<";A$;">"')
+        s.m.bus.type_keys(b"RUN\rBOB\r")
+        r = s.m.run(30_000_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY)
+        text = "\n".join(s.screen())
+        self.assertIn("NAME BOB", text)
+        self.assertIn("<BOB>", text)
+        self.assertNotIn("?", text)
+
+    def test_a_long_line_is_cut_at_239_characters(self):
+        m = self.m
+        m.bus.type_keys(b"A" * 250 + b"\r")
+        r = self.call("BAS_D52C", max_cycles=30_000_000)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        line = bytes(m.peek(0x0200, 0x100))
+        self.assertEqual(line.index(0), 0xEF)
+        self.assertEqual(line[:0xEF], b"A" * 0xEF)
+
+    def test_d898_continues_from_the_saved_place(self):
+        # answer 7: TXTPTR := OLDTEXT, CURLIN := OLDLIN; A, Y = OLDLIN, X $D2,
+        # N and Z from Y, C kept; 41 cycles
+        m = self.m
+        for oldtext, oldlin, p_in, p in ((0x41CF, 0x003C, 0xB5, 0x37), (0x41CF, 0x003C, 0x36, 0x36),
+                                         (0x0850, 0xFDE8, 0x24, 0xB4), (0x0100, 0x0000, 0x25, 0x37)):
+            with self.subTest(oldtext=oldtext, oldlin=oldlin, p_in=p_in):
+                m.poke(self.OLDTEXT, [oldtext & 0xFF, oldtext >> 8])
+                m.poke(self.OLDLIN, [oldlin & 0xFF, oldlin >> 8])
+                m.poke(CURLIN, [0x3C, 0xFF])
+                r = self.call("BAS_D898", a=0xC6, x=0x04, y=0x00, p=p_in)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((word(m, TXTPTR), word(m, CURLIN)), (oldtext, oldlin))
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (oldlin & 0xFF, 0xD2, oldlin >> 8, p))
+                self.assertEqual(r.cycles, 41)
+
+    def test_d898_with_nothing_to_continue(self):
+        for oldtext in (0x00CF, 0x0000):
+            with self.subTest(oldtext=oldtext):
+                self.setUp()
+                self.m.poke(self.OLDTEXT, [oldtext & 0xFF, oldtext >> 8])
+                self.error(self.call("BAS_D898"), "?CAN'T CONTINUE ERROR")
+
+    def test_cont_still_refuses_what_follows_it(self):
+        # CONT's own entry returns at once when something follows the word
+        s = self.s
+        s.type("10 PRINT 1: STOP: PRINT 2")
+        s.type("RUN")
+        self.assertEqual(s.out("CONT")[-1], "2")
+        s.type("RUN")
+        self.assertIn("?SYNTAX ERROR", s.out("CONT 5"))
+
+    def test_dec9_is_the_syntax_error(self):
+        # answer 7: never returns, whatever the registers
+        self.error(self.call("BAS_DEC9", a=0x12, x=0x34, y=0x56, p=0xF7), "?SYNTAX ERROR")
+        self.assertNotIn(" IN ", "\n".join(self.s.screen()))
+
+    def test_dec9_from_a_program_names_the_line(self):
+        s = self.s
+        self.assertEqual(0xDEC9, 57033)
+        s.type("20 CALL 57033")
+        self.assertIn("?SYNTAX ERROR IN 20", s.out("RUN"))
+
+    def test_dec9_goes_to_the_onerr_line(self):
+        s = self.s
+        s.type("10 ONERR GOTO 100")
+        s.type("20 CALL 57033")
+        s.type("30 END")
+        s.type("100 PRINT PEEK(222); PEEK(218) + 256 * PEEK(219)")
+        self.assertEqual(s.out("RUN"), ["1620"], "error 16 on line 20")
+
+    def test_df5d_zeroes_the_fac(self):
+        # answer 7: A = X = Y = 0, P $37, the FAC $9D-$A2 and VALTYP zero,
+        # whatever came in; nothing else in zero page
+        m = self.m
+        for a, x, y, p, f in ((0xFF, 0x8D, 0x00, 0xB5, [0x8F, 0xFF, 0xFF, 0x00, 0x00, 0xFF]),
+                              (0x01, 0x00, 0x00, 0x34, [0x8A, 0x00, 0x00, 0x00, 0x01, 0x00]),
+                              (0x80, 0x8D, 0xFF, 0x76, fac(-1.0)), (0x05, 0x00, 0x03, 0x35, fac(0.0))):
+            with self.subTest(a=a, p=p):
+                m.poke(0x9D, f)
+                m.poke(VALTYP, 0xFF)
+                zp = bytes(m.peek(0, 0x100))
+                r = self.call("BAS_DF5D", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, 0x00, 0x37))
+                self.assertEqual(list(m.peek(0x9D, 6)) + [m.peek(VALTYP)[0]], [0] * 7)
+                changed = {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
+                self.assertLessEqual(changed, {VALTYP} | set(range(0x9D, 0xA3)))
+                self.assertLessEqual(r.cycles, 244)
+
+    def test_e74c_is_a_comma_and_a_byte(self):
+        # answer 7: X = the value (also in the FAC), Y $00, A = the next
+        # character with CHRGOT's flags, TXTPTR on it
+        m = self.m
+        for text, x, a, p, at in ((b",5", 0x05, 0x00, 0x37, 2), (b",255", 0xFF, 0x00, 0x37, 4),
+                                  (b", 7,8", 0x07, 0x2C, 0x35, 3), (b",9:", 0x09, 0x3A, 0x37, 2),
+                                  (b",3.7X", 0x03, 0x58, 0x35, 4)):
+            with self.subTest(text=text):
+                self.text(text)
+                r = self.call("BAS_E74C", a=0x97, x=0x9D, y=0x1D, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, x, 0x00, p))
+                self.assertEqual(word(m, TXTPTR), TXT + at)
+                self.assertEqual(list(m.peek(0xA0, 2)), [0x00, x], "the value, as CONINT leaves the FAC")
+
+    def test_e74c_reads_a_variable(self):
+        self.s.type("A = 200")
+        self.text(b",A")
+        r = self.call("BAS_E74C")
+        self.assertEqual((r.outcome, r.x, r.y), (RETURNED, 0xC8, 0x00))
+
+    def test_e74c_costs_the_comma_over_e6f8(self):
+        # answer 7: ',5' takes 1,487 cycles and $E6F8 on '5' 1,438, with the
+        # same registers: 49 for the comma
+        self.text(b",5")
+        with_comma = self.call("BAS_E74C", a=0x97, x=0x9D, y=0x1D, p=0x34)
+        self.text(b"5")
+        without = self.call("BAS_E6F8", a=0x97, x=0x9D, y=0x1D, p=0x34)
+        self.assertEqual((with_comma.a, with_comma.x, with_comma.y, with_comma.p),
+                         (without.a, without.x, without.y, without.p))
+        self.assertEqual(with_comma.cycles - without.cycles, 1487 - 1438)
+
+    def test_e74c_errors(self):
+        for text, error in ((b"5", "?SYNTAX ERROR"), (b" ,5", "?SYNTAX ERROR"), (b",", "?SYNTAX ERROR"),
+                            (b",256", "?ILLEGAL QUANTITY ERROR"), (b"," + self.MINUS + b"1", "?ILLEGAL QUANTITY ERROR"),
+                            (b',"A"', "?TYPE MISMATCH ERROR")):
+            with self.subTest(text=text):
+                self.setUp()
+                self.text(text)
+                self.error(self.call("BAS_E74C"), error)
+
+    def test_e7aa_is_arg_minus_fac(self):
+        # answer 2: (ARG, FAC: result; A X Y P; cycles).  The registers are
+        # by-products; OpenII's come out the same.  The cycles are within
+        # one or two of the lab's (a branch across a page costs one)
+        m = self.m
+        tenth, three_tenths = [0x7D, 0xCC, 0xCC, 0xCC, 0xCD, 0x00], [0x7F, 0x99, 0x99, 0x99, 0x9A, 0x00]
+        for arg, f, want, a, x, y, p, cycles in (
+                (fac(32.0), fac(31.0), fac(1.0), 0x81, 0x04, 0x00, 0xB4, 386),
+                (fac(5.0), fac(3.0), fac(2.0), 0x82, 0x40, 0x00, 0xB4, 266),
+                (fac(3.0), fac(5.0), fac(-2.0), 0x82, 0x40, 0x00, 0xB4, 248),
+                (fac(5.0), fac(5.0), fac(0.0), 0x00, 0x00, 0x00, 0x37, 296),
+                (fac(-1.0), fac(-1.0), fac(0.0), 0x00, 0x00, 0x00, 0x37, 296),
+                (fac(0.0), fac(3.0), fac(-3.0), 0x00, 0xA5, 0x00, 0x36, 51),
+                (fac(5.0), fac(0.0), fac(5.0), 0x83, 0x00, 0x77, 0x36, 112),
+                (fac(-5.0), fac(3.0), fac(-8.0), 0x00, 0x9D, 0x00, 0x36, 221),
+                (fac(5.0), fac(-3.0), fac(8.0), 0x00, 0x9D, 0x00, 0x36, 221),
+                (fac(0.0), fac(0.0), fac(0.0), 0x00, 0x00, 0x77, 0x36, 112),
+                (tenth, three_tenths, [0x7E, 0xCC, 0xCC, 0xCC, 0xCD, 0xFF], 0x7E, 0x66, 0x00, 0x34, 295)):
+            for a_in, x_in, p_in in ((0x85, 0x86, 0x34), (0x00, 0xFF, 0x35)):
+                with self.subTest(arg=arg, f=f, a_in=a_in):
+                    m.poke(0xA5, arg)
+                    m.poke(0x9D, f)
+                    m.poke(0xAC, 0x00)
+                    r = self.call("BAS_E7AA", a=a_in, x=x_in, y=0x77, p=p_in)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    got = list(m.peek(0x9D, 6))
+                    if want[0] == 0:
+                        self.assertEqual(got[0], 0x00, "zero is a zero exponent")
+                    else:
+                        self.assertEqual(got, want)
+                    if p_in == 0x34:
+                        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, x, y, p))
+                        self.assertAlmostEqual(r.cycles, cycles, delta=2)
+
+    def test_e7aa_keeps_v_and_c_when_an_operand_is_zero(self):
+        # answer 2: P $77 instead of $36 when entered with $67
+        m = self.m
+        m.poke(0xA5, fac(5.0))
+        m.poke(0x9D, fac(0.0))
+        r = self.call("BAS_E7AA", a=0x85, x=0x86, y=0x00, p=0x67)
+        self.assertEqual(r.p | 0x10, 0x77)
+
+    def test_e7aa_overflow(self):
+        m = self.m
+        m.poke(0xA5, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00])
+        m.poke(0x9D, [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+        self.error(self.call("BAS_E7AA"), "?OVERFLOW ERROR")
+
+    def test_efae_registers(self):
+        # answer 6: positive: X $C9, Y $00, A = the FAC's first byte; zero:
+        # the seed unchanged, A = X = Y = 0, P $36, 119 cycles; negative:
+        # X $C9, Y $00, P $34.  (The seed's own bytes are not in the answer,
+        # and the time of the other two cases follows the seed.)
+        m = self.m
+        for f in (1.0, 12345.5, 1e-5):
+            with self.subTest(f=f):
+                m.poke(0x9D, fac(f))
+                r = self.call("BAS_EFAE", a=0x81, x=0x00, y=0x08, p=0xB4)
+                self.assertEqual((r.outcome, r.x, r.y, r.a), (RETURNED, 0xC9, 0x00, m.peek(0x9D)[0]))
+        seed = bytes(m.peek(0xC9, 5))
+        m.poke(0x9D, fac(0.0))
+        r = self.call("BAS_EFAE", a=0x81, x=0x55, y=0x08, p=0xB4)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10, r.cycles), (0x00, 0x00, 0x00, 0x36, 119))
+        self.assertEqual(bytes(m.peek(0xC9, 5)), seed)
+        for f in (-1.0, -2.0):
+            with self.subTest(f=f):
+                m.poke(0x9D, fac(f))
+                r = self.call("BAS_EFAE", a=0x81, x=0x00, y=0x08, p=0xB5)
+                self.assertEqual((r.outcome, r.x, r.y, r.p | 0x10), (RETURNED, 0xC9, 0x00, 0x34))
+
+    def test_f5cb_reads_the_position_from_the_cursor(self):
+        # answer 4: ($26-$27, $E5, $30: x, y); A = x's low byte, Y kept, P $34,
+        # $36 when x's low byte is 0, $35 from 256 up; nothing else written
+        m = self.m
+        for base, col, mask, x, y in ((0x2000, 0, 0x81, 0, 0), (0x2000, 0, 0x82, 1, 0), (0x2000, 0, 0xC0, 6, 0),
+                                      (0x2000, 1, 0x81, 7, 0), (0x2000, 39, 0xC0, 279, 0), (0x2400, 0, 0x81, 0, 1),
+                                      (0x2080, 0, 0x81, 0, 8), (0x2028, 0, 0x81, 0, 64), (0x3228, 14, 0x84, 100, 100),
+                                      (0x3FD0, 39, 0xC0, 279, 191), (0x5FD0, 39, 0xC0, 279, 191),
+                                      (0x5D00, 3, 0x82, 22, 23), (0x4180, 0, 0x84, 2, 24), (0x2000, 5, 0x80, 35, 0)):
+            for hpag in (0x20, 0x40):               # $E6 is not used
+                with self.subTest(base=base, col=col, mask=mask, hpag=hpag):
+                    m.poke(0x26, [base & 0xFF, base >> 8])
+                    m.poke(0xE5, col)
+                    m.poke(0x30, mask)
+                    m.poke(0xE0, [0xAA, 0xAA, 0xAA])
+                    m.poke(0xE6, hpag)
+                    zp = bytes(m.peek(0, 0x100))
+                    r = self.call("BAS_F5CB", a=0xF5, x=0x9D, y=0xCB, p=0xB4)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((word(m, 0xE0), m.peek(0xE2)[0]), (x, y))
+                    p = 0x35 if x > 255 else 0x36 if x & 0xFF == 0 else 0x34
+                    self.assertEqual((r.a, r.y, r.p | 0x10), (x & 0xFF, 0xCB, p))
+                    changed = {i for i, (b, c) in enumerate(zip(zp, m.peek(0, 0x100))) if b != c}
+                    self.assertLessEqual(changed, {0xE0, 0xE1, 0xE2})
+                    self.assertLessEqual(r.cycles, 150, "the reference: 92 to 138")
+
+    # Shapes of our own.  SQUARE: two plotted steps right, down, left and up,
+    # twice each byte, back where it began.  SLIDE: five moves right and
+    # five down, nothing plotted.
+    SQUARE = [0x2D, 0x2D, 0x36, 0x36, 0x3F, 0x3F, 0x24, 0x24, 0x00]
+    SLIDE = [0x09, 0x09, 0x11, 0x12, 0x12, 0x00]
+    TABLE, SHAPE = 0x1800, 0x1804
+
+    def hgr(self, shape, scale=1, color=3):
+        self.setUp()
+        s, m = self.s, self.m
+        m.poke(self.TABLE, [1, 0, 4, 0] + shape)
+        m.poke(0xE8, [self.TABLE & 0xFF, self.TABLE >> 8])
+        for line in ("HGR", f"HCOLOR={color}", f"SCALE={scale}", "ROT=0", "HPLOT 100,100"):
+            s.type(line)
+        return m
+
+    def page(self):
+        return bytes(self.m.peek(0x2000, 0x2000))
+
+    def test_f601_draws_the_shape_at_x_y(self):
+        # answer 2: as DRAW, with the shape's address in X, Y and the
+        # rotation in A (its low six bits; ROT is not read).  Returns
+        # A = X = 0, Y = $E5, Z set; $1A-$1B on the closing $00; $E0-$E2 kept
+        end = self.SHAPE + len(self.SQUARE) - 1
+        for rot, scale, color in ((0, 1, 3), (16, 1, 3), (8, 3, 5), (0x40, 1, 3), (0x50, 1, 3), (32, 2, 3)):
+            with self.subTest(rot=rot, scale=scale, color=color):
+                m = self.hgr(self.SQUARE, scale, color)
+                self.s.type(f"ROT={rot & 0x3F}")
+                self.s.type("DRAW 1")
+                want = self.page()
+                self.assertGreater(sum(want), 0)
+                m = self.hgr(self.SQUARE, scale, color)
+                m.poke(0xF9, 0x25)
+                r = self.call("BAS_F601", a=rot, x=self.SHAPE & 0xFF, y=self.SHAPE >> 8, p=0xF5)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.page(), want)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0x82), (0x00, 0x00, m.peek(0xE5)[0], 0x02))
+                self.assertEqual((word(m, 0x1A), list(m.peek(0xE0, 3))), (end, [100, 0, 100]))
+
+    def test_rotations_differ(self):
+        # the comparison above means something: a quarter turn is another picture
+        pages = []
+        for rot in (0, 16):
+            self.hgr(self.SQUARE)
+            self.call("BAS_F601", a=rot, x=self.SHAPE & 0xFF, y=self.SHAPE >> 8)
+            pages.append(self.page())
+        self.assertNotEqual(*pages)
+
+    def test_f605_draws_the_shape_at_1a(self):
+        # basic.corpus.006 answer 1: A = the rotation; ROT not read, X not used
+        for rot, scale in ((0, 1), (16, 1), (8, 3)):
+            with self.subTest(rot=rot, scale=scale):
+                m = self.hgr(self.SQUARE, scale)
+                self.s.type(f"ROT={rot}")
+                self.s.type("DRAW 1 AT 100,100")
+                want = self.page()
+                m = self.hgr(self.SQUARE, scale)
+                m.poke(0xF9, 0x25)
+                m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+                r = self.call("BAS_F605", a=rot, x=0x77, y=0x66)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.page(), want)
+                self.assertEqual((r.a, r.x), (0x00, 0x00))
+
+    def test_f661_is_xdraw_of_the_shape_at_1a(self):
+        # basic.corpus.006 answer 1: identical to the XDRAW statement; over a
+        # DRAW of the same shape it leaves the page as before
+        for rot, scale in ((0, 1), (16, 1), (8, 3)):
+            with self.subTest(rot=rot, scale=scale):
+                m = self.hgr(self.SQUARE, scale)
+                self.s.type("HCOLOR=0")
+                self.s.type("HPLOT 100,100")            # an empty page, the position kept
+                empty = self.page()
+                self.assertEqual(sum(empty), 0)
+                self.s.type(f"ROT={rot}")
+                self.s.type("XDRAW 1")
+                want = self.page()
+                self.assertNotEqual(want, empty)
+                self.s.type("XDRAW 1")
+                self.assertEqual(self.page(), empty)
+                m.poke(0xF9, 0x25)
+                for after in (want, empty):
+                    m.poke(0x1A, [self.SHAPE & 0xFF, self.SHAPE >> 8])
+                    r = self.call("BAS_F661", a=rot, x=0x77, y=0x66)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(self.page(), after)
+                    self.assertEqual((r.a, r.x), (0x00, 0x00))
+
+    def test_call_62923_after_draw_gives_where_the_shape_ended(self):
+        # answer 4: after HPLOT 100,100 and DRAW, $E0-$E2 still read 100,
+        # 100; after CALL 62923 they read the end.  SLIDE ends 5 right and 5
+        # down; at SCALE 3, 15 and 15; a quarter turn at SCALE 2: 10 left, 10 down
+        for scale, rot, x, y in ((1, 0, 105, 105), (3, 0, 115, 115), (2, 16, 90, 110)):
+            with self.subTest(scale=scale, rot=rot):
+                m = self.hgr(self.SLIDE, scale)
+                self.s.type(f"ROT={rot}")
+                self.s.type("DRAW 1")
+                self.assertEqual((word(m, 0xE0), m.peek(0xE2)[0]), (100, 100))
+                self.s.type("CALL 62923")
+                self.assertEqual((word(m, 0xE0), m.peek(0xE2)[0]), (x, y))
+
+    def test_call_62923_after_hplot_changes_nothing(self):
+        m = self.hgr(self.SLIDE)
+        for line in ("HPLOT 17,33", "HPLOT 20,20 TO 270,150"):
+            self.s.type(line)
+            before = list(m.peek(0xE0, 3))
+            self.s.type("CALL 62923")
+            self.assertEqual(list(m.peek(0xE0, 3)), before)
