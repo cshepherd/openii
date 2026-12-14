@@ -256,8 +256,9 @@ class TestLeftEdge(unittest.TestCase):
             m = text_machine(ch=7, cv=3)
             m.poke(0x047B, 0x55)                         # not CH
             m.poke(0x057B, 0x66)
+            m.poke(0x05FB, 0x77)                         # not CV
             self.assertEqual(m.call(entry, trampoline=0x0300).outcome, RETURNED, entry)
-            self.assertEqual(tuple(m.peek(a)[0] for a in (0x047B, 0x057B)), (0x55, 0x66), entry)
+            self.assertEqual(tuple(m.peek(a)[0] for a in (0x047B, 0x057B, 0x05FB)), (0x55, 0x66, 0x77), entry)
 
     def test_ch_is_taken_up_by_the_next_character(self):
         read = ": POKE 768,PEEK(36): POKE 769,PEEK(1403)"
@@ -352,11 +353,40 @@ class TestPastColumn79(unittest.TestCase):
         self.assertEqual((bytes(m.bus.main[0x0478:0x0480]), bytes(m.peek(0x0800, 2))), before)
 
 
+class TestRowHole(unittest.TestCase):
+    """$05FB after the Monitor's routines called directly with the firmware
+    on (text80.window.002 answer 6): HOME, CLREOP, CLREOL and SCROLL leave
+    it equal to CV; LF, $FC22 and VTAB leave it alone."""
+
+    LINE = ('VTAB 12: PRINT "ABC";: POKE 1531,99: {}: POKE 768,PEEK(1531): POKE 769,PEEK(1403): '
+            'POKE 770,PEEK(36): POKE 771,PEEK(37)')
+
+    def after(self, call):
+        s = Session()
+        s.type("PR#3")
+        s.type(self.LINE.format(call))
+        return tuple(s.m.peek(0x0300, 4))
+
+    def test_the_clears_set_it(self):
+        for call, want in (("CALL -936", (0, 0, 0, 0)), ("CALL -958", (11, 3, 0, 11)),
+                           ("CALL -868", (11, 3, 0, 11))):
+            self.assertEqual(self.after(call), want, call)
+
+    def test_the_others_leave_it(self):
+        for call, want in (("CALL -922", (99, 3, 0, 12)), ("CALL -990", (99, 3, 0, 11)),
+                           ("VTAB 5", (99, 3, 0, 4))):
+            self.assertEqual(self.after(call), want, call)
+
+    @unittest.expectedFailure
+    def test_scroll_sets_it(self):
+        # NOT MET, for room: the 10 bytes it takes do not fit the Monitor's
+        # region (its free bytes are in pieces of 1 to 4)
+        self.assertEqual(self.after("CALL -912"), (11, 3, 0, 11))
+
+
 class TestFewRows(unittest.TestCase):
-    """A window of fewer than two rows has nothing to move.  $2A-$2B is the
-    last row copied (basic.corpus.004 answer 4): with none copied OpenII
-    leaves it alone, as it always has.  Not measured on the reference
-    (text80.window.002 asks)."""
+    """A window of fewer than two rows has nothing to move: its row is
+    blanked and $2A-$2B is that row's address (text80.window.002 answer 7)."""
 
     def scrolled(self, top, bottom):
         from .test_firmware import text_machine
@@ -367,15 +397,16 @@ class TestFewRows(unittest.TestCase):
         self.assertEqual(m.call("SCROLL", trampoline=0x0300).outcome, RETURNED)
         return m, [bytes(m.peek(row_base(r), 40)) for r in range(24)]
 
-    def test_one_row_is_blanked_and_2a_2b_kept(self):
-        m, rows = self.scrolled(23, 24)
-        self.assertEqual(tuple(m.peek(0x2A, 2)), (0x34, 0x12))
+    def test_one_row(self):
+        m, rows = self.scrolled(23, 24)                 # answer 7: $D0 $07, row 23 blanked
+        self.assertEqual(tuple(m.peek(0x2A, 2)), (0xD0, 0x07))
         self.assertEqual(rows[23], b"\xA0" * 40)
         self.assertEqual(rows[:23], [bytes([0xC1 + r]) * 40 for r in range(23)])
 
-    def test_no_row_at_all(self):
-        m, rows = self.scrolled(10, 10)                 # top = bottom
-        self.assertEqual(tuple(m.peek(0x2A, 2)), (0x34, 0x12))
+    def test_top_and_bottom_the_same(self):
+        m, rows = self.scrolled(10, 10)                 # answer 7: row 10 blanked, $28 $05
+        self.assertEqual(tuple(m.peek(0x2A, 2)), (0x28, 0x05))
+        self.assertEqual(rows[10], b"\xA0" * 40)
         self.assertEqual(rows[:10] + rows[11:], [bytes([0xC1 + r]) * 40 for r in range(24) if r != 10])
 
     def test_two_rows_move_one_and_2a_2b_is_the_bottom_row(self):

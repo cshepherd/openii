@@ -2,7 +2,7 @@
  "id": "basic.corpus.026",
  "description": "A title that checks the Monitor region of the ROM as a whole. The note says neon (a development title) adds up the bytes of $F800-$FFFF modulo 256 and takes their exclusive-or, and behaves differently when either total is wrong; and that the totals can be found one at a time on OpenII's own build, at most 256 tries each, as tools/bytesweep.py finds a byte. Here neon reads every byte of $F800-$FFFF once from $19C9 (the ROM-read recorder), but the sign the note gives does not separate the cases: on every build tried, and on 256 variants of one unused byte of the image, neon goes on flipping between hi-res pages 1 and 2 every few seconds from 10 s. The questions ask for a sign that does separate them. The totals themselves are not asked for: they are a function of the reference's bytes, and the owner's ruling of 2026-12-14 on tested byte values speaks of single bytes. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces (the screen, soft switches, RAM bytes the title writes) are asked for: no ROM code, no ROM bytes, no traces and no title code.",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); neon (image 73078b2484c7) is a development title by tools/corpus.py's rule. OpenII's own MAME runs of its own image (the ROM-read recorder, screens) for what is said of OpenII.",
  "assert": {
   "outcome": "waits_for_key"
@@ -10,5 +10,19 @@
  "questions": [
   "neon on the reference, no keys: the display switches (TEXT, MIXED, PAGE2, HIRES) sampled every second from 8 to 40 s, and the same on OpenII's build at this contract's commit with the owner's approval for a candidate run. Here, on OpenII, the page alternates between 1 and 2 every two to four seconds from 10 s on.",
   "A sign that tells the three cases apart on a candidate image, seen from outside the title: totals both right, the sum wrong, the exclusive-or wrong. For instance a RAM address the title writes after its check and the value it holds in each case, or a screen state at a stated time (the screen's text if any, the hi-res page and whether it is the expected picture or scrambled). The lab may run neon on variants of OpenII's own image (one unused byte changed) to find it, as tools/bytesweep.py does; no byte of the reference is to be stated."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Reference, no keys, both totals as the reference has them: 8 s text; 9 to 12 s hi-res page 1; from 13 s hi-res page 2, steady to 40 s (TEXT off, HIRES on, PAGE2 on). MIXED is off throughout. For comparison, the reference itself with the totals made wrong (the values the title reads at its two read points changed, the ROM untouched): with only the exclusive-or wrong, page 1 at 9 to 11 s, page 2 at 12 and 13 s, then page 1 for three seconds and page 2 for four, alternating to 40 s; with only the sum wrong, text to 9 s, page 1 at 10 to 12 s, then page 2 for four seconds and page 1 for three, alternating to 40 s. So the steady page 2 from 13 s is the sign of both totals right, and the alternation (OpenII's 'every two to four seconds') is what either wrong total gives. OpenII's build at this contract's commit (CD 35799c83 / EF 47a60d1d, run with the owner's approval of 2026-12-14), the same setup: text to 9 s, page 2 at 10 s, page 1 at 11 to 13 s, then page 2 for four seconds and page 1 for three, alternating to 40 s.",
+   "2": "RAM bytes the title writes, read at 15 s or later (they then stay as they are to 40 s): both totals right: $3C-$3D both zero, $54 non-zero, $5D zero, and $1100-$11FF holds data (non-zero bytes). Exclusive-or wrong, sum right: $3C-$3D zero and $54 non-zero, as when both are right, but $5D non-zero and $1100-$11FF all zero. Sum wrong: $3C-$3D not both zero, $54 zero, $5D non-zero, $1100-$11FF all zero. So $54 (or $3C-$3D) tells whether the sum is right whatever the exclusive-or, and $5D (or $1100-$11FF) whether both are. Found on the reference by changing the values the title reads at its two read points, as above, and checked on nine runs: the reference unchanged; three variants with the sum kept and the exclusive-or changed; three with the exclusive-or kept and the sum changed; and two with many bytes scrambled but both totals kept, which give the 'both right' signs (only the two totals matter). OpenII's build at this contract's commit, unchanged (run with the owner's approval of 2026-12-14): at 15, 30 and 40 s it shows the sum-wrong signs ($3C-$3D not both zero, $54 zero, $5D non-zero, $1100-$11FF all zero). Variants of OpenII's image were not run."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-14",
+  "notes": "Reference only (MAME 0.284 apple2ee, -sl6 diskiing -aux ext80, neon image 73078b24). Switches sampled at each whole second. observed is the setup's cold start, as in the reset.cold.prompt.001 ticket. The totals' values are not stated, nor the values of the RAM bytes beyond zero / non-zero (some may follow from the totals). For the owner: on other machines neon accepts more than one Monitor ROM (the lab's 2026-12-14 note to the owner), so a sum sign may also appear at another value than the reference's. Owner's decision, 2026-12-14: neon is defective software, since it rejects every compatible clone ROM the lab tried (Laser 128, Franklin, ACE 2200) and even some Apple machines (original Apple II, IIc Plus, IIgs), while it runs on the II+, the IIe (unenhanced and enhanced) and the IIc. OpenII is not obligated to match its totals; record it as a known incompatibility. Revises the ticket of the same date, whose OpenII parts were open."
+ }
 }

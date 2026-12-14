@@ -4,6 +4,63 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — what text80.window.001 left open; a boot block's cursor; neon
+
+Three tickets: text80.window.002, reset.slotboot.002 and basic.corpus.026.
+Contracts 184, 183 reference-measured (basic.corpus.025's ticket waits for
+its revision). The image goes from 16,024 to 16,019 bytes.
+
+**A fix of the last commit's that was wrong.** In a window of fewer than
+two rows the scroll has nothing to move. 9696b3c left $2A-$2B alone
+there, because the committed build had; the reference writes the row's
+address (answer 7), which is what the first rewrite of the scroll did
+before that change took it back. Put back, and the tests say so now. The
+lesson is the one the comparison tools keep teaching: "the same as our
+last build" is a guess about the reference, and a fuzz comparison
+between two of OpenII's own builds finds differences, not errors.
+
+**$05FB.** HOME, CLREOP, CLREOL and SCROLL leave it equal to CV with the
+80-column display on (answer 6). The three clears do now. SCROLL does
+not: its room at $FC70 lacks two bytes for the test and the store, the
+room it has left is itself a gap the packer fills, and a 6-byte helper
+fits nowhere in the Monitor's region, whose free bytes are in pieces of 1
+to 4. The packer finds no fit even with ten times its search budget.
+An expected failure says so.
+
+**The cold start's banner.** OpenII printed its banner through COUT,
+which left CH at $0F when a card's boot code took over; the reference
+leaves 0 (reset.slotboot.002 answer 1), and UCSD_2's boot code prints
+from the cursor, so its whole screen was 15 cells late. The cold start
+now draws the banner as $FB60 does, centred and stored directly, which
+leaves the cursor at the top left (monitor.fb60.banner.001 answer 3).
+That is also 5 bytes shorter.
+
+**The clear's loop again.** Moving units shifted the 40-column clear's
+loop back across a page boundary: TestCost, the tripwire from the last
+commit, caught it (20,010 cycles for HOME against a limit of 19,300).
+CLREOLX now sits in front of the clear so that, where the packer puts
+the unit, the loop lies inside a page. That only holds for this layout:
+the tripwire stays the guard.
+
+**neon** checks two totals of $F800-$FFFF. The owner decided on the
+ticket that it is defective software, since it rejects every compatible
+clone ROM the lab tried and some Apple machines too, and that OpenII is
+not obligated to match its totals. README.md now has a list of known
+incompatibilities, with neon on it. The ticket's sign for the totals
+($54 and $5D in the title's RAM) shows that one sample of the display
+page was never a sign at all: neon flips pages whenever a total is wrong.
+
+**Not done, and measured:** PR#0 after PR#3 turns the firmware off
+inside the line and cuts each 80-column row to its first 40 characters
+(answers 1 and 2), and with the display on and the firmware never
+started the reference still prints into 80-column cells (answer 5).
+Both are more code than the image has room for.
+
+**Checked.** The suite, contracts and smoke; four changes to the new code,
+each built and run: the banner's is caught by reset.slotboot.002, the
+others by tests, one of them only once the 40-column holes test also
+looked at $05FB.
+
 ## 2026-12-14 — the text window with 80 columns on; an image with no six bytes free
 
 Ticket text80.window.001, for five titles of the lab's table (zlink,

@@ -43,6 +43,19 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 > With no bootable card, power-on shows BASIC's prompt (CALL -151 for the
 > Monitor), and Ctrl-Reset returns to it.
 
+## Known incompatibilities
+
+Titles that will not run on OpenII and that OpenII does not try to make
+run, each by the owner's decision:
+
+- **neon** (corpus image 73078b2484c7). It adds up the bytes of
+  $F800-$FFFF and takes their exclusive-or, and goes on only with the
+  totals of a few Apple ROMs. It rejects every compatible clone ROM tried
+  (Laser 128, Franklin, ACE 2200) and some Apple machines too (original
+  Apple II, IIc Plus, IIgs). The owner judged it defective software on
+  2026-12-14; OpenII is not obligated to match its totals
+  (basic.corpus.026).
+
 ## Build
 
 Requirements: Python 3 (standard library only) and Merlin32 on `PATH` (or `$MERLIN32`).

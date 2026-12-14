@@ -105,6 +105,10 @@ SETWND      STA   WNDTOP
             RTS
 
 *@unit
+* CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
+CLREOLX     JSR   CLEOLZ_I
+            SEC
+            RTS
 * CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and
 * text80.s's ctrl-Q): CLEOLZ from column 0.
 CLRROW0     LDY   #0
@@ -126,10 +130,6 @@ CLEOLZ_I    BIT   RD80VID
             INY
             BNE   :loop
 :done       CLC                     ; Y = WNDWDTH, Z set, C clear
-            RTS
-* CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
-CLREOLX     JSR   CLEOLZ_I
-            SEC
             RTS
 
 *@unit

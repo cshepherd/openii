@@ -24,15 +24,18 @@ BELL_I      LDA   #CHR_BELL
 
 *@unit
 * CLRCOL: the column CLREOL and CLREOP clear from.  On the 80-column
-* display a CH that is no longer what the firmware left there (HTAB, POKE
-* 36) is the column, and COL80 takes it (text80.window.001 answers 4, 5:
-* HTAB 5 then CLREOL clears from column 4 and leaves both at 4); else it is
-* CURCOL's.  Preserves X, Y.
-CLRCOL      LDA   CH
+* display ROW80 ($05FB) takes CV (text80.window.002 answer 6), and a CH
+* that is no longer what the firmware left there (HTAB, POKE 36) is the
+* column, and COL80 takes it (text80.window.001 answers 4, 5: HTAB 5 then
+* CLREOL clears from column 4 and leaves both at 4); else it is CURCOL's.
+* Preserves X; clobbers Y.
+CLRCOL      BIT   RD80VID
+            BPL   CURCOL
+            LDY   CV
+            STY   ROW80
+            LDA   CH
             CMP   CHSEEN
             BEQ   CURCOL
-            BIT   RD80VID
-            BPL   CURCOL
             STA   COL80
 * CURCOL: the cursor's column: COL80 on the 80-column display, where CH is
 * left 0 (text80.cursor.001), else CH.  Flags from A.  Preserves X, Y.

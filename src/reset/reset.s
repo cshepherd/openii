@@ -64,9 +64,10 @@ COLD        LDA   #<BASIC_WARM
             STA   BRKV
             LDA   #>BRKDEF
             STA   BRKV+1
-            JSR   HOME_I
-            LDX   #MSG_BANNER-MSGS
-            JSR   PUTMSG
+* The banner as $FB60 draws it, which leaves the cursor at the window's
+* top left (monitor.fb60.banner.001 answer 3): a boot block finds CH and
+* CV 0 and BASL $0400 (reset.slotboot.002 answer 1).
+            JSR   BANNER_I
             JSR   SLOTBOOT
 * No bootable card: BASIC's prompt, two rows under the banner
 * (reset.cold.prompt.001 answer 1).  $E000 is a fixed entry, so this

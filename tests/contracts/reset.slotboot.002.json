@@ -2,7 +2,7 @@
  "id": "reset.slotboot.002",
  "description": "The state a boot block finds. OpenII's cold start prints its banner on row 0 through COUT, so a card's boot code is entered with CH ($24) left after the banner's last character, $0F. The note says the reference leaves 0 there, and that UCSD_2 (a development title) gives the reference's screens when that one byte matches. The setup is what reset.slotboot.001 already measured (the jump to $C600). Only interfaces (zero page, the screen, soft switches) are asked for: no ROM code, no ROM bytes, no traces and no title code.",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); UCSD_2 (image 22935b02a982) is a development title by tools/corpus.py's rule. reset.slotboot.001 answer 2 (registers and some zero page on entry to $C600) and reset.cold.prompt.001 answer 1 (the banner centred on row 0). OpenII's own runs of its own image in the simulator for 'OpenII:' below.",
  "setup": {
   "slot_rom": {
@@ -16,5 +16,30 @@
   "A cold start (no keys) with the Disk II card in slot 6, at the moment $C600 is entered: $20-$2B (the window, CH, CV, BASL/BASH, BAS2L/BAS2H) and $32-$33, and which screen cells of row 0 hold the banner. reset.slotboot.001 answer 2 gave A, X, Y, P, S, $00-$01, $07F8 and the hooks; this is the rest of what a boot block may read. OpenII: $20-$2B = 00 28 00 18 0F 00 FF B1 00 04 8D 84, $32-$33 = FF 36, and its own banner in columns 0-14 of row 0.",
   "The same with an 80-column card in the auxiliary slot and with none: does anything in that list differ?",
   "UCSD_2 on the reference, no keys, at 10, 30 and 60 s: the text screen, row by row, and the display switches; and, with the owner's approval for a candidate run, on OpenII's build at this contract's commit."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "STOPPED_AT",
+   "a": "20",
+   "x": "00",
+   "y": "FF",
+   "p": "B5",
+   "sp": "FD",
+   "mem": {
+    "0020": "002800180000",
+    "0028": "0004",
+    "0032": "FF"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "On the reference, at the first instruction fetched from $C600 after a cold start with no keys: $20-$25 = 00 28 00 18 00 00 (window 0, 40, 0, 24; CH 0; CV 0), $28-$29 = 00 04 (BASL/BASH $0400) and $32 = $FF. $26-$27, $2A-$2B and $33 are not written by then: they hold what was in RAM at power-on. With a marker put into $20-$3F as the reset vector was first fetched, those five bytes still held the marker at $C600, for three markers; with MAME's own power-on contents they read 00 FF, 00 FF and FF. The screen: row 0 holds 'Apple //e' in columns 15 to 23 (normal video), the rest of row 0 and rows 1 to 23 are blank. TEXT on, 80COL, 80STORE, ALTCHARSET and PAGE2 off. A, X, Y, P and S are as reset.slotboot.001 answer 2 gave (S $FD).",
+   "2": "No. The same cold start with the 80-column card in the auxiliary slot (-aux ext80) and with none gives the same values in everything listed in answer 1, the registers and the screen included.",
+   "3": "Reference, no keys, -sl6 diskiing -aux ext80: the screen is the same at 10, 30 and 60 s. TEXT on; MIXED, PAGE2, HIRES, 80COL and 80STORE off. Rows from 0, as text (inverse and flashing not told apart), trailing spaces removed: row 0 '               Apple //e' (the banner, columns 15 to 23); row 1 'M[bdlJ>`$nJR`XPNEdl.X8LLD,Z9EIy`XLJ`JiH<'; row 2 ' XRRjh7ihB6hkBzT#:E'; row 3 '                   HHaTd(yQ <8_AUd(zQ @8'; row 4 '[I>Tf(zQ D8OAi`oMTd(zP0<hOMrNO FILE SYST'; row 5 'EM.APPLE'; rows 6 to 23 blank. OpenII's build at this contract's commit (CD 35799c83 / EF 47a60d1d, run with the owner's approval of 2026-12-14), the same setup: also the same screen at 10, 30 and 60 s, with the same switches, but not the reference's. Row 0 holds OpenII's banner 'OPENII ROM - M4' from column 0, and the boot code's text begins on row 1 with 15 more characters than on the reference, ']hNl|Zj@4z#5SA/', so everything after is 15 cells later: row 1 ']hNl|Zj@4z#5SA/M[bdlJ>`$nJR`XPNEdl.X8LLD', row 2 ',Z9EIy`XLJ`JiH< XRRjh7ihB6hkBzT#:E', row 3 '                                  HHaTd(', row 4 'yQ <8_AUd(zQ @8[I>Tf(zQ D8OAi`oMTd(zP0<h', row 5 'OMrNO FILE SYSTEM.APPLE', rows 6 to 23 blank."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-14",
+  "notes": "Reference only (MAME 0.284 apple2ee, -sl6 diskiing, no disk for answers 1-2). A lab probe recorded zero page, the switches and the text page at the first instruction fetched from $C600 (the fetch itself, not a read of the card). Answer 3's rows are the screen as the disk's boot code leaves it; the same text appears on OpenII shifted by 15 cells (the lab's 2026-12-14 note). Question 3's OpenII part was run with the owner's approval of 2026-12-14. Revises the ticket of the same date, whose question 3 candidate part was open."
+ }
 }
