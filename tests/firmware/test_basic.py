@@ -298,9 +298,12 @@ class TestProgram(unittest.TestCase):
         s = Session()
         for n in (10, 20, 30, 40):
             s.type(f"{n} REM")
-        self.assertEqual(s.out("LIST 20,30"), ["", " 20  REM", " 30  REM"])
+        # Stopping at a line past the range gives one CR more than running off
+        # the end (basic.corpus.025 answer 6, measured in a program; OpenII's
+        # LIST is one path for both, so a direct LIST shows it too)
+        self.assertEqual(s.out("LIST 20,30"), ["", " 20  REM", " 30  REM", ""])
         self.assertEqual(s.out("LIST 25-"), ["", " 30  REM", " 40  REM"])
-        self.assertEqual(s.out("LIST ,10"), ["", " 10  REM"])
+        self.assertEqual(s.out("LIST ,10"), ["", " 10  REM", ""])
 
     def test_spaces_are_dropped_and_at_splits_as_documented(self):
         s = Session()
@@ -706,8 +709,8 @@ class TestManualExamples(unittest.TestCase):
         self.check([('PRINT LEFT$("A",0)', "?ILLEGAL QUANTITY ERROR"),          # p.60
                     ('PRINT MID$("A",256)', "?ILLEGAL QUANTITY ERROR"),         # p.61
                     ('PRINT RIGHT$("A",0)', "?ILLEGAL QUANTITY ERROR"),
-                    ('PRINT MID$("AB",1,0)', "?ILLEGAL QUANTITY ERROR"),
-                    ('PRINT MID$("AB",0)', "?ILLEGAL QUANTITY ERROR"),
+                    ('PRINT MID$("AB",1,256)', "?ILLEGAL QUANTITY ERROR"),     # (a length of 0 is
+                    ('PRINT MID$("AB",0)', "?ILLEGAL QUANTITY ERROR"),         #   not: basic.corpus.025)
                     ('PRINT ASC("")', "?ILLEGAL QUANTITY ERROR"),               # p.60
                     ("PRINT CHR$(256)", "?ILLEGAL QUANTITY ERROR"),
                     ('A$="X": FOR I=1 TO 8: A$=A$+A$: NEXT', "?STRING TOO LONG ERROR"),  # p.19

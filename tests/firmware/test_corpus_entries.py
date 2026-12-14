@@ -3767,3 +3767,296 @@ class TestCorpus027(Entries):
         m.poke(0x00, [0x55])
         r = self.call(0xFEA1, a=0x07, x=0xFF, y=0x0F, p=0xB4)
         self.assertEqual((m.peek(0xFF)[0], m.peek(0x00)[0]), (0x00, 0xC7))
+
+
+class TestCorpus025(Entries):
+    """basic.corpus.025 answer 5: $FC10, $FBE4 and $FF70, which
+    cracking_utils1, TennisChampionship and FIREORGN CALL."""
+
+    def window(self, left=0, width=40, top=0, bottom=24, ch=0, cv=0):
+        self.m.poke(0x20, [left, width, top, bottom, ch, cv])
+
+    # ---- $FC10: the cursor a column left
+
+    def test_fc10_within_the_row(self):
+        m = self.m
+        for ch, p in ((5, 0x34), (1, 0x36), (39, 0x34)):
+            for c in (0, 1):
+                with self.subTest(ch=ch, c=c):
+                    self.window(ch=ch, cv=5)
+                    m.poke(0x28, [0x11, 0x22])
+                    r = self.call("MON_FC10", a=0x5A, x=0x9D, y=0x10, p=0x34 | c)
+                    self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0x5A, 0x9D, 0x10, p | c))
+                    self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (ch - 1, 5, 0x2211))
+
+    def test_fc10_from_column_0_up_a_row(self):
+        m = self.m
+        screen = bytes(m.peek(0x0400, 0x400))
+        zp = bytearray(m.peek(0, 0x100))
+        self.window(ch=0, cv=5)
+        zp[0x20:0x26] = m.peek(0x20, 6)
+        r = self.call("MON_FC10", a=0x11, x=0x22, y=0x33, p=0x35)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x22, 0x33, 0x36))
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (39, 4, 0x0600))
+        zp[0x24], zp[0x25], zp[0x28], zp[0x29] = 39, 4, 0x00, 0x06
+        self.assertEqual(bytes(m.peek(0, 0x100)), bytes(zp), "only $24, $25, $28, $29")
+        self.assertEqual(bytes(m.peek(0x0400, 0x400)), screen, "no screen cell")
+        self.window(ch=0, cv=23)
+        r = self.call("MON_FC10")
+        self.assertEqual((r.a, m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (0x50, 39, 22, 0x0750))
+        self.window(left=5, width=20, top=3, ch=0, cv=5)
+        self.call("MON_FC10")
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (19, 4, 0x0605))
+        self.window(ch=200, cv=5)                     # as 0
+        self.call("MON_FC10")
+        self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0]), (39, 4))
+
+    def test_fc10_on_or_above_the_top_row_keeps_the_row(self):
+        m = self.m
+        for top, width, cv, a, p in ((0, 40, 0, 0x00, 0x37), (3, 20, 3, 0x03, 0x37), (5, 40, 2, 0x05, 0x35)):
+            with self.subTest(top=top, cv=cv):
+                self.window(top=top, width=width, ch=0, cv=cv)
+                m.poke(0x28, [0x11, 0x22])
+                r = self.call("MON_FC10", a=0xEE, x=0x22, y=0x33, p=0x34)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (a, 0x22, 0x33, p))
+                self.assertEqual((m.peek(0x24)[0], m.peek(0x25)[0], word(m, 0x28)), (width - 1, cv, 0x2211))
+
+    def test_fc10_cracking_utils1s_first_call(self):
+        m = self.m
+        self.window(ch=1, cv=5)
+        r = self.call("MON_FC10", a=0xFC, x=0x9D, y=0x10, p=0x34, sp=0xF6)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10, m.peek(0x24)[0]), (0xFC, 0x9D, 0x10, 0x36, 0))
+
+    # ---- $FBE4: a tone of Y toggles
+
+    def test_fbe4_toggles_the_speaker_y_times(self):
+        # 546 cycles a toggle, + 5 from the first instruction to the first
+        # after the return; this harness counts the JSR's 6 as well
+        m = self.m
+        ram = bytes(m.peek(0, 0xC000))
+        for y, n in ((1, 1), (2, 2), (0x10, 16), (0, 256)):
+            with self.subTest(y=y):
+                m.bus.events.clear()
+                r = self.call("MON_FBE4", a=0x11, x=0x9D, y=y, p=0xF4, max_cycles=200_000)
+                self.assertEqual((r.outcome, r.x, r.y, r.p & 0xC3), (RETURNED, 0x9D, 0x00, 0x03))
+                self.assertEqual(r.cycles, 546 * n + 5 + 6)
+                self.assertEqual([e.addr for e in m.bus.events if 0xC000 <= e.addr <= 0xC0FF], [0xC030] * n)
+        after = bytes(m.peek(0, 0xC000))
+        for lo, hi in ((0x0000, 0x0100), (0x0200, TRAMP), (TRAMP + 5, 0xC000)):   # (the trampoline, the stack)
+            self.assertEqual(after[lo:hi], ram[lo:hi], "no RAM changed")
+
+    def test_fbe4_tennischampionships_call(self):
+        r = self.call("MON_FBE4", a=0xFB, x=0x9D, y=0xE4, p=0xB4, sp=0xF6, max_cycles=200_000)
+        self.assertEqual((r.x, r.y, r.p | 0x10, r.cycles), (0x9D, 0x00, 0x37, 124_493 + 6))
+
+    # ---- $FF70: the input buffer's line as Monitor commands
+
+    def test_ff70_runs_the_line_in_the_buffer_then_waits_at_the_prompt(self):
+        m = self.m
+        m.poke(0x0200, [c | 0x80 for c in b"1000:A1 B2 C3\r"])
+        m.poke(0x31, 0xFF)                            # not read
+        r = self.call("MON_FF70", a=0xFF, x=0x9D, y=0x70, max_cycles=3_000_000)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertEqual(list(m.peek(0x1000, 3)), [0xA1, 0xB2, 0xC3])
+        self.assertEqual(m.peek(0x33)[0], 0xAA, "the '*' prompt")
+        self.assertEqual(self.s.screen()[m.peek(0x25)[0]].rstrip(), "*")
+        # a line that only names an address shows it, whatever mode $31 holds
+        m.poke(0x0200, [c | 0x80 for c in b"1000\r"])
+        m.poke(0x31, 0x02)                            # (OpenII's ':' mode)
+        r = self.call("MON_FF70", max_cycles=3_000_000)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertIn("1000- A1", "\n".join(self.s.screen()))
+
+    def test_ff70_from_basic_goes_on_through_g(self):
+        # answer 5: store three bytes, N, then D823G (NEWSTT): the program
+        # goes on at the statement after the CALL
+        out = self.s.out(
+            "NEW",
+            '10 A$ = "1000:A1 B2 C3 N D823G": FOR I = 1 TO LEN (A$): POKE 511 + I, ASC ( MID$ (A$,I,1)) + 128: NEXT',
+            '15 CALL -144: PRINT "SAME LINE"',
+            '20 PRINT PEEK (4096);" ";PEEK (4097);" ";PEEK (4098)',
+            "RUN")
+        self.assertEqual([ln.strip() for ln in out if ln.strip()], ["SAME LINE", "161 178 195"])
+
+
+def fac025(v: float) -> list[int]:
+    """$9D-$A2 for v: exponent, four mantissa bytes (top bit set), sign."""
+    if v == 0:
+        return [0, 0, 0, 0, 0, 0]
+    sign, v, e = (0x80 if v < 0 else 0x00), abs(v), 0
+    while v >= 1:
+        v, e = v / 2, e + 1
+    while v < 0.5:
+        v, e = v * 2, e - 1
+    m = round(v * 2 ** 32)
+    return [0x80 + e] + list(m.to_bytes(4, "big")) + [sign]
+
+
+class TestCorpus025Basic(Entries):
+    """basic.corpus.025 answers 1-4 and 6: STR$, HTAB 0, a length of 0 in
+    MID$, $E6FB's rule, LIST inside a program."""
+
+    def test_str_and_print_take_the_space_the_reference_does(self):     # answer 1
+        s = self.s
+        self.assertEqual(s.out('A$="":B$="":X=FRE(0):A$=STR$(12):B$=STR$(34):PRINT A$+B$;" ";X-FRE(0)'),
+                         ["1234 4"])
+        self.assertEqual(s.out("PRINT STR$(1200)+STR$(0)"), ["12000"])
+        self.assertEqual(s.out("PRINT STR$(-12)+STR$(34)+STR$(-5)"), ["-1234-5"])
+        self.assertEqual(s.out("X=FRE(0): PRINT 12345;: PRINT X-FRE(0)"), ["123450"])
+
+    def htab(self, n, cols80=False):
+        s = self.s
+        s.type(f'HOME: VTAB 5: HTAB {n}: PRINT "X";: POKE 768,PEEK(36): POKE 769,PEEK(37)'
+               + (": POKE 770,PEEK(1403)" if cols80 else ""))
+        rows = s.m.bus.text_lines(cols80=True) if cols80 else s.screen()
+        at = [(r, ln.index("X")) for r, ln in enumerate(rows) if "X" in ln]
+        return at, list(s.m.peek(0x0300, 3 if cols80 else 2)), rows
+
+    def test_htab_0_counts_as_256(self):                                 # answer 2
+        for n, at, ch_cv in ((0, (10, 15), [0x10, 0x0A]), (1, (4, 0), [1, 4]), (40, (4, 39), [0, 5]),
+                             (41, (5, 0), [1, 5]), (81, (6, 0), [1, 6]), (255, (10, 14), [0x0F, 0x0A])):
+            with self.subTest(n=n):
+                got, mem, _ = self.htab(n)
+                self.assertEqual((got, mem), ([at], ch_cv))
+        _, _, rows = self.htab(256)
+        self.assertIn("?ILLEGAL QUANTITY ERROR", rows)
+
+    def test_htab_0_in_80_columns(self):                                 # answer 2, after PR#3
+        self.s.type("PR#3")
+        for n, at, col in ((0, (7, 15), 0x10), (1, (4, 0), 0x01), (40, (4, 39), 0x28), (41, (4, 40), 0x29),
+                           (81, (5, 0), 0x01), (255, (7, 14), 0x0F)):
+            with self.subTest(n=n):
+                got, mem, _ = self.htab(n, cols80=True)
+                self.assertEqual((got, mem), ([at], [0, at[0], col]))
+
+    def test_a_length_of_0_in_mid_but_not_left_or_right(self):           # answer 3
+        err = ["<", "?ILLEGAL QUANTITY ERROR"]
+        for e, want in (('MID$("AB",1,0)', ["<>"]), ('MID$("AB",3,0)', ["<>"]), ('LEFT$("AB",0)', err),
+                        ('RIGHT$("AB",0)', err), ('MID$("AB",0)', err), ('MID$("AB",0,1)', err),
+                        ('MID$("AB",1,256)', err), ('MID$("AB",2,0)', ["<>"]), ('MID$("",1,0)', ["<>"]),
+                        ('MID$("AB",3)', ["<>"]), ('MID$("AB",4)', ["<>"]), ('MID$("AB",255,255)', ["<>"]),
+                        ('MID$("AB",1,255)', ["<AB>"]), ('RIGHT$("AB",3)', ["<AB>"]),
+                        ('LEFT$("AB",256)', err), ('MID$("AB",256)', err)):
+            with self.subTest(e=e):
+                self.assertEqual(self.s.out(f'PRINT "<";{e};">"'), want)
+
+    def test_chr_and_pdl_still_refuse_a_string(self):
+        # $E6FB lost its type check (answer 4); these two kept theirs
+        for e in ('PRINT CHR$("A")', 'PRINT PDL("A")'):
+            with self.subTest(e=e):
+                self.assertEqual(self.s.out(e), ["", "?TYPE MISMATCH ERROR"])
+
+    # ---- $E6FB (answer 4)
+
+    def e6fb(self, v, text=b":", valtyp=0x00, ac=0x00, a4=0x00, **kw):
+        m = self.m
+        m.poke(0x9D, fac025(v) if isinstance(v, (int, float)) else v)
+        m.poke(VALTYP, valtyp)
+        m.poke(0xAC, ac)
+        m.poke(0xA4, a4)
+        self.text(text)
+        kw.setdefault("p", 0x24)
+        return self.call("BAS_E6FB", **kw)
+
+    def test_e6fb_oilrigs_call_makes_no_type_check(self):
+        m = self.m
+        r = self.e6fb([0x81, 0x80, 0, 0, 0, 0], valtyp=0xFF, a=0x81, x=0x40, y=0x00, p=0xB4, sp=0xF4)
+        self.assertEqual((r.outcome, r.x, r.y), (RETURNED, 0x01, 0x00))
+        self.assertEqual(list(m.peek(0x9D, 6)), [0x81, 0, 0, 0, 1, 0])
+
+    def test_e6fb_returns_the_whole_part_from_0_to_255(self):
+        m = self.m
+        for v, x in ((0, 0), (0.25, 0), (0.5, 0), (0.99, 0), (1, 1), (1.5, 1), (1.99, 1), (2, 2), (100, 100),
+                     (200, 200), (255, 255), (255.5, 255), (255.996, 255)):
+            for valtyp in (0x00, 0xFF):
+                with self.subTest(v=v, valtyp=valtyp):
+                    r = self.e6fb(v, valtyp=valtyp)
+                    self.assertEqual((r.outcome, r.x, r.y), (RETURNED, x, 0))
+                    if v:
+                        self.assertEqual((m.peek(0x9D)[0], list(m.peek(0x9E, 4)), m.peek(0xA2)[0]),
+                                         (fac025(v)[0], [0, 0, 0, x], 0))
+        r = self.e6fb(255.996, ac=0xFF)                 # $AC on entry does not round up
+        self.assertEqual(r.x, 255)
+
+    def test_e6fb_refuses_256_and_up_and_any_negative(self):
+        for v in (256, 256.5, 1000, 32767, 32768, 65535, 65536, 1e6, 2 ** 23, 2 ** 24, 2 ** 31, 2 ** 32, 1e10,
+                  1e30, -0.25, -0.5, -0.99, -1, -1.5, -255, -256):
+            with self.subTest(v=v):
+                r = self.e6fb(v)
+                self.assertNotEqual(r.outcome, RETURNED)
+                self.assertIn("?ILLEGAL QUANTITY ERROR", self.s.screen())
+        self.assertNotEqual(self.e6fb([0x81, 0x80, 0, 0, 0, 0x80]).outcome, RETURNED, "negative: $A2 bit 7")
+        self.assertEqual(self.e6fb([0x81, 0x80, 0, 0, 0, 0x01]).x, 1)
+
+    def test_e6fb_reads_a4(self):
+        for v, a4 in ((200, 0x01), (200, 0x80), (200, 0xFF), (1, 0xFF)):
+            with self.subTest(v=v, a4=a4):
+                self.assertNotEqual(self.e6fb(v, a4=a4).outcome, RETURNED)
+
+    def test_e6fb_returns_chrgots_character_and_flags(self):
+        m = self.m
+        for text, a, p in ((b":", 0x3A, 0x37), (b"", 0x00, 0x37), (b"A", 0x41, 0x35), (b"5", 0x35, 0x34),
+                           (b",", 0x2C, 0x35)):
+            with self.subTest(text=text):
+                r = self.e6fb(200, text=text)
+                self.assertEqual((r.a, r.p | 0x10, word(m, TXTPTR)), (a, p, TXT))
+        r = self.e6fb(200, text=b" :")
+        self.assertEqual((r.a, word(m, TXTPTR)), (0x3A, TXT + 1), "a space skipped")
+
+    # ---- LIST in a program (answer 6)
+
+    def test_list_in_a_program_goes_on(self):
+        progs = (
+            (('10 PRINT "A": LIST 20: PRINT "B"', '20 PRINT "C"'), ["A", "", ' 20  PRINT "C"', "B", "C"]),
+            (('10 PRINT "A": LIST : PRINT "B"', '20 PRINT "C"'),
+             ["A", "", ' 10  PRINT "A": LIST : PRINT "B"', ' 20  PRINT "C"', "B", "C"]),
+            (('10 PRINT "A": LIST 20,20: PRINT "B"', '20 PRINT "C"'), ["A", "", ' 20  PRINT "C"', "B", "C"]),
+            (('10 PRINT "A": LIST 20', '20 PRINT "C"'), ["A", "", ' 20  PRINT "C"', "C"]),
+            # one CR more when it stops at a line past the range than off the end
+            (('10 PRINT "A": LIST 20: PRINT "B"', '20 PRINT "C"', '30 PRINT "D"'),
+             ["A", "", ' 20  PRINT "C"', "", "B", "C", "D"]),
+            (('10 PRINT "A": LIST 15: PRINT "B"', '20 PRINT "C"'), ["A", "", "", "B", "C"]),
+            (('10 PRINT "A": LIST 30: PRINT "B"', '20 PRINT "C"'), ["A", "", "B", "C"]),
+            (('10 PRINT "A"', '20 LIST 10', '30 PRINT "C"'), ["A", "", ' 10  PRINT "A"', "", "C"]),
+            # the CR before the first line: after PRINT "A"; the row reads A
+            (('10 PRINT "A";: LIST 20: PRINT "B"', '20 PRINT "C"'), ["A", ' 20  PRINT "C"', "B", "C"]),
+        )
+        for lines, want in progs:
+            with self.subTest(lines=lines):
+                self.assertEqual(Session().out("NEW", *lines, "RUN"), want)
+
+    def test_a_new_variable_is_its_name_and_five_zeros(self):
+        # OpenII made a loop of BASIC's five stores (room for basic.corpus.025)
+        s, m = self.s, self.m
+        s.type("NEW")
+        vartab = word(m, 0x69)
+        m.poke(vartab, [0xFF] * 32)
+        s.type("B% = 1")
+        self.assertEqual(list(m.peek(vartab, 7)), [0xC2, 0x80, 0x00, 0x01, 0x00, 0x00, 0x00])
+
+    # ---- $F504 (answer 7)
+
+    @unittest.expectedFailure
+    def test_f504_moves_the_hi_res_row_pointer_down_a_line(self):
+        # NOT MET, for room: the routine is about 44 bytes at a fixed address
+        # in BASIC's region (15 there and 30 packed, split), which neither
+        # pack can take yet (learning log, 2026-12-14).  Writes only $26-$27;
+        # A = the new $27, X and Y kept.
+        m = self.m
+        for hpag, old, new in ((0x20, 0x21D0, 0x25D0), (0x20, 0x2000, 0x2400), (0x20, 0x3DD0, 0x2250),
+                               (0x20, 0x3C00, 0x2080), (0x20, 0x3C80, 0x2100), (0x20, 0x3F80, 0x2028),
+                               (0x20, 0x3FA8, 0x2050), (0x20, 0x3FD0, 0x2000), (0x40, 0x4000, 0x4400),
+                               (0x40, 0x5C00, 0x4080), (0x40, 0x5F80, 0x4028), (0x40, 0x5FD0, 0x4000),
+                               (0x20, 0x5F80, 0x2028), (0x40, 0x3F80, 0x4028)):
+            with self.subTest(hpag=hpag, old=hex(old)):
+                m.poke(0xE6, hpag)
+                m.poke(0x26, [old & 0xFF, old >> 8])
+                zp = bytearray(m.peek(0, 0x100))
+                r = self.call(0xF504, a=0x1C, x=0x00, y=0x0A, p=0x34, max_cycles=2_000)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, new >> 8, 0x00, 0x0A))
+                zp[0x26], zp[0x27] = new & 0xFF, new >> 8
+                self.assertEqual(bytes(m.peek(0, 0x100)), bytes(zp), "only $26-$27")
+        m.poke(0xE6, 0x20)
+        m.poke(0x26, [0xD0, 0x21])
+        r = self.call(0xF504, a=0x1C, x=0x00, y=0x0A, p=0x34, sp=0xEC, max_cycles=2_000)
+        self.assertLessEqual(r.cycles, 23 + 6, "QUESTRN0's first call: 23 on the reference")

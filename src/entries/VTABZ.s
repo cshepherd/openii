@@ -5,6 +5,6 @@
             PHP
             JSR   BASCALW
             PLP
-            BIT   :zero
-            RTS
-:zero       DB    $00
+            BIT   VTZERO
+VTRTS       RTS                     ; ($FC10's and $FC1A's branches end here)
+VTZERO      DB    $00

@@ -1491,9 +1491,9 @@ GOLST       JSR   LINGET                 ; GET LINE NUMBER INTO NUMLIN.
 LSTDSH      JSR   CHRGET                 ; GET NEXT CHAR.
             JSR   LINGET                 ; GET END #.
             BNE   LSTRTS                 ; IF NOT TERMINATOR, ERROR.
-LSTEND      PLA
-            PLA                          ; GET RID OF "NEWSTT" RTS ADDR.
-            LDA   LINNUM                 ; SEE IF IT WAS EXISTENT.
+* OpenII: LIST returns to NEWSTT, so a program goes on after it
+* (basic.corpus.025 answer 6).
+LSTEND      LDA   LINNUM                 ; SEE IF IT WAS EXISTENT.
             ORA   {LINNUM+$01}
             BNE   LIST4                  ; IT WAS TYPED.
             LDA   #$FF
@@ -1512,7 +1512,7 @@ LIST4       LDY   #$01
             BNE   TSTDUN                 ; GO DETERMINE RELATION.
             CPX   LINNUM                 ; WAS EQUAL SO TEST LOW ORDER.
             BEQ   TYPLIN                 ; EQUAL, SO LIST IT.
-TSTDUN      BCS   GRODY                  ; IF LINE IS GR THAN LAST, THEN DUNE.
+TSTDUN      BCS   LSTPST                 ; IF LINE IS GR THAN LAST, THEN DUNE.
 TYPLIN      STY   LSTPNT
             PHA                          ; OpenII: a CR, then a space, before
             JSR   CRDO                   ; the number (reference:
@@ -1541,8 +1541,10 @@ PLOOP1      JSR   LSTWRP                 ; OpenII: wrap at column 33
             STX   LOWTR
             STA   {LOWTR+$01}
             BNE   LIST4                  ; BRANCH IF SOMETHING TO LIST.
-GRODY       JSR   CRDO                   ; OpenII: the last line ends with a CR
-            JMP   READY
+* OpenII: the last line ends with a CR, and stopping at a line past the
+* range gives one more (basic.corpus.025 answer 6); then back to NEWSTT.
+LSTPST      JSR   CRDO
+GRODY       JMP   CRDO
 * IS IT A TOKEN?
 QPLOP       BPL   PLOOP                  ; NO, HEAD FOR PRINTER.
 * OpenII: THE KEYWORD, SPACED (AS p.48); THE TABLE IS OVER 256 BYTES.
@@ -2943,17 +2945,11 @@ NOTEVE      STA   HIGHDS                 ; PLACE TO STUFF IT.
             INY
             LDA   {VARNAM+$01}
             STA   (LOWTR),Y              ; STORE NAME OF VARIABLE.
-            LDA   #$00
-            INY
-            STA   (LOWTR),Y
-            INY
-            STA   (LOWTR),Y
-            INY
-            STA   (LOWTR),Y
-            INY
-            STA   (LOWTR),Y              ; FOURTH ZERO FOR DEF FUNC.
-            INY
-            STA   (LOWTR),Y
+            LDA   #$00                   ; (OpenII: the five zeros as a loop,
+:zero       INY                          ;   8 bytes fewer; Y ends at 6)
+            STA   (LOWTR),Y              ; THE FOURTH IS FOR DEF FUNC.
+            CPY   #$06
+            BCC   :zero
 FINPTR      LDA   LOWTR
             CLC
             ADC   #$02
@@ -2987,7 +2983,7 @@ N32768      DB    $90,$80,$00,$00        ; -32768.
 INTIDX      JSR   CHRGET
 INTEVL      JSR   FRMEVL                 ; GET A NUMBER (OpenII: $E105'S TARGET)
 POSINT      JSR   CHKNUM
-            LDA   FACSGN
+POSIN2      LDA   FACSGN
             BMI   NONONO                 ; IF NEGATIVE, BLOW HIM OUT.
 AYINT       LDA   FACEXP
             CMP   #$90                   ; FAC .GT. 32767?
@@ -3415,21 +3411,14 @@ JCC8
             STA   TXTPTR
             PLA
             STA   {TXTPTR+$01}
-DEFFIN      LDY   #$00
+* (OpenII: the five stores as a loop, 11 bytes fewer; Y ends at 4 as
+* before, the flags from the count.)
+DEFFIN      LDY   #$FF
+:next       INY
             PLA                          ; GET OLD ARG VALUE OFF STACK
             STA   (DEFPNT),Y             ; AND PUT IT BACK IN VARIABLE.
-            PLA
-            INY
-            STA   (DEFPNT),Y
-            PLA
-            INY
-            STA   (DEFPNT),Y
-            PLA
-            INY
-            STA   (DEFPNT),Y
-            PLA
-            INY
-            STA   (DEFPNT),Y
+            CPY   #$04
+            BCC   :next
 DEFRTS      RTS
 *@unit
 
@@ -3857,7 +3846,8 @@ FRERTS      RTS                          ; ALL DONE.
 * CHR$(#) CREATES A STRING WHICH CONTAINS AS ITS ONLY
 * CHARACTER THE ASCII EQUIVALENT OF THE INTEGER ARGUMENT (#)
 * WHICH MUST BE .LT. 255.
-CHR         JSR   CONINT                 ; GET INTEGER IN RANGE.
+CHR         JSR   CHKNUM                 ; OpenII: CONINT ($E6FB) MAKES NO TYPE CHECK
+            JSR   CONINT                 ; GET INTEGER IN RANGE.
             PHX
             LDA   #$01                   ; ONE-CHARACTER STRING.
             JSR   STRSPA                 ; GET SPACE FOR STRING.
@@ -3915,9 +3905,8 @@ MID         LDA   #$FF                   ; DEFAULT.
             BEQ   MID2                   ; NO THIRD PARAM.
             JSR   CHKCOM                 ; MUST HAVE COMMA.
             JSR   GETBYT                 ; GET THE LENGTH INTO "FACLO".
-            TXA                          ; OpenII: a length of 0 is ILLEGAL
-            BNE   MID2                   ; QUANTITY (AS p.61)
-            JMP   FCERR
+* (OpenII: a length of 0 gives the empty string, as LEFT$ and RIGHT$ do not:
+* basic.corpus.025 answer 3.)
 MID2        JSR   PREAM                  ; CHECK IT OUT.
             BEQ   GOFUC                  ; THERE IS NO POSTION 0
             DEX                          ; COMPUTE OFFSET.
@@ -3969,7 +3958,9 @@ ASC         JSR   LEN1
 GOFUC       JMP   FCERR                  ; YES.
 GTBYTC      JSR   CHRGET
 GETBYT      JSR   FRMNUM                 ; READ FORMULA INTO FAC.
-CONINT      JSR   POSINT                 ; CONVERT THE FAC TO A SINGLE BYTE INT.
+* OpenII: $E6FB makes no type check (basic.corpus.025 answer 4: OilRig
+* calls it with VALTYP $FF); GETBYT's FRMNUM has made it.
+CONINT      JSR   POSIN2                 ; CONVERT THE FAC TO A SINGLE BYTE INT.
 CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answer 3)
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO

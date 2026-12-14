@@ -66,7 +66,8 @@ COLDST      LDX   #$FF
             STA   TXTTAB
             STY   {TXTTAB+$01}
             JSR   SCRTCH            ; NEW
-            JMP   GRODY             ; a CR, then the prompt's own CR: two
+            JSR   CRDO              ; a CR, then the prompt's own CR: two
+            JMP   READY
 *                                     blank rows from column 0 (basic.start.002)
 
 *@unit
@@ -337,11 +338,9 @@ NORMS       EQU   DOSNRM            ; (the same: DOSNRM and DOSINV below)
 INVS        EQU   DOSINV
 
 *@unit
-* HTAB n, 1-255: column n of the logical line; past the window's width it
-* goes on down (AS p.50).
+* HTAB n: column n of the logical line; past the window's width it goes on
+* down (AS p.50).  0 counts as 256, as at $F7EA (basic.corpus.025 answer 2).
 HTABS       JSR   GETBYT
-            TXA
-            BEQ   FCERRB
 HTABX       DEX                     ; $F7EA: X 0 counts as 256 (basic.corpus.008)
 :wrap       CPX   WNDWDTH
             BCC   :set
@@ -524,7 +523,8 @@ SCRNF       JSR   GTBYTC
             JMP   SNGFLT
 
 * PDL(n), 0-3 (AS p.90).
-PDLF        JSR   CONINT
+PDLF        JSR   CHKNUM            ; (CONINT, $E6FB, makes no type check)
+            JSR   CONINT
             CPX   #4
             BCS   FCERRC
             JSR   PREAD

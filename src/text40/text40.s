@@ -318,10 +318,12 @@ PUTCTRL     ORA   #$80
             CMP   #CHR_LF
             BEQ   LINEFEED
             CMP   #CHR_BS
-            BEQ   BACKSP
-            CMP   #CHR_BELL
-            BEQ   BELL1_I
-            RTS
+            BNE   :bell
+            JMP   BACKSP            ; ($FC10)
+:bell       CMP   #CHR_BELL
+            BNE   :rts
+            JMP   BELL1_I           ; ($FBE2)
+:rts        RTS
 
 * NEWLINE: column 0 of the next line, scrolling at the window bottom.
 NEWLINE     STZ   CH
@@ -339,32 +341,20 @@ SCRLVT      JSR   SCROLL
             RTS
 LFVTAB      JMP   VTAB_I
 
-* UPLINE: cursor up a line, stopping at the window top.
-UPLINE      LDA   CV
-            CMP   WNDTOP
-            BEQ   :done
-            DEC   CV
-            JMP   VTAB_I
-:done       RTS
+* (UPLINE and BACKSP, the cursor up and left, are at $FC1A and $FC10.)
 
-* BACKSP: cursor left; from column 0 to the previous line's last column.
-BACKSP      DEC   CH
-            BPL   :done
-            LDA   WNDWDTH
-            DEC
-            STA   CH
-            BRA   UPLINE
-:done       RTS
-
-* BELL1: about a tenth of a second of 1 kHz tone.  Preserves X; returns
-* Y = 0, Z and C set (WAIT's carry), A the last speaker read
-* (monitor.bell1.entry.001).
+*@unit
+* BELL1: about a tenth of a second of 1 kHz tone: BELLTONE for 192.
+* Preserves X; returns Y = 0, Z and C set (WAIT's carry), A the last
+* speaker read (monitor.bell1.entry.001).  Placed at $FBE2, so BELLTONE is
+* at $FBE4 (CALL -1052): Y toggles of the speaker 546 cycles apart (256 for
+* Y = 0), returning N and V clear too (basic.corpus.025 answer 5).
 BELL1_I     LDY   #$C0
-:cycle      LDA   #$0C
+BELLTONE    LDA   #$0C              ; WAIT: 535 cycles with its JSR
             JSR   WAIT
             LDA   SPKR
             DEY
-            BNE   :cycle
+            BNE   BELLTONE
             RTS
 
 *@unit

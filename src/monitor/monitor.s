@@ -41,14 +41,14 @@ M_LT        EQU   5
 M_LTDOT     EQU   6
 M_DOTOPEN   EQU   7                 ; "300." : A1 opened, shown at the line's end
 
-* MON: the Monitor.  Does not return.
+* MON: the Monitor.  Does not return.  At $FF69, so MONRUN is $FF70
+* (CALL -144): the line already in the input buffer, as if just typed, then
+* the '*' prompt (basic.corpus.025 answer 5); MONIDX and MODE are its own.
 MON_I       CLD
-            LDA   #"*"
+MONPR       LDA   #"*"
             STA   PROMPT
-MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
-*                                     each line (basic.hgr.cursor.001 answer 3)
-            JSR   GETLN
-            STZ   MONIDX
+            BRA   MONLINE
+MONRUN      STZ   MONIDX
             STZ   MODE
 MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             JSR   HCALLX            ;   CMDTAB index, C = a number came first
@@ -61,9 +61,9 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             LDA   INBUF-1,Y
             CMP   #CHR_CR
             BNE   MONITEM
-            BRA   MONLINE
+            BRA   MONPR
 :bad        JSR   BELL_I
-            BRA   MONLINE
+            BRA   MONPR
 * The commands before CMDCXN (moncx.s CMDCHARS) are handled in the internal
 * ROM (monc3.s CXCMD); A = MODE and C pass through, the new mode comes
 * back in A.  The test keeps C for the handlers.
@@ -82,6 +82,10 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             LDA   #M_NONE           ;   leaves no mode
             RTS
 :jmp        JMP   (CMDTAB-CMDCXN-CMDCXN,X)
+MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
+*                                     each line (basic.hgr.cursor.001 answer 3)
+            JSR   GETLN
+            BRA   MONRUN
 
 *@unit
 * A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).

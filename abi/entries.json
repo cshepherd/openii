@@ -1648,6 +1648,16 @@
    "note": "The bell: 192 speaker accesses in about 102,000 cycles; returns Y $00, X kept, Z and C set. ANTIETA2."
   },
   {
+   "name": "MON_FBE4",
+   "addr": "FBE4",
+   "kind": "call",
+   "impl": "jump",
+   "target": "BELLTONE",
+   "source": "LAB: contract basic.corpus.025 answer 5, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "CALL -1052: Y toggles of the speaker (256 for 0), 546 cycles apart; returns Y $00, X kept, N V clear, Z C set, A a speaker read. TennisChampionship."
+  },
+  {
    "name": "MON_FBFC",
    "addr": "FBFC",
    "kind": "call",
@@ -1667,14 +1677,22 @@
    "note": "Store and advance: A at BASL+CH as given ($80-$9F are controls), CH+1, wrapping at the window edge; A = the new CH (BASL low after a wrap), Y = the old CH (the character for a control). Think Tank, the Pascal '@ @ @' disks."
   },
   {
+   "name": "MON_FC10",
+   "addr": "FC10",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.025 answer 5, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "CALL -1008: the cursor a column left: CH - 1 (A, X, Y, C kept, Z when it reaches 0); from CH 0, CH := WNDWDTH-1 and up a row as $FC1A. cracking_utils1."
+  },
+  {
    "name": "MON_FC1A",
    "addr": "FC1A",
    "kind": "call",
-   "impl": "jump",
-   "target": "UPLINE",
+   "impl": "inline",
    "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "CV > WNDTOP: CV - 1, BASL/BASH for it, carry clear; CV = WNDTOP: nothing changes, carry set. CH, X, Y kept."
+   "note": "On or above the window's top: nothing changes, A = WNDTOP, carry set; otherwise CV - 1, BASL/BASH for it, carry clear. CH, X, Y kept (basic.corpus.025 answer 5 for above the top)."
   },
   {
    "name": "MON_FC20",
@@ -2024,6 +2042,15 @@
    "note": "Output to slot A (PR#n from machine code): CSW := $Cn00, or COUT1 for A = 0; A to $3E; returns A = CSW high, X = $36, Y = CSW low."
   },
   {
+   "name": "MON_FEB9",
+   "addr": "FEB9",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.027 answer 1, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "CALL -327: A X Y P from $45-$48, then to the address in $3A-$3B with nothing pushed (its RTS returns to $FEB9's caller); S unchanged, no memory written. WingsOutOfShadow, vaults_of_zurich."
+  },
+  {
    "name": "WRITE",
    "addr": "FECD",
    "kind": "call",
@@ -2109,13 +2136,14 @@
    "verify": false
   },
   {
-   "name": "MON_FEB9",
-   "addr": "FEB9",
-   "kind": "call",
-   "impl": "inline",
-   "source": "LAB: contract basic.corpus.027 answer 1, reference-measured, owner-reviewed ticket 2026-12-14",
+   "name": "MON_FF70",
+   "addr": "FF70",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "MONRUN",
+   "source": "LAB: contract basic.corpus.025 answer 5, reference-measured, owner-reviewed ticket 2026-12-14",
    "verify": false,
-   "note": "CALL -327: A X Y P from $45-$48, then to the address in $3A-$3B with nothing pushed (its RTS returns to $FEB9's caller); S unchanged, no memory written. WingsOutOfShadow, vaults_of_zurich."
+   "note": "CALL -144: the input buffer's line as Monitor commands, then the '*' prompt; leaves only through G. FIREORGN."
   }
  ]
 }

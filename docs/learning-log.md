@@ -4,6 +4,65 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — basic.corpus.025: seven of eight; $F504 waits for room
+
+The revised ticket, imported after the owner had the lab strike the
+parenthesis at the end of answer 7. Contracts 185, all reference-measured.
+Entries 220 of 223 (217 before). Image 15,976 bytes used (16,001 before):
+the loops below more than paid for the new entries.
+
+**Three Monitor entries were code OpenII already had, out of place.**
+- $FBE4 (CALL -1052) is BELL1_I's tone loop: Y toggles 546 cycles apart,
+  and $FBE2 is the bell's `LDY #$C0` falling into it. BELL1_I became its
+  own unit, so the build pins it at $FBE2 and $FBE4 is covered with no JMP.
+  The cycles match the reference exactly (546n + 5).
+- $FC10 (CALL -1008) is BACKSP, and BACKSP's column-0 case is $FC1A, which
+  falls into $FC20 (DEC CV) and VTAB. BACKSP and UPLINE are now inline at
+  $FC10 and $FC1A, ending on VTABZ's RTS. That is 11 bytes fewer than the
+  packed pair plus a JMP. Above the window's top, UPLINE now leaves the
+  row alone, with A = WNDTOP and C set. Before, it went up anyway.
+  STOADV's branches to them became JMPs (+6).
+- $FF70 (CALL -144) is the Monitor's line loop after GETLN. MON_I now ends
+  in a BRA to the line reader, placed after the loop, so $FF70 is MONRUN:
+  the same 15 bytes. Each line ends at MONPR, which sets the '*' prompt
+  again, since $FF70 comes from BASIC with ']'. OpenII's G leaves S 6
+  lower, not 4. Either way a NEXT after it fails, as the answer says.
+
+**BASIC lost bytes by losing OpenII's own additions.**
+- `MID$` with length 0 and `HTAB 0` were errors only because OpenII had
+  added checks (from AS pp.50, 61). The reference keeps the code's own
+  behaviour: the empty string, and 256.
+- `$E6FB` makes no type check. CONINT now enters POSINT after its CHKNUM;
+  answer 4's other rules ($A4, the fraction dropped, CHRGOT's flags) were
+  already true of the original code's QINT. CHR$ and PDL get their own
+  CHKNUM (+6), or `CHR$("A")` would say ILLEGAL QUANTITY.
+- LIST in a program goes on: it no longer drops NEWSTT's return, and it
+  ends with a CR, two when it stopped at a line past the range. Cold start
+  had used LIST's tail as "a CR, then READY"; it has its own now. The
+  extra CR shows in a direct LIST too (one code path). Answer 6 measured
+  it in a program only, so test_list_ranges records that.
+- Room: two unrolled store runs became loops. DEF FN's restore saves 11
+  bytes; a new variable's five zeros save 8. Only memory shows the second
+  (the fifth byte is never read), so a test checks a new variable's seven
+  bytes.
+
+**$F504 is NOT MET, for room.** It needs about 44 bytes at a fixed address
+in BASIC's region: within a group of eight rows $27 + 4, otherwise the next
+group or third. Pinned at $F504 it splits a 217-byte gap. Pack 1 then has
+28-39 bytes of slack, and no packing was found even with ten times the
+search budget. Split (15 bytes at $F504 and 30 packed), pack 1 still fails;
+put in pack 0, the exact search proves no fit. Both versions were checked
+outside the image against every example in the answer and a walk of all
+192 rows on both pages. The fast path takes 20-21 cycles against the
+reference's 23. The test stays an expected failure until about 25 more
+bytes are found.
+
+Mutations caught: $FC1A's BEQ for BCS; the tone's WAIT constant; $FF70
+without MODE cleared (it needed a stale-mode case to show); $E6FB with its
+check; CHR$ without one; HTAB and MID$ with their old checks; LIST dropping
+NEWSTT; LIST without the extra CR; both loops one short (the second only
+once the new-variable test was added).
+
 ## 2026-12-14 — Monitor compaction, first step: $FEB9, $FE9E, $FEA1, SCROLL's $05FB
 
 Entries 217 of 220 listed (216 before). Image 16,001 bytes used (15,998
