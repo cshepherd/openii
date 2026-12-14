@@ -409,9 +409,16 @@ def entry_report(results: list[dict], documented: dict[int, str], syms: dict[str
     return out
 
 
+def snapshot_times(seconds: int) -> list[int]:
+    """When a run of that length is looked at: 5, 15 and 60 s as far as they
+    fall inside it, and always its end.  (The end was once left out, so
+    that --seconds 30 stopped at 15.)"""
+    return sorted({s for s in (5, 15, 60) if s < seconds} | {seconds})
+
+
 def run_image(img: dict, rom: bytes, target: dict, seconds: int, entry_names: dict[int, str],
               entries: bool = False, rom_reads: bool = False) -> dict:
-    marks = [s for s in (5, 15, 60) if s <= seconds] or [seconds]
+    marks = snapshot_times(seconds)
     steps = ([{"op": "record_entries"}] if entries else []) + ([{"op": "record_rom_reads"}] if rom_reads else [])
     last = 0
     for s in marks:

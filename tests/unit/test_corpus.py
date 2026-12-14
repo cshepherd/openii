@@ -10,7 +10,7 @@ from pathlib import Path
 
 from harness import bootdisk, mame
 from harness.machine import Machine, WAITING_FOR_KEY
-from tools import corpus, smoke
+from tools import bytesweep, corpus, smoke
 
 REPO = Path(__file__).resolve().parents[2]
 DISK_SCN = json.loads((REPO / "tests/smoke/disk_boot.json").read_text())
@@ -168,6 +168,51 @@ class TestArchives(unittest.TestCase):
         self.assertEqual(man["counts"]["skipped"], {"unreadable archive": 2})
 
 
+class TestByteSweep(unittest.TestCase):
+    """tools/bytesweep.py: a title run on variants of the candidate that
+    differ in one byte (basic.corpus.023)."""
+
+    def test_a_variant_differs_in_one_byte(self):
+        rom = bytes(range(256)) * 64
+        v = bytesweep.variant(rom, 0xE005, 0xD4)
+        self.assertEqual([i for i in range(len(rom)) if rom[i] != v[i]], [0x2005])
+        self.assertEqual((v[0x2005], len(v)), (0xD4, len(rom)))
+        self.assertEqual(bytesweep.variant(rom, 0xE005, rom[0x2005]), rom)
+
+    def test_an_address_outside_the_image_or_a_value_that_is_no_byte_is_refused(self):
+        rom = bytes(0x4000)
+        for addr in (0xBFFF, 0x10000, 0x0300):
+            with self.subTest(addr=addr), self.assertRaises(ValueError):
+                bytesweep.variant(rom, addr, 0)
+        with self.assertRaises(ValueError):
+            bytesweep.variant(rom, 0xE005, 0x100)
+
+    def test_a_held_out_title_is_not_swept(self):
+        held = next(f"t{i}" for i in range(100) if corpus.partition(f"t{i}") == "held_out")
+        dev = next(f"t{i}" for i in range(100) if corpus.partition(f"t{i}") == "dev")
+        man = {"images": [{"sha256": "aa11", "title": held, "runnable": True, "partition": "held_out"},
+                          {"sha256": "bb22", "title": dev, "runnable": True, "partition": "dev"}]}
+        self.assertEqual(bytesweep.pick(man, "bb")["title"], dev)
+        for prefix in ("aa", "cc"):
+            with self.subTest(prefix=prefix), self.assertRaises(ValueError):
+                bytesweep.pick(man, prefix)
+
+    def test_the_outcome_names_the_watched_addresses_entered_from_ram(self):
+        entries = [{"target": 0xD683, "caller": 0x13B2, "kind": "jump", "n": 1, "frame": 386},
+                   {"target": 0xFC22, "caller": 0x0920, "kind": "call", "n": 1, "frame": 430},
+                   {"target": 0xFC22, "caller": 0x0914, "kind": "call", "n": 6, "frame": 418},
+                   {"target": 0xE5AD, "caller": 200, "kind": "return", "n": 1, "frame": 2}]
+        self.assertEqual(bytesweep.outcome(entries, [0xD683, 0xE5AD]), "$D683 from $13B2")
+        self.assertEqual(bytesweep.outcome(entries, [0xE5AD]), "none of them", "a return is not an entry")
+        self.assertEqual(bytesweep.outcome(entries, [0xFC22, 0xD683]), "$FC22 from $0914, $D683 from $13B2")
+
+    def test_the_summary_lists_the_values_when_they_are_few(self):
+        res = {v: "$E5AD from $139F" for v in range(256)}
+        res[0xD4] = "$D683 from $13B2"
+        self.assertEqual(bytesweep.summarise(res), ["  1 value(s) -> $D683 from $13B2: $D4",
+                                                    "255 value(s) -> $E5AD from $139F"])
+
+
 class TestPartition(unittest.TestCase):
     """spec 9: a held-out partition, by title, kept out of ordinary runs."""
 
@@ -222,6 +267,13 @@ class TestPartition(unittest.TestCase):
             self.assertEqual(img["partition"], corpus.partition("Some Game"))
         finally:
             shutil.rmtree(d)
+
+    def test_a_run_is_looked_at_when_it_ends(self):
+        # a 30 s run once stopped at 15: its end was not among the times
+        for seconds, times in ((15, [5, 15]), (60, [5, 15, 60]), (30, [5, 15, 30]), (5, [5]), (3, [3]),
+                               (20, [5, 15, 20]), (90, [5, 15, 60, 90])):
+            with self.subTest(seconds=seconds):
+                self.assertEqual(corpus.snapshot_times(seconds), times)
 
     def test_resume_skips_only_finished_runs_of_this_rom(self):
         d = Path(tempfile.mkdtemp())
