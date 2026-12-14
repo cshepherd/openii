@@ -3626,3 +3626,133 @@ class TestCorpus024(Entries):
             with self.subTest(status=status):
                 self.assertEqual(self.resume(status, to=0x6123, a=0x01, x=0x02, y=0x03, sp=0xC0),
                                  (0x01, 0x02, 0x03, 0xC3, status | 0x30))
+
+
+class TestCorpus027(Entries):
+    """basic.corpus.027: addresses development titles call that OpenII had
+    not listed (answers 1, 3 and 4)."""
+
+    HPAG = 0xE6
+
+    # ---- $DD6A: a number expected (answer 3)
+
+    def test_dd6a_a_number_returns_with_the_flags_of_bit_valtyp(self):
+        m = self.m
+        for valtyp, a, p_in, p_out in ((0x00, 0x00, 0x34, 0x36), (0x00, 0x00, 0x35, 0x36), (0x00, 0x00, 0xB0, 0x32),
+                                       (0x40, 0x00, 0x34, 0x76), (0x40, 0x00, 0xB0, 0x72), (0x40, 0x40, 0x34, 0x74),
+                                       (0x7F, 0x01, 0x34, 0x74), (0x00, 0xFF, 0x34, 0x36)):
+            with self.subTest(valtyp=valtyp, a=a, p=p_in):
+                m.poke(VALTYP, valtyp)
+                low = bytes(m.peek(0, 0x0300))
+                r = self.call("BAS_DD6A", a=a, x=0x5A, y=0x33, p=p_in)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (a, 0x5A, 0x33, p_out))
+                self.assertEqual(bytes(m.peek(0, 0x0100)), low[:0x100], "zero page unchanged")
+
+    def test_dd6a_a_string_is_a_type_mismatch(self):
+        for valtyp in (0xFF, 0x80):
+            with self.subTest(valtyp=valtyp):
+                self.setUp()
+                self.m.poke(VALTYP, valtyp)
+                self.error(self.call("BAS_DD6A"), "?TYPE MISMATCH ERROR")
+
+    # ---- $E6F5: CHRGET, then a byte (answer 3)
+
+    def test_e6f5_skips_a_character_then_reads_a_byte(self):
+        m = self.m
+        for text, x, a, flags, moved in ((b",7:", 0x07, 0x3A, 0x03, 2), (b"#200)", 0xC8, 0x29, 0x01, 4),
+                                         (b",2*3+1:", 0x02, 0x2A, 0x01, 2), (b",  9 :", 0x09, 0x3A, 0x03, 5),
+                                         (b",12:", 0x0C, 0x3A, 0x03, 3)):
+            with self.subTest(text=text):
+                self.text(text)
+                r = self.call("BAS_E6F5", a=0x20, x=0x9D, y=0x37, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.x, r.y, r.a, r.p & 0xC3), (x, 0x00, a, flags))
+                self.assertEqual(word(m, TXTPTR), TXT + moved)
+
+    def test_e6f5_out_of_range(self):
+        self.text(b",300:")
+        self.error(self.call("BAS_E6F5"), "?ILLEGAL QUANTITY ERROR")
+
+    # ---- $DEB8: a closing parenthesis (answer 4)
+
+    def test_deb8_a_closing_parenthesis(self):
+        m = self.m
+        for text, a, z, c, moved in ((b"):", 0x3A, True, None, 1), (b")X", 0x58, False, True, 1),
+                                     (b")7", 0x37, False, False, 1), (b")", 0x00, True, None, 1),
+                                     (b")  X", 0x58, False, True, 3)):
+            with self.subTest(text=text):
+                self.text(text)
+                r = self.call("BAS_DEB8", a=0x29, x=0x20, y=0x00, p=0x31)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, word(m, TXTPTR)), (a, 0x20, 0x00, TXT + moved))
+                self.assertEqual(bool(r.p & 0x02), z)
+                if c is not None:
+                    self.assertEqual(bool(r.p & 0x01), c)
+
+    def test_deb8_anything_else_is_a_syntax_error(self):
+        self.text(b",")
+        self.error(self.call("BAS_DEB8", a=0x29), "?SYNTAX ERROR")
+
+    # ---- $F3D9, $F3DB, $F3DE: HGR2 without showing page 2 (answers 1, 4)
+
+    def test_f3d9_f3db_f3de_clear_page_2_and_leave_page2_alone(self):
+        m = self.m
+        for addr, mixed_after in ((0xF3D9, False), (0xF3DB, False), (0xF3DE, True)):
+            for a, hpag, p_in, p_out in ((0x20, 0x20, 0x34, 0x36), (0x40, 0x40, 0xF3, 0x72)):
+                with self.subTest(addr=f"${addr:04X}", a=a, hpag=hpag):
+                    for hi in (0x20, 0x40):
+                        m.poke(hi << 8, [0xAA] * 0x2000)
+                    m.poke(self.HPAG, hpag)
+                    m.poke(0x1A, [0x77, 0x77])
+                    m.bus.read(0xC053)                       # mixed on
+                    m.bus.read(0xC054)                       # page 1 shown
+                    r = self.call(addr, a=a, x=0x5A, y=0x11, p=p_in)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(m.bus.main[0x4000:0x6000], bytes(0x2000))
+                    self.assertEqual(m.bus.main[0x2000:0x4000], bytes([0xAA]) * 0x2000, "page 1 untouched")
+                    self.assertEqual((m.peek(self.HPAG)[0], list(m.peek(0x1A, 2))), (0x40, [0x00, 0x60]))
+                    self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (0x00, 0x5A, 0x00, p_out))
+                    sw = m.bus.sw
+                    self.assertEqual((sw.text, sw.hires, sw.page2, sw.mixed), (False, True, False, mixed_after))
+
+    # ---- NOT MET, for room: $FEB9, $F830, $FE9E, $FEA1 need code at fixed
+    # addresses in the Monitor's region, whose free bytes are in pieces of
+    # 1 to 6 (pinning 13 bytes at $FEB9 leaves a 17-byte unit no gap takes)
+
+    @unittest.expectedFailure
+    def test_feb9_loads_the_registers_and_goes_through_pcl(self):
+        # answer 1: A X Y P from $45-$48, on to ($3A) with nothing pushed
+        m = self.m
+        m.poke(0x0900, [0x8D, 0x00, 0x0A, 0x8E, 0x01, 0x0A, 0x8C, 0x02, 0x0A,   # STA STX STY $0A00..
+                        0x08, 0x68, 0x8D, 0x03, 0x0A, 0x60])                    # PHP PLA STA $0A03 RTS
+        m.poke(0x45, [0x11, 0x22, 0x33, 0xC3])
+        m.poke(0x3A, [0x00, 0x09])
+        r = self.call(0xFEB9, a=0x55, x=0x66, y=0x77, p=0xE5)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x0A00, 4)), [0x11, 0x22, 0x33, 0xF3])
+
+    @unittest.expectedFailure
+    def test_f830_clears_the_lores_screen_and_nothing_else(self):
+        # answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0, $2E $F0,
+        # A $2F, Y $FF, X kept, N and C set
+        m = self.m
+        m.poke(0x0400, [0x55] * 0x400)
+        before = bytearray(m.peek(0, 0x100))
+        r = self.call(0xF830, a=0xF8, x=0x9D, y=0x30, p=0x34)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x30), (0x2F, 0x9D, 0xFF, 0xB5))
+        for a, v in ((0x30, 0x00), (0x2D, 0x2F), (0x26, 0xD0), (0x27, 0x07), (0x2E, 0xF0)):
+            before[a] = v
+        self.assertEqual(bytes(m.peek(0, 0x100)), bytes(before), "zero page")
+
+    @unittest.expectedFailure
+    def test_fe9e_and_fea1_set_a_hook(self):
+        # answers 3, 4: Z set at $FE9E: (X) := Y, $FD; Z clear, or $FEA1:
+        # (X) := $00, A OR $C0, and A returns that byte, Y $00
+        m = self.m
+        r = self.call(0xFE9E, a=0xD0, x=0x98, y=0x07, p=0x37)
+        self.assertEqual((r.outcome, list(m.peek(0x98, 2)), r.a, r.x, r.y), (RETURNED, [0x07, 0xFD], 0xFD, 0x98, 0x07))
+        for addr in (0xFE9E, 0xFEA1):
+            r = self.call(addr, a=0x07, x=0x36, y=0x0F, p=0x34)
+            self.assertEqual((r.outcome, list(m.peek(0x36, 2)), r.a, r.x, r.y), (RETURNED, [0x00, 0xC7], 0xC7, 0x36, 0x00))

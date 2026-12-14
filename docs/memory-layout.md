@@ -151,7 +151,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-216 entries at documented addresses (`abi/entries.json`, which gives each one's
+219 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -196,9 +196,11 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $DB5A | `BAS_DB5A` | call | inline |  | LAB: contract basic.corpus.003 answer 4, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DB5C | `BAS_DB5C` | call | inline |  | LAB: contract basic.dos.004 answer 1, reference-measured, owner-reviewed ticket 2026-12-10; LAB: basic.trace.002 answer 2 (its JSR to COUT at $DB64) |
 | $DD67 | `BAS_DD67` | call | placed `FRMNUM` |  | LAB: contract basic.corpus.001 answers 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $DD6A | `BAS_DD6A` | call | placed `CHKNUM` |  | LAB: contract basic.corpus.027 answer 3, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $DD6C | `BAS_DD6C` | call | placed `CHKSTR` |  | LAB: contract basic.corpus.002 answers 1-3, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DD7B | `BAS_DD7B` | call | JMP `FRMEVL` |  | LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DE59 | `BAS_DE59` | call | placed `QOPSGN` |  | LAB: contract basic.corpus.007 answer 2, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $DEB8 | `BAS_DEB8` | call | placed `CHKCLS` |  | LAB: contract basic.corpus.027 answer 4, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $DEBE | `BAS_DEBE` | call | placed `CHKCOM` |  | LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DEC0 | `BAS_DEC0` | call | placed `SYNCHR` |  | LAB: contract basic.corpus.001 answer 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $DEC9 | `BAS_DEC9` | nonreturning | placed `SNERR` |  | LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13 |
@@ -220,6 +222,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $E5E2 | `BAS_E5E2` | call | placed `MOVSTR` |  | LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $E5FD | `BAS_E5FD` | call | placed `FRESTR` |  | LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $E604 | `BAS_E604` | call | placed `FRETMP` |  | LAB: contract basic.corpus.024 answer 3, reference-measured, owner-reviewed ticket 2026-12-14 |
+| $E6F5 | `BAS_E6F5` | call | placed `GTBYTC` |  | LAB: contract basic.corpus.027 answer 3, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $E6F8 | `BAS_E6F8` | call | placed `GETBYT` |  | LAB: contract basic.corpus.017 answer 1, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $E6FB | `BAS_E6FB` | call | placed `CONINT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $E6FE | `BAS_E6FE` | call | placed `CONINB` |  | LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11 |

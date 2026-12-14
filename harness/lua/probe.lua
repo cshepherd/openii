@@ -150,7 +150,11 @@ local function start_entries(call_via)
     if off < 0xC000 then
       last_op, last_code = off, data & 0xFF
     elseif off >= 0xC100 then
+      -- $D000 and up with the language card's RAM read ($C012 bit 7, a
+      -- status read with no side effect) is RAM, whatever its bytes
+      -- (basic.corpus.027 answer 2: titles run their own code there).
       local candidate = reg and reg:read_u8(off - 0xC000) == (data & 0xFF)
+        and not (off >= 0xD000 and space:read_u8(0xC012) & 0x80 ~= 0)
       if was_call and candidate then
         record_entry(off * 65536, "basic")
       elseif last_op < 0xC000 and candidate then

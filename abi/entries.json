@@ -389,6 +389,16 @@
    "note": "$DD7B, then ?TYPE MISMATCH ERROR for a string; a number returns as from $DD7B with Z set, N and C clear (CHKNUM's BIT VALTYP). ProGolf, StoneOfSysyphus, The Main Idea."
   },
   {
+   "name": "BAS_DD6A",
+   "addr": "DD6A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CHKNUM",
+   "source": "LAB: contract basic.corpus.027 answer 3, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "A number in the FAC (VALTYP bit 7 clear): returns A, X, Y kept, C and N clear, V = VALTYP bit 6, Z set when A AND VALTYP is 0; a string: ?TYPE MISMATCH ERROR. Transitions1, Transitions2, PopEye."
+  },
+  {
    "name": "BAS_DD6C",
    "addr": "DD6C",
    "kind": "call",
@@ -417,6 +427,16 @@
    "source": "LAB: contract basic.corpus.007 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "ARISGN $AB := A EOR FACSGN; returns A = FACEXP, N and Z from it; X, Y and the FAC unchanged. DARKHORN, MatheMagic, tasc-compiler, PEARL1, MindProber."
+  },
+  {
+   "name": "BAS_DEB8",
+   "addr": "DEB8",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CHKCLS",
+   "source": "LAB: contract basic.corpus.027 answer 4, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "$DEC0 with A a closing parenthesis: past it, or ?SYNTAX ERROR. WingsOutOfShadow."
   },
   {
    "name": "BAS_DEBE",
@@ -627,6 +647,16 @@
    "source": "LAB: contract basic.corpus.024 answer 3, reference-measured, owner-reviewed ticket 2026-12-14",
    "verify": false,
    "note": "Lets go of the string whose descriptor's address is in A (low) and Y (high). Returns A = the length, X/Y = the text's address, $5E-$5F the same. The newest temporary is taken off ($52 - 3, $53), and its room given back when its text is the lowest string ($6F-$70 up by the length). HomeFilerDemo calls it."
+  },
+  {
+   "name": "BAS_E6F5",
+   "addr": "E6F5",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GTBYTC",
+   "source": "LAB: contract basic.corpus.027 answer 3, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "CHRGET, then $E6F8: the expression after the current character as a byte in X. MicroDiary, RainbowPainter."
   },
   {
    "name": "BAS_E6F8",

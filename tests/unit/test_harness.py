@@ -272,6 +272,28 @@ class TestMameEntries(unittest.TestCase):
                         "the final RTS back into the Monitor")
         self.assertFalse(r.entries_full)
 
+    def test_code_in_the_language_card_is_not_the_rom(self):
+        # $0300: write-enable the card's RAM with the ROM read ($C089 twice),
+        # copy the candidate's $F800-$FFFF into it with the Monitor's move,
+        # then read the card ($C08B twice), JSR HOME there, ROM back ($C082),
+        # JSR HOME in the ROM, RTS.  Only the second HOME is an entry: the
+        # first runs the same bytes from RAM (basic.corpus.027 answer 2).
+        code = ("300:AD 89 C0 AD 89 C0 60\r300G\rF800<F800.FFFFM\r"
+                "310:AD 8B C0 AD 8B C0 20 58 FC AD 82 C0 20 58 FC 60\r310G\r")
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
+        scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
+            {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+            {"op": "type", "text": "CALL -151\r"},
+            {"op": "wait_text", "text": "*", "timeout_frames": 300},
+            {"op": "record_entries"},
+            {"op": "type", "text": code},
+            {"op": "wait_frames", "n": 900}]}
+        r = mame.run(scn, rom, target, mame.find_mame(), mame.find_roms(), wall_timeout_s=240)
+        self.assertEqual(r.status, "DONE", r.detail)
+        homes = sorted(e["caller"] for e in r.entries if e["target"] == 0xFC58 and e["kind"] == "call")
+        self.assertEqual(homes, [0x031C], r.entries)
+
     def test_basic_call_targets_in_rom_are_recorded(self):
         # BASIC's CALL leaves from the ROM (CALLJ), so the RAM rule misses
         # it; with call_via the ROM target is recorded, kind "basic", caller

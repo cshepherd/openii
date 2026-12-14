@@ -4,6 +4,46 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — basic.corpus.027: what the CALL ranking found
+
+One ticket; contracts 185, 184 reference-measured. Entries 216 of 219
+listed (213 before); the image is unchanged, byte for byte.
+
+**Five of the addresses were never the ROM.** $FF15 (20 Algebra Mentor
+disks), $E6A4, $F8CE, $F7E6 and $D193 are the titles' own code in the
+language card's RAM (answer 2). The recorder took a fetch for a ROM
+entry when the byte fetched matched the candidate's byte there, and
+code a title copies into the card from the ROM matches. It now also
+reads $C012: with the card's RAM read, $D000 and up is RAM. A MAME
+self-test copies the candidate's $F800-$FFFF into the card and calls
+HOME there and then in the ROM; only the second counts, and without the
+$C012 test both did.
+
+**Three were already right.** $DD6A, $E6F5 and $DEB8 are CHKNUM, GTBYTC
+and CHKCLS, which sit there because the units around them are pinned by
+neighbouring entries. Listing them as jump entries pins them by name and
+costs nothing. Tests state answers 3 and 4.
+
+**$F3D9, $F3DB and $F3DE** (HGR2 without showing page 2) were right by
+the layout of the ten bytes at $F3D8: the second and third instructions,
+and the first instruction's operand, which runs as EOR $C0,X. Tests now
+hold that layout; reordering the instructions or changing the page byte
+fails them.
+
+**Not met, for room: $FEB9, $F830, $FE9E and $FEA1.** Each needs code at
+a fixed place in the Monitor's region. $FEB9 (CALL -327, how
+WingsOutOfShadow and vaults_of_zurich run the Monitor's MOVE) is 13
+bytes; pinned there, or as a JMP to a packed body, it leaves a 17-byte
+unit that no gap can take, with 37 bytes free in all. $F830 is the last
+byte of VLINE's loop branch, which as an instruction is INC $60,X before
+CLRSCR. Expected failures state all four. They wait for a compaction
+pass of the Monitor's region. $FE98 is left: the lab withheld two of
+the bytes it changes, as their values follow from the ROM.
+
+PopEye jumps into BASIC at 263 places in the middle of routines, as a
+tracer would. Matching that would mean copying the reference's layout,
+so it is not a goal.
+
 ## 2026-12-14 — the entry recorder learns BASIC's CALL
 
 Contract basic.corpus.027; contracts 185, 183 reference-measured.
