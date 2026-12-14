@@ -1,0 +1,20 @@
+{
+ "id": "reset.slotboot.002",
+ "description": "The state a boot block finds. OpenII's cold start prints its banner on row 0 through COUT, so a card's boot code is entered with CH ($24) left after the banner's last character, $0F. The note says the reference leaves 0 there, and that UCSD_2 (a development title) gives the reference's screens when that one byte matches. The setup is what reset.slotboot.001 already measured (the jump to $C600). Only interfaces (zero page, the screen, soft switches) are asked for: no ROM code, no ROM bytes, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); UCSD_2 (image 22935b02a982) is a development title by tools/corpus.py's rule. reset.slotboot.001 answer 2 (registers and some zero page on entry to $C600) and reset.cold.prompt.001 answer 1 (the banner centred on row 0). OpenII's own runs of its own image in the simulator for 'OpenII:' below.",
+ "setup": {
+  "slot_rom": {
+   "6": "boot_signature"
+  }
+ },
+ "assert": {
+  "reaches_pc": "C600"
+ },
+ "questions": [
+  "A cold start (no keys) with the Disk II card in slot 6, at the moment $C600 is entered: $20-$2B (the window, CH, CV, BASL/BASH, BAS2L/BAS2H) and $32-$33, and which screen cells of row 0 hold the banner. reset.slotboot.001 answer 2 gave A, X, Y, P, S, $00-$01, $07F8 and the hooks; this is the rest of what a boot block may read. OpenII: $20-$2B = 00 28 00 18 0F 00 FF B1 00 04 8D 84, $32-$33 = FF 36, and its own banner in columns 0-14 of row 0.",
+  "The same with an 80-column card in the auxiliary slot and with none: does anything in that list differ?",
+  "UCSD_2 on the reference, no keys, at 10, 30 and 60 s: the text screen, row by row, and the display switches; and, with the owner's approval for a candidate run, on OpenII's build at this contract's commit."
+ ]
+}

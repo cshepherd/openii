@@ -1,0 +1,14 @@
+{
+ "id": "basic.corpus.026",
+ "description": "A title that checks the Monitor region of the ROM as a whole. The note says neon (a development title) adds up the bytes of $F800-$FFFF modulo 256 and takes their exclusive-or, and behaves differently when either total is wrong; and that the totals can be found one at a time on OpenII's own build, at most 256 tries each, as tools/bytesweep.py finds a byte. Here neon reads every byte of $F800-$FFFF once from $19C9 (the ROM-read recorder), but the sign the note gives does not separate the cases: on every build tried, and on 256 variants of one unused byte of the image, neon goes on flipping between hi-res pages 1 and 2 every few seconds from 10 s. The questions ask for a sign that does separate them. The totals themselves are not asked for: they are a function of the reference's bytes, and the owner's ruling of 2026-12-14 on tested byte values speaks of single bytes. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces (the screen, soft switches, RAM bytes the title writes) are asked for: no ROM code, no ROM bytes, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); neon (image 73078b2484c7) is a development title by tools/corpus.py's rule. OpenII's own MAME runs of its own image (the ROM-read recorder, screens) for what is said of OpenII.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "neon on the reference, no keys: the display switches (TEXT, MIXED, PAGE2, HIRES) sampled every second from 8 to 40 s, and the same on OpenII's build at this contract's commit with the owner's approval for a candidate run. Here, on OpenII, the page alternates between 1 and 2 every two to four seconds from 10 s on.",
+  "A sign that tells the three cases apart on a candidate image, seen from outside the title: totals both right, the sum wrong, the exclusive-or wrong. For instance a RAM address the title writes after its check and the value it holds in each case, or a screen state at a stated time (the screen's text if any, the hi-res page and whether it is the expected picture or scrambled). The lab may run neon on variants of OpenII's own image (one unused byte changed) to find it, as tools/bytesweep.py does; no byte of the reference is to be stated."
+ ]
+}

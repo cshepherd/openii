@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-2 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+4 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.corpus.025
 
@@ -18,6 +18,27 @@ Seven things programs on the archive's disks do. The setup line is the one OpenI
   6. LIST inside a program (MicroBarMate1). NEW, then 10 PRINT "A": LIST 20: PRINT "B" and 20 PRINT "C", then RUN: what is printed, line by line? Does the program go on after the LIST (B, then C), or stop at the prompt? The same with LIST alone and with LIST 20,20, and with the LIST as the last statement of line 10. OpenII: A, a blank row, the listed line, then the prompt: the LIST ends the program.
   7. $F504, which QUESTRN0 calls from $96A5 after a call of the listed entry $F411 from $9698, at about 19.7 s (frame 1183); OpenII does not list it, and the title went on with one layout of OpenII (seven calls in 30 s) and stopped with ?SYNTAX ERROR after the first call with the next. As an interface in the way of basic.corpus.014 answer 1: what it reads, what it returns or changes (A, X, Y, each flag, S, zero page, the hi-res page by row and column if it draws), whether it returns, and cycles, with examples; and the title's first call: A X Y P S on entry and on return, and every zero-page byte that differs after. Any other ROM address QUESTRN0 enters from RAM in its first 60 s that is not a listed entry in docs/memory-layout.md at this contract's commit.
   8. Each title's screen on the reference at 30 and 60 s (cracking_utils1, FIREORGN, TennisChampionship, rings_of_zilfin, Dakin 5, midway_campaign, OilRig, MicroBarMate1, QUESTRN0), and, with the owner's approval for a candidate run, against OpenII's build at this contract's commit (the CRCs are in dist/build-manifest.json).
+
+## basic.corpus.026
+
+A title that checks the Monitor region of the ROM as a whole. The note says neon (a development title) adds up the bytes of $F800-$FFFF modulo 256 and takes their exclusive-or, and behaves differently when either total is wrong; and that the totals can be found one at a time on OpenII's own build, at most 256 tries each, as tools/bytesweep.py finds a byte. Here neon reads every byte of $F800-$FFFF once from $19C9 (the ROM-read recorder), but the sign the note gives does not separate the cases: on every build tried, and on 256 variants of one unused byte of the image, neon goes on flipping between hi-res pages 1 and 2 every few seconds from 10 s. The questions ask for a sign that does separate them. The totals themselves are not asked for: they are a function of the reference's bytes, and the owner's ruling of 2026-12-14 on tested byte values speaks of single bytes. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces (the screen, soft switches, RAM bytes the title writes) are asked for: no ROM code, no ROM bytes, no traces and no title code.
+
+- Source: A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); neon (image 73078b2484c7) is a development title by tools/corpus.py's rule. OpenII's own MAME runs of its own image (the ROM-read recorder, screens) for what is said of OpenII.
+- Setup: power on
+- Questions:
+  1. neon on the reference, no keys: the display switches (TEXT, MIXED, PAGE2, HIRES) sampled every second from 8 to 40 s, and the same on OpenII's build at this contract's commit with the owner's approval for a candidate run. Here, on OpenII, the page alternates between 1 and 2 every two to four seconds from 10 s on.
+  2. A sign that tells the three cases apart on a candidate image, seen from outside the title: totals both right, the sum wrong, the exclusive-or wrong. For instance a RAM address the title writes after its check and the value it holds in each case, or a screen state at a stated time (the screen's text if any, the hi-res page and whether it is the expected picture or scrambled). The lab may run neon on variants of OpenII's own image (one unused byte changed) to find it, as tools/bytesweep.py does; no byte of the reference is to be stated.
+
+## reset.slotboot.002
+
+The state a boot block finds. OpenII's cold start prints its banner on row 0 through COUT, so a card's boot code is entered with CH ($24) left after the banner's last character, $0F. The note says the reference leaves 0 there, and that UCSD_2 (a development title) gives the reference's screens when that one byte matches. The setup is what reset.slotboot.001 already measured (the jump to $C600). Only interfaces (zero page, the screen, soft switches) are asked for: no ROM code, no ROM bytes, no traces and no title code.
+
+- Source: A note of the lab's on two failing titles, handed to I by the owner on 2026-12-14 (a map, not reviewed facts); UCSD_2 (image 22935b02a982) is a development title by tools/corpus.py's rule. reset.slotboot.001 answer 2 (registers and some zero page on entry to $C600) and reset.cold.prompt.001 answer 1 (the banner centred on row 0). OpenII's own runs of its own image in the simulator for 'OpenII:' below.
+- Setup: power on, {"slot_rom": {"6": "boot_signature"}}
+- Questions:
+  1. A cold start (no keys) with the Disk II card in slot 6, at the moment $C600 is entered: $20-$2B (the window, CH, CV, BASL/BASH, BAS2L/BAS2H) and $32-$33, and which screen cells of row 0 hold the banner. reset.slotboot.001 answer 2 gave A, X, Y, P, S, $00-$01, $07F8 and the hooks; this is the rest of what a boot block may read. OpenII: $20-$2B = 00 28 00 18 0F 00 FF B1 00 04 8D 84, $32-$33 = FF 36, and its own banner in columns 0-14 of row 0.
+  2. The same with an 80-column card in the auxiliary slot and with none: does anything in that list differ?
+  3. UCSD_2 on the reference, no keys, at 10, 30 and 60 s: the text screen, row by row, and the display switches; and, with the owner's approval for a candidate run, on OpenII's build at this contract's commit.
 
 ## text80.window.002
 
