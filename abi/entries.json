@@ -559,6 +559,26 @@
    "note": "Y (0-255) into the FAC as a number."
   },
   {
+   "name": "BAS_E3D5",
+   "addr": "E3D5",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STRINI",
+   "source": "LAB: contract basic.corpus.024 answer 1, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "Room for a new string: A = the length. FRETOP $6F-$70 goes down by A; returns A as given, X/Y = the block's address, C set, N and Z from A. Writes $8C-$8D (what $A0-$A1 held), $6F-$72, $9D-$9F (a descriptor of the block) and $13 (shifted right). Collects string space when short; ?OUT OF MEMORY ERROR if that does not help. HomeFilerDemo calls it."
+  },
+  {
+   "name": "BAS_E42A",
+   "addr": "E42A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "PUTNEW",
+   "source": "LAB: contract basic.corpus.024 answer 2, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "A temporary of the descriptor in $9D-$9F: the three bytes go to where TEMPPT $52 points; $A0-$A1 and $53 point at them, $11 = $FF, $52 + 3. Returns A = the byte from $9F, X = the new $52, Y = $FF; C clear when $52 was below $5E. ?FORMULA TOO COMPLEX ERROR with all three in use. HomeFilerDemo calls it."
+  },
+  {
    "name": "BAS_E484",
    "addr": "E484",
    "kind": "call",
@@ -597,6 +617,16 @@
    "source": "LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "VALTYP must be a string (else ?TYPE MISMATCH); $A0-$A1 the descriptor's address. Returns A = length, X/Y = the string's address, INDEX $5E-$5F = it; the top temporary is removed (TEMPPT, $53 down 3), and FRETOP raised past it if it started there. MECC Writer, ManagingForSuccess."
+  },
+  {
+   "name": "BAS_E604",
+   "addr": "E604",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FRETMP",
+   "source": "LAB: contract basic.corpus.024 answer 3, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "Lets go of the string whose descriptor's address is in A (low) and Y (high). Returns A = the length, X/Y = the text's address, $5E-$5F the same. The newest temporary is taken off ($52 - 3, $53), and its room given back when its text is the lowest string ($6F-$70 up by the length). HomeFilerDemo calls it."
   },
   {
    "name": "BAS_E6F8",
@@ -1866,6 +1896,15 @@
    "source": "LAB: contract basic.corpus.019 answer 6, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "COUT1 without the INVFLG mask: A to the screen as given (controls act), A, X and Y returned as given, Y saved at $35. David's Midnight Magic, Spyhunter & Mario."
+  },
+  {
+   "name": "MON_FE12",
+   "addr": "FE12",
+   "kind": "nonreturning",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.024 answer 5, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "Entered with a status byte and an address above S, as an interrupt leaves them: control goes to that address with that status, A, X and Y untouched, S three higher, nothing written. Word Attack Editor's own code switches the ROM in under itself at $FE0F, so the processor goes on here."
   },
   {
    "name": "IDROUTINE",

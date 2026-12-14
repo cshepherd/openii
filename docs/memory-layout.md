@@ -18,9 +18,9 @@ The image covers $C000-$FFFF: 16,384 bytes, as two 8 KiB halves (`openii-cd.bin`
 | $C400-$C7FF | 1024 | internal ROM `cx`: `hgrcore.s`, `insds.s`, `disasm.s`, `monmsg.s`, `cleowc.s`, `cassette.s`, `search.s`, `cxcall.s` | 1023 | 1 |
 | $C800-$CFFE | 2047 | internal ROM `c8`: `c8.s`, `text80.s`, `moncx.s`, `miniasm.s` | 2035 | 12 |
 | $CFFF | 1 | unused: an access to $CFFF releases the $C800 space | 0 | - |
-| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4071 | 25 |
-| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6103 | 41 |
-| $F800-$FFF9 | 2042 | pack 0: `monitor.s`, `reset.s`, `io.s`, `lores.s`, `text40.s`, `settx36.s`, `hclr.s`, around fixed entries | 1978 | 64 |
+| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4074 | 22 |
+| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6099 | 45 |
+| $F800-$FFF9 | 2042 | pack 0: `monitor.s`, `reset.s`, `io.s`, `lores.s`, `text40.s`, `settx36.s`, `hclr.s`, around fixed entries | 1979 | 63 |
 | $FFFA-$FFFF | 6 | 6502 vectors: NMI `NMI3`, RESET `RESET_I`, IRQ `IRQ3` | 6 | - |
 
 Free bytes in a pack are its spans' unused bytes, scattered between fixed entries and
@@ -94,7 +94,7 @@ When each internal range is the firmware's:
 
 ## Packs
 
-### Pack 0: $F800-$FFF9: 1978 of 2042 bytes used, 64 free
+### Pack 0: $F800-$FFF9: 1979 of 2042 bytes used, 63 free
 
 | Module | Units | Bytes |
 |---|---:|---:|
@@ -105,22 +105,22 @@ When each internal range is the firmware's:
 | `src/text40/text40.s` | 15 | 466 |
 | `src/text40/settx36.s` | 1 | 27 |
 | `src/basic/hclr.s` | 4 | 66 |
-| fixed entries | - | 254 |
+| fixed entries | - | 255 |
 
-Gaps (21, largest 29): $F845 2, $FA3C 29, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6D 2, $FBD9 4, $FBE0 2, $FBFB 1, $FC65 1, $FC6F 1, $FC98 4, $FD65 2, $FE2A 2, $FE7E 1, $FECC 1, $FEFC 1, $FF2C 1, $FF39 1, $FF62 3.
+Gaps (24, largest 20): $F845 2, $FA45 20, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6D 2, $FBD9 4, $FBE0 2, $FBFB 1, $FC65 1, $FC6F 1, $FC98 4, $FCF7 4, $FD65 2, $FE11 1, $FE1D 2, $FE2A 2, $FE7E 1, $FECC 1, $FEFC 1, $FF2C 1, $FF39 1, $FFF6 4.
 
-### Pack 1: $E000-$F7FF, $D000-$DFFF: 10174 of 10240 bytes used, 66 free
+### Pack 1: $E000-$F7FF, $D000-$DFFF: 10173 of 10240 bytes used, 67 free
 
 | Module | Units | Bytes |
 |---|---:|---:|
-| `src/basic/basic.s` | 49 | 5847 |
+| `src/basic/basic.s` | 51 | 5846 |
 | `src/basic/math.s` | 28 | 2455 |
 | `src/basic/apple.s` | 35 | 1008 |
 | `src/basic/hires.s` | 21 | 665 |
 | `src/basic/tapeio.s` | 1 | 32 |
 | fixed entries | - | 167 |
 
-Gaps (30, largest 10): $E104 1, $E108 4, $E10F 1, $E2FD 2, $E707 4, $E778 3, $E7B7 2, $E912 1, $EBB0 2, $EE64 1, $EF71 1, $F1D0 5, $F272 1, $F38F 1, $F456 1, $F539 1, $F5C9 2, $F65C 1, $F6EF 1, $F72D 3, $F7E7 3, $D52B 1, $D610 10, $D695 2, $D940 2, $DBAC 2, $DE33 2, $DE60 2, $DF65 3, $DFFF 1.
+Gaps (30, largest 5): $E103 2, $E108 4, $E10F 1, $E2FD 2, $E517 4, $E5D0 4, $E707 4, $E778 3, $E7B7 2, $E912 1, $EBB0 2, $ED18 1, $EF71 1, $F0CA 4, $F272 1, $F38F 1, $F456 1, $F538 2, $F6EF 1, $F72D 3, $F7E9 1, $D38E 5, $D615 5, $D695 2, $D941 1, $DB56 1, $DE33 2, $DE60 2, $DF65 3, $DFFF 1.
 
 ## The internal ROM's dispatch (`HCALLX`)
 
@@ -151,7 +151,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-212 entries at documented addresses (`abi/entries.json`, which gives each one's
+216 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -213,10 +213,13 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $E10C | `USR_AYINT` | call | JMP `AYINT` |  | Applesoft manual p.45 |
 | $E2F2 | `USR_GIVAYF` | call | placed `GIVAYF` |  | Applesoft manual p.45; LAB: basic.hires.002 answer 5 (Make402 calls it; sets $11 to 0) |
 | $E301 | `BAS_E301` | call | placed `SNGFLT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
+| $E3D5 | `BAS_E3D5` | call | placed `STRINI` |  | LAB: contract basic.corpus.024 answer 1, reference-measured, owner-reviewed ticket 2026-12-14 |
+| $E42A | `BAS_E42A` | call | placed `PUTNEW` |  | LAB: contract basic.corpus.024 answer 2, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $E484 | `BAS_E484` | call | JMP `GARBA2` |  | LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $E51B | `BAS_E51B` | call | JMP `DVARTS` |  | LAB: contract basic.corpus.014 answer 5, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $E5E2 | `BAS_E5E2` | call | placed `MOVSTR` |  | LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $E5FD | `BAS_E5FD` | call | placed `FRESTR` |  | LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $E604 | `BAS_E604` | call | placed `FRETMP` |  | LAB: contract basic.corpus.024 answer 3, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $E6F8 | `BAS_E6F8` | call | placed `GETBYT` |  | LAB: contract basic.corpus.017 answer 1, reference-measured, owner-reviewed ticket 2026-12-13 |
 | $E6FB | `BAS_E6FB` | call | placed `CONINT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $E6FE | `BAS_E6FE` | call | placed `CONINB` |  | LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11 |
@@ -350,6 +353,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $FDED | `COUT` | call | placed `COUT_I` |  | spec-seed; TRM87 |
 | $FDF0 | `COUT1` | call | placed `COUT1_I` |  | spec-seed; TRM87 |
 | $FDF6 | `MON_FDF6` | call | placed `COUTZ` |  | LAB: contract basic.corpus.019 answer 6, reference-measured, owner-reviewed ticket 2026-12-13 |
+| $FE12 | `MON_FE12` | nonreturning | inline |  | LAB: contract basic.corpus.024 answer 5, reference-measured, owner-reviewed ticket 2026-12-14 |
 | $FE1F | `IDROUTINE` | call | inline |  | TN-MISC-07 (Apple II Misc. Technical Note #7, rev. May 1991) |
 | $FE2C | `MOVE` | call | placed `MOVE_I` |  | REF82 p.220; TRM87 p.222; FFIDX |
 | $FE36 | `VERIFY` | call | placed `VERIFY_I` |  | REF82 p.223; TRM87 |

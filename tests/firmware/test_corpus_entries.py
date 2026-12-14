@@ -3350,3 +3350,279 @@ class TestCorpus023(Entries):
         r = m.call(0x0310, a=0x08, x=0x98, y=0x00, p=0x35, sp=0xF0, trampoline=TRAMP)
         self.assertEqual((r.outcome, r.a, r.x, r.sp, r.p | 0x10), (RETURNED, 0x00, 0xF8, 0xF8, 0x37))
 
+
+
+class TestCorpus024(Entries):
+    """Three of BASIC's string routines, which HomeFilerDemo calls one after
+    the other, and the address Word Attack Editor arrives at when its own
+    code switches the ROM back in (basic.corpus.024).  String space is where
+    the lab put it: the bottom at $9000, the top at $9600."""
+
+    ROOM = {0x13, 0x6F, 0x70, 0x71, 0x72, 0x8C, 0x8D, 0x9D, 0x9E, 0x9F}        # all $E3D5 writes
+    # and a collection, as the ticket lists it; OpenII's also clears $8A, the
+    # low byte of the pointer whose high byte is $8B (the port's own fix)
+    COLLECT = {0x5E, 0x5F, 0x8B, 0x8F, 0x94, 0x95, 0x9B, 0x9C} | {0x8A}
+
+    def space(self, bottom=0x9000, top=0x9600, arrays=0x8000):
+        """No variables, no arrays and no temporary in use."""
+        m = self.m
+        for a in (VARTAB, ARYTAB, STREND):
+            m.poke(a, [arrays & 0xFF, arrays >> 8])
+        m.poke(FRETOP, [bottom & 0xFF, bottom >> 8])
+        m.poke(MEMSIZ, [top & 0xFF, top >> 8])
+        m.poke(TEMPPT, [0x55, 0x52, 0x00])
+
+    def entered(self, name, **kw):
+        m = self.m
+        zp, ram = bytes(m.peek(0, 0x100)), bytes(m.peek(0x0400, 0xBC00))     # (the call itself is at $0300)
+        r = self.call(name, **kw)
+        if r.outcome == RETURNED:
+            self.assertEqual(bytes(m.peek(0x0400, 0xBC00)), ram, "nothing outside the zero page is written")
+        return r, {i for i, (o, n) in enumerate(zip(zp, m.peek(0, 0x100))) if o != n}
+
+    # ---- $E3D5: room for a new string (answer 1)
+
+    def room(self, a, flag=0x04, **kw):
+        m = self.m
+        m.poke(0x13, flag)
+        m.poke(0xA0, [0x34, 0x12, 0x77])
+        m.poke(0x8C, [0xEE, 0xEE])
+        m.poke(FRESPC, [0xEE, 0xEE])
+        m.poke(0x9D, [0xEE] * 3)
+        return self.entered("BAS_E3D5", a=a, **kw)
+
+    def test_the_three_are_where_the_title_calls_them(self):
+        m = self.m
+        self.assertEqual([m.addr(n) for n in ("BAS_E3D5", "BAS_E42A", "BAS_E604", "MON_FE12")],
+                         [0xE3D5, 0xE42A, 0xE604, 0xFE12])
+
+    def test_e3d5_takes_room_below_the_bottom(self):
+        # A = the length.  $6F-$70 goes down by it; A comes back as given, X
+        # and Y the block's address; $71-$72 the same address, $9D-$9F a
+        # descriptor of the block, $8C-$8D what $A0-$A1 held, $13 shifted
+        # right.  The block is not written
+        m = self.m
+        for a, x, y, p, cycles in ((0x05, 0xFB, 0x8F, 0x35, 93), (0x01, 0xFF, 0x8F, 0x35, 93),
+                                   (0xFF, 0x01, 0x8F, 0xB5, 93), (0x80, 0x80, 0x8F, 0xF5, 93),
+                                   (0x00, 0x00, 0x90, 0x37, 92)):
+            with self.subTest(a=a):
+                self.space()
+                r, changed = self.room(a)
+                at = 0x9000 - a
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, a, x, y, p))
+                self.assertEqual((word(m, FRETOP), word(m, FRESPC), list(m.peek(0x9D, 3)), word(m, 0x8C)),
+                                 (at, at, [a, at & 0xFF, at >> 8], 0x1234))
+                self.assertEqual((m.peek(0x13)[0], list(m.peek(0xA0, 3))), (0x02, [0x34, 0x12, 0x77]))
+                self.assertLessEqual(changed, self.ROOM)
+                self.assertLessEqual(r.cycles, cycles)
+
+    def test_e3d5_shifts_the_flag_at_13_right(self):
+        for flag, after in ((0xFF, 0x7F), (0x81, 0x40), (0x04, 0x02)):
+            with self.subTest(flag=flag):
+                self.space()
+                self.room(5, flag=flag)
+                self.assertEqual(self.m.peek(0x13)[0], after)
+
+    def test_e3d5_uses_only_a(self):
+        # X, Y and N, V, Z, C on entry are not used; I comes back as it went in
+        for x, y, p, back in ((0x00, 0x00, 0x24, 0x35), (0xFF, 0xFF, 0xE7, 0x35), (0x5A, 0xA5, 0x20, 0x31)):
+            with self.subTest(x=x, y=y, p=p):
+                self.space()
+                r, _ = self.room(5, x=x, y=y, p=p)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x05, 0xFB, 0x8F, back))
+
+    def test_e3d5_fits_down_to_the_end_of_arrays(self):
+        # the block may begin exactly at $6D-$6E: no collection ($13 is only shifted)
+        m = self.m
+        self.space(arrays=0x8FFB)
+        r, changed = self.room(5)
+        self.assertEqual((r.outcome, r.x, r.y, m.peek(0x13)[0]), (RETURNED, 0xFB, 0x8F, 0x02))
+        self.assertLessEqual(changed, self.ROOM)
+        self.assertLessEqual(r.cycles, 97)
+
+    def test_e3d5_collects_when_there_is_no_room(self):
+        # one byte short: string space is collected and the request tried
+        # again.  No string is in use, so the room is found under the top
+        m = self.m
+        self.space(arrays=0x8FFC)
+        r, changed = self.room(5)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0x05, 0xFB, 0x95, 0x35))
+        self.assertEqual((word(m, FRETOP), m.peek(0x13)[0]), (0x95FB, 0x80))
+        self.assertLessEqual(changed, self.ROOM | self.COLLECT)
+        self.assertLessEqual(r.cycles, 268 + 6)                     # the reference: 268.  The collector is the port's
+
+    def test_e3d5_reports_out_of_memory_when_collecting_does_not_help(self):
+        for free in (2, 4):
+            with self.subTest(free=free):
+                self.setUp()
+                self.space(bottom=0x9000, top=0x9000, arrays=0x9000 - free)
+                r, _ = self.room(5)
+                self.error(r, "?OUT OF MEMORY ERROR")
+        self.setUp()
+        self.space(bottom=0x9000, top=0x9000, arrays=0x8FFE)
+        r, _ = self.room(0)                                         # nothing asked for: it returns
+        self.assertEqual((r.outcome, r.x, r.y, r.p | 0x10), (RETURNED, 0x00, 0x90, 0x37))
+
+    # ---- $E42A: a temporary of the descriptor in $9D-$9F (answer 2)
+
+    def temporary(self, tempp, **kw):
+        m = self.m
+        self.space()
+        m.poke(TEMPPT, [tempp, 0x77, 0x66])
+        m.poke(0x9D, [0x05, 0x34, 0x12, 0xEE, 0xEE, 0xEE])
+        m.poke(VALTYP, 0x00)
+        m.poke(0xAC, 0x0A)
+        return self.entered("BAS_E42A", **kw)
+
+    def test_e42a_makes_a_temporary_of_the_descriptor(self):
+        # the three bytes go to where $52 points; $A0-$A1 point at them, $53
+        # too ($54 is not written), $11 becomes $FF, $52 goes up by 3.
+        # Returns A = the byte from $9F, X = the new $52, Y = $FF; $A2 and
+        # the rounding byte are left alone
+        m = self.m
+        for tempp in (0x55, 0x58, 0x5B):
+            with self.subTest(tempp=tempp):
+                r, changed = self.temporary(tempp, a=0xAA, x=0xBB, y=0xCC)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0x12, tempp + 3, 0xFF, 0x34))
+                self.assertEqual(list(m.peek(tempp, 3)), [0x05, 0x34, 0x12])
+                self.assertEqual((list(m.peek(TEMPPT, 3)), word(m, 0xA0)), ([tempp + 3, tempp, 0x66], tempp))
+                self.assertEqual((m.peek(VALTYP)[0], m.peek(0xA2)[0], m.peek(0xAC)[0]), (0xFF, 0xEE, 0x0A))
+                self.assertLessEqual(changed, {TEMPPT, LASTPT, VALTYP, 0xA0, 0xA1, tempp, tempp + 1, tempp + 2})
+                self.assertLessEqual(r.cycles, 66)
+
+    def test_e42a_uses_52_as_it_stands(self):
+        # any other value of $52 is used as it is; C says it was $5E or more
+        m = self.m
+        for tempp, p in ((0x56, 0x34), (0xF0, 0xB5)):
+            with self.subTest(tempp=tempp):
+                r, _ = self.temporary(tempp)
+                self.assertEqual((r.outcome, r.x, r.p | 0x10), (RETURNED, tempp + 3, p))
+                self.assertEqual((list(m.peek(tempp, 3)), word(m, 0xA0)), ([0x05, 0x34, 0x12], tempp))
+
+    def test_e42a_keeps_v_d_and_i(self):
+        for p, back in ((0x20, 0x30), (0x64, 0x74), (0xA7, 0x34)):
+            with self.subTest(p=p):
+                r, _ = self.temporary(0x55, p=p)
+                self.assertEqual(r.p | 0x10, back)
+
+    def test_e42a_with_all_three_in_use_is_formula_too_complex(self):
+        r, _ = self.temporary(0x5E)
+        self.error(r, "?FORMULA TOO COMPLEX ERROR")
+
+    # ---- $E604: let go of a string (answer 3)
+
+    def string(self, at, text_at, length=2):
+        self.m.poke(at, [length, text_at & 0xFF, text_at >> 8])
+
+    def let_go(self, at, x=0x5A, p=0x24):
+        self.m.poke(0x5E, [0xEE, 0xEE])
+        return self.entered("BAS_E604", a=at & 0xFF, y=at >> 8, x=x, p=p)
+
+    def test_e604_gives_the_length_and_the_address(self):
+        # (a) not the newest temporary: A = the length, X and Y the text's
+        # address, $5E-$5F the same, and nothing else changes
+        m = self.m
+        for at, tempp, last, cycles in ((0x6000, 0x58, 0x55, 84),       # a variable's descriptor
+                                        (0x0058, 0x5B, 0x55, 89),       # a slot that is not the newest
+                                        (0x6055, 0x58, 0x55, 89),       # both bytes of the address count
+                                        (0x0055, 0x55, 0x52, 89)):      # a slot, with no temporary in use
+            with self.subTest(at=at):
+                self.space()
+                m.poke(TEMPPT, [tempp, last, 0x00])
+                self.string(at, 0x6100)
+                r, changed = self.let_go(at)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x02, 0x00, 0x61))
+                self.assertEqual((word(m, 0x5E), changed), (0x6100, {0x5E, 0x5F}))
+                self.assertLessEqual(r.cycles, cycles)
+                if at == 0x6000:
+                    self.assertEqual(r.p | 0x10, 0x35)
+
+    def test_e604_takes_the_newest_temporary_off(self):
+        # (b) $52 goes down by 3 and $53 is 3 below it; when the text is the
+        # lowest string, $6F-$70 goes up by the length, which gives the room back
+        m = self.m
+        for tempp, text_at, length, bottom, p, cycles in ((0x58, 0x9000, 2, 0x9002, 0x34, 125),
+                                                          (0x5B, 0x9000, 2, 0x9002, 0x34, 125),
+                                                          (0x58, 0x90FF, 2, 0x9101, 0x35, 129),   # C: the carry
+                                                          (0x58, 0x9000, 0, 0x9000, 0x36, 125),
+                                                          (0x58, 0x9002, 2, 0x9000, 0x35, 108)):   # not the lowest
+            with self.subTest(tempp=tempp, text_at=text_at, length=length):
+                self.space(bottom=min(text_at, bottom))
+                at = tempp - 3
+                m.poke(TEMPPT, [tempp, at, 0x00])
+                self.string(at, text_at, length)
+                held = bytes(m.peek(0x55, 9))
+                r, changed = self.let_go(at)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, length, text_at & 0xFF, text_at >> 8, p))
+                self.assertEqual((list(m.peek(TEMPPT, 3)), word(m, 0x5E), word(m, FRETOP)),
+                                 ([at, at - 3, 0x00], text_at, bottom))
+                self.assertLessEqual(changed, {0x5E, 0x5F, TEMPPT, LASTPT, FRETOP, FRETOP + 1})
+                self.assertEqual(bytes(m.peek(0x55, 9)), held, "the descriptor is not touched")
+                self.assertLessEqual(r.cycles, cycles)
+
+    def test_e604_uses_only_a_and_y(self):
+        for x, p, back in ((0x00, 0x24, 0x34), (0xFF, 0xE7, 0x74), (0x5A, 0x20, 0x30)):   # V, I as on entry
+            with self.subTest(x=x, p=p):
+                self.space()
+                self.m.poke(TEMPPT, [0x58, 0x55, 0x00])
+                self.string(0x0055, 0x9000)
+                r, _ = self.let_go(0x0055, x=x, p=p & ~0x08)
+                self.assertEqual((r.a, r.x, r.y, (r.p | 0x10) & ~0x40), (0x02, 0x00, 0x90, back & ~0x40))
+
+    # ---- HomeFilerDemo's three calls (answers 1 to 3)
+
+    def test_homefilerdemos_calls_leave_string_space_as_it_was(self):
+        # from $890C, $8913 and $891A at 15.97 s: room for 255 bytes, a
+        # temporary of it, and the temporary let go again.  Together they
+        # leave string space and the temporaries as they were and give the
+        # title, in X and Y, the address of 255 bytes under the bottom
+        m = self.m
+        self.space(bottom=0x763A, top=0x9600, arrays=0x4000)
+        m.poke(0x13, 0x3F)
+        m.poke(FRESPC, [0xFF, 0x95])
+        m.poke(0x8C, [0x55, 0x00])
+        m.poke(0x55, [0x04, 0xE9, 0x0A])
+        m.poke(0x5E, [0x00, 0x0C])
+        m.poke(0x9D, [0x81, 0x00, 0x00, 0x00, 0x01, 0x00])           # $A0-$A1 = $0100
+        m.poke(VALTYP, 0xFF)
+        before = bytes(m.peek(0, 0x100))
+        r, changed = self.entered("BAS_E3D5", a=0xFF, x=0x01, y=0x00, p=0xB5)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0xFF, 0x3B, 0x75, 0xB5))
+        self.assertEqual(changed, self.ROOM)
+        self.assertEqual((m.peek(0x13)[0], word(m, FRETOP), word(m, FRESPC), word(m, 0x8C), list(m.peek(0x9D, 3))),
+                         (0x1F, 0x753B, 0x753B, 0x0100, [0xFF, 0x3B, 0x75]))
+        r, changed = self.entered("BAS_E42A", a=r.a, x=r.x, y=r.y, p=0xB5)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0x75, 0x58, 0xFF, 0x34))
+        self.assertEqual(changed, {0x52, 0x53, 0x55, 0x56, 0x57, 0xA0, 0xA1})
+        self.assertEqual((list(m.peek(0x52, 2)), list(m.peek(0x55, 3)), word(m, 0xA0)), ([0x58, 0x55], [0xFF, 0x3B, 0x75], 0x0055))
+        r, changed = self.entered("BAS_E604", a=0x55, x=0x58, y=0x00, p=0x36)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0xFF, 0x3B, 0x75, 0xB5))
+        self.assertEqual(changed, {0x52, 0x53, 0x5E, 0x5F, 0x6F, 0x70})
+        self.assertEqual((list(m.peek(0x52, 2)), word(m, 0x5E), word(m, FRETOP)), ([0x55, 0x52], 0x753B, 0x763A))
+        now = bytes(m.peek(0, 0x100))
+        self.assertEqual((now[0x52:0x55], now[0x6F:0x71]), (before[0x52:0x55], before[0x6F:0x71]))
+
+    # ---- $FE12: Word Attack Editor (answer 5)
+
+    def resume(self, status, to=0x15D4, a=0x7F, x=0x2D, y=0x04, sp=0xEA):
+        m = self.m
+        m.poke(0x0100 + sp + 1, [status, to & 0xFF, to >> 8])
+        cpu = m.cpu
+        cpu.a, cpu.x, cpu.y, cpu.sp, cpu.pc = a, x, y, sp, 0xFE12
+        cpu.set_p(0x37)
+        low = bytes(m.peek(0, 0x0800))
+        r = m.run(200, stop_at={to})
+        self.assertEqual((r.outcome, cpu.pc), (STOPPED_AT, to), r.detail)
+        self.assertEqual(bytes(m.peek(0, 0x0800)), low, "nothing is written")
+        return cpu.a, cpu.x, cpu.y, cpu.sp, cpu.get_p() | 0x30
+
+    def test_fe12_resumes_the_program_from_the_frame_on_the_stack(self):
+        # the title's own code switches the ROM in under itself, so the
+        # processor goes on at $FE12 with a status byte and an address above
+        # S, laid out as an interrupt leaves them.  Control goes to that
+        # address with that status, A, X and Y untouched, S three higher
+        self.assertEqual(self.resume(0x65), (0x7F, 0x2D, 0x04, 0xED, 0x75))
+        for status in (0x00, 0x24, 0x30, 0xE7, 0xFF):
+            with self.subTest(status=status):
+                self.assertEqual(self.resume(status, to=0x6123, a=0x01, x=0x02, y=0x03, sp=0xC0),
+                                 (0x01, 0x02, 0x03, 0xC3, status | 0x30))

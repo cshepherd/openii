@@ -3455,9 +3455,15 @@ STR         JSR   CHKNUM                 ; ARG HAS TO BE NUMERIC.
 :len        INY
             LDA   (STRNG1),Y
             BNE   :len
-            BEQ   STRCP                  ; Y: the length.  Always.
+            JMP   STRCP                  ; Y: the length.
+*@unit
 * "STRINI" GET STRING SPACE FOR THE CREATION OF A STRING AND
 * CREATES A DESCRIPTOR FOR IT IN "DSCTMP".
+* OpenII: $E3D5 is STRINI and $E42A is PUTNEW, 85 bytes on, as programs call
+* them (basic.corpus.024 answers 1 and 2); $E604 is FRETMP (answer 3).  This
+* unit runs from $E3D5 to the byte before $E484, where the collection's
+* entry stands (basic.corpus.001); STR$ above is a unit of its own because
+* another fixed routine ends three bytes into where it would lie.
 STRINI      LDX   FACMO                  ; GET FACMO TO STORE IN DSCPNT.
             LDY   {FACMO+$01}
             STX   DSCPNT                 ; RETAIN THE DESCRIPTOR POINTER.
@@ -3532,7 +3538,8 @@ PUTNW1      LDA   DSCTMP
             LDY   #$00
             STX   FACMO
             STY   {FACMO+$01}
-            STY   FACOV
+* OpenII: FACOV is not cleared here: $E42A writes only the temporary, $A0-$A1,
+* $11, $52 and $53 (basic.corpus.024 answer 2).
             DEY
             STY   VALTYP                 ; TYPE IS "STRING".
             STX   LASTPT                 ; SET POINTER TO LAST-USED TEMP.
@@ -3574,7 +3581,9 @@ GARBAG      LDX   #ERROM                 ; "OUT OF STRING SPACE"
             LDA   #$80
             STA   GARBFL
             PLA                          ; GET BACK STRING LENGTH.
-            BNE   TRYAG2                 ; ALWAYS BRANCHES.
+            BRA   TRYAG2                 ; OpenII: BNE, which always branched: a
+*                                          request for no bytes never gets here
+*@unit
 GARBA2                                   ; START FROM TOP DOWN.
             LDX   MEMSIZ
             LDA   {MEMSIZ+$01}

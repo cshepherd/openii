@@ -4,6 +4,85 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — three string routines and one instruction at $FE12
+
+Ticket basic.corpus.024, for the two titles that the first true 30 s
+comparison turned up. Entries 212 to 216; contracts 181, 179
+reference-measured and two pending; tests 773 to 789. The image is the
+same size, 15,984 bytes.
+
+HomeFilerDemo calls $E3D5, $E42A and $E604: room for a new string, a
+temporary of the descriptor in the FAC, and letting a string go. All
+three are routines of the port, and the layout says so too: STRINI and
+PUTNEW lie 85 bytes apart on the reference and here, and FRETMP already
+stood on $E604, seven bytes after an entry fixed earlier. What had to
+change:
+
+- PUTNEW cleared the rounding byte $AC, which the ticket's list of writes
+  does not have. Taking that instruction out also made the distance from
+  PUTNEW to the collection's entry at $E484 the reference's, 90 bytes: two
+  facts from different tickets agreeing.
+- The unit had to be cut to be fixed in place. STR$ in front of it would
+  have run three bytes into another fixed routine, so it is a unit of its
+  own and jumps to the copying part (one byte more). The collector behind
+  it is 57 bytes longer than the reference's up to its entry at $E51B, so
+  it could not stay attached: the unit ends before $E484, where a jump to
+  the collector stands as before. The branch that ended the unit became a
+  BRA; it always branched.
+
+The collector itself is the port's and is left alone: with nothing to
+collect it takes 274 cycles to the reference's 268, and it clears $8A,
+which the reference's does not write. The ticket says a collection with a
+temporary in use was not followed up; that is a question for later, if a
+title shows it.
+
+Word Attack Editor does not read the ROM, as the contract supposed. The
+"300 addresses read twice" were the emulated processor's extra bus cycle
+on a store into the language card's RAM: the title was copying itself
+there, and the recorder counted reads at ROM addresses without asking
+which memory was selected. The contract's premise was wrong and the lab
+said so. What the title needs is at $FE12: its own code, running in the
+language card's RAM at $FE0F, switches the ROM in under itself, and the
+next instruction fetched is the ROM's, with a status byte and an address
+on the stack as an interrupt leaves them. The reference resumes the
+program from that frame. Here that is one RTI, an inline entry. No call,
+jump or return goes there, so no entry recorder shows it; the lab found
+it by watching the language-card switches.
+
+The lab flagged that answer for the owner: saying what the ROM does at
+$FE12 fixes the instruction there, and so one byte. The owner had it
+imported as it stood. It is the same kind of fact as an identification
+byte: something a program executes or tests, stated as behaviour.
+
+On the candidate after the change, in MAME: HomeFilerDemo shows the
+ticket's screens at 20, 30 and 60 s, line for line; Word Attack Editor
+executes no BRK and is in its own loop at $15D4 at 60 s. Sixteen tests,
+ten mutations of the source, each caught.
+
+The build against the one before, 1,424 development titles for 30 s:
+1,400 identical at 5, 15 and 30 s. Of the other 24:
+
+- HomeFilerDemo and Word Attack Editor are mended, and so is a third
+  title nobody had asked about: DesignersPencil stopped in a BRK at $3425
+  at 17.6 s and now goes on to its picture. The same loader, by its
+  timing.
+- QUESTRN0 runs again: what lies at its unlisted $F504 moved once more.
+  Nothing is mended there (basic.corpus.025 asks).
+- Pegasus_2 shows a break display where it showed lo-res rubbish. It
+  jumps to $F9A9, which is not listed, and executes a BRK in the same
+  frame on both builds; only what follows differs, because the Monitor's
+  units moved to make room at $FE12. Broken before and after; $F9A9 waits
+  for the owner.
+- Nineteen are the timing-sensitive titles: a marquee, a spinner, a
+  blinking word, a hi-res page caught on the other flip. Both regions'
+  units moved this time.
+
+A checker that was not one, caught in time: the ten mutations were first
+run while one of the new tests still failed on the unmutated build (the
+collection's cycles), so every one "failed" for that reason alone. The
+mutation script now runs the tests on the clean build first, and the ten
+were run again.
+
 ## 2026-12-14 — the lab's table of causes; STR$ kept its text in the buffer
 
 The owner handed over a table from the lab: nine causes for fourteen
