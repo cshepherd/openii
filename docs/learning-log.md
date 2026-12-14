@@ -4,6 +4,62 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — the lab's table of causes; STR$ kept its text in the buffer
+
+The owner handed over a table from the lab: nine causes for fourteen
+titles that still differ. It is a map. Each row was tried on OpenII's own
+image in the simulator before anything was written.
+
+One row was OpenII's own bug and is mended. STR$ of a positive number left
+its text in the buffer FOUT writes: the port's change that drops the sign
+place moved the start from $00FF to $0100, and the string routine copies
+only what lies in page 0 or 2, so that PRINT can hand it the same buffer
+without taking string space. A second STR$ overwrote the first:
+STR$(12)+STR$(34) gave 3434, and midway_campaign printed 0000 for 1200.
+STR$ now finds the length itself and joins the routine where it copies.
+The image is 4 bytes smaller (15,984). Two tests, both shown to fail on
+the build before: results outlive the buffer; STR$ takes exactly its
+length in string space and PRINT of a number takes none. No test had put
+two STR$ results side by side: every one printed its result at once.
+
+The build against the one before, 1,424 development titles for 30 s:
+1,405 identical at 5, 15 and 30 s. MIDWAY shows 1200 where it showed 0000.
+Fifteen are the timing-sensitive titles again (run once more, twelve show
+no text cell differing and three one or two: a cursor, a register in a
+break display). HomeFilerDemo and Word Attack Editor differ once more
+because code moved (basic.corpus.024). One is new: QUESTRN0 calls $F504,
+which is not listed; it went on with the old layout and stops with ?SYNTAX
+ERROR with this one. Not caused by STR$, found because of it, and asked in
+basic.corpus.025.
+
+The other rows need the reference and are questions now:
+
+- basic.corpus.025: HTAB 0 (the manual says 1 to 255, the table says the
+  reference takes it); a length of 0 in MID$, LEFT$ and RIGHT$ (the
+  manual's ranges again); the FAC for which $E6FB returns where OpenII
+  reports the error (OilRig); $FC10, $FF70 and $FBE4, which three titles
+  CALL; a LIST inside a program; and QUESTRN0's $F504.
+- text80.window.001: with 80 columns on, SETTXT sets the window 40 wide
+  here (TEXT after PR#3 wraps at half the screen), and a left edge of 21
+  puts text at column 42, because the row address has the whole left edge
+  added and the 80-column cell is found from half the column. Both
+  reproduced; what the reference does with an odd left edge decides the
+  mending.
+
+Two of the fourteen titles were held-out: MicroBarMate1, the only title
+for its row (a LIST inside a program ends the program here), and
+WarezLister, one of four for the SETTXT row. The partition was checked
+before the rows were used, except for one LIST probe on OpenII's own image
+that ran first and was left unused until the owner ruled. The owner moved
+both to development the same day, as HealthTest and best_of_muse before
+them (SEEN in tools/corpus.py); the LIST question then went into
+basic.corpus.025. Held-out is 364 runnable titles now, development 1,426.
+Visible Computer is left alone: it waits for the BASIC region to be
+compacted.
+
+Entries 212; contracts 179 to 181, 178 reference-measured and three
+pending; tests 771 to 773.
+
 ## 2026-12-14 — the signature at $FB09 reads 'OpenII[]'
 
 The owner's choice: 'OpenII[]' in place of 'OpenIIz_'. Two bytes change,

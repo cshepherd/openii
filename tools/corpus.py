@@ -277,6 +277,10 @@ SEEN = {
                   "the owner moved it to dev (docs/learning-log.md)",
     "bestofmuse": "2026-12-14: the lab's report of 2026-12-13 says it tests the ROM byte at $E005; "
                   "the owner moved it to dev so that the question can be asked (basic.corpus.023)",
+    "microbarmate1": "2026-12-14: the lab's table of causes says a LIST in its program ends it on OpenII; "
+                     "the owner moved it to dev (basic.corpus.025)",
+    "warezlister": "2026-12-14: the lab's table of causes says it runs TEXT with 80 columns on; "
+                   "the owner moved it to dev (text80.window.001)",
 }
 
 

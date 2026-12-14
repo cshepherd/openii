@@ -149,6 +149,33 @@ class TestPrintFormat(unittest.TestCase):
     def test_str_has_no_sign_space(self):
         self.assertEqual(self.s.out("PRINT LEN(STR$(33333.157))"), ["9"])    # p.22
 
+    def test_a_str_result_outlives_the_number_buffer(self):
+        # The lab's report of 2026-12-14 (midway_campaign prints 0000 for
+        # 1200): a positive number's text stayed in the buffer FOUT writes,
+        # where the next number overwrote it.  AS p.59: STR$ gives a string.
+        for line, want in (('PRINT STR$(12)+STR$(34)', "1234"),
+                           ('A$=STR$(12):B$=STR$(34):PRINT A$+B$;A$', "123412"),
+                           ('PRINT STR$(1200)+STR$(0)', "12000"),
+                           ('PRINT STR$(-12)+STR$(34)+STR$(-5)', "-1234-5"),
+                           ('A$=STR$(7):PRINT 123456;A$', "1234567"),
+                           ('PRINT RIGHT$("000"+MID$(STR$(1200),2),4)', "0200"),
+                           ('PRINT STR$(1E10)+STR$(.5)', "1E+10.5")):
+            with self.subTest(line=line):
+                self.assertEqual(Session().out(line), [want])
+
+    def test_str_uses_string_space_and_print_does_not(self):
+        s = Session()
+        top = word(s.m, MEMSIZ)
+        s.out("PRINT 12345;-6.5")
+        self.assertEqual(word(s.m, 0x6F), top)                    # FRETOP: nothing taken
+        s.out('A$=STR$(12345)')
+        self.assertEqual(word(s.m, 0x6F), top - 5)                # five characters, no more
+        v = word(s.m, VARTAB)                                     # A$: name, length, address
+        self.assertEqual((s.m.peek(v + 2)[0], word(s.m, v + 3)), (5, top - 5))
+        self.assertEqual(s.m.peek(top - 5, 5), b"12345")
+        s.out('B$=STR$(-6.5)')
+        self.assertEqual((word(s.m, 0x6F), s.m.peek(top - 9, 4)), (top - 9, b"-6.5"))
+
     def test_comma_fields(self):
         # AS p.70: fields at positions 1, 17, 33; the third only before 24.
         self.assertEqual(self.s.out('PRINT "A","B","C","D"'),

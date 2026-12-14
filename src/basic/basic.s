@@ -3440,18 +3440,22 @@ DEFRTS      RTS
 * WITH THE CHARACTERS THE OUTPUT OF THE NUMBER
 * WOULD HAVE GIVEN.
 STR         JSR   CHKNUM                 ; ARG HAS TO BE NUMERIC.
-            LDY   #$00
-            JSR   FOUTC                  ; DO ITS OUTPUT.
+            JSR   FOUT                   ; DO ITS OUTPUT.
+* OpenII: FOUT leaves the text at FBUFFR, [Y,A], with a sign place only for
+* "-" (AS p.22: LEN(STR$(33333.157)) = 9).  FBUFFR is in page 1, and STRLIT
+* copies only what lies in page 0 or 2: PRINT hands it the same buffer and
+* must not take string space for a number.  STR$'s result has to outlive
+* the buffer, so its length is found here and STRLIT is joined where it
+* copies.
+            STA   STRNG1
+            STY   {STRNG1+$01}
             PLA
             PLA
-            LDA   #$FF
-            LDY   #>LOFBUF
-            LDX   LOFBUF                 ; OpenII: the sign is kept only if "-"
-            CPX   #$2D                   ; (AS p.22: LEN(STR$(33333.157)) = 9)
-            BEQ   STRLIT
-            LDA   #$00
-            INY
-            BNE   STRLIT                 ; SCAN IT AND TURN IT INTO A STRING.
+            LDY   #$FF
+:len        INY
+            LDA   (STRNG1),Y
+            BNE   :len
+            BEQ   STRCP                  ; Y: the length.  Always.
 * "STRINI" GET STRING SPACE FOR THE CREATION OF A STRING AND
 * CREATES A DESCRIPTOR FOR IT IN "DSCTMP".
 STRINI      LDX   FACMO                  ; GET FACMO TO STORE IN DSCPNT.
