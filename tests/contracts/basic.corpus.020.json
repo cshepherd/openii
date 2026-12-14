@@ -1,0 +1,27 @@
+{
+ "id": "basic.corpus.020",
+ "entry": "BAS_F661",
+ "status": "pending_reference_measurement",
+ "source": "LAB REPORT to the owner: ~/openii-lab/reports/survey-new-failures-2026-12-13.md, handed to I by the owner on 2026-12-13 after checking that it quotes no ROM bytes or code. A report is a map, not a reviewed answer: this contract turns its findings into questions. Only the report's titles that are in OpenII's development partition are named here. From OpenII's own runs of that partition on the build at this contract's commit (60 s, entry recorder): two more addresses that titles now reach, $FCB4 (OilRig) and $DF60 (f15se).",
+ "description": "Disks that matched the reference on the earlier survey build and fail on cb3b097; the report's causes: $D683 (CALL 54915 in BASIC titles), $F280 (mastertype2) and $F661 (speedy_majong). Only interfaces (registers, flags, S, zero page, memory changed, output), screens, times, BASIC line numbers, RAM caller addresses and entry addresses are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code. OpenII at this contract's commit: $F661 is a listed entry (basic.corpus.006 answer 1). Its stack-reset routine and its FLASH statement happen to lie at $D683 and $F280 in this build, because of where the listed entries around them fall; neither address is a listed entry, and nothing holds them there, until this is answered. The local run is only a stand-in: $F661 with an empty shape returns.",
+ "setup": {
+  "a": "00",
+  "x": "12",
+  "y": "34",
+  "mem": {
+   "001A": "0030",
+   "3000": "00"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$D683, stated as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, the stack), what it returns or changes (A, X, Y, each flag, S, zero page), whether it can report an error, and where control goes after it. (a) Called and (b) jumped to from machine code, each with two different values of S on entry: the address control goes to, S there, and cycles. (c) From BASIC, CALL 54915: at the top level of a program; two GOSUBs and a FOR deep (what a later RETURN and a later NEXT do, and S before and after as a stub reads it); and typed at the prompt (what is printed, and what CONT does next). Which of these are kept: variables, arrays, strings, the DATA pointer, the ONERR state ($D8) inside and outside an error handler. For the first CALL 54915 of each of these titles (the report: AST MultiI_O Utilities line 260, ShiftySam line 2, shifty_sam line 2, computer_quarterback line 5, fighter_command line 2): A X Y P S on entry, and S and every zero-page byte that differs when BASIC reaches the next statement.",
+  "$F280, as an interface in the same way: what it reads and writes, A X Y and P on return, cycles. For comparison, $32 and $F3 after each of FLASH, INVERSE and NORMAL typed in BASIC. mastertype2 (image ff6001ec7af7717c) calls it from $428A and MatheMagic (fd16a85f357f45b3) from $2CF1: for each, A X Y P S on entry and on return, every zero-page byte that differs after, and what the screen shows at 20 s on the reference.",
+  "$F65D, as an interface in the same way (the report: XDRAW with the shape's address in X and Y): what it reads, what it leaves in $1A-$1B, A X Y and P on return, and whether the page it leaves equals XDRAW's for the same shape, rotation and scale. For $F661 (basic.corpus.006 answer 1): Y and P on return: is Y the value left in $E5, as $F601 returns it (basic.corpus.018 answer 2)? speedy_majong (image a51f4f0b15843c5c) calls $F661 from $46FE: A X Y P S on entry and on return, and $1A-$1B and $E0-$E2 before and after.",
+  "$FCB4, as an interface in the same way: what it reads and writes (registers, flags, zero page), with examples that show each result it can return, and cycles. OilRig (image 3a70faec77c7cfc1) calls it from $090D in the frame after its $FCBA calls from $08F0 (basic.corpus.019 answer 5): for its first two calls, A X Y P on entry and on return and every zero-page byte that differs after. On OpenII, which does not serve it, the title executes a BRK at $1FE3 soon after: does the reference execute one?",
+  "$DF60, as an interface in the same way: what it reads (registers, flags, the FAC, VALTYP), what it returns or changes, and how it differs from $DF5D (basic.corpus.018 answer 7). f15se (image 0923a8233ebb6613) jumps to it from $151D about 30 s in, long after its $DF5D jumps from $152A: for the first use, A X Y P and the FAC $9D-$A2 on entry, and the registers, the FAC and the address where control goes next.",
+  "With the owner's approval for a candidate run: these disks of the report on OpenII's build at this contract's commit (the CRCs are in dist/build-manifest.json): AST MultiI_O Utilities, ShiftySam, shifty_sam, computer_quarterback, fighter_command, mastertype2 and speedy_majong. For each, do its screens at 10, 20, 30 and 40 s now match the reference's? For any that still differs: the first RAM-to-ROM entry, or BASIC line, where the two machines part, as the report gives it. (OpenII's own runs at this commit: all seven leave the failure the report describes: the two Shifty Sam disks and speedy_majong reach hi-res, the AST disk its menu, mastertype2 its title with 'PRESS RETURN TO START THE GAME'.)"
+ ]
+}

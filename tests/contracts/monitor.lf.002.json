@@ -1,0 +1,24 @@
+{
+ "id": "monitor.lf.002",
+ "entry": "LF",
+ "status": "pending_reference_measurement",
+ "source": "OpenII's text-output rewrite of 2026-12-13 (COUT1's tail, $FDF6, and the scroll's return: basic.corpus.019 answer 6). monitor.lf.entry.001 measures a line feed inside the window and one that scrolls from the window's last row; no contract has the cursor already at or below the bottom, which a program gets by POKE 35,n with the cursor lower down. OpenII's choice today is in tests/firmware/test_corpus_entries.py (test_a_line_feed_below_the_window_scrolls_it_and_stays).",
+ "description": "A line feed with the cursor at or below the text window's bottom edge (CV >= WNDBTM). Only registers, flags, zero page, text-page memory by row and column, printed text and cycles are asked for: no ROM code. The local run is the first case of question 1 and only checks that it returns.",
+ "setup": {
+  "text_window": true,
+  "x": "5A",
+  "y": "A5",
+  "mem": {
+   "0023": "14",
+   "0024": "0517"
+  }
+ },
+ "assert": {
+  "returns": true
+ },
+ "questions": [
+  "$FC66 LF with the window 0/40/0/20 (WNDBTM $14) and CV $17 (row 23), CH 5, as in the setup, with different text on rows 0, 1, 19, 20 and 23: which rows of text page 1 change and how; CV, CH and BASL/BASH after; A, X, Y and P on return; cycles. The same from CV $14 (equal to WNDBTM) and CV $15, and from CV $13 (the window's last row) for comparison.",
+  "The same four cases through COUT1 ($FDF0) with A = $8D (a carriage return) and again with A = $8A (a line feed), entered with P $35: the rows that change, CV, CH and BASL/BASH after, and A, X, Y and P on return.",
+  "From BASIC, with the cursor on row 23: POKE 35,20 and then PRINT \"A\", PRINT \"B\" and PRINT \"C\" as three typed lines: the rows on which the typed lines, the letters and the prompts appear, and CV ($25) after each line."
+ ]
+}
