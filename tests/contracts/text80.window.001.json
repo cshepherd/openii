@@ -1,0 +1,26 @@
+{
+ "id": "text80.window.001",
+ "mode": "basic",
+ "status": "pending_reference_measurement",
+ "source": "The lab's table of causes of 2026-12-14, handed to I by the owner (a map, not reviewed facts): zlink, MousePaint, PHASOR1 and PointToPoint, development titles by tools/corpus.py's rule, and WarezLister, which the owner moved from the held-out partition to development on 2026-12-14. monitor.settxt.entry.001 answer 4 (SETTXT reads $C01F) and basic.corpus.014 answer 3 ($FC22 and $FC24 read $C01F). OpenII's own runs of its own image in the simulator for 'OpenII:' below. Nothing here comes from the reference.",
+ "description": "The text window with the 80-column firmware on. Two things OpenII does that the lab's table says the reference does not. First, SETTXT ($FB39) always sets the window 40 wide, so that after PR#3 a CALL -1223 or a TEXT statement leaves WNDWDTH $21 = 40 and lines wrap at half the screen; the table says the reference leaves 80. Second, OpenII's row address is the row's base plus WNDLFT whatever the display, and its 80-column cell is that address plus half the column, so that with WNDLFT = 21 text starts at column 42. The setup is the part that is right as far as is known: after PR#3 the window is 80 wide from column 0. Only interfaces (registers, flags, zero page, memory changed, screen cells by row and 80-column column, soft switches) and cycles are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.",
+ "setup": {
+  "lines": [
+   "PR#3",
+   "POKE 768,PEEK(33): POKE 769,PEEK(32): POKE 770,PEEK(1403)"
+  ]
+ },
+ "assert": {
+  "mem": {
+   "0300": "500000"
+  }
+ },
+ "questions": [
+  "After PR#3, each of these on its own, then $20-$23, CH $24, CV $25, $057B and BASL/BASH $28-$29: CALL -1223 ($FB39, SETTXT); the TEXT statement; CALL -1233 ($FB2F, INIT); CALL -1216 ($FB40, SETGR), and TEXT after it; CALL -1220 ($FB3C, basic.corpus.001 answer 1). Is the width left at 80 in every case, or set from the display's state? OpenII: 40 in every case.",
+  "The same calls after PR#3 and then ESC 4 (40 columns, firmware still on), and after PR#3 with the width POKEd to 40 by the program (POKE 33,40) while the display stays 80 columns: which of the two does SETTXT follow, the display switch or the window?",
+  "The window's left edge with 80 columns on. After PR#3: HOME: POKE 32,21: PRINT: PRINT \"XYZ\": at which row and 80-column column is the X? The same for POKE 32,20 and POKE 32,1, and for POKE 32,21: POKE 33,40. OpenII: column 42, 40 and 2 (twice the left edge).",
+  "With 80 columns on and WNDLFT = 20, then 21: BASL/BASH after $FC22 (VTAB) with CV = 5, and after $FC24 with A = 5; after a carriage return through COUT; and what HOME, CLREOL ($FC9C) and a scroll ($FC70) clear or move, as the first and last 80-column column on a row. basic.corpus.014 answer 3 has BASL = the row's address plus WNDLFT with 40 columns; is it the row's address plus half of WNDLFT here, and what does an odd left edge do?",
+  "CH and $057B in that window: after POKE 32,21 and PRINT \"AB\"; with 80 columns on, POKE 768,PEEK(36): POKE 769,PEEK(1403): are they counted from the window's left edge, as with 40 columns?",
+  "zlink, MousePaint, WarezLister, PHASOR1 and PointToPoint on the reference: the screen at 30 and 60 s; and, with the owner's approval for a candidate run, against OpenII's build at this contract's commit."
+ ]
+}
