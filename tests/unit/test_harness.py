@@ -38,9 +38,31 @@ class TestSmokeLint(unittest.TestCase):
         self.assertEqual(smoke.lint(s), [])
         rom = smoke.ROM.read_bytes()
         m = Machine()
-        out = smoke.substitute(s, rom, m.syms)
+        out = smoke.substitute(s, rom, m.unused)
         addr = int(out["steps"][-1]["text"][:4], 16)
         self.assertEqual(m.call(addr).outcome, TRAP_UNSUPPORTED)
+
+    def test_the_fill_address_is_the_builds_and_is_checked(self):
+        from harness.machine import fill_trap_addr
+        rom = bytearray(b"\xEA" * 0x4000)
+        for a, n in ((0xC480, 9), (0xD100, 1), (0xD200, 3), (0xE300, 5), (0xF400, 5), (0xFFEE, 6)):
+            rom[a - 0xC000:a - 0xC000 + n] = bytes(n)
+        runs = [(0xC480, 9), (0xD100, 1), (0xD200, 3), (0xE300, 5), (0xF400, 5), (0xFFEE, 6)]
+        # the longest in $D000-$FFEF, the lower of two; not the internal ROM's
+        # nine nor the six that reach the vectors
+        self.assertEqual(fill_trap_addr(bytes(rom), runs), 0xE300)
+        with self.assertRaises(ValueError):            # one byte is not enough
+            fill_trap_addr(bytes(rom), [(0xC480, 9), (0xD100, 1), (0xFFEE, 6)])
+        rom[0xE302 - 0xC000] = 0x60                    # a record that is not this image's
+        with self.assertRaises(ValueError):
+            fill_trap_addr(bytes(rom), runs)
+        # this build's record: every byte of it is fill, and it is all the fill
+        m, image = Machine(), smoke.ROM.read_bytes()
+        self.assertTrue(m.unused)
+        for a, n in m.unused:
+            self.assertEqual(image[a - 0xC000:a - 0xC000 + n], bytes(n), f"${a:04X}")
+        manifest = json.loads(smoke.ROM.with_name("build-manifest.json").read_text())
+        self.assertEqual(sum(n for _, n in m.unused), manifest["bytes_fill"])
 
     def test_typed_needle_is_vacuous(self):
         s = copy.deepcopy(SCN)

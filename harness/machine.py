@@ -70,6 +70,7 @@ class Machine:
         if symbols is None and DEFAULT_SYMS.exists():
             symbols = json.loads(DEFAULT_SYMS.read_text())
         self.syms: dict[str, int] = {k: int(v, 16) for k, v in (symbols or {}).get("symbols", {}).items()}
+        self.unused: list[tuple[int, int]] = [(int(a, 16), n) for a, n in (symbols or {}).get("unused", [])]
         self.names: dict[int, str] = {}
         for k, v in sorted(self.syms.items()):
             self.names.setdefault(v, k)
@@ -232,12 +233,17 @@ class Machine:
         return r
 
 
-def fill_trap_addr(rom: bytes, syms: dict[str, int]) -> int:
-    """An address inside an unused stretch of a 16 KiB $C000-$FFFF image (a
-    run of six fill bytes, $00, past every symbol): it traps as a stub entry
-    does.  The main ROM is nearly full, so six is the longest guaranteed."""
-    used = set(syms.values())
-    for i in range(0x1000, 0x3FF0):
-        if rom[i:i + 6] == bytes(6) and not used & set(range(0xC000 + i, 0xC006 + i)):
-            return 0xC000 + i + 3
-    raise ValueError("no run of fill bytes in the image")
+def fill_trap_addr(rom: bytes, unused: list[tuple[int, int]]) -> int:
+    """An address the 16 KiB $C000-$FFFF image does not use: it traps as a
+    stub entry does.  `unused` is the build's own record (openii.sym.json:
+    address and length of each run of fill): the image is too full for a
+    search for zeros to tell fill from an operand.  The start of the longest
+    run in $D000-$FFEF of two bytes or more, so that the BRK and the byte
+    after it are both fill; the record is checked against the image."""
+    runs = [(n, a) for a, n in unused if n >= 2 and 0xD000 <= a and a + n <= 0xFFF0]
+    if not runs:
+        raise ValueError("no run of two unused bytes in $D000-$FFEF")
+    n, a = max(runs, key=lambda r: (r[0], -r[1]))
+    if rom[a - 0xC000:a - 0xC000 + n] != bytes(n):
+        raise ValueError(f"${a:04X}: the build's record of unused bytes does not match the image")
+    return a

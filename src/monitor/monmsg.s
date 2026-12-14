@@ -5,13 +5,7 @@
 * which switches the whole internal $C100-$CFFF ROM in.  Original OpenII code.
 *==============================================================================
 
-* XPUTMSG: the zero-terminated message at MSGS+Y (PUTMSG, io.s).
-XPUTMSG     LDA   MSGS,Y
-            BEQ   :done
-            JSR   XCOUT
-            INY
-            BNE   XPUTMSG
-:done       RTS
+* (XPUTMSG, which prints these, is in moncx.s: the $C800 space had the room.)
 
 * The Monitor's I, N and ctrl-E, from CXCMD (monc3.s), in the internal ROM
 * for pack 0's room; each returns A = M_NONE.  XREGCMD: a fresh line, the

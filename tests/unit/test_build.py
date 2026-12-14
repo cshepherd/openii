@@ -131,7 +131,7 @@ class TestBuildChecksFail(unittest.TestCase):
             self.assemble(target=t)
 
     def test_65816_opcode_is_refused(self):
-        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     XBA\n            LDA   #$10")
+        self.edit("src/text80/text80.s", "PCNONE      RTS", "PCNONE      XBA")              # in place: $C800 has no byte free
         errs = self.assemble()
         self.assertTrue(any("not a 65C02 instruction" in e for e in errs), errs)
 
@@ -162,12 +162,12 @@ class TestBuildChecksFail(unittest.TestCase):
         self.assertTrue(any("c8.s" in e and ":main" in e and "twice" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
-        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $D7\n            LDA   #$10")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $D7")
         errs = self.assemble()
         self.assertTrue(any("$00D7" in e and "does not declare" in e for e in errs), errs)
 
     def test_undeclared_page3_is_refused(self):
-        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $0300\n            LDA   #$10")
+        self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10\n            BIT   M80", "PCURTOG     LDA   #$10\n            STA   $0300")
         errs = self.assemble()
         self.assertTrue(any("$0300" in e for e in errs), errs)
 

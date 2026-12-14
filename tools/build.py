@@ -842,6 +842,25 @@ def notice_text(path: Path = REPO / "NOTICE") -> str:
     return text
 
 
+def unused_runs(rows, base: int, size: int) -> list[tuple[int, int]]:
+    """(address, length) of each run of image bytes that no listing row
+    emits: the fill.  The image is too full to find fill by looking for
+    zeros (a run of five can be four of fill after an operand of $00)."""
+    used: set[int] = set()
+    for r in rows:
+        if r.size and r.opcode != "DS" and r.addr >= base:
+            used.update(range(r.addr, r.addr + r.size))
+    out: list[tuple[int, int]] = []
+    for a in range(base, base + size):
+        if a in used:
+            continue
+        if out and out[-1][0] + out[-1][1] == a:
+            out[-1] = (out[-1][0], out[-1][1] + 1)
+        else:
+            out.append((a, 1))
+    return out
+
+
 def finish(target, target_path, entries, image, rows, syms, out_dir) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     notice = notice_text()
@@ -858,7 +877,9 @@ def finish(target, target_path, entries, image, rows, syms, out_dir) -> dict:
     sym_rows = sorted((a, n) for n, a in syms.items())
     (out_dir / "openii.sym").write_text("".join(f"{a:04X} {n}\n" for a, n in sym_rows))
     (out_dir / "openii.sym.json").write_text(json.dumps(
-        {"symbols": {n: f"{a:04X}" for a, n in sym_rows}, "stubs": stubs}, indent=1, sort_keys=True) + "\n")
+        {"symbols": {n: f"{a:04X}" for a, n in sym_rows}, "stubs": stubs,
+         "unused": [[f"{a:04X}", n] for a, n in unused_runs(rows, h(img["base"]), img["size"])]},
+        indent=1, sort_keys=True) + "\n")
     (out_dir / "openii-abi.s").write_text(
         "* GENERATED: OpenII fixed entry points.\n" +
         "".join(f"{e['name']:<11} EQU   ${e['addr']}\n" for e in entries if e["kind"] != "data"))

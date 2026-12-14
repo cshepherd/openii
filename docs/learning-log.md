@@ -4,6 +4,152 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — the text window with 80 columns on; an image with no six bytes free
+
+Ticket text80.window.001, for five titles of the lab's table (zlink,
+MousePaint, WarezLister, PHASOR1, PointToPoint). Contracts 181 to 182,
+180 reference-measured and two pending (basic.corpus.025, whose ticket
+waits for a revision, and text80.window.002, new here). Tests 789 to
+820, three of them expected failures. The image goes from 15,984 to
+16,024 bytes.
+
+**What the reference does, and what OpenII did.** The window is in
+columns of the display that is on. After PR#3, SETTXT, INIT, SETGR and
+TEXT leave it 80 wide; OpenII always left 40, so every line of
+WarezLister's page broke in two. WNDLFT is the column itself: a row's
+address is its base plus half the left edge, and the cell is that plus
+half the column counted from the edge. OpenII added the whole left edge
+and then half the column, so PointToPoint's box, in a window from column
+21, stood at 42, and the program selector's names in column 7 instead
+of 5.
+
+**What changed.**
+- `SETWND` takes the width from the display: 80 when the display switch
+  is on and bit 6 of $04FB is clear, and then $057B is 0. The bit is
+  OpenII's own choice: it gives the answer for every value the ticket
+  reports ($01 and 0 are 80, $FF is 40). The lab holds eight more values
+  back (its note (a)); nothing here needs them and they are not asked for.
+- `BASCALW` adds half of WNDLFT with the display on. `STORECELL` and
+  `LOADCELL` share `WIDEY`, which turns the column into a byte and a bank
+  with the edge's low bit carried in.
+- The 80-column clear (`CLEOWC`, in the $C400 ROM) takes an odd left edge.
+  A window that runs past column 79 is not cut off on the reference: the
+  clear goes on into the bytes of the row eight further down, and at full
+  height into the screen holes and $0800. OpenII does the same with no
+  code for it, by not clipping: the columns are plain arithmetic on BASL.
+  PointToPoint sets such a window (left 21, width 80).
+- CLREOL and CLREOP called directly take a CH that the program has moved
+  (HTAB, POKE 36) as the column, and $057B takes it.
+- The scroll copies any width from an even left edge.
+
+**A change in the wrong place, and what found it.** The moved CH was first
+taken up in `CURCOL`, which is where the Monitor's clears get their
+column. BASIC's comma and TAB(, LIST's wrap and the output hook read the
+same routine, and for them text80.cursor.002 answer 3 says the opposite:
+after `HTAB 64: PRINT ,;"X"` the X was no longer in column 79. The new
+tests passed, and so did the modules run beside them while working; the
+whole suite, run once the work looked done, had 14 failures and 3
+errors: this one, 13 of the scroll's cycle limits and three of the
+build's self-tests (both below). The rule is now a routine of its own
+(`CLRCOL`) in front of `CURCOL`, called by the two clears and nothing
+else. A module's tests say the new thing works; only the suite says
+nothing else changed.
+
+**Cycles.** The scroll's limits (two tests, one of twelve cases) failed
+because `BASCALW` tests the display switch now, and the scroll worked out two row addresses
+for every row it moved. It works out one: the row just read is the next
+row to fill. A 40-column scroll takes 18,594 cycles (20,138 before this
+work; the reference's line feed that scrolls takes 15,140) and an
+80-column one 35,173 (36,350). The clear's loop had also landed across a
+page boundary, where its branch takes a cycle more, 960 times a screen:
+20,096 cycles for a 40-column HOME against 19,059 with the loop inside a
+page (18,793 before). `TestCost` is a tripwire for both. What did get
+slower and stays slower: a character on the 80-column display, 320 cycles
+against 293 (the reference: 274, text80.basicout.entry.001), because the
+cell code the store and the load share is a subroutine now: that is
+what made the work fit.
+
+**Not met, for want of room** (three expected failures in
+`tests/firmware/test_window80.py`, each marked NOT MET):
+- a scroll in a window with an odd left edge moves the wrong column at
+  one side (about 20 bytes in the Monitor's region);
+- after a HOME in a full-height window that runs past column 79 the
+  reference leaves CH $A0 and $05FB $00; OpenII leaves 0 and $A0 (about
+  10 bytes). Whether that is worth copying is the owner's to say.
+
+**The image is full.** The Monitor's region has 32 bytes free in 18
+pieces, the largest 4; BASIC's 67 in 30 pieces, the largest 5; the
+internal ROM 4 bytes in all. `XPUTMSG` moved from $C400 to $C800 to make
+room for the clear. Two things broke that had counted on spare room:
+- `fill_trap_addr` looked for six zero bytes past every symbol to find an
+  unused address for the trap tests and the smoke run. There is no such
+  run any more, and five zeros can be four bytes of fill after an operand
+  of $00. The build now writes the runs it did not fill to
+  `openii.sym.json` (`unused`), and the helper takes the longest of them
+  in $D000-$FFEF and checks it against the image.
+- three of the build's self-tests added an instruction to `text80.s` to
+  see the build refuse it. With $C800 full the build refused the size
+  first, so the tests failed for the wrong reason. Each now puts its
+  fault in place of an instruction of the same length.
+
+**Two titles that broke, and what they were.** The first 30 s comparison
+of the development titles with the committed build (1,350 of 1,426 the
+same) had WingsOutOfShadow and vaults_of_zurich stop at a break where
+they had run. It was not the new code, and finding that out took three
+tools:
+- every listed Monitor entry called on both builds from 24 40-column
+  states, registers, flags, zero page, text page and switches compared:
+  no difference;
+- 1,500 random states, any byte for the window and the cursor, all of
+  main memory compared: two differences. The rewritten scroll wrote
+  $2A-$2B in a window of fewer than two rows, where nothing is copied and
+  the old one left them; and a window of width 0 (the old loop copied
+  256 bytes a row there, the new one none). The first is put back, with
+  tests; the second is left, and both are asked of the lab;
+- with that mended the two titles still did not match the committed
+  build: they ran further than on it. $50-$51 read at a few frames of
+  each run say why: both do CALL -327, $FEB9, which OpenII does not list.
+  On the committed build that was the middle of the cell store, on the
+  first new build something that broke, on this one the last byte of a
+  routine, which returns.
+`tools/corpus.py --entries` did not show it and cannot: it records
+transfers from RAM into the ROM, and BASIC's CALL jumps from the ROM. So
+every unlisted address that a BASIC program CALLs has been invisible to
+the ranking. The recorder is to learn the CALL statement next; $FEB9 and
+what else it then finds go into one contract. Until then the two titles
+run or stop as the layout falls.
+
+**Checked.** 26 changes to the new code, each built and run on a
+baseline shown to pass first. One lived: the clears writing $057B with
+40 columns on, where the firmware may never have been started. It has a
+test now, and all 26 fail one. text80.window.002's setup gives a width
+of $28 on the build before this work. zlink, WarezLister and PointToPoint in MAME at 30 s show the
+ticket's reference screens line for line. PHASOR1 is not among this
+side's images, and neither of its two MousePaint images reaches a
+selector, so those two are asked of the lab (text80.window.002, with
+PR#0 after PR#3, where the reference goes back to 40 columns and OpenII
+does not). The 30 s comparison of the development titles with the committed
+build: 1,351 of 1,426 the same. Of the 75 that differ, the five titles
+of the ticket that are here do as the ticket says, WingsOutOfShadow and
+vaults_of_zurich run further (the $FEB9 above), neon is on another
+hi-res page at 30 s (it flips between the two pages every few seconds
+on both builds, so one sample says nothing), and the rest change their screen at some
+sample with the same outcome. Six change outcome: EpyxSCHOOLGRFX1 and 2
+and BigMac(2e) trap at another address in the same empty slot's space
+(the reference gets no further, basic.corpus.013), Pegasus_2 as ever,
+and TAKE1DTA, blank in every build, which is classed by where its PC
+happens to be.
+
+**From the owner, a note of the lab's on neon and UCSD_2** (a map; both
+are development titles). Seen here on OpenII's own build: neon reads all
+2,048 bytes of $F800-$FFFF once from $19C9, and goes on flipping
+between the hi-res pages whatever the sum (256 variants of one unused
+byte, sampled at 30 s), so the page shown is not the sign to sweep by; and UCSD_2 gets as far as its
+boot block's own message when the cold start leaves the cursor in column
+0, which is where OpenII's own $FB60 routine leaves it
+(monitor.fb60.banner.001 answer 3) and not where the cold start's banner,
+printed through COUT, does (column 15). Neither is in this commit.
+
 ## 2026-12-14 — three decisions of the owner's
 
 - $F9A9 stays unserved. Pegasus_2 does not run on the reference either

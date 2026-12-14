@@ -187,3 +187,11 @@ XPRBA1      LDA   #CHR_SPACE
             JSR   XLDA1
             JMP   XHEX
 
+* XPUTMSG: the zero-terminated message at MSGS+Y (PUTMSG, io.s; the text is
+* in monmsg.s).  Here for the room CLEOWC needed in $C400 (cleowc.s).
+XPUTMSG     LDA   MSGS,Y
+            BEQ   :done
+            JSR   XCOUT
+            INY
+            BNE   XPUTMSG
+:done       RTS

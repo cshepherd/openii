@@ -2,6 +2,6 @@
             JMP   CLEOLZ_I
 * CLR80: CLREOL's continuation (2 bytes at $FC9C leave no room for a call).
 * CLREOL returns C set, CLEOLZ C clear (monitor.cleolz.carry.001 answer 2).
-CLR80       JSR   CURCOL
+CLR80       JSR   CLRCOL
             TAY
             JMP   CLREOLX

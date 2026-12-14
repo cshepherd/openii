@@ -8,8 +8,13 @@
 * measurement (tests/contracts/).
 *
 * Window model: CH is relative to WNDLFT, so BASL holds the row base PLUS
-* WNDLFT and (BASL),CH addresses the cursor cell.  Pending contract
-* text40.bascalc.wndlft decides whether callers rely on that.
+* WNDLFT and (BASL),CH addresses the cursor cell.  With the 80-column
+* display on a byte holds two columns, so BASL is the row base plus HALF of
+* WNDLFT, rounded down, and the cell for column c of the window is counted
+* from there with one more for an odd left edge (STORECELL): the window is
+* columns WNDLFT to WNDLFT + WNDWDTH - 1 exactly (text80.window.001
+* answers 3, 4).  Nothing stops a window that ends beyond column 79: the
+* bytes after a row are the row eight further down (the same answer).
 *==============================================================================
 
 *@unit
@@ -24,10 +29,16 @@ VTAB_I      LDA   CV
             LSR   BASH              ; $04-$07 out and back:
             ROL   BASH              ;   N, Z and C clear
             RTS
-* BASCALW: BASL/BASH := the base of row A plus WNDLFT.  Returns A = BASL,
-* C clear.  Preserves X, Y.
-BASCALW     JSR   BASCALC
-            ADC   WNDLFT            ; no carry in or out: BASL + WNDLFT < $100
+* BASCALW: BASL/BASH := the base of row A plus WNDLFT, or plus half of it
+* with the 80-column display on.  Returns A = BASL, C clear.  Preserves
+* X, Y.
+BASCALW     JSR   BASCALC           ; C clear
+            LDA   WNDLFT
+            BIT   RD80VID
+            BPL   :add
+            LSR
+            CLC
+:add        ADC   BASL              ; no carry out: the sum < $100
             STA   BASL
             RTS
 
@@ -67,21 +78,36 @@ SETTXT_I    LDA   TXTSET
 * FULLWND ($FB3C's target): the same without the switch (basic.corpus.001
 * answer 1: no soft switch is touched).
 FULLWND     LDA   #0
-* SETWND: window rows A-23, full width, cursor on row 23.
+* SETWND: window rows A-23, full width, cursor on row 23.  The width is
+* the display's, whatever the window was: 80 with the 80-column display on
+* and the firmware's mode byte not saying it is off, and then $057B is
+* cleared; else 40 (text80.window.001 answers 1, 2: 80 for $04FB = $00 and
+* $01, 40 for $FF).  Which of its bits the reference looks at is not known
+* here.  OpenII takes bit 6: both values the firmware leaves when it is off
+* have it ($FF, $F7), and no state it is on in does, but between the two
+* bytes of a Pascal GOTOXY.
 SETWND      STA   WNDTOP
             STZ   WNDLFT
             LDA   #40
-            STA   WNDWDTH
+            BIT   RD80VID
+            BPL   :width
+            BIT   M80
+            BVS   :width
+            STZ   COL80
+            ASL
+:width      STA   WNDWDTH
             LDA   #24
             STA   WNDBTM
             DEC
-            STA   CV
-            JSR   VTAB_I            ; C clear
+            JSR   TABV_I            ; CV 23; C clear
             LDY   BASH
             BIT   #$00              ; Z set
             RTS
 
 *@unit
+* CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and
+* text80.s's ctrl-Q): CLEOLZ from column 0.
+CLRROW0     LDY   #0
 * CLEOLZ: blank from column Y to the window's right edge on the BASL row.
 * (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
 * 80 columns: CLEOWC (cleowc.s), a run per memory bank (basic.disks.timing.001
@@ -101,56 +127,51 @@ CLEOLZ_I    BIT   RD80VID
             BNE   :loop
 :done       CLC                     ; Y = WNDWDTH, Z set, C clear
             RTS
-*@unit
 * CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
 CLREOLX     JSR   CLEOLZ_I
             SEC
             RTS
 
 *@unit
-* STORECELL: A -> the cell in column Y of the BASL row.  With the 80-column
-* display on, even columns are in auxiliary memory, odd ones in main (TRM87
-* p.31), reached through 80STORE and PAGE2; the 80-column firmware sets
-* 80STORE and supports only full-width windows.  Preserves A, X, Y.
+* STORECELL: A -> the cell in column Y of the window on the BASL row.  With
+* the 80-column display on, even columns are in auxiliary memory, odd ones
+* in main (TRM87 p.31), reached through 80STORE and PAGE2, which the
+* 80-column firmware sets.  Preserves A, X, Y.
 STORECELL   BIT   RD80VID
             BMI   :wide
             STA   (BASL),Y
             RTS
 :wide       PHY
             PHA
-            TYA
-            LSR
-            TAY
+            JSR   WIDEY
             PLA
-            BCS   :main
-            STA   HISCR
             STA   (BASL),Y
-            STA   LOWSCR
-            PLY
-            RTS
-:main       STA   (BASL),Y
-            PLY
-            RTS
-
-*@unit
-* LOADCELL: A <- the cell in column Y of the BASL row.  Preserves X, Y.
+            BRA   CELLX
+* LOADCELL: A <- the cell in column Y of the window on the BASL row.
+* Preserves X, Y.  Leaves PAGE2 off.
 LOADCELL    BIT   RD80VID
             BMI   :wide
             LDA   (BASL),Y
             RTS
 :wide       PHY
+            JSR   WIDEY
+            LDA   (BASL),Y
+CELLX       STA   LOWSCR
+            PLY
+            RTS
+*@unit
+* WIDEY: Y, a column of the window on the 80-column display, becomes its
+* byte from BASL, with PAGE2 on if the byte is in auxiliary memory.  BASL
+* has half the left edge (BASCALW), so an odd edge is one column more here.
+WIDEY       LDA   WNDLFT
+            LSR                     ; C: an odd left edge
             TYA
-            LSR
+            ADC   #$00
+            LSR                     ; the byte; C: an odd column, main memory
             TAY
             BCS   :main
             STA   HISCR
-            LDA   (BASL),Y
-            STA   LOWSCR
-            PLY
-            RTS
-:main       LDA   (BASL),Y
-            PLY
-            RTS
+:main       RTS
 
 *@unit
 * HOME: blank the window and put the cursor at its top left: the cursor
@@ -165,7 +186,7 @@ HOME_I      LDA   WNDTOP
 * Preserves X.
 CLREOP_I    LDA   CV
             PHA
-            JSR   CURCOL            ; COL80 on the 80-column display
+            JSR   CLRCOL            ; COL80 on the 80-column display
             TAY                     ;   (text80.cursor.002 answer 1)
             JSR   CLEOLZ_I
 :row        INC   CV
@@ -173,8 +194,7 @@ CLREOP_I    LDA   CV
             CMP   WNDBTM
             BCS   :done
             JSR   VTAB_I
-            LDY   #0
-            JSR   CLEOLZ_I
+            JSR   CLRROW0
             BRA   :row
 :done       PLA
             STA   CV
@@ -186,7 +206,7 @@ VTABAY      JSR   VTAB_I
             RTS
 
 
-* SCROLL and CLRROW0 are at $FC70 (src/entries/MON_FC70.s).
+* SCROLL is at $FC70 (src/entries/MON_FC70.s).
 
 *@unit
 * SCROLLDN: move window rows down one and blank the top row.  The cursor
@@ -196,46 +216,54 @@ SCROLLDN    LDX   WNDBTM
             CPX   WNDTOP
             BEQ   :first
             BCC   :first
+            TXA
+            JSR   BAS2CALC          ; the row to fill
             DEX
             TXA
-            JSR   BAS2CALC
+            JSR   BASCALW           ; from the row above it
             INX
-            TXA
-            JSR   BASCALW
             JSR   COPYROW
             BRA   :row
 :first      LDA   WNDTOP
             JSR   BASCALW
-            LDY   #0
-            JSR   CLEOLZ_I
+            JSR   CLRROW0
             JMP   VTAB_I
 
 *@unit
 * BAS2CALC: BAS2L/BAS2H := the base of row A.  Preserves X.
-BAS2CALC    JSR   BASCALW
-            LDA   BASL
+BAS2CALC    JSR   BASCALW           ; A = BASL
             STA   BAS2L
             LDA   BASH
             STA   BAS2H
             RTS
 
 *@unit
-* COPYROW: the window's width of row BAS2 into row BASL; in 80 columns both
-* halves (the window is the full width there).  Preserves X.
-COPYROW     BIT   RD80VID
-            BPL   :narrow
+* COPYROW: the window's width of row BASL into row BAS2.  Preserves X.
+* With the 80-column display on, a window of W columns is the first
+* (W+1)/2 bytes from BASL in auxiliary memory and the first W/2 in main
+* memory.  That is right for an even left edge.  From an odd one the window
+* starts a column later and the halves change places (text80.window.001
+* answer 4): not done here yet, for room; the rows moved are one column
+* to the left of the window.
+COPYROW     LDA   WNDWDTH
+            BIT   RD80VID
+            BPL   :all              ; 40 columns: WNDWDTH bytes
+            LSR                     ; W/2; C: an odd width
+            PHA
+            ADC   #$00              ; (W+1)/2
+            TAY
             STA   HISCR
-            JSR   :forty
+            JSR   :run
             STA   LOWSCR
-:forty      LDY   #39
-            BRA   :col
-:narrow     LDY   WNDWDTH
-            DEY
-:col        LDA   (BAS2L),Y
-            STA   (BASL),Y
+            PLA
+:all        TAY
+:run        DEY
+            BMI   :done
+:col        LDA   (BASL),Y
+            STA   (BAS2L),Y
             DEY
             BPL   :col
-            RTS
+:done       RTS
 
 *@unit
 * COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,

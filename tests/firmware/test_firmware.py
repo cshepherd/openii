@@ -173,7 +173,7 @@ class TestReset(unittest.TestCase):
 
 def fill_trap_addr(m: Machine) -> int:
     """An address in an unused stretch of the image: it traps as a stub does."""
-    return machine_fill_trap_addr((REPO / "dist" / "openii-iie-enhanced.rom").read_bytes(), m.syms)
+    return machine_fill_trap_addr((REPO / "dist" / "openii-iie-enhanced.rom").read_bytes(), m.unused)
 
 
 class TestUnsupportedIsLoud(unittest.TestCase):
@@ -187,7 +187,7 @@ class TestUnsupportedIsLoud(unittest.TestCase):
             self.assertIn(name, r.detail)
 
     def test_fill_traps(self):
-        # Any unused stretch of the image: a run of fill bytes past every symbol.
+        # Any unused stretch of the image, by the build's record of them.
         m = Machine()
         r = m.call(fill_trap_addr(m))
         self.assertEqual(r.outcome, TRAP_UNSUPPORTED)

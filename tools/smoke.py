@@ -67,13 +67,13 @@ RETIRED_OPS = {
 PLACEHOLDERS = {"{FILL}"}
 
 
-def substitute(scn, rom: bytes, syms: dict[str, int]):
+def substitute(scn, rom: bytes, unused: list[tuple[int, int]]):
     """The scenario with {FILL} replaced (see the manifest notes)."""
-    fill = f"{fill_trap_addr(rom, syms):04X}"
+    fill = f"{fill_trap_addr(rom, unused):04X}"
     if isinstance(scn, dict):
-        return {k: substitute(v, rom, syms) for k, v in scn.items()}
+        return {k: substitute(v, rom, unused) for k, v in scn.items()}
     if isinstance(scn, list):
-        return [substitute(v, rom, syms) for v in scn]
+        return [substitute(v, rom, unused) for v in scn]
     return scn.replace("{FILL}", fill) if isinstance(scn, str) else scn
 
 
@@ -266,8 +266,8 @@ def main() -> int:
         return 1
 
     rom = ROM.read_bytes()
-    syms = {k: int(v, 16) for k, v in json.loads(ROM.with_name("openii.sym.json").read_text())["symbols"].items()}
-    scns = [substitute(s, rom, syms) for s in scns]
+    unused = [(int(a, 16), n) for a, n in json.loads(ROM.with_name("openii.sym.json").read_text())["unused"]]
+    scns = [substitute(s, rom, unused) for s in scns]
     target = json.loads(TARGET.read_text())
     have_mame, why = (False, "--sim-only") if a.sim_only else mame.availability()
     mame_bin = why if have_mame else None
