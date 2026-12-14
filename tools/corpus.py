@@ -18,7 +18,10 @@ screen of their own (or was a BASIC error message).
 Held-out partition (spec section 9): one title in five, chosen by a hash of
 its normalised title (so a title's disks and versions stay together), is
 held out.  `run` skips it unless --held-out, which runs it alone: look at
-those results only to validate, never to choose what to fix.
+those results only to validate, never to choose what to fix.  A held-out
+title whose failure was looked into all the same is no longer unseen: it is
+named in SEEN, with the date and the reason, and runs with the development
+partition from then on.
 
 Images stay where they are: the manifest records paths and SHA-256 and lives
 under build/ (ignored by git), because the corpus is the user's own and is not
@@ -266,9 +269,31 @@ def title_key(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", t)
 
 
-def partition(title: str) -> str:
+# Held-out titles (by title_key) that were looked into, so no longer unseen.
+# Each was a failure the held-out partition found: count it as one when the
+# partition's results are reported, then leave it out of them.
+SEEN = {
+    "healthtest": "2026-12-14: the lab's write-up of why it fails (it jumps to $DF83) was handed to I; "
+                  "the owner moved it to dev (docs/learning-log.md)",
+}
+
+
+def held_out_by_hash(title: str) -> bool:
     h = hashlib.sha256(title_key(title).encode()).hexdigest()
-    return "held_out" if int(h[:8], 16) % HELD_OUT_MOD == 0 else "dev"
+    return int(h[:8], 16) % HELD_OUT_MOD == 0
+
+
+def partition(title: str) -> str:
+    return "held_out" if held_out_by_hash(title) and title_key(title) not in SEEN else "dev"
+
+
+def load_manifest(path: Path) -> dict:
+    """The manifest, with each image's partition as the rule stands now: the
+    one a scan recorded may be older than SEEN."""
+    man = json.loads(path.read_text())
+    for i in man["images"]:
+        i["partition"] = partition(i["title"])
+    return man
 
 
 def select(man: dict, only: list[str], held_out: bool) -> list[dict]:
@@ -491,7 +516,7 @@ def main() -> int:
     if not MANIFEST.exists():
         print("corpus: NOT_RUN -- no manifest; run: python3 tools/corpus.py scan DIR", file=sys.stderr)
         return 2
-    man = json.loads(MANIFEST.read_text())
+    man = load_manifest(MANIFEST)
 
     if a.cmd == "list":
         for i in man["images"]:

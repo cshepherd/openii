@@ -4,6 +4,62 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — a held-out title fails at an address nobody listed
+
+No ticket and no change to the image. One contract more, pending
+(basic.corpus.022): 177, 175 reference-measured. Tests 743 to 745.
+
+What came in. The lab's survey of the build that became fabdef6 found one
+disk that matched the reference before and fails now, HealthTest, and wrote
+up why; the owner handed the write-up over. The disk's DOS code in RAM
+jumps to $DF83 with the ROM selected. On the reference that address
+returns, and the program goes on. On OpenII it has never been a listed
+entry, so what lies there is whatever the layout put there:
+
+| Build | At $DF83 | A call there |
+|---|---|---|
+| cb3b097 | inside an address table | runs off into data |
+| ff394fa, e5b5e52 | inside the catalogue code | returns; $E0-$E1 change |
+| fabdef6, 0796e87 | inside an instruction of the tape code | adds one to $9F, sets bits in $B1 |
+
+$B1 is the first byte of CHRGET, so the next statement is a syntax error:
+the lab's account, and these bytes agree with it. Placing $DF5D and $DF60
+(basic.corpus.020) is what moved the tape code there.
+
+Failure category: an address a title reaches by its own mistake, which
+works on the reference because the code there happens to return. It can
+only be found by running titles; a listed entry is the only thing that
+holds an address still.
+
+The held-out partition. HealthTest was a held-out title, and the rule is
+that held-out results validate and never choose what to fix. The lab does
+not have the partition, so its write-ups name titles from both. The owner's
+ruling, 2026-12-14: fix it, and move the title to the development partition
+on record (tools/corpus.py SEEN, with the date and the reason; two tests,
+three mutations caught). So the count stands as: one held-out regression
+found by the lab's survey of fabdef6's build, since looked into. Runnable
+held-out titles 368 to 367, development 1,422 to 1,423. basic.corpus.020
+had named only development titles from the earlier report for the same
+reason.
+
+What the comparison here could not see. Before fabdef6 was committed its
+build was compared with e5b5e52's over the development partition at 5 and
+15 s. HealthTest fails at 16 s. A layout change can break a title at any
+time, so a build that moves code gets a 30 s snapshot as well from now on.
+
+A trial, not in the tree. OpenII's string comparison is the routine the
+write-up describes. With a label at its call that frees the first string
+and one entry, the build pins it on $DF83 and the image is the same size.
+Called in the write-up's state it returns the write-up's registers, FAC
+and $AC, writes the same bytes, and takes 489 cycles (the reference 491)
+and 73 more for a result of 1 (the same). It goes in when the ticket for
+basic.corpus.022 is reviewed: a report is a map, not an answer.
+
+Left alone. The write-up says OpenII's $F88E returns other values in A and
+X than the reference, and withholds the reference's, which come from a ROM
+table. $2F, the only byte this title reads, agrees for all 106 opcodes it
+tries.
+
 ## 2026-12-13 — five more addresses; a shape's first byte; a line feed below the window
 
 Tickets basic.corpus.020 and monitor.lf.002. Entries 206 to 211; contracts

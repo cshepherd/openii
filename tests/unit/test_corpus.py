@@ -188,6 +188,32 @@ class TestPartition(unittest.TestCase):
         self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=False)], [dev])
         self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=True)], [held])
 
+    def test_a_held_out_title_that_was_looked_into_runs_with_dev(self):
+        self.assertTrue(corpus.SEEN)
+        for key, why in corpus.SEEN.items():
+            self.assertEqual(corpus.title_key(key), key, "SEEN is keyed by title_key")
+            self.assertTrue(corpus.held_out_by_hash(key), f"{key} was never held out: it has no place in SEEN")
+            self.assertRegex(why, r"^\d{4}-\d\d-\d\d: \S", "the date and the reason")
+            for name in (key, key.upper() + " (Side A)", key + ".disk 2"):
+                self.assertEqual(corpus.partition(name), "dev", name)
+        self.assertEqual(corpus.partition("HealthTest"), "dev")
+        unseen = next(f"t{i}" for i in range(100) if corpus.held_out_by_hash(f"t{i}"))
+        self.assertEqual(corpus.partition(unseen), "held_out", "the rest of the partition stays")
+
+    def test_a_manifest_scanned_before_a_title_was_seen_is_read_by_the_rule_as_it_stands(self):
+        held = next(f"t{i}" for i in range(100) if corpus.partition(f"t{i}") == "held_out")
+        seen = next(iter(corpus.SEEN))
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / "manifest.json").write_text(json.dumps({"images": [
+                {"sha256": "aa", "title": seen, "runnable": True, "partition": "held_out"},
+                {"sha256": "bb", "title": held, "runnable": True, "partition": "held_out"}]}))
+            man = corpus.load_manifest(d / "manifest.json")
+            self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=False)], [seen])
+            self.assertEqual([i["title"] for i in corpus.select(man, [], held_out=True)], [held])
+        finally:
+            shutil.rmtree(d)
+
     def test_scan_records_the_partition(self):
         d = Path(tempfile.mkdtemp())
         try:
