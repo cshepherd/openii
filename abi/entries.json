@@ -479,6 +479,16 @@
    "note": "FAC := 1, VALTYP := 0; returns A $81, X $01, Y $00, N set, Z, C and V clear. f15se. $AC := $00 whatever it held; I as on entry."
   },
   {
+   "name": "BAS_DF83",
+   "addr": "DF83",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STRCMPF",
+   "source": "LAB: contract basic.corpus.022 answer 1, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "Compares the string whose descriptor $A0-$A1 points to with the one $A8-$A9 points to; bits 0-2 of $16 ask less, equal, greater. FAC := 1 or 0 with $DF60's or $DF5D's registers; $AC := 0; $11 left. Each string is let go if it is the newest temporary. HealthTest."
+  },
+  {
    "name": "BAS_DFE3",
    "addr": "DFE3",
    "kind": "call",
@@ -503,10 +513,10 @@
    "addr": "E003",
    "kind": "nonreturning",
    "impl": "jump",
-   "source": "spec-seed; FFIDX",
+   "source": "spec-seed; FFIDX; LAB: basic.corpus.023 answer 2 (one value of $E005 is accepted)",
    "verify": true,
    "target": "WARMST",
-   "note": "Applesoft warm start (Monitor ctrl-C)"
+   "note": "Applesoft warm start (Monitor ctrl-C). Its third byte, $E005, is $D4: best_of_muse reads it and goes on only for that value (found by tools/bytesweep.py on OpenII's own image)."
   },
   {
    "name": "BAS_E105",

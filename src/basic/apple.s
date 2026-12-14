@@ -70,8 +70,10 @@ COLDST      LDX   #$FF
 *                                     blank rows from column 0 (basic.start.002)
 
 *@unit
-* WARMST: BASIC_WARM ($E003): the program and variables kept.
-WARMST      JSR   STKINI
+* WARMST: BASIC_WARM ($E003): the program and variables kept.  The stack
+* reset is called through WARMSTK, in page $D4, for the byte at $E005
+* (basic.corpus.023; see WARMSTK).
+WARMST      JSR   WARMSTK
             LDX   #$FF
             STX   {CURLIN+$01}
             JMP   READY

@@ -1049,6 +1049,12 @@ MAINNC      LDX   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             JMP   GONE                   ; EXECUTE IT.
 RUNONLY     JMP   FINI
 MAIN1J      JMP   MAIN1
+* OpenII: the warm start ($E003) calls the stack reset through this jump, so
+* that the third byte of that entry is this page's, $D4.  best_of_muse reads
+* the byte at $E005 and goes on only for one value (basic.corpus.023 answer
+* 2); which one, OpenII's own runs of the title on 256 variants of its own
+* image found.  MAIN on $D43C holds this unit, and so this jump, in the page.
+WARMSTK     JMP   STKINI
 * OpenII: GETSTK is here, at the end of the unit, so that MAIN can sit on
 * $D43C.
 GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
@@ -2747,7 +2753,10 @@ DOREL       JSR   CHKVAL                 ; CHECK FOR MATCH.
             BRA   QCOMP
 STRCMP      STZ   VALTYP
             DEC   OPMASK                 ; TURN OFF VALTYP WHICH WAS STRING.
-            JSR   FREFAC                 ; FREE THE FACLO STRING.
+* OpenII: $DF83 is the comparison entered here: the strings whose
+* descriptors FACMO and ARGMO point to, DOMASK the relations asked for
+* (basic.corpus.022 answer 1).
+STRCMPF     JSR   FREFAC                 ; FREE THE FACLO STRING.
             STA   DSCTMP                 ; SAVE FOR LATER.
             STX   {DSCTMP+$01}
             STY   {{DSCTMP+$01}+$01}

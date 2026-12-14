@@ -3082,3 +3082,271 @@ class TestCorpus021(Entries):
                     self.assertEqual(m.peek(0xAC)[0], 0x00)
                     if f is one:
                         self.assertEqual(m.peek(0xA1)[0], up)
+
+
+class TestCorpus022(Entries):
+    """$DF83 compares two strings and leaves 1 or 0 in the FAC
+    (basic.corpus.022).  The first string is the one whose descriptor
+    $A0-$A1 points to, the second the one whose descriptor $A8-$A9 points
+    to; $16 says which relations are asked for.  Descriptors and texts are
+    where the lab put them."""
+
+    D1, D2, T1, T2 = 0x6000, 0x6010, 0x6100, 0x6200
+    ONE = ((0x81, 0x01, 0x00, 0xB4), [0x81, 0x80, 0, 0, 0, 0])      # $DF60's results
+    ZERO = ((0x00, 0x00, 0x00, 0x37), [0] * 6)                      # $DF5D's
+    ALWAYS = {0x5E, 0x5F, 0xA8, 0xA9, 0xAC} | set(range(0x9D, 0xA3))
+    # first, second: the masks that give 1, the reference's cycles for a 0 and for a 1 (answer 2)
+    PAIRS = ((b"AB", b"AC", {1, 3, 5, 7}, 492, 565), (b"AB", b"AB", {2, 3, 6, 7}, 504, 577),
+             (b"AC", b"AB", {4, 5, 6, 7}, 493, 566), (b"A", b"AB", {1, 3, 5, 7}, 488, 561),
+             (b"AB", b"A", {4, 5, 6, 7}, 488, 561), (b"", b"AB", {1, 3, 5, 7}, 468, 541),
+             (b"AB", b"", {4, 5, 6, 7}, 468, 541), (b"", b"", {2, 3, 6, 7}, 464, 537))
+
+    def strings(self, first, second, d1=None, d2=None, t1=None, t2=None):
+        """Each text is followed by a byte that is not part of it (unless
+        the other text lies there)."""
+        m = self.m
+        d1, d2, t1, t2 = d1 or self.D1, d2 or self.D2, t1 or self.T1, t2 or self.T2
+        for text, at in ((first, t1), (second, t2)):
+            m.poke(at + len(text), 0xFF)
+        for text, d, at in ((first, d1, t1), (second, d2, t2)):
+            if text:
+                m.poke(at, list(text))
+            m.poke(d, [len(text), at & 0xFF, at >> 8])
+        m.poke(0xA0, [d1 & 0xFF, d1 >> 8])
+        m.poke(0xA8, [d2 & 0xFF, d2 >> 8])
+        return t2
+
+    def compare(self, mask, a=0xBF, x=0xFF, y=0x00, p=0xB5, sp=0xF0):
+        m = self.m
+        m.poke(0x16, mask)
+        m.poke(0xAC, 0x0A)
+        zp = bytes(m.peek(0, 0x100))
+        r = self.call("BAS_DF83", a=a, x=x, y=y, p=p, sp=sp)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r, {i for i, (o, n) in enumerate(zip(zp, m.peek(0, 0x100))) if o != n}
+
+    def result(self, r):
+        return (r.a, r.x, r.y, r.p | 0x10), list(self.m.peek(0x9D, 6))
+
+    def test_it_is_where_the_title_jumps(self):
+        self.assertEqual(self.m.addr("BAS_DF83"), 0xDF83)
+
+    def test_each_relation_for_each_mask(self):
+        # answer 2: bit 0 asks 'first less than second', bit 1 'equal', bit
+        # 2 'first greater'; 1 when any relation asked for holds.  A shorter
+        # prefix is less, an empty string is less than any other, two empty
+        # strings are equal.  Answer 1: $5E-$5F and $A8-$A9 end up holding
+        # the address of the second text, $AC $00; nothing else in zero page
+        # changes, and nothing is written through the pointers
+        m = self.m
+        for first, second, ones, cycles0, cycles1 in self.PAIRS:
+            for mask in range(8):
+                with self.subTest(first=first, second=second, mask=mask):
+                    t2 = self.strings(first, second)
+                    ram = bytes(m.peek(0x6000, 0x300))
+                    r, changed = self.compare(mask)
+                    self.assertEqual(self.result(r), self.ONE if mask in ones else self.ZERO)
+                    self.assertLessEqual(changed, self.ALWAYS)
+                    self.assertEqual((word(m, 0x5E), word(m, 0xA8), m.peek(0xAC)[0]), (t2, t2, 0x00))
+                    self.assertEqual(bytes(m.peek(0x6000, 0x300)), ram)
+                    self.assertLessEqual(r.cycles, cycles1 if mask in ones else cycles0)
+
+    def test_characters_compare_as_unsigned_bytes(self):
+        # answer 2: no folding of case and no masking of the top bit
+        for big, small in ((b"a", b"A"), (b"\xC1", b"\x41"), (b"\xFF", b"\x00")):
+            for first, second, mask in ((big, small, 4), (small, big, 1)):
+                for asked in (1, 2, 4):
+                    with self.subTest(first=first, second=second, mask=asked):
+                        self.strings(first, second)
+                        r, _ = self.compare(asked)
+                        self.assertEqual(self.result(r), self.ONE if asked == mask else self.ZERO)
+
+    def test_only_three_bits_of_the_mask_count(self):
+        # answer 2: $08 to $80 and $F8 give 0 for a less, an equal and a
+        # greater pair; $F9, $FA, $FC and $FF give what 1, 2, 4 and 7 give,
+        # in the same cycles
+        for first, second, ones, _, _ in self.PAIRS[:3]:
+            for mask in (0x08, 0x10, 0x20, 0x40, 0x80, 0xF8):
+                with self.subTest(first=first, second=second, mask=mask):
+                    self.strings(first, second)
+                    self.assertEqual(self.result(self.compare(mask)[0]), self.ZERO)
+            for mask in (0xF9, 0xFA, 0xFC, 0xFF):
+                with self.subTest(first=first, second=second, mask=mask):
+                    self.strings(first, second)
+                    high = self.compare(mask)[0]
+                    self.assertEqual(self.result(high), self.ONE if mask & 7 in ones else self.ZERO)
+                    self.strings(first, second)
+                    self.assertEqual(self.compare(mask & 7)[0].cycles, high.cycles)
+
+    def test_what_comes_in_is_not_used(self):
+        # answer 1: A, X, Y, the flags N, V, Z and C, and the old contents
+        # of $9D-$9F, $A2, $AC and $5E-$5F make no difference to registers,
+        # RAM or cycles, for a result of 1 or of 0; S is as before the call
+        m = self.m
+        for mask in (1, 4):
+            seen = set()
+            for a, x, y, p, sp, old in ((0x00, 0x00, 0x00, 0x24, 0xF0, 0x00), (0xBF, 0x55, 0x55, 0xB5, 0x80, 0xFF),
+                                        (0xFF, 0xFF, 0xFF, 0xE7, 0xF0, 0x5A)):
+                with self.subTest(mask=mask, a=a, p=p):
+                    self.strings(b"AB", b"AC")
+                    m.poke(0x9D, [old] * 3)
+                    m.poke(0xA2, old)
+                    m.poke(0x5E, [old, old])
+                    m.poke(0x16, mask)
+                    m.poke(0xAC, old)
+                    r = self.call("BAS_DF83", a=a, x=x, y=y, p=p, sp=sp)
+                    self.assertEqual(self.result(r), self.ONE if mask == 1 else self.ZERO)
+                    seen.add((r.cycles, bytes(m.peek(0, 0x100))))
+            self.assertEqual(len(seen), 1, "the same RAM and the same cycles each time")
+
+    def test_i_and_d_come_back_as_they_went_in(self):
+        # answer 1: entered with I clear (P $20) P is $B0 and $33; D is not
+        # cleared: entered with D set it is still set on return
+        for mask, flags in ((1, 0xB4), (0, 0x37)):
+            self.strings(b"AB", b"AC")
+            self.assertEqual(self.compare(mask, p=0x20)[0].p | 0x10, flags & ~0x04)
+            for p in (0x28, 0x2C, 0xEF):
+                with self.subTest(mask=mask, p=p):
+                    self.strings(b"AB", b"AC")
+                    self.assertEqual(self.compare(mask, p=p)[0].p & 0x08, 0x08)
+
+    def test_valtyp_is_left_alone(self):
+        # answer 2: $11 stays $FF, $00 or $55, after a 1 and after a 0
+        for v in (0xFF, 0x00, 0x55):
+            for mask in (1, 0):
+                with self.subTest(valtyp=v, mask=mask):
+                    self.strings(b"AB", b"AC")
+                    self.m.poke(VALTYP, v)
+                    self.compare(mask)
+                    self.assertEqual(self.m.peek(VALTYP)[0], v)
+
+    def test_long_strings_and_one_descriptor_given_twice(self):
+        # answer 1: it returns for 255-character strings (20 cycles more
+        # for each pair of equal characters: 5,564 for a 0) and for the same
+        # descriptor given as both strings
+        self.strings(b"Z" * 255, b"Z" * 255, t2=0x6300)
+        r, _ = self.compare(5)
+        self.assertEqual(self.result(r), self.ZERO)
+        self.assertLessEqual(r.cycles, 5564)
+        self.strings(b"Z" * 255, b"Z" * 254 + b"Y", t2=0x6300)
+        self.assertEqual(self.result(self.compare(4)[0]), self.ONE)
+        self.strings(b"AB", b"AC", d2=self.D1, t2=self.T1)          # both pointers on one descriptor: "AC"
+        self.assertEqual(self.result(self.compare(2)[0]), self.ONE)
+
+    # ---- the temporaries (answer 3): descriptors at $55, $58 and $5B, $52
+    # the low byte of the next free one, $53-$54 the address of the newest
+
+    def temps(self, tempp, last, fretop):
+        m = self.m
+        m.poke(0x52, [tempp, last, 0x00])
+        m.poke(0x6F, [fretop & 0xFF, fretop >> 8])
+
+    def after(self):
+        m = self.m
+        return m.peek(0x52)[0], word(m, 0x53), word(m, 0x6F)
+
+    def let_go(self, want, cycles, tempp, last, fretop, text=(b"AB", b"AC"), **where):
+        for mask, res in ((0, self.ZERO), (1, self.ONE)):
+            with self.subTest(mask=mask, **where):
+                self.strings(*text, **where)
+                self.temps(tempp, last, fretop)
+                held = bytes(self.m.peek(0x55, 9))
+                r, changed = self.compare(mask)
+                self.assertEqual(self.result(r), res)
+                self.assertEqual(self.after(), want)
+                self.assertLessEqual(changed, self.ALWAYS | {0x52, 0x53, 0x6F, 0x70})
+                self.assertEqual(bytes(self.m.peek(0x55, 9)), held, "the descriptors keep their values")
+                if mask == 0:
+                    self.assertLessEqual(r.cycles, cycles)
+
+    def test_the_newest_temporary_is_let_go(self):
+        # (a) the first descriptor the newest temporary and its text the
+        # lowest string: $52 = $55, $53-$54 = $0052, $6F-$70 up by the length
+        self.let_go((0x55, 0x0052, 0x9002), 533, 0x58, 0x55, 0x9000, d1=0x0055, t1=0x9000)
+        self.let_go((0x55, 0x0052, 0x91B8), 99999, 0x58, 0x55, 0x90F0, text=(b"A" * 200, b"AC"), d1=0x0055, t1=0x90F0)
+        # its text not the lowest: $6F-$70 unchanged
+        self.let_go((0x55, 0x0052, 0x8FF8), 511, 0x58, 0x55, 0x8FF8, d1=0x0055, t1=0x9000)
+        # (b) the second descriptor instead: exactly the same
+        self.let_go((0x55, 0x0052, 0x9002), 533, 0x58, 0x55, 0x9000, d2=0x0055, t2=0x9000)
+        self.let_go((0x55, 0x0052, 0x8FF8), 511, 0x58, 0x55, 0x8FF8, d2=0x0055, t2=0x9000)
+
+    def test_variables_and_older_temporaries_are_kept(self):
+        # (c) both descriptors those of variables: $52, $53-$54 and $6F-$70
+        # unchanged, also when a variable's text is the lowest string
+        self.let_go((0x58, 0x0055, 0x9000), 492, 0x58, 0x55, 0x9000)
+        self.let_go((0x58, 0x0055, 0x9000), 492, 0x58, 0x55, 0x9000, t1=0x9000)
+        self.let_go((0x58, 0x0055, 0x9000), 492, 0x58, 0x55, 0x9000, t2=0x9000)
+        # (d) a descriptor at $55 that is not the newest (HealthTest's case)
+        self.let_go((0x55, 0x0052, 0x9000), 497, 0x55, 0x52, 0x9000, d1=0x0055, t1=0x9000)
+
+    def test_two_temporaries_first_then_second(self):
+        # (e) the second the older, at $55, the first the newest, at $58
+        # with its text the lowest: both are let go.  The other way round
+        # only the newest is: the first is dealt with before the second
+        self.let_go((0x55, 0x0052, 0x9004), 574, 0x5B, 0x58, 0x9000, d1=0x0058, t1=0x9000, d2=0x0055, t2=0x9002)
+        self.let_go((0x58, 0x0055, 0x9002), 538, 0x5B, 0x58, 0x9000, d1=0x0055, t1=0x9002, d2=0x0058, t2=0x9000)
+
+    def test_one_temporary_given_twice_is_let_go_once(self):
+        # (f)
+        m = self.m
+        self.strings(b"AB", b"AB", d1=0x0055, t1=0x9000, d2=0x0055, t2=0x9000)
+        self.temps(0x58, 0x55, 0x9000)
+        r, _ = self.compare(2)
+        self.assertEqual(self.result(r), self.ONE)
+        self.assertEqual(self.after(), (0x55, 0x0052, 0x9002))
+
+    # ---- HealthTest (answer 4)
+
+    def test_healthtests_jump_returns_and_leaves_chrget_alone(self):
+        # jumped to with A $BF, X $FF, Y $00, P $B5, S $F2; $16 $00, the
+        # first descriptor the temporary at $55 (11 characters at $0A52, not
+        # the newest), the second the three bytes at $0000.  It returns to
+        # the address on the stack with S $F4, A = X = Y = $00, P $37.  What
+        # differs in zero page: $5E-$5F and $A8-$A9, a copy of $0001-$0002;
+        # $9D-$A0, zero; $AC, $00.  The failure it mended wrote $B1
+        m = self.m
+        m.poke(0x0310, [0x4C, 0x83, 0xDF])                          # JMP $DF83
+        m.poke(0x0A52, list(b"RUN PROGRAM"))
+        m.poke(0x16, 0x00)
+        m.poke(0x52, [0x55, 0x52, 0x00, 0x0B, 0x52, 0x0A])
+        m.poke(0x9D, [0x0B, 0x52, 0x0A, 0x55, 0x00, 0x00])
+        m.poke(0xA8, [0x00, 0x00])
+        m.poke(0xAC, 0x0A)
+        zp = bytes(m.peek(0, 0x100))
+        r = m.call(0x0310, a=0xBF, x=0xFF, y=0x00, p=0xB5, sp=0xF4, trampoline=TRAMP)
+        self.assertEqual((r.outcome, r.sp), (RETURNED, 0xF4), r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x00, 0x00, 0x00, 0x37))
+        now = bytes(m.peek(0, 0x100))
+        self.assertEqual({i for i in range(0x100) if zp[i] != now[i]} - {0x5E, 0x5F, 0xA8, 0xA9},
+                         {0x9D, 0x9E, 0x9F, 0xA0, 0xAC})
+        self.assertEqual((now[0x5E:0x60], now[0xA8:0xAA], now[0x9D:0xA3], now[0xAC]), (zp[1:3], zp[1:3], bytes(6), 0x00))
+        self.assertEqual(now[0xB1:0xC9], zp[0xB1:0xC9], "CHRGET and TXTPTR")
+        self.assertLessEqual(r.cycles, 491 + 3)                     # the report's direct call, and the JMP
+
+
+class TestCorpus023(Entries):
+    """The byte at $E005, the third byte of the warm-start entry, which
+    best_of_muse reads as data (basic.corpus.023)."""
+
+    def test_the_warm_starts_third_byte_is_the_one_the_title_accepts(self):
+        # answer 2: exactly one value sends the title on to $D683, and the
+        # ticket does not give it.  tools/bytesweep.py found it from the
+        # title alone, on 256 variants of OpenII's own image: $D4.  The
+        # warm start still begins with a call, into that page
+        m = self.m
+        rom = lambda a, n: list(m.bus.rom[a - 0xC000:a - 0xC000 + n])
+        self.assertEqual(m.addr("BASIC_WARM"), 0xE003)
+        self.assertEqual(rom(0xE003, 3)[::2], [0x20, 0xD4])
+        self.assertEqual(m.addr("WARMSTK") >> 8, 0xD4)
+        self.assertEqual(rom(m.addr("WARMSTK"), 3), [0x4C, 0x83, 0xD6], "a jump to the stack reset, $D683")
+
+    def test_the_titles_jump_to_d683(self):
+        # answer 4 and the ticket's observed block: jumped to with A $08, X
+        # $98, Y $00, P $35 and a return address on the stack, it returns
+        # there with A $00, X $F8, S $F8; P $37 (Z set, N clear, C, V and I
+        # as on entry)
+        m = self.m
+        m.poke(0x0310, [0x4C, 0x83, 0xD6])
+        r = m.call(0x0310, a=0x08, x=0x98, y=0x00, p=0x35, sp=0xF0, trampoline=TRAMP)
+        self.assertEqual((r.outcome, r.a, r.x, r.sp, r.p | 0x10), (RETURNED, 0x00, 0xF8, 0xF8, 0x37))
+

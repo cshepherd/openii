@@ -6,12 +6,90 @@ module, emulator discrepancies. Newest first.
 
 ## 2026-12-14 — a held-out title fails at an address nobody listed
 
-Ticket basic.corpus.021, and no change to the image. Two contracts more,
-pending (basic.corpus.022 and .023): 178, 176 reference-measured. Tests
-743 to 749.
+Tickets basic.corpus.021, .022 and .023. Entries 211 to 212; contracts
+176 to 179, 178 reference-measured and one pending (basic.corpus.024);
+tests 743 to 770. The
+image is 3 bytes larger: 15,988 used. Free: $F800-$FFF9 64, BASIC 62 (65
+before), $C400 1, $C800 12.
 
-The ticket. $DF5D and $DF60 always write $00 to $AC, the FAC's rounding
-byte, whatever it held, and $EB2B then stores 1 or 0 exactly. That is what
+$DF83 (basic.corpus.022). The ticket confirms the write-up below and adds
+191 direct calls. OpenII's string comparison, entered at its call that
+frees the first string, is that routine: a label and an entry, and the
+build lays the comparison so that the label falls on $DF83. No instruction
+changed. Registers, the FAC, $AC and every byte written agree in all the
+cases tried: the eight pairs for each $16, unsigned characters, the high
+bits of $16, $11 left alone, I and D as on entry, and the six cases of
+temporaries let go. Cycles are 2 fewer than the reference's in every case
+with D clear (490 against 492 for "AB" and "AC"; 5,562 against 5,564 for
+255 equal characters). With D set a result of 1 comes back as A $47, as on
+the reference, in 604 cycles against 618; the tests hold only that D stays
+set. 13 tests, 16 mutations, all caught; two had to be redone at the same
+code size.
+
+The byte at $E005 (basic.corpus.023). The lab: exactly one value of that
+byte sends best_of_muse on to $D683, OpenII's three values so far are not
+it, and the value is withheld; it adds that the title can be asked. The
+owner allowed that on 2026-12-14. tools/bytesweep.py boots a development
+title on 256 variants of OpenII's own image that differ in one byte and
+reports which watched ROM addresses the title enters: for $E005, one
+value, $D4, gives the jump to $D683 from $13B2 and the other 255 the jump
+to $E5AD from $139F. That is the lab's count. The value is one more that
+OpenII holds because software depends on it, like the identification
+bytes and the entry addresses themselves; what is new is only the source,
+a title's behaviour on OpenII's own machine in place of a document or a
+ticket. The warm start now calls the stack reset through a three-byte jump
+in the prompt's unit, which MAIN on $D43C holds in page $D4, so $E003 is
+20 68 D4 and the bytes from $E006 on are as they were: 3 bytes and 3
+cycles. On the new build the title jumps to $D683 at frame 386 and calls
+$FC22 six times at frame 418 (the reference: 387, and 418 to 421).
+
+Why it had matched anyway. The lab found OpenII's screens for this title
+equal to the reference's on 7c557b3's build, pixel for pixel, although
+the byte was wrong. OpenII's own run shows the path: the jump to $E5AD
+landed in the sine routine, which happened to return, and the title went
+on. A match by what lies at an unlisted address is no match to rely on:
+cb3b097 had other code there and the title failed.
+
+The comparison, and what 15 s had hidden. tools/corpus.py took its
+snapshots at 5, 15 and 60 s as far as they fell inside the run, and left
+out the run's own end: --seconds 30 stopped at 15, and a first "30 s"
+comparison here was a 15 s one. A run is now looked at when it ends (one
+test, shown to fail on the old line). The real comparison, this build
+against 22e5965's, 1,424 development titles, 30 s each: 1,388 identical at
+5, 15 and 30 s. The other 36, run again for 60 s with the entry recorder:
+
+- 15 are the same at 60 s.
+- 15 have the same outcome and another screen: a marquee two or three
+  characters along, a spinner in another phase, MindPursuit2's break
+  display with A one apart; two of them show no text cell differing on a
+  second run. Moving code changes which branches cross a page, and so the
+  timing, by a fraction of a percent.
+- FANTA_2 and Xyphus1 are on the other hi-res page and ZoomGrafix's bar is
+  further on: animations.
+- HealthTest goes on past line 35. Its entries after the return are the
+  ticket's: $FE95 from $BF5D, then $C305 from $BF57.
+- HomeFilerDemo calls three addresses that are not listed, $E3D5, $E42A
+  and $E604, first at 16 s, and shows a row of '@' on one build and a
+  nearly blank screen on the other. Wrong on both, and not seen before
+  because nothing looked after 15 s.
+- Word Attack Editor executes a BRK at $379F at 17.5 s on both builds;
+  only what follows differs. Before it, code at $1540 reads some 300
+  addresses spread over the ROM, a different set on each build.
+
+basic.corpus.024 asks about the last two. best_of_muse's screens are the
+same on both builds, as the lab found: only its path changed. A run of
+the whole partition for 30 or 60 s with the entry recorder is the next
+survey: titles that first leave the listed entries after 15 s have not
+been counted yet.
+
+A trap in the mutation runs. A tool restored by copying it back tested as
+still mutated: the mutated file and the restored one had the same size
+and the same second, so Python used the stale compiled copy. Remove the
+compiled copy, or touch the file, after restoring.
+
+$AC after $DF5D and $DF60 (basic.corpus.021). Both always write $00 to
+$AC, the FAC's rounding byte, whatever it held, and $EB2B then stores 1 or
+0 exactly. That is what
 OpenII did, by choice and unmeasured, since the two became a load and a
 jump to the conversion from a byte (the section below); the two tests that
 allowed $AC as "not measured" now cite the answer. New from the ticket: I
@@ -81,15 +159,13 @@ only has to address something laid in that page.
 What the comparison here could not see. Before fabdef6 was committed its
 build was compared with e5b5e52's over the development partition at 5 and
 15 s. HealthTest fails at 16 s. A layout change can break a title at any
-time, so a build that moves code gets a 30 s snapshot as well from now on.
+time, so a build that moves code gets a 30 s snapshot as well from now on
+(the first one is above).
 
-A trial, not in the tree. OpenII's string comparison is the routine the
-write-up describes. With a label at its call that frees the first string
-and one entry, the build pins it on $DF83 and the image is the same size.
-Called in the write-up's state it returns the write-up's registers, FAC
-and $AC, writes the same bytes, and takes 489 cycles (the reference 491)
-and 73 more for a result of 1 (the same). It goes in when the ticket for
-basic.corpus.022 is reviewed: a report is a map, not an answer.
+A trial first. Before the ticket, a scratch build with a label and one
+entry returned the write-up's registers, FAC and $AC in 489 cycles (the
+reference 491). It went into the tree only when the ticket for
+basic.corpus.022 had been reviewed: a report is a map, not an answer.
 
 Left alone. The write-up says OpenII's $F88E returns other values in A and
 X than the reference, and withholds the reference's, which come from a ROM
