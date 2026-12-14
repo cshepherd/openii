@@ -324,9 +324,6 @@ HPOSN       LDA   HGRY
             STA   HMASK
             RTS
 *@unit
-HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
-
-*@unit
 * HPUT: write the dot at HPOSN's place in colour byte HLASTC (HPUTT: in
 * the pattern already in HTMP).  Bit 7 comes from the colour.
 HPUT        LDA   HLASTC
@@ -476,4 +473,35 @@ HLINC       STZ   LSX
             STA   {HGRX+$01}
             LDA   LY2
             STA   HGRY
+            RTS
+
+*@unit
+* HDOWN ($F504's target): HBASL/HBASH ($26-$27), a hi-res row's address,
+* made the row below's (basic.corpus.025 answer 7).  Within a group of
+* eight rows $27 + 4; from a group's last row the next group's first, its
+* page from HPAG ($E6); after the third third's last group, row 0.  Writes
+* only $26-$27; returns A = $27, X and Y kept; the flags are not an
+* interface.  Original OpenII code.
+HDOWN       LDA   HBASH
+            CLC
+            ADC   #$04              ; the next of eight
+            BIT   #$1C
+            BNE   :hi               ; still within the group
+            LDA   HBASL             ; the next group: $80 more
+            ADC   #$80              ;   (C clear: the page bit took the carry)
+            STA   HBASL
+            LDA   HBASH
+            AND   #$03
+            ADC   #$00
+            CMP   #$04
+            BCC   :page             ; within the third
+            LDA   HBASL             ; the next third: $00, $28 or $50, + $28
+            ADC   #$27              ;   (C set)
+            CMP   #$78
+            BCC   :lo
+            LDA   #$00              ; past the last: row 0
+:lo         STA   HBASL
+            LDA   #$00              ; the third's first group
+:page       ORA   HPAG
+:hi         STA   HBASH
             RTS

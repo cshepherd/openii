@@ -1186,6 +1186,16 @@
    "target": "HPLOTE"
   },
   {
+   "name": "BAS_F504",
+   "addr": "F504",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HDOWN",
+   "source": "LAB: contract basic.corpus.025 answer 7, reference-measured, owner-reviewed ticket 2026-12-14",
+   "verify": false,
+   "note": "The hi-res row below: $26-$27 to the next row's address (page from $E6 leaving a group of eight; row 191 to 0); A = the new $27, X Y kept, flags not an interface. QUESTRN0."
+  },
+  {
    "name": "BAS_F53A",
    "addr": "F53A",
    "kind": "call",

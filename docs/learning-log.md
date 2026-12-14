@@ -4,6 +4,37 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — $F504 fits: 27 bytes from OpenII's own Applesoft code
+
+Entries 221 of 224; basic.corpus.025 is met in full. Image 16,000 bytes
+used (15,976 before; HDOWN is 44).
+
+**Where the room came from.** All of it came from apple.s, OpenII's own
+code, not the ported MS code. The duplicate scans and peepholes in the
+ported code offered about 6 bytes, none of them safe: RESLST happens to
+be at $D000 but is not pinned, so its `LDA #<RESLST` cannot become an STZ.
+- PR# and IN#: one body, with the hook's zero-page address in Y (a BIT
+  steps over IN#'s LDY). Slot n goes through $FEA1, which writes the hook
+  and nothing else, so PR#n still leaves $3E alone. -9.
+- COLDST: $00-$05 (the two JMPs) became a 6-byte table copied by a loop,
+  and HIMEM, FRETOP and $0800 became STZs. -8.
+- HMTAB (7 bytes of data, used only as LDA HMTAB,X) moved to the
+  Monitor's pack. Pack 0 packed at 46 bytes of slack before. -7 in pack 1.
+- ONERRQ and CTRLC share an RTS, and ONERRQ is a BCS. -3.
+Pack 1 went from 78 bytes of slack to 105. With HDOWN pinned at $F504 it
+packs.
+
+**A mistake worth keeping.** `open(p,'w').write(open(p).read() + ...)`
+truncates the file before reading it. The emptied hires.s failed the build
+with "HPOSN not found", not with anything that pointed at the file. A copy
+taken just before restored it. Edits now read first and write second.
+
+**Mutations.** Caught: the vector copy one byte short; ONERRQ inverted;
+$0800 not zeroed (60 failures); HDOWN's third-of-screen step. Two needed
+attention. `CMP #$77` for `#$78` in HDOWN is equivalent, since the only
+values compared are $28, $50 and $78. PR#0 sent to the keyboard passed
+every test until one set the hooks from BASIC and read both back.
+
 ## 2026-12-14 — basic.corpus.025: seven of eight; $F504 waits for room
 
 The revised ticket, imported after the owner had the lab strike the

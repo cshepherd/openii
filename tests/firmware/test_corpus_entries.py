@@ -3958,6 +3958,18 @@ class TestCorpus025Basic(Entries):
         kw.setdefault("p", 0x24)
         return self.call("BAS_E6FB", **kw)
 
+    def test_f504_walks_every_row_of_both_pages(self):
+        m = self.m
+        for page in (0x20, 0x40):
+            m.poke(0xE6, page)
+            m.poke(0x26, [0x00, page])
+            for y in range(1, 193):
+                with self.subTest(page=page, y=y):
+                    self.call(0xF504, max_cycles=2_000)
+                    y0 = y % 192
+                    want = (page << 8) + (y0 & 7) * 0x400 + ((y0 >> 3) & 7) * 0x80 + (y0 >> 6) * 0x28
+                    self.assertEqual(word(m, 0x26), want)
+
     def test_e6fb_oilrigs_call_makes_no_type_check(self):
         m = self.m
         r = self.e6fb([0x81, 0x80, 0, 0, 0, 0], valtyp=0xFF, a=0x81, x=0x40, y=0x00, p=0xB4, sp=0xF4)
@@ -4036,12 +4048,8 @@ class TestCorpus025Basic(Entries):
 
     # ---- $F504 (answer 7)
 
-    @unittest.expectedFailure
     def test_f504_moves_the_hi_res_row_pointer_down_a_line(self):
-        # NOT MET, for room: the routine is about 44 bytes at a fixed address
-        # in BASIC's region (15 there and 30 packed, split), which neither
-        # pack can take yet (learning log, 2026-12-14).  Writes only $26-$27;
-        # A = the new $27, X and Y kept.
+        # Writes only $26-$27; A = the new $27, X and Y kept.
         m = self.m
         for hpag, old, new in ((0x20, 0x21D0, 0x25D0), (0x20, 0x2000, 0x2400), (0x20, 0x3DD0, 0x2250),
                                (0x20, 0x3C00, 0x2080), (0x20, 0x3C80, 0x2100), (0x20, 0x3F80, 0x2028),
@@ -4060,3 +4068,21 @@ class TestCorpus025Basic(Entries):
         m.poke(0x26, [0xD0, 0x21])
         r = self.call(0xF504, a=0x1C, x=0x00, y=0x0A, p=0x34, sp=0xEC, max_cycles=2_000)
         self.assertLessEqual(r.cycles, 23 + 6, "QUESTRN0's first call: 23 on the reference")
+
+    def test_pr_and_in_set_their_own_hook_and_nothing_else(self):
+        # PR# and IN# share one body now (room for $F504): PR#n / IN#n the
+        # hook := $Cn00 through $FEA1, 0 the screen / the keyboard
+        s, m = self.s, self.m
+        cout1, keyin = m.syms["COUT1"], m.syms["KEYIN"]
+        m.poke(0x3E, 0x5A)
+        s.type("PR#5: POKE 768,PEEK(54): POKE 769,PEEK(55): POKE 770,PEEK(56): POKE 771,PEEK(57): PR#0:"
+               " POKE 772,PEEK(54): POKE 773,PEEK(55): POKE 774,PEEK(56): POKE 775,PEEK(57)")
+        self.assertEqual(list(m.peek(0x0300, 8)), [0x00, 0xC5, keyin & 0xFF, keyin >> 8,
+                                                   cout1 & 0xFF, cout1 >> 8, keyin & 0xFF, keyin >> 8])
+        s.type("IN#6: POKE 768,PEEK(54): POKE 769,PEEK(55): POKE 770,PEEK(56): POKE 771,PEEK(57): IN#0:"
+               " POKE 772,PEEK(54): POKE 773,PEEK(55): POKE 774,PEEK(56): POKE 775,PEEK(57)")
+        self.assertEqual(list(m.peek(0x0300, 8)), [cout1 & 0xFF, cout1 >> 8, 0x00, 0xC6,
+                                                   cout1 & 0xFF, cout1 >> 8, keyin & 0xFF, keyin >> 8])
+        s.type("POKE 62,90: PR#5: POKE 768,PEEK(62): PR#0")
+        self.assertEqual(m.peek(0x0300)[0], 0x5A, "PR#n writes no $3E")
+        self.assertEqual(s.out("PR#8"), ["", "?ILLEGAL QUANTITY ERROR"])

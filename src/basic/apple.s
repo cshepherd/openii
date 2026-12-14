@@ -17,19 +17,13 @@ COLDST      LDX   #$FF
             STX   {CURLIN+$01}      ; direct, for any message
             LDX   #$FB
             TXS
-            LDA   #$4C              ; JMP
-            STA   START             ; $00: back to BASIC (App. L $0-$5)
-            STA   RDYJSR
-            STA   JMPER
+            LDX   #$05              ; $00-$05: the two jumps of CSTVEC
+:vec        LDA   CSTVEC,X          ;   (App. L $0-$5)
+            STA   START,X
+            DEX
+            BPL   :vec
+            STA   JMPER             ; A = $4C, JMP
             STA   USRPOK            ; $0A: USR (AS p.45)
-            LDA   #<BAS_D43C        ; $00: the prompt, program kept
-            LDY   #>BAS_D43C        ; (basic.start.001 answer 4); $3F5,
-            STA   {START+$01}       ; &'s jump, is left alone (answer 3)
-            STY   {START+$02}
-            LDA   #<BAS_DB3A        ; $03: string output, by its entry's
-            LDY   #>BAS_DB3A        ;   address (basic.start.001 answer 4)
-            STA   {RDYJSR+$01}
-            STY   {RDYJSR+$02}
             LDA   #<FCERR           ; no USR routine yet
             LDY   #>FCERR
             STA   {USRPOK+$01}
@@ -54,13 +48,12 @@ COLDST      LDX   #$FF
             STX   {BUF-$04}
             LDX   #TEMPST
             STX   TEMPPT
-            LDA   #$00
             LDY   #$C0
-            STA   MEMSIZ            ; HIMEM: $C000
+            STZ   MEMSIZ            ; HIMEM: $C000
             STY   {MEMSIZ+$01}
-            STA   FRETOP
+            STZ   FRETOP
             STY   {FRETOP+$01}
-            STA   $0800             ; the byte before the program is zero
+            STZ   $0800             ; the byte before the program is zero
             LDA   #$01
             LDY   #$08
             STA   TXTTAB
@@ -68,6 +61,13 @@ COLDST      LDX   #$FF
             JSR   SCRTCH            ; NEW
             JSR   CRDO              ; a CR, then the prompt's own CR: two
             JMP   READY
+* $00: JMP to the prompt, program kept (basic.start.001 answer 4; $3F5,
+* &'s jump, is left alone: answer 3); $03: JMP to string output, by its
+* entry's address (answer 4).
+CSTVEC      DB    $4C
+            DA    BAS_D43C
+            DB    $4C
+            DA    BAS_DB3A
 *                                     blank rows from column 0 (basic.start.002)
 
 *@unit
@@ -100,18 +100,16 @@ ONERRT      LDA   {CURLIN+$01}
 *@unit
 * CTRLC: ctrl-C seen while running.  Under ONERR it is error 255 (AS p.81).
 CTRLC       JSR   ONERRT
-            BCC   :rts
+            BCC   ONERRR
             LDA   KBDSTRB
             LDX   #$FF
             BRA   ONERRH
-:rts        RTS
 
 * ONERRQ: error X (254: bad INPUT) goes to the ONERR line if one is active,
 * else returns for the usual handling.
 ONERRQ      JSR   ONERRT
-            BCC   :rts
-            BRA   ONERRH
-:rts        RTS
+            BCS   ONERRH
+ONERRR      RTS
 
 * ONERRH: error X under ONERR.  Records the code at $DE (AS p.81), the line
 * at $DA-$DB (p.135) and the statement's start for RESUME, puts the stack
@@ -384,27 +382,23 @@ NOTRCS      LSR   TRCFLG
 
 * PR# n and IN# n, 0-7: slot n's firmware, or (0) the screen or the
 * keyboard (AS pp.71-72).
-PRSLOT      JSR   GETBYT
+PRSLOT      LDY   #CSWL
+            DB    $2C               ; BIT $38A0: steps over INSLOT's LDY
+INSLOT      LDY   #KSWL
+            PHY                     ; the hook
+            JSR   GETBYT
             CPX   #8
             BCS   FCERRB
             TXA
-            BEQ   :screen
-            ORA   #$C0
-            STA   CSWH
-            STZ   CSWL
-            RTS
-:screen     JMP   SETVID
-
-INSLOT      JSR   GETBYT
-            CPX   #8
-            BCS   FCERRB
-            TXA
-            BEQ   :keys
-            ORA   #$C0
-            STA   KSWH
-            STZ   KSWL
-            RTS
+            PLX
+            TAY
+            BNE   :slot
+            CPX   #CSWL
+            BNE   :keys
+            JMP   SETVID
 :keys       JMP   SETKBD
+:slot       JMP   OUTPN             ; $FEA1: the hook := $Cn00, nothing else
+*                                     written (basic.corpus.027 answer 3)
 
 FCERRB      JMP   FCERR
 

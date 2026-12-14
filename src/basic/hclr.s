@@ -22,6 +22,10 @@ HSTEPY      BIT   LSY
             RTS
 
 *@unit
+* HMTAB: HPOSN's dot masks (hires.s), in this pack for room.
+HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
+
+*@unit
 * ZFAC0 ($F000's target): not an interface on the reference (basic.corpus.014
 * answer 1: the middle of a longer calculation, depending on much of zero
 * page).  This matches the one call measured, Blitzkrieg's from $0220
