@@ -4,6 +4,32 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — modem_util: the prefix idiom works on OpenII; basic.corpus.028
+
+The report puts modem_util's first failure in BASIC.SYSTEM's handling of
+line 30, ProDOS's idiom for reading the prefix. Typed tests on OpenII,
+under the title's own ProDOS, with lines of our own (no LIST of its
+program):
+- `PREFIX` at the prompt prints /SHRINT.BINSCII/;
+- PREFIX then INPUT reads it (16 characters), and the title's own P$
+  holds the same after its error;
+- setting the prefix from a literal (with or without a space) or from a
+  variable works;
+- the report's form of line 30, entered as line 1000 after the title's
+  error, runs through (with Q$ and with P$);
+- the title's line 30, run again with GOTO 30, fails every time.
+So the stored line differs from the summary, and that is the lab's to
+describe (basic.corpus.028).
+
+**Mistakes in the test, kept here.** The first runs took snapshots while
+the harness was still typing. One run of the variable form seemed to wait
+for a key, but it did not do so again; the first disk access after the
+error is slow. Wait on text the program prints, not on frame counts.
+
+**Seen, not yet explained:** after the error, the first two keys typed
+after entering a program line were lost, three times. Question 3 asks
+whether the reference keeps them.
+
 ## 2026-12-15 — The lab's failures-by-cause report; CarmenWorld2 to dev; monitor.carry.001
 
 The owner handed over the lab's report of the nine failing disks

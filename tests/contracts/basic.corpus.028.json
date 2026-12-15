@@ -1,0 +1,15 @@
+{
+ "id": "basic.corpus.028",
+ "description": "modem_util (development partition) stops at '?SYNTAX ERROR IN 30' on OpenII. The lab's report of failures by cause (2026-12-14) gives line 30 as ProDOS's idiom for reading the prefix, PRINT CHR$(4)\"PREFIX\": INPUT P$: PRINT CHR$(4)\"PREFIX\"P$. On OpenII's own image at this contract's commit, under the title's own ProDOS and BASIC.SYSTEM, that form works when typed: as a line of our own entered after the title's error it runs through (with Q$ and with P$), the prefix is read into P$ as /SHRINT.BINSCII/ (16 characters, and the title's own P$ holds the same after its error), and setting the prefix from a literal or from a variable works. The title's own line 30, run again with GOTO 30 in that state, raises the error each time. Separately: after the error, on OpenII, the first two keys typed after entering a program line at BASIC.SYSTEM's prompt were lost (three times; an empty line typed first took the loss). The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only statement forms and interfaces are asked for: no program bytes, no ROM code, no ROM bytes, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map; OpenII's own MAME runs of modem_util on its own image with typed lines of our own (no LIST of the title's program). modem_util is a development title by tools/corpus.py's rule.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "modem_util's line 30 as stored: anything beyond the statement form the report gives (further statements, a different separator, characters LIST does not show such as control characters inside or outside the quotes, or keywords stored differently from how they list), described as statement forms and character codes of non-printing characters, not as program bytes.",
+  "On OpenII's image at this contract's commit (the lab runs it as it ran the 12-14 build): which statement of line 30 raises the error, and with which BASIC.SYSTEM command text (as BASIC.SYSTEM receives it through the output hook) if a command is involved; and on the reference, what that statement does and what the command text is.",
+  "On the reference, at BASIC.SYSTEM's prompt after modem_util's program has stopped (or after the same program of our own: 10 PRINT CHR$(4)\"PREFIX\": INPUT P$: PRINT CHR$(4)\"PREFIX\"P$), with a program line entered and the next line typed at once (as MAME's natural keyboard types it): are all the keys of the next line kept, or are some lost, and how many."
+ ]
+}
