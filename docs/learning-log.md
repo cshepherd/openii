@@ -4,6 +4,29 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — monitor.carry.001: INIT, HOME, SETVID, SETKBD keep the carry; $FE98
+
+CarmenWorld2 calls INIT, HOME, SETNORM, SETVID and $FE98 with carry set,
+and $FE98 needs it: with carry set it sets the hook X names to $00, A OR
+$C0 (as $FEA1), with carry clear it prints in the form of the Verify
+command. OpenII cleared C in four of the five, so $FE98 went the wrong
+way.
+
+- SETWND (INIT's and SETTXT's tail), HOME and CLREOP push P on entry and
+  leave through PLPZ: PLP, then BIT of a $00 byte, which sets Z and
+  clears N and V but leaves C, D and I as the caller had them.
+- KEYIN and COUT1 are both on page $FD, so SETKBD/$FE8B and
+  SETVID/OUTPORT now share one way: X and Y, then OUTPA (A to $3E) and
+  OUTPZ (ORA #0, not CMP, which set C) into $FE9E's test. SETKBD_I's
+  11-byte unit is gone, and $FE8B with a slot now stores A in $3E as
+  basic.corpus.001 answer 3 says.
+- $FE98 is BCS OUTPN; with carry clear it stops at the BRK at $FE9A
+  (reported as $FE9A). OUTPORT jumps over it to OUTPORTX, a 7-byte unit.
+- Packing: slack 45 with no exact fit until three free splits after an
+  RTS (COLDVEC, 4 bytes; SLOTSIG, 5; CLREOLX, 5) gave the small gaps
+  units to take. A HOME wrapper pinned at $FC58 cost the 7-byte gap
+  after the JMP there, more than pushing P in HOME itself.
+
 ## 2026-12-15 — basic.corpus.031 (Oregon Trail's disk 1); OTR-S1 moved by mistake, then back
 
 **Correction, same day.** I took the report's "Oregon Trail (disk 1)" to

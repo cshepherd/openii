@@ -152,7 +152,7 @@ CXPRIN      LDY   #0
             BNE   :kbd
             JSR   SETVID
             BRA   :done
-:kbd        JSR   SETKBD_I
+:kbd        JSR   SETKBD
 :done       LDA   #M_NONE
             RTS
 

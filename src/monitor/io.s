@@ -8,15 +8,11 @@
 *==============================================================================
 
 *@unit
-* SETKBD: KSW := KEYIN and $3E := 0, returning as OUTPORT does: X = $38,
-* Y/A = KEYIN, Z set, N and C clear (monitor.setkbd.entry.001).  OUTSET
-* keeps C.
-SETKBD_I    STZ   A2L
-            LDX   #KSWL
-            LDY   #<KEYIN
-            LDA   #>KEYIN
-            CLC
-            JMP   OUTSET
+* OUTPORTX: OUTPORT ($FE95) goes on here: the screen's hook in X and Y,
+* then as $FE8B (src/entries/OUTPORT.s, MON_FE8B.s).
+OUTPORTX    LDX   #CSWL
+            LDY   #<COUT1
+            JMP   OUTPA
 
 *@unit
 * BELL: a bell character (ctrl-G) through COUT.

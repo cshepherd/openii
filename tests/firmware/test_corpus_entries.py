@@ -6,7 +6,7 @@ $0800 is the program's own page."""
 
 import unittest
 
-from harness.machine import RETURNED, STOPPED_AT, WAITING_FOR_KEY
+from harness.machine import RETURNED, STOPPED_AT, TRAP_UNSUPPORTED, WAITING_FOR_KEY
 
 from .test_basic import Session, word
 
@@ -887,6 +887,7 @@ class TestCorpus005(Entries):
                 self.assertEqual(r.outcome, RETURNED, r.detail)
                 self.assertEqual(word(m, 0x38), want)
                 self.assertEqual(m.peek(0x36, 2), csw, "the output hook is left alone")
+                self.assertEqual(m.peek(0x3E)[0], a, "$3E receives A")
 
 
 class TestConintTail(Entries):
@@ -4088,3 +4089,62 @@ class TestCorpus025Basic(Entries):
         s.type("POKE 62,90: PR#5: POKE 768,PEEK(62): PR#0")
         self.assertEqual(m.peek(0x0300)[0], 0x5A, "PR#n writes no $3E")
         self.assertEqual(s.out("PR#8"), ["", "?ILLEGAL QUANTITY ERROR"])
+
+
+class TestCarry001(Entries):
+    """monitor.carry.001: the flags INIT, HOME, SETNORM, SETVID and SETKBD
+    return (answer 1), and $FE98 (answer 2), which CarmenWorld2 calls with
+    carry set."""
+
+    D, I, C = 0x08, 0x04, 0x01
+
+    def test_the_five_entries_keep_d_i_and_c(self):
+        # answer 1: every flag in both states; D, I and C come back as they
+        # went in (SETNORM's V too); N, V and Z as stated, whatever they were
+        m = self.m
+        want = {0xFB2F: (0x00, 0x02, False), 0xFC58: (0x00, 0x02, False), 0xFE93: (0x00, 0x02, False),
+                0xFE89: (0x00, 0x02, False), 0xFE84: (0x80, 0x00, True)}
+        for addr, (n, z, v_kept) in want.items():
+            regs = {}
+            for p in (0x24, 0x25, 0x26, 0xA4, 0x64, 0x2C, 0x20, 0xE7):
+                with self.subTest(addr=f"${addr:04X}", p=f"${p:02X}"):
+                    m.poke(0x20, [0, 40, 0, 24, 0, 0])
+                    r = self.call(addr, a=0x00, x=0x5A, y=0x11, p=p)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    keep = self.D | self.I | self.C | (0x40 if v_kept else 0)
+                    self.assertEqual(r.p & keep, p & keep, "kept as they went in")
+                    self.assertEqual((r.p & 0x80, r.p & 0x02), (n, z), "N and Z")
+                    if not v_kept:
+                        self.assertEqual(r.p & 0x40, 0, "V clear")
+                    if not p & self.D:
+                        regs.setdefault((r.a, r.x, r.y), []).append(p)
+            self.assertEqual(len(regs), 1, f"${addr:04X}: A, X, Y the same whatever the flags: {regs}")
+
+    def test_fe98_with_carry_set_sets_the_hook_x_names(self):
+        # answer 2 (a): CarmenWorld2's call: A $FD X $36 Y $F0 P $37 returns
+        # A $FD X $36 Y $00, C and Z set, N and V clear, the hook $00 $FD;
+        # $38-$39 and $3E not changed.  (c): A $00, $07, $C3 give $C0, $C7,
+        # $C3; Y makes no difference; X $38 changes KSW instead.
+        m = self.m
+        for a, x, y, hook in ((0xFD, 0x36, 0xF0, 0xFD), (0x00, 0x36, 0x00, 0xC0), (0x07, 0x36, 0x12, 0xC7),
+                              (0xC3, 0x36, 0xF0, 0xC3), (0xFD, 0x38, 0xF0, 0xFD)):
+            with self.subTest(a=f"${a:02X}", x=f"${x:02X}", y=f"${y:02X}"):
+                m.poke(0x36, [0x11, 0x22, 0x33, 0x44])
+                m.poke(0x3E, [0x77])
+                r = self.call(0xFE98, a=a, x=x, y=y, p=0x37)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y), (hook, x, 0x00))
+                self.assertEqual(r.p & 0xC3, 0x03, "C and Z set, N and V clear")
+                other = 0x38 if x == 0x36 else 0x36
+                self.assertEqual(list(m.peek(x, 2)), [0x00, hook])
+                self.assertEqual(list(m.peek(other, 2)), [0x11, 0x22] if other == 0x36 else [0x33, 0x44])
+                self.assertEqual(m.peek(0x3E)[0], 0x77, "$3E not changed")
+
+    def test_fe98_with_carry_clear_is_not_supported(self):
+        # answer 2 (d): output in the form of the Monitor's Verify command,
+        # which OpenII does not do: it stops at its trap, never a hook change
+        m = self.m
+        m.poke(0x36, [0x11, 0x22])
+        r = self.call(0xFE98, a=0xFD, x=0x36, y=0xF0, p=0x36)
+        self.assertEqual(r.outcome, TRAP_UNSUPPORTED, r.detail)
+        self.assertEqual(list(m.peek(0x36, 2)), [0x11, 0x22])

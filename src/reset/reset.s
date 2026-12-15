@@ -19,7 +19,7 @@ INITIO      LDA   #$FF
             STA   CLRALTCHAR        ; MIXED left alone (reset.warm.basic.001
             JSR   INIT_I            ;   answer 6)
             JSR   SETVID
-            JMP   SETKBD_I
+            JMP   SETKBD
 
 *@unit
 * RESET: the CPU's reset vector.
@@ -65,7 +65,10 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
 * (reset.cold.prompt.001 answer 1).  $E000 is a fixed entry, so this
 * names nothing in $D000-$F7FF (reset.f8only.001).
             JMP   BASIC_COLD
-* BRKV: the documented normal value, $FA59; SOFTEV: BASIC's warm start.
+
+*@unit
+* BRKV: the documented normal value, $FA59; SOFTEV: BASIC's warm start
+* (copied by COLD; a unit of its own, to fill a small gap).
 COLDVEC     DA    BRKDEF
             DA    BASIC_WARM
 
@@ -94,7 +97,10 @@ SLOTBOOT    STZ   LOC0
             CMP   #$C0
             BNE   :slot
             RTS
-* By Y - 1: $Cn01, $Cn03, $Cn05 (in this unit, so never below $F800).
+
+*@unit
+* By Y - 1: $Cn01, $Cn03, $Cn05 (SLOTBOOT's; a unit of its own, to fill a
+* small gap).
 SLOTSIG     DB    $20,$00,$00,$00,$03
 
 *@unit

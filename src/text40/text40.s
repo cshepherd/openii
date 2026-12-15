@@ -80,7 +80,10 @@ SETTXT_I    LDA   TXTSET
 * FULLWND ($FB3C's target): the same without the switch (basic.corpus.001
 * answer 1: no soft switch is touched).
 FULLWND     LDA   #0
-* SETWND: window rows A-23, full width, cursor on row 23.  The width is
+* SETWND: window rows A-23, full width, cursor on row 23.  C, D and I come
+* back as they went in, Z set, N and V clear (monitor.carry.001 answer 1,
+* INIT; SETTXT and the other entries into this path were measured with C
+* clear, which this keeps).  The width is
 * the display's, whatever the window was: 80 with the 80-column display on
 * and the firmware's mode byte not saying it is off, and then $057B is
 * cleared; else 40 (text80.window.001 answers 1, 2: 80 for $04FB = $00 and
@@ -88,7 +91,8 @@ FULLWND     LDA   #0
 * here.  OpenII takes bit 6: both values the firmware leaves when it is off
 * have it ($FF, $F7), and no state it is on in does, but between the two
 * bytes of a Pascal GOTOXY.
-SETWND      STA   WNDTOP
+SETWND      PHP
+            STA   WNDTOP
             STZ   WNDLFT
             LDA   #40
             BIT   RD80VID
@@ -101,10 +105,9 @@ SETWND      STA   WNDTOP
             LDA   #24
             STA   WNDBTM
             DEC
-            JSR   TABV_I            ; CV 23; C clear
+            JSR   TABV_I            ; CV 23
             LDY   BASH
-            BIT   #$00              ; Z set
-            RTS
+            JMP   PLPZ
 
 *@unit
 * CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and
@@ -131,6 +134,8 @@ CLRLOOP     CPY   WNDWDTH
             BNE   CLRLOOP
 CLRLEND     CLC                     ; Y = WNDWDTH, Z set, C clear
             RTS
+
+*@unit
 * CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
 CLREOLX     JSR   CLEOLZ_I
             SEC
@@ -179,12 +184,16 @@ WIDEY       LDA   WNDLFT
 
 *@unit
 * HOME: blank the window and put the cursor at its top left: the cursor
-* there, then CLREOP.  Preserves X; returns A = BASL's low byte, Y = 0.
-HOME_I      LDA   WNDTOP
+* there, then CLREOP.  Preserves X; returns A = BASL's low byte, Y = 0,
+* C, D and I as they came in, Z set, N and V clear (monitor.carry.001
+* answer 1).  HOME and CLREOP push P on entry; VTABAY, their way out,
+* restores it.
+HOME_I      PHP
+            LDA   WNDTOP
             JSR   TABV_I
             STZ   CH
             BIT   RD80VID           ; the 80-column display: its column too
-            BPL   CLREOP_I          ;   (CH alone would not move it)
+            BPL   CLREOPP           ;   (CH alone would not move it)
             STZ   COL80
 * After the clear, CH := $057B and $05FB := CV: a window past column 79
 * blanks the screen holes too, and then CH is $A0 (text80.window.002).
@@ -194,8 +203,9 @@ HOME_I      LDA   WNDTOP
             JSR   ROWCV
             BRA   VTABAY
 * CLREOP: blank from the cursor to the end of the window.  The cursor stays.
-* Preserves X.
-CLREOP_I    LDA   CV
+* Preserves X; returns as HOME.
+CLREOP_I    PHP
+CLREOPP     LDA   CV
             PHA
             JSR   CLRCOL            ; COL80 on the 80-column display
             TAY                     ;   (text80.cursor.002 answer 1)
@@ -214,6 +224,10 @@ CLREOP_I    LDA   CV
 VTABAY      JSR   VTAB_I
             LDY   #0
             LDA   BASL
+* PLPZ: P as the caller pushed it, then Z set, N and V clear: BIT of a $00
+* byte leaves C, D and I alone (SETWND's way out too).
+PLPZ        PLP
+            BIT   OUTP0+1
             RTS
 
 
