@@ -4,6 +4,24 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — Oregon Trail's $F6B9 and $E306 (basic.corpus.031)
+
+- $E306 is ERRDIR. It was at $E305, in the unit pinned for GIVAYF ($E2F2),
+  so one spare byte after SNGFLT puts it on $E306 itself: no JMP.
+- $F6B9 is HGETXY, HPLOT's and DRAW AT's "x,y" reader, now returning as
+  the lab measured: X/Y = x, A = y, N Z from A, C clear. HMOVE and HLINTO
+  store y from A instead of X. A wrapper (HFNS) and a JMP left pack 1
+  unable to pack even with a 30x search; with HGETXY's unit pinned on the
+  entry and its range check counting x's high byte down in Y (DEY ... INY,
+  the size of the old CMP #1), so Y needs no reload, it packs.
+- CSTVEC (data, after a JMP) is a unit of its own: a 6-byte piece for a
+  6-byte gap.
+- The ten gaps of 1-3 bytes between fixed entries in pack 1 hold 22 bytes
+  that only one unit is small enough to use, so pack 1's real slack is
+  about 22 bytes less than p1diag's figure (44 here, and it did not pack).
+
+Pack 1: 57 bytes free (61 before).
+
 ## 2026-12-15 — softporn's four BASIC entries (basic.corpus.030)
 
 Each interface the lab measured is a routine OpenII's port already has:

@@ -90,29 +90,36 @@ HPLOTS      CMP   #TOTK
 :done       RTS
 
 *@unit
-* HGETXY: parse "x,y" into LINNUM (x) and X (y); x 0-279, y 0-191 (AS p.90).
+* HGETXY ($F6B9): parse "x,y" from the character at TXTPTR; x 0-279, y 0-191
+* (AS p.90).  Returns as programs that call it read it (basic.corpus.031
+* answer 1): X/Y = x (low/high, also in LINNUM), A = y (also in $A0-$A1),
+* N and Z from A, C clear (the last test's), TXTPTR after y.
 HGETXY      JSR   GETNUM
-            LDA   {LINNUM+$01}
+            LDY   {LINNUM+$01}      ; Y = x's high byte, as it returns
             BEQ   :xok
-            CMP   #$01
+            DEY
             BNE   :bad
             LDA   LINNUM
             CMP   #$18              ; 280 = $118
             BCS   :bad
+            INY
 :xok        CPX   #192
             BCS   :bad
+            PHX
+            LDX   LINNUM
+            PLA                     ; N Z from A; C as it was
             RTS
 :bad        JMP   FCERR
 
 *@unit
 * HMOVE: $E0-$E2 and the plotting position ($26-$27, $E5, $30) to
-* (LINNUM, X), as HPLOT x,y and DRAW ... AT x,y set both (basic.hires.pen.001
+* (LINNUM, A), as HPLOT x,y and DRAW ... AT x,y set both (basic.hires.pen.001
 * answer 5).
-HMOVE       LDA   LINNUM
+HMOVE       STA   HGRY
+            LDA   LINNUM
             STA   HGRX
             LDA   {LINNUM+$01}
             STA   {HGRX+$01}
-            STX   HGRY
             LDX   #$08              ; HPOSC
             JMP   HCALLX
 
@@ -191,7 +198,7 @@ HXYRET      LDY   HCOLB
 * drawn, the pen ending there.  There is no 'no dot yet' state: before any
 * HPLOT the line starts wherever $E0-$E2 point (basic.hires.001 answer 8;
 * nothing writes $EB, answer 2).
-HLINTO      STX   LY2
+HLINTO      STA   LY2
             LDA   LINNUM
             STA   LX2
             LDA   {LINNUM+$01}

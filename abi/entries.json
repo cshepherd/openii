@@ -599,6 +599,16 @@
    "note": "Y (0-255) into the FAC as a number."
   },
   {
+   "name": "BAS_E306",
+   "addr": "E306",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ERRDIR",
+   "source": "LAB: contract basic.corpus.031 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Running a program (CURLIN high byte not $FF): returns at once, A and Y kept, X = CURLIN's high byte + 1, N and Z from X, C V I D kept, nothing written. At the prompt it does not return: ?ILLEGAL DIRECT ERROR. Oregon Trail's disk 1, line 1015."
+  },
+  {
    "name": "BAS_E3D5",
    "addr": "E3D5",
    "kind": "call",
@@ -1294,6 +1304,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "XDRAW the shape at $1A-$1B from the plotting position, A = rotation. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_F6B9",
+   "addr": "F6B9",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HGETXY",
+   "source": "LAB: contract basic.corpus.031 answer 1, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Two expressions x,y from the program text, the first from the character at TXTPTR itself: x 0-279, y 0-191, fractions dropped, else ?ILLEGAL QUANTITY; no comma ?SYNTAX ERROR (errors do not return). Returns X/Y = x (low/high, also LINNUM), A = y (also $A0-$A1, high/low), TXTPTR after y, N Z from A, C V clear, I kept; HPLOT's position $E0-$E2 not changed. Oregon Trail's disk 1, line 1005."
   },
   {
    "name": "BAS_F6EC",

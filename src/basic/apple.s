@@ -61,6 +61,7 @@ COLDST      LDX   #$FF
             JSR   SCRTCH            ; NEW
             JSR   CRDO              ; a CR, then the prompt's own CR: two
             JMP   READY
+*@unit
 * $00: JMP to the prompt, program kept (basic.start.001 answer 4; $3F5,
 * &'s jump, is left alone: answer 3); $03: JMP to string output, by its
 * entry's address (answer 4).

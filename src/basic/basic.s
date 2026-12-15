@@ -3316,6 +3316,8 @@ GIVAYF      STZ   VALTYP
 POS         LDY   CH                     ; GET POSITION.  (OpenII: the Monitor's)
 SNGFLT      LDA   #$00
             BEQ   GIVAYF                 ; FLOAT IT.
+* OpenII: one spare byte, so ERRDIR falls on $E306 (basic.corpus.031 answer 2).
+            DS    1
 
 *----------------------------------------------------------------------
 * SIMPLE-USER-DEFINED-FUNCTION CODE.

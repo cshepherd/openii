@@ -4264,3 +4264,63 @@ class TestCorpus030(Entries):
                 self.assertEqual(list(m.peek(0x93, 5)), packed)
                 self.assertEqual((r.a, r.x, r.y, r.p & 0x83), (packed[0], 0x93, 0x00, p))
                 self.assertEqual((list(m.peek(0x5E, 2)), m.peek(self.FACOV)[0]), ([0x93, 0x00], 0x00))
+
+
+class TestCorpus031(Entries):
+    """basic.corpus.031: $F6B9 and $E306, which Oregon Trail's disk 1
+    enters in lines 1005 and 1015."""
+
+    MULTK, MINUTK = PLUSTK + 2, PLUSTK + 1
+
+    # ---- $F6B9 (answer 1)
+
+    def test_f6b9_reads_a_coordinate_pair(self):
+        m = self.m
+        star, plus = bytes([self.MULTK]), bytes([PLUSTK])
+        for text, p_in, a, x, y, p_out in ((b"32,63", 0x30, 0x3F, 0x20, 0x00, 0x30),
+                                           (b"32,63", 0xE7, 0x3F, 0x20, 0x00, 0x34),
+                                           (b"279,191", 0x24, 0xBF, 0x17, 0x01, 0xB4),
+                                           (b"0,0", 0x24, 0x00, 0x00, 0x00, 0x36),
+                                           (b"2" + star + b"3" + plus + b"0.7,4" + plus + b"1", 0x24, 0x05, 0x06, 0x00, 0x34)):
+            with self.subTest(text=text, p=p_in):
+                self.text(text)
+                m.poke(0xE0, [0x12, 0x00, 0x34])
+                r = self.call("BAS_F6B9", a=0x55, x=0x66, y=0x77, p=p_in)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y), (a, x, y))
+                self.assertEqual(r.p & 0xC7, p_out & 0xC7, "N Z from A, C V clear, I kept")
+                self.assertEqual((word(m, LINNUM), list(m.peek(0xA0, 2))), (x | y << 8, [0x00, a]))
+                self.assertEqual(word(m, TXTPTR), TXT + len(text), "after the second expression")
+                self.assertEqual(list(m.peek(0xE0, 3)), [0x12, 0x00, 0x34], "HPLOT's position kept")
+
+    def test_f6b9_starts_at_txtptr_itself(self):
+        self.text(b"32,63")
+        r = self.call("BAS_F6B9")
+        self.assertEqual(r.x, 32, "not 2: the character at TXTPTR is the first")
+
+    def test_f6b9_refuses_what_is_off_the_screen(self):
+        for text in (b"280,10", b"10,192", bytes([self.MINUTK]) + b"1,5"):
+            with self.subTest(text=text):
+                self.text(text)
+                self.error(self.call("BAS_F6B9"), "?ILLEGAL QUANTITY ERROR")
+        self.text(b"5")
+        self.error(self.call("BAS_F6B9"), "?SYNTAX ERROR")
+
+    # ---- $E306 (answer 2)
+
+    def test_e306_returns_while_a_program_runs(self):
+        m = self.m
+        for curlin, regs, p_in, x, p_out in ((0x03F7, (0x31, 0x04, 0x22), 0x30, 0x04, 0x30),
+                                             (0x03F7, (0x00, 0x00, 0x00), 0xE7, 0x04, 0x75),
+                                             (0xFE00, (0x00, 0x00, 0x00), 0x24, 0xFF, 0xB4)):
+            with self.subTest(curlin=curlin, p=p_in):
+                m.poke(CURLIN, [curlin & 0xFF, curlin >> 8])
+                a, xin, y = regs
+                r = self.call("BAS_E306", a=a, x=xin, y=y, p=p_in)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y), (a, x, y))
+                self.assertEqual(r.p & 0xCF, p_out & 0xCF, "N Z from X; C V I D kept")
+
+    def test_e306_at_the_prompt_is_an_illegal_direct_error(self):
+        self.m.poke(CURLIN, [0x00, 0xFF])
+        self.error(self.call("BAS_E306"), "?ILLEGAL DIRECT ERROR")
