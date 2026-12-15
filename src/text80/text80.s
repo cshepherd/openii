@@ -243,7 +243,7 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
 * the M80 bits: M80SET, M80CLR below)
 HOMECUR     STZ   CH
             LDA   WNDTOP
-            JMP   TABV_I
+            JMP   TABV  
 
 * ---- input (BASICIN) ---------------------------------------------------------
 

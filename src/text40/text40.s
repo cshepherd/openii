@@ -18,8 +18,7 @@
 *==============================================================================
 
 *@unit
-* TABV: A -> CV, then VTAB.  Preserves X, Y.
-TABV_I      STA   CV
+* TABV ($FB5B, inline: src/entries/TABV.s) is A -> CV, then VTAB_I.
 * VTAB_I: BASL/BASH := base of row CV, the window's left edge added.
 * Preserves X, Y.  Returns A = BASL, with N, Z and C clear: the last step
 * is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).  (The VTAB
@@ -67,8 +66,7 @@ BASCALC     PHA
             RTS
 
 *@unit
-* INIT: $48 := 0, lo-res, page 1, then SETTXT (monitor.init.entry.001).
-INIT_I      STZ   SAVEP
+* INIT ($FB2F, inline: src/entries/INIT.s) is $48 := 0, then INITLR.
 * INITLR ($FB33's target) and INITP1 ($F399's, and $FB36's tail): INIT
 * without its first steps (basic.corpus.001 answers 2, 3).
 INITLR      LDA   LORES
@@ -105,7 +103,7 @@ SETWND      PHP
             LDA   #24
             STA   WNDBTM
             DEC
-            JSR   TABV_I            ; CV 23
+            JSR   TABV              ; CV 23
             LDY   BASH
             JMP   PLPZ
 
@@ -190,7 +188,7 @@ WIDEY       LDA   WNDLFT
 * restores it.
 HOME_I      PHP
             LDA   WNDTOP
-            JSR   TABV_I
+            JSR   TABV
             STZ   CH
             BIT   RD80VID           ; the 80-column display: its column too
             BPL   CLREOPP           ;   (CH alone would not move it)

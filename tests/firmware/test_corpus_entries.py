@@ -435,6 +435,13 @@ class TestScreenVariants(Entries):
         sw = m.bus.sw
         return (sw.text, sw.mixed, sw.page2, sw.hires, list(sw.an))
 
+    def test_fb2f_init_clears_48_then_as_fb33(self):
+        # monitor.init.entry.001 answers 1, 3, 4: $00 to $48, then $C056,
+        # $C054, $C051 read (no annunciator), the full window
+        self.m.poke(0x48, 0x5A)
+        self.assertEqual(self.run_variant("INIT"), (True, True, False, False, [True, True, False, False]))
+        self.assertEqual(self.m.peek(0x48)[0], 0x00)
+
     def test_fb33_lo_res_page_1_text(self):
         self.assertEqual(self.run_variant("MON_FB33"), (True, True, False, False, [True, True, False, False]))
 

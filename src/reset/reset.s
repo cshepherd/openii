@@ -17,7 +17,7 @@ INITIO      LDA   #$FF
             STA   M80
             STA   CLR80COL
             STA   CLRALTCHAR        ; MIXED left alone (reset.warm.basic.001
-            JSR   INIT_I            ;   answer 6)
+            JSR   INIT              ;   answer 6)
             JSR   SETVID
             JMP   SETKBD
 
@@ -111,7 +111,7 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
             PHA                     ;   (INITIO's SETTXT moves it to the bottom)
             JSR   INITIO
             PLA
-            JSR   TABV_I
+            JSR   TABV  
             JSR   NEWOUT
             LDX   #MSG_UNSUP-MSGS
             JSR   PUTMSG

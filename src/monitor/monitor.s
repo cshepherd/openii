@@ -176,12 +176,11 @@ XHEX        STA   SETSLOTCX
 
 *@unit
 * XPRXD: PRXDASH (io.s) the same way, the pair at $00,X; XCRXD: a carriage
-* return first.  Clobber A, X.
-XCRXD       STA   SETSLOTCX
-            JSR   CROUT_I
-            BRA   :pr
+* return first (XCOUT's, as CROUT's).  Clobber A, X.
+XCRXD       LDA   #CHR_CR
+            JSR   XCOUT
 XPRXD       STA   SETSLOTCX
-:pr         JSR   PRXDASH
+            JSR   PRXDASH
             JMP   XINTCX
 
 *@unit

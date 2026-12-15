@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — $C2 at $FB12 for SuperBase ][ (basic.corpus.029); INIT and TABV inline
+
+The revised basic.corpus.029 showed that $C2 at $FB12 is enough: OpenII
+with it forced matched the reference at 20 and 40 s. It is a data entry,
+BYTE_FB12, approved by the owner's decision of 2026-12-14.
+
+The fixed byte cut the 13-byte gap at $FB11 that A2TOA1 filled exactly,
+and pack 0 no longer packed (no fit at slack 44, nor at 45 or 48 with
+units merged: merging costs more in flexibility than it saves). What
+worked was removing JMPs and holes at fixed entries:
+
+- INIT ($FB2F) is inline: STZ SAVEP, then a BRA into $FB33's JMP INITLR
+  ($FB32 was a hole; INIT_I's two bytes left the packed unit).
+- TABV ($FB5B) is inline: STA CV, JMP VTAB_I, filling the five bytes
+  before $FB60 ($FB5E-$FB5F were a hole). Its callers use TABV.
+- XCRXD is LDA #CR, JSR XCOUT, falling into XPRXD (CROUT is LDA #CR,
+  JMP COUT), 3 bytes less.
+
+Pack 0 now has 48 bytes free (45 before $FB12). CR at $FC62 could be
+inline the same way but saves nothing: NEWLINE is also a branch target
+in its unit.
+
 ## 2026-12-15 — monitor.carry.001: INIT, HOME, SETVID, SETKBD keep the carry; $FE98
 
 CarmenWorld2 calls INIT, HOME, SETNORM, SETVID and $FE98 with carry set,

@@ -682,6 +682,15 @@ class TestProdosSignature(unittest.TestCase):
         self.assertEqual(bytes(c & 0x7F for c in sig), b"OpenII[]")
         self.assertEqual(prodos_signature_sum(sig), 0x75)
 
+    def test_fb12_holds_the_byte_superbase_tests(self):
+        # basic.corpus.029: SuperBase ][ reads $FB12 once and goes to 80
+        # columns only for $C2 (answers 1, 3); the owner let this one byte
+        # cross (2026-12-14).  The signature before it is untouched.
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        self.assertEqual(rom[0xFB12 - 0xC000], 0xC2)
+        entry = [e for e in json.loads((REPO / "abi/entries.json").read_text())["entries"] if e["addr"] == "FB12"]
+        self.assertEqual([(e["bytes"], e["approved"]["by"]) for e in entry], [("C2", "project owner")])
+
     def test_the_signature_before_this_one_met_the_rule_too(self):
         # 'OpenIIz_' until 2026-12-14: the bytes the lab patched into the
         # reference (basic.dos.004 answers 2 and 3).  The same sum is why
