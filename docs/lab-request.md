@@ -1,3 +1,13 @@
 # OpenII lab request: reference measurements wanted
 
-0 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+1 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+
+## monitor.carry.001
+
+The carry flag through five Monitor entries, and $FE98, which OpenII does not list. CarmenWorld2 and carmenw2 (the disk that says to turn the disk over) call $FB2F, $FC58, $FE84, $FE93 and $FE98 in that order, entering $FB2F with carry set; on OpenII a '}' then stays in the screen's top-left cell while the title waits for a key. On OpenII's own image, at this contract's commit: $FB2F, $FC58, $FE93 and $FE89 return carry clear whatever it was on entry, $FE84 returns it as it was, and $FE98 is inside an instruction (entered with carry set it reaches an unsupported-entry trap). The earlier contracts for these entries (monitor.init.entry.001, monitor.home.window.001, monitor.setvid.entry.001, monitor.setnorm.flag.001, monitor.setkbd.entry.001) were measured with carry clear on entry only. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.
+
+- Source: The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map; OpenII's own MAME run of the four 'Where in the World' Carmen images on its own image (the '}' on CarmenWorld2 and carmenw2) and its own direct calls. CarmenWorld2 was held out; the owner moved it to dev on 2026-12-15 (tools/corpus.py SEEN). Nothing here is taken from the report as a fact.
+- Setup: power on
+- Questions:
+  1. $FB2F (INIT), $FC58 (HOME), $FE84 (SETNORM), $FE93 (SETVID) and $FE89 (SETKBD), each called once with carry set and once with carry clear, the machine otherwise as each entry's earlier contract set it up: P on return, flag by flag, and which flags come out as they went in.
+  2. $FE98, called with A $FD, X $36, Y $F0, once with carry set and once with carry clear (and with the other flags as CarmenWorld2 enters it). As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page including $36-$39 and $3E, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and CarmenWorld2's call: RAM caller, A X Y P S on entry and on return.

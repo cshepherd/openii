@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — The lab's failures-by-cause report; CarmenWorld2 to dev; monitor.carry.001
+
+The owner handed over the lab's report of the nine failing disks
+(2026-12-14, cleared for I; sha256 48d74603...), and it is used as a map.
+Its titles' partitions: softporn, OTR-S1 (Oregon Trail disk 1) and Word
+Attack! are held out. Visible Computer, modem_util, SuperBase ][ and
+neon are dev. The report's "Where in the World is Carmen Sandiego (2
+copies)" did not say which: there are four images.
+
+**Which Carmen.** OpenII's own MAME run of the four (40 s, no keys) left
+the '}' in the top-left cell on CarmenWorld2 (held out) and carmenw2
+(dev), the turn-the-disk-over disk of each pair, and not on the other
+two. The owner ruled to treat the diagnosis as found: CarmenWorld2 moves
+to dev (tools/corpus.py SEEN), counted as a held-out failure found.
+
+**Not new, only exposed.** OpenII's $FB2F returned carry clear on the
+12-13 build too. What changed is $FE98, which OpenII does not list: it
+falls inside OUTPORT's `LDX #$36`, and since the $FE9E/$FEA1 rework
+(32d1b8b) its carry-clear path sets the hook to Y/A. Entered with carry
+set, OpenII's $FE98 reaches an unsupported-entry trap.
+
+**monitor.carry.001** asks for carry in and out of $FB2F, $FC58, $FE84,
+$FE93 and $FE89 (their contracts measured carry clear only), and for
+$FE98's interface under both carry states.
+
 ## 2026-12-15 — $F830 met: VLINE's branch offset is also an instruction
 
 basic.corpus.027 answer 1: a call to $F830 clears the lo-res screen as

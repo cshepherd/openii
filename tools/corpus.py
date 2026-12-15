@@ -282,6 +282,8 @@ SEEN = {
                      "the owner moved it to dev (basic.corpus.025)",
     "warezlister": "2026-12-14: the lab's table of causes says it runs TEXT with 80 columns on; "
                    "the owner moved it to dev (text80.window.001)",
+    "carmenworld2": "2026-12-15: the lab's report of failures by cause (2026-12-14) says the carry "
+                    "$FB2F returns differs; the owner moved it to dev (contract monitor.carry.001)",
 }
 
 
