@@ -229,6 +229,14 @@ class TestBuildChecksFail(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "no recorded approval"):
             self.assemble(entries=e)
 
+    def test_totals_entries_need_a_recorded_approval(self):
+        e = copy.deepcopy(self.entries)
+        ts = [x for x in e if x["impl"] == "totals"]
+        self.assertEqual(len(ts), 3)
+        ts[1].pop("approved")
+        with self.assertRaisesRegex(build.BuildError, "totals entry .* no recorded approval"):
+            self.assemble(entries=e)
+
     def test_entry_inside_a_region_is_refused(self):
         t = copy.deepcopy(self.target)
         t["regions"][0]["end"] = "E001"
@@ -237,6 +245,48 @@ class TestBuildChecksFail(unittest.TestCase):
 
 
 @unittest.skipUnless(have_merlin(), "merlin32 not installed")
+
+class TestTotals(unittest.TestCase):
+    """apply_totals(): the last step, three unused bytes that give a range
+    the totals a title tests (basic.corpus.026)."""
+
+    def entries(self, addrs=("FB3F", "FC65", "FF39"), sums=("3E", "3E", "3E")):
+        return [{"name": f"TOTALS_{a}", "addr": a, "impl": "totals", "approved": {"by": "owner"},
+                 "totals": {"range": "F800-FFFF", "sum": s, "xor": "36"}} for a, s in zip(addrs, sums)]
+
+    def image(self) -> bytes:
+        img = bytearray((i * 29 + 7) & 0xFF for i in range(0x4000))
+        for a in (0xFB3F, 0xFC65, 0xFF39):
+            img[a - 0xC000] = 0
+        return bytes(img)
+
+    def test_the_range_gets_its_totals_from_those_bytes_only(self):
+        img = self.image()
+        out = build.apply_totals(img, 0xC000, self.entries())
+        self.assertEqual(build.range_totals(out, 0xC000, 0xF800, 0x10000), (0x3E, 0x36))
+        self.assertEqual([i + 0xC000 for i in range(len(img)) if img[i] != out[i]
+                          and i + 0xC000 not in (0xFB3F, 0xFC65, 0xFF39)], [])
+        self.assertEqual(build.apply_totals(img, 0xC000, []), img, "no totals entries: unchanged")
+
+    def test_entries_that_disagree_or_are_not_three_are_refused(self):
+        img = self.image()
+        with self.assertRaisesRegex(build.BuildError, "disagree"):
+            build.apply_totals(img, 0xC000, self.entries(sums=("3E", "3E", "3F")))
+        with self.assertRaisesRegex(build.BuildError, "three are needed"):
+            build.apply_totals(img, 0xC000, self.entries(addrs=("FB3F", "FC65"), sums=("3E", "3E")))
+
+    def test_a_byte_already_used_or_out_of_reach_totals_are_refused(self):
+        img = bytearray(self.image())
+        img[0xFC65 - 0xC000] = 0x4C
+        with self.assertRaisesRegex(build.BuildError, "not \\$00"):
+            build.apply_totals(bytes(img), 0xC000, self.entries())
+        with self.assertRaisesRegex(build.BuildError, "cannot total"):           # low bits disagree
+            build.apply_totals(self.image(), 0xC000, self.entries(sums=("3F", "3F", "3F")))
+        img = bytearray(self.image())
+        img[0xF7FF - 0xC000] = 0
+        with self.assertRaisesRegex(build.BuildError, "inside the range"):
+            build.apply_totals(bytes(img), 0xC000, self.entries(addrs=("F7FF", "FC65", "FF39")))
+
 
 class TestNotice(unittest.TestCase):
     def test_notice_is_checked(self):

@@ -45,16 +45,13 @@ specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 
 ## Known incompatibilities
 
-Titles that will not run on OpenII and that OpenII does not try to make
-run, each by the owner's decision:
-
-- **neon** (corpus image 73078b2484c7). It adds up the bytes of
-  $F800-$FFFF and takes their exclusive-or, and goes on only with the
-  totals of a few Apple ROMs. It rejects every compatible clone ROM tried
-  (Laser 128, Franklin, ACE 2200) and some Apple machines too (original
-  Apple II, IIc Plus, IIgs). The owner judged it defective software on
-  2026-12-14; OpenII is not obligated to match its totals
-  (basic.corpus.026).
+None at present. **neon** (corpus image 73078b2484c7) was listed here
+from 2026-12-14: it adds up the bytes of $F800-$FFFF and takes their
+exclusive-or, and goes on only with totals a few Apple ROMs have
+(basic.corpus.026). Since 2026-12-15 the build's last step sets three
+unused bytes so that the range has totals neon accepts, found by asking
+neon itself on OpenII's own image (`tools/totalsweep.py`); the totals
+entries in `abi/entries.json` carry the owner's approval.
 
 ## Build
 

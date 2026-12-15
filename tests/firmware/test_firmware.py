@@ -693,6 +693,20 @@ class TestProdosSignature(unittest.TestCase):
         entry = [e for e in json.loads((REPO / "abi/entries.json").read_text())["entries"] if e["addr"] == "FB12"]
         self.assertEqual([(e["bytes"], e["approved"]["by"]) for e in entry], [("C2", "project owner")])
 
+    def test_f800_ffff_has_the_totals_neon_tests(self):
+        # basic.corpus.026: neon adds up $F800-$FFFF and takes its
+        # exclusive-or; the owner (2026-12-15) had the totals found on
+        # OpenII's own image and set last, by three totals entries.
+        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        ts = [e for e in json.loads((REPO / "abi/entries.json").read_text())["entries"] if e["impl"] == "totals"]
+        self.assertEqual(sorted(e["addr"] for e in ts), ["FB3F", "FC65", "FF39"])
+        self.assertEqual({(e["totals"]["range"], e["totals"]["sum"], e["totals"]["xor"]) for e in ts},
+                         {("F800-FFFF", "3E", "36")})
+        s = x = 0
+        for b in rom[0xF800 - 0xC000:]:
+            s, x = (s + b) & 0xFF, x ^ b
+        self.assertEqual((s, x), (0x3E, 0x36))
+
     def test_the_signature_before_this_one_met_the_rule_too(self):
         # 'OpenIIz_' until 2026-12-14: the bytes the lab patched into the
         # reference (basic.dos.004 answers 2 and 3).  The same sum is why

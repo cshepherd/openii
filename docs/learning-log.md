@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — neon's totals, set last
+
+The owner's ruling: neon's two totals of $F800-$FFFF (sum modulo 256 and
+exclusive-or) are abstract totals, like a one-way hash, not ROM bytes; find
+them on OpenII's own image and set them as the build's last step.
+
+- `tools/totalsweep.py` asks neon, with the RAM signs of basic.corpus.026
+  answer 2 ($54 non-zero: the sum is right; $5D zero: both are). The sum:
+  256 variants with three spare bytes set per variant, one sum accepted
+  ($3E). The exclusive-or with that sum: the 128 values whose low bit
+  agrees with the sum's (a sum and an exclusive-or of the same bytes
+  always agree there), two accepted ($36 and $96, neon knowing more than
+  one Monitor ROM). About a minute and a half each, eight runs at once.
+- The build sets $FB3F, $FC65 and $FF39 last: 1-byte gaps between fixed
+  entries that no unit fits, so no room is lost. They are `totals`
+  entries ($00 while the image is checked against the listing, then set),
+  with the owner's approval; apply_totals refuses entries that disagree,
+  a count other than three, a byte already used, and totals out of reach.
+- On the built image neon shows the reference's signs: hi-res page 2
+  steady at 20, 30 and 40 s, $54 non-zero, $5D zero. neon is off the
+  known-incompatibilities list.
+
 ## 2026-12-15 — modem_util: an empty last statement under BASIC.SYSTEM (basic.corpus.028)
 
 Under BASIC.SYSTEM every statement starts at $D820 (basic.trace.002). For

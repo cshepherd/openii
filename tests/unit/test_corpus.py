@@ -10,7 +10,7 @@ from pathlib import Path
 
 from harness import bootdisk, mame
 from harness.machine import Machine, WAITING_FOR_KEY
-from tools import bytesweep, corpus, smoke
+from tools import bytesweep, corpus, smoke, totalsweep
 
 REPO = Path(__file__).resolve().parents[2]
 DISK_SCN = json.loads((REPO / "tests/smoke/disk_boot.json").read_text())
@@ -211,6 +211,50 @@ class TestByteSweep(unittest.TestCase):
         res[0xD4] = "$D683 from $13B2"
         self.assertEqual(bytesweep.summarise(res), ["  1 value(s) -> $D683 from $13B2: $D4",
                                                     "255 value(s) -> $E5AD from $139F"])
+
+
+class TestTotalSweep(unittest.TestCase):
+    """tools/totalsweep.py: variants of the candidate whose $F800-$FFFF
+    totals take chosen values, through three spare bytes (basic.corpus.026)."""
+
+    SPARE = [0xFE25, 0xFE26, 0xFE27]
+
+    def rom(self) -> bytes:
+        return bytes((i * 37 + (i >> 8)) & 0xFF if i < 0x3E25 or i > 0x3E27 else 0 for i in range(0x4000))
+
+    def test_the_totals_are_the_sum_and_the_exclusive_or(self):
+        rom = bytearray(0x4000)
+        rom[0x3800], rom[0x3801], rom[0x3FFF], rom[0x37FF] = 0x81, 0x83, 0x01, 0x55   # $37FF is $F7FF: out
+        self.assertEqual(totalsweep.totals(bytes(rom)), (0x05, 0x03))
+        self.assertEqual(totalsweep.totals(bytes(rom), skip=(0xF801,)), (0x82, 0x80))
+
+    def test_a_solution_changes_only_the_spare_bytes_and_gives_the_totals(self):
+        rom = self.rom()
+        for s, x in ((0x00, 0x00), (0x5D, 0xA3), (0xFF, 0x01), (0x80, 0x7E)):
+            with self.subTest(s=s, x=x):
+                v = totalsweep.solve(rom, self.SPARE, s, x)
+                self.assertEqual(totalsweep.totals(v), (s, x))
+                self.assertEqual([i + 0xC000 for i in range(len(rom)) if rom[i] != v[i]
+                                  and i + 0xC000 not in self.SPARE], [])
+
+    def test_every_total_whose_low_bits_agree_is_reached_and_no_other(self):
+        rom = self.rom()
+        for s in (0x00, 0x37, 0xC2):
+            for x in range(256):
+                v = totalsweep.solve(rom, self.SPARE, s, x)
+                if (s ^ x) & 1:
+                    self.assertIsNone(v, (s, x))
+                else:
+                    self.assertEqual(totalsweep.totals(v), (s, x))
+
+    def test_spare_bytes_must_be_three_different_ones_in_the_range(self):
+        for spare in ([0xFE25, 0xFE26], [0xFE25, 0xFE25, 0xFE26], [0xF7FF, 0xFE25, 0xFE26]):
+            with self.subTest(spare=spare), self.assertRaises(ValueError):
+                totalsweep.solve(self.rom(), spare, 0, 0)
+
+    def test_signs_say_zero_or_non_zero_only(self):
+        peeks = {"p0054": bytes([0x7B]), "p005D": bytes([0x00])}
+        self.assertEqual(totalsweep.signs(peeks, [0x54, 0x5D]), "$54 non-zero, $5D zero")
 
 
 class TestPartition(unittest.TestCase):

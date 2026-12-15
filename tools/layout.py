@@ -289,7 +289,8 @@ def render(target: dict, entries: list[dict], asm_dir: Path) -> str:
         here = next((u for u in units if e["name"] in (u.covers or [])), None)
         form = {"jump": f"placed `{e.get('target', e['name'] + '_I')}`" if here else
                 f"JMP `{e.get('target', e['name'] + '_I')}`", "inline": "inline",
-                "data": "data", "stub": "stub (BRK)"}.get(e.get("impl"), e.get("impl", ""))
+                "data": "data", "stub": "stub (BRK)",
+                "totals": "data (totals, set last)"}.get(e.get("impl"), e.get("impl", ""))
         w(f"| ${e['addr']} | `{e['name']}` | {e.get('kind', '')} | {form} | "
           f"{'yes' if e.get('verify') else ''} | {cell(e.get('source', ''))} |")
     w("")

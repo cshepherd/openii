@@ -567,6 +567,12 @@ def generate_master(target: dict, entries: list[dict], asm_dir: Path,
                 lines.append(f"            ERR   *-${after['addr']}   ; {name} must fall into {nxt}")
         elif impl == "stub":
             lines = [f"{name:<11} BRK", "            DB    $00"]
+        elif impl == "totals":
+            # One of the bytes that give a range its totals: $00 here, set by
+            # apply_totals() once the image is checked.
+            if not (e.get("approved") or {}).get("by"):
+                raise BuildError(f"totals entry {name} has no recorded approval")
+            lines = [f"{name:<11} HEX   00"]
         elif impl == "data":
             data = e.get("bytes")
             if data is not None and not (e.get("approved") or {}).get("by"):
@@ -790,6 +796,69 @@ def check_image(image: bytes, rows, syms: dict, target: dict, entries: list[dict
     return errs
 
 
+def range_totals(image: bytes, base: int, lo: int, hi: int, skip=()) -> tuple[int, int]:
+    """The sum modulo 256 and the exclusive-or of the image's bytes lo..hi-1,
+    leaving out the addresses in skip."""
+    s = x = 0
+    for a in range(lo, hi):
+        if a not in skip:
+            b = image[a - base]
+            s, x = (s + b) & 0xFF, x ^ b
+    return s, x
+
+
+def balance(image: bytes, base: int, spare: list[int], want_sum: int, want_xor: int,
+            lo: int, hi: int) -> bytes | None:
+    """The image with its three spare bytes set so that lo..hi-1 totals
+    want_sum and want_xor; None when no setting of them does (a sum and an
+    exclusive-or of the same bytes always agree in their low bit)."""
+    if len(spare) != 3 or len(set(spare)) != 3 or not all(lo <= a < hi for a in spare):
+        raise ValueError("three different spare addresses inside the range")
+    s0, x0 = range_totals(image, base, lo, hi, tuple(spare))
+    ds, dx = (want_sum - s0) & 0xFF, want_xor ^ x0
+    for a in range(256):
+        for b in range(256):
+            c = (ds - a - b) & 0xFF
+            if a ^ b ^ c == dx:
+                out = bytearray(image)
+                for addr, v in zip(spare, (a, b, c)):
+                    out[addr - base] = v
+                return bytes(out)
+    return None
+
+
+def apply_totals(image: bytes, base: int, entries: list[dict]) -> bytes:
+    """The last step: a range whose totals a title tests (neon: $F800-$FFFF,
+    basic.corpus.026) gets them from the bytes of its three totals entries,
+    unused bytes set once everything else is in place.  Refuses entries that
+    disagree, a count other than three, a byte that is not still $00, and a
+    result without the totals asked for."""
+    ts = [e for e in entries if e["impl"] == "totals"]
+    if not ts:
+        return image
+    specs = {json.dumps(e.get("totals"), sort_keys=True) for e in ts}
+    if len(specs) != 1:
+        raise BuildError("totals entries disagree on the range or the totals: " + ", ".join(e["name"] for e in ts))
+    t = ts[0]["totals"]
+    lo, hi = (h(v) for v in t["range"].split("-"))
+    want_sum, want_xor = h(t["sum"]), h(t["xor"])
+    spare = [h(e["addr"]) for e in ts]
+    if len(spare) != 3:
+        raise BuildError(f"{len(spare)} totals entries: three are needed")
+    if any(image[a - base] != 0 for a in spare):
+        raise BuildError("a totals entry's byte is not $00 before it is set")
+    try:
+        out = balance(image, base, spare, want_sum, want_xor, lo, hi + 1)
+    except ValueError as err:
+        raise BuildError(f"totals entries: {err}") from None
+    if out is None or range_totals(out, base, lo, hi + 1) != (want_sum, want_xor):
+        raise BuildError(f"${lo:04X}-${hi:04X} cannot total ${want_sum:02X}/${want_xor:02X} with "
+                         + ", ".join(f"${a:04X}" for a in spare))
+    if [i for i in range(len(image)) if image[i] != out[i] and i + base not in spare]:
+        raise BuildError("setting the totals changed a byte that is not a totals entry")
+    return out
+
+
 def check_standalone(image: bytes, rows, target: dict, entries: list[dict]) -> list[str]:
     """Code that must work with another program in $D000-$F7FF (the Monitor
     and display in $F800-$FFFF, the internal ROM) may not name an address
@@ -873,6 +942,7 @@ def build(target_path: Path, out_dir: Path, asm_dir: Path) -> dict:
     errs += check_standalone(image, rows, target, entries)
     if errs:
         raise BuildError("image checks failed:\n  " + "\n  ".join(errs))
+    image = apply_totals(image, h(target["image"]["base"]), entries)
     return finish(target, target_path, entries, image, rows, syms, out_dir)
 
 

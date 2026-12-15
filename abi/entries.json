@@ -1630,6 +1630,25 @@
    "note": "SETTXT without the TXTSET read: whole-screen window, CV 23, BASL/BASH $07D0; returns A $D0, Y $07, X kept; no soft switch. AdventureToAtlantis, COMPUNAP, JigSaw."
   },
   {
+   "name": "TOTALS_FB3F",
+   "addr": "FB3F",
+   "kind": "data",
+   "impl": "totals",
+   "source": "owner decision 2026-12-15 (find neon's totals on OpenII's own image; set them last); tools/totalsweep.py on neon (dev, 73078b2484c7): sum $3E, and xor $36 or $96, both 'both right' by basic.corpus.026 answer 2's signs and answer 1's steady page 2",
+   "verify": false,
+   "totals": {
+    "range": "F800-FFFF",
+    "sum": "3E",
+    "xor": "36"
+   },
+   "note": "One of three unused bytes (1-byte gaps between fixed entries) that the build sets last so that $F800-$FFFF sums to $3E and XORs to $36 (modulo 256), the totals neon tests (basic.corpus.026). The values follow from the rest of the image and change with it; nothing reads these bytes but a total.",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-15",
+    "evidence": "owner decision 2026-12-15: neon's totals are abstract totals, not ROM bytes; find them by sweeping OpenII's own image and set them as a last build step"
+   }
+  },
+  {
    "name": "SETGR",
    "addr": "FB40",
    "kind": "call",
@@ -1831,6 +1850,25 @@
    "source": "FFIDX",
    "verify": true,
    "target": "NEWLINE"
+  },
+  {
+   "name": "TOTALS_FC65",
+   "addr": "FC65",
+   "kind": "data",
+   "impl": "totals",
+   "source": "owner decision 2026-12-15 (find neon's totals on OpenII's own image; set them last); tools/totalsweep.py on neon (dev, 73078b2484c7): sum $3E, and xor $36 or $96, both 'both right' by basic.corpus.026 answer 2's signs and answer 1's steady page 2",
+   "verify": false,
+   "totals": {
+    "range": "F800-FFFF",
+    "sum": "3E",
+    "xor": "36"
+   },
+   "note": "One of three unused bytes (1-byte gaps between fixed entries) that the build sets last so that $F800-$FFFF sums to $3E and XORs to $36 (modulo 256), the totals neon tests (basic.corpus.026). The values follow from the rest of the image and change with it; nothing reads these bytes but a total.",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-15",
+    "evidence": "owner decision 2026-12-15: neon's totals are abstract totals, not ROM bytes; find them by sweeping OpenII's own image and set them as a last build step"
+   }
   },
   {
    "name": "LF",
@@ -2161,6 +2199,25 @@
    "impl": "jump",
    "source": "REF82 p.221; TRM87",
    "verify": false
+  },
+  {
+   "name": "TOTALS_FF39",
+   "addr": "FF39",
+   "kind": "data",
+   "impl": "totals",
+   "source": "owner decision 2026-12-15 (find neon's totals on OpenII's own image; set them last); tools/totalsweep.py on neon (dev, 73078b2484c7): sum $3E, and xor $36 or $96, both 'both right' by basic.corpus.026 answer 2's signs and answer 1's steady page 2",
+   "verify": false,
+   "totals": {
+    "range": "F800-FFFF",
+    "sum": "3E",
+    "xor": "36"
+   },
+   "note": "One of three unused bytes (1-byte gaps between fixed entries) that the build sets last so that $F800-$FFFF sums to $3E and XORs to $36 (modulo 256), the totals neon tests (basic.corpus.026). The values follow from the rest of the image and change with it; nothing reads these bytes but a total.",
+   "approved": {
+    "by": "project owner",
+    "date": "2026-12-15",
+    "evidence": "owner decision 2026-12-15: neon's totals are abstract totals, not ROM bytes; find them by sweeping OpenII's own image and set them as a last build step"
+   }
   },
   {
    "name": "BELL",
