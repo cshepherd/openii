@@ -4,10 +4,19 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
-## 2026-12-15 — OTR-S1 to dev; basic.corpus.031
+## 2026-12-15 — basic.corpus.031 (Oregon Trail's disk 1); OTR-S1 moved by mistake, then back
 
-The owner moved Oregon Trail's disk 1 (OTR-S1, held out, both images) to
-dev on 2026-12-15, the seventh such ruling. The report: under an active
+**Correction, same day.** I took the report's "Oregon Trail (disk 1)" to
+be OpenII's OTR-S1 images and moved them to dev with the owner's yes. The
+answer's notes show the lab measured "Oregon Trail (Disk 1 of 2).dsk"
+(sha256 fafecf6c...), which OpenII's manifest does not have. Its title,
+"Oregon Trail", is a development title by our rule, and the OTR-S1 images
+cannot be run (runnable: false). So OTR-S1 went back to held-out, and the
+contract names the lab's image. Lesson: match a report's disk by hash or
+file name, not by a title that resembles it, before asking the owner to
+move anything.
+
+The original entry: The report: under an active
 ONERR, after the title's call to $F6B9 in line 1005, OpenII's program
 ends at the prompt; the reference goes on to line 1010 and calls $E306.
 Neither is listed in OpenII. The contract asks for both as interfaces,

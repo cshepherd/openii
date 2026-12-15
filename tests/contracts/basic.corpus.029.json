@@ -2,7 +2,7 @@
  "id": "basic.corpus.029",
  "description": "A ROM byte that a title reads as data and tests: SuperBase ][ (development partition). The lab's report of failures by cause (2026-12-14) says the title makes the same ROM calls on both machines but stays in 40 columns on OpenII because it needs the reference's byte at $FB12. The owner decided on 2026-12-14 that this one byte may cross as an interoperability requirement, by ticket, once there is a contract; and that the lab may state the value of a ROM byte a title tests. On OpenII's image at this contract's commit, $FB12 is not a fixed place: it is the second byte of a packed routine (A2TOA1) that the packer put at $FB11, after OpenII's signature at $FB09-$FB10, and its value is $3E. If the byte becomes a fixed value it will be a data entry at $FB12. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Asked for: the byte value or values the title accepts and how it tests them. Not asked for: any other ROM byte, ROM code, traces or title code.",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map; the owner's decisions of 2026-12-14 (the $FB12 byte by ticket once there is a contract; tested byte values may be stated). OpenII's value from its own image. SuperBase ][ is a development title by tools/corpus.py's rule.",
  "assert": {
   "outcome": "waits_for_key"
@@ -11,5 +11,20 @@
   "SuperBase ][ and the byte at $FB12: the value the reference holds there as the title reads it, and what the title tests: equality with that value, or a property of it (a bit, a range, a comparison with another byte); stated as the property and the values that pass. With OpenII's value, $3E, what the title does instead (the report: it stays in 40 columns).",
   "How the title reads it: from which RAM address or addresses, how many times, and at what point (frame or second, and the ROM calls just before). Whether it reads any other byte of $F800-$FFFF as data in the same test, named by address only, not by value.",
   "With $FB12 forced to the accepted value on OpenII's image at this contract's commit (MAME, as the lab forced $E005 for basic.corpus.023): does the title then switch to 80 columns and run on as on the reference, by 10, 20 and 40 s?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "The reference holds $C2 at $FB12 as the title reads it. The title accepts only that value: with each of the 256 values given to its one read of $FB12 on the reference (everything else unchanged), only $C2 took it into 80 columns, and the other 255 left it in 40 columns; so the test is in effect equality with $C2, not a bit or a range. With OpenII's value $3E given to that read on the reference, the title stays in 40 columns: at 20 s and 40 s it shows the same start screen laid out for 40 columns (the two header lines shortened) with the same prompts (Press ESC to Create a Training Disk, or Remove Program Disk, Insert Data Disk and Press Return) and waits there, where with $C2 it shows that screen in 80 columns from about 11 s on.",
+   "2": "Once, from the title's code at $22DD (RAM), at frame 670 (about 11.2 s after power-on), with the ROM mapped (not Language Card RAM). In the same frame, just before, the title reads $FBB3 twice, from $2130 and from $22D2. There were no ROM calls from RAM in the 70 frames before (frames 600-669); the first ROM call after the test is $FDED from $22FB with A $0C, in the same frame. Other bytes in the same test: $FBB3, as read from $22D2 is part of it: with that read given $00 or $FF instead (two values tried) the title also stayed in 40 columns. No other byte of $F800-$FFFF is read in that frame. Outside the test the title's code reads $FBB3 again many times from $7E5B (frames 672-700) and $FFA9 once from $7C30 (frame 677), and code at $9DA4 reads $FD6E once at frame 197, during the boot.",
+   "3": "Not measured yet: waits for the owner's approval of a run of OpenII's image (see notes)."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-15",
+  "notes": "FLAGGED FOR REVIEW: answer 1 states a ROM byte, $C2 at $FB12, as an interoperability requirement: SuperBase ][ reads it as data and accepts no other value. The owner decided on 2026-12-14 that this one byte may cross, by ticket, once there is a contract (CLAUDE.md's exception with review). No other ROM byte value is given: $FBB3, $FFA9 and $FD6E are named by address only. Reference only; question 3 needs a run of OpenII's image with $FB12 forced, which needs the owner's approval per build and has been asked for; a revised ticket will add it. The observed outcome is the cold start of reset.cold.prompt.001, as the contract asks."
+ }
 }
