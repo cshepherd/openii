@@ -1,0 +1,15 @@
+{
+ "id": "basic.corpus.033",
+ "description": "$FB51, which How About A Nice Game of Chess (development partition, image sha256 7e2e3774d1438561) calls in its boot, and which OpenII does not list. The lab's report of 2026-12-15 says that on OpenII's build of 2026-12-15 18:22 the call does not return and the title stops at the power-on banner, while on the 16:16 build it returned and the title went on as on the reference. basic.corpus.027 left $FB51 out because basic.timing.entries.001 times it, but that contract gives cycles only, not an interface. On OpenII's image at this contract's commit, $FB51 falls one byte inside a packed routine, where any layout change moves what runs. The same contract also times fourteen more addresses OpenII does not list: $C327, $C331, $C336 (the $C300 firmware), $C65C, $C65E (a slot ROM), $D412, $D64E, $D9B0, $E2DE, $E690, $E6D8, $E6E7, $E70C and $F21A. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "The lab's report on How About A Nice Game of Chess (2026-12-15, chess-opn11), handed over by the owner on 2026-12-15, as a map. OpenII's facts are from its own image and from basic.timing.entries.001 and basic.corpus.027. Nothing here is taken from the report as a fact.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "$FB51, as How About A Nice Game of Chess calls it in its boot. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page including the text window $20-$23, CH, CV and BASL/BASH, the screen by row and column, soft switches), whether it returns to its caller, and cycles. Give examples that show each result, including at least one with the window and cursor set to something other than their cold-start values before the call. Also the title's first call: RAM caller, A X Y P S on entry and on return.",
+  "For each of the fourteen other addresses basic.timing.entries.001 times that OpenII does not list ($C327, $C331, $C336, $C65C, $C65E, $D412, $D64E, $D9B0, $E2DE, $E690, $E6D8, $E6E7, $E70C, $F21A): whether any image in that contract's run enters it from RAM (a title's code: a call or jump whose source is a RAM address), and if so which images (by partition and sha256 prefix) and how often. Addresses only, plus the RAM caller of the first entry. Do not include entries made from the ROM itself (BASIC's own dispatch, a slot ROM calling its own code).",
+  "Whether How About A Nice Game of Chess enters any other unlisted address in $C100-$FFFF in its first 60 s on the reference (addresses only), so that one contract covers the title."
+ ]
+}

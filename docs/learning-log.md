@@ -4,6 +4,21 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — Chess's $FB51: timed is not listed (basic.corpus.033)
+
+The lab's report (a map, from the owner) on How About A Nice Game of Chess
+(dev, 7e2e3774d1438561) says its boot call to $FB51 returned on the 16:16
+build and does not return on the 18:22 one. $FB51 was never an entry:
+basic.corpus.027 left it out as "covered" by basic.timing.entries.001, which
+gives cycles only. It now falls one byte inside SCR2ASC, a packed routine.
+The pack 0 shifts from neon's totals and from 032 moved what runs there,
+and any layout change could have done the same.
+
+Lesson: an address counts as covered only when a contract gives its
+interface. basic.timing.entries.001 times fourteen more unlisted addresses,
+so basic.corpus.033 asks for $FB51's interface, and asks whether any title
+enters those fourteen from RAM.
+
 ## 2026-12-15 — TheCorrespondent's eight entries (basic.corpus.032)
 
 The lab's answers gave all eight interfaces, and each is now a listed entry:
