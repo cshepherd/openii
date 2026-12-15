@@ -4,6 +4,17 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — basic.corpus.029: SuperBase ][ and the byte at $FB12
+
+The report says SuperBase ][ stays in 40 columns on OpenII because it
+needs the reference's byte at $FB12. The owner decided on 2026-12-14 that
+the byte may cross by ticket once there is a contract. In OpenII $FB12 is
+not fixed: it is the operand byte ($3E) of A2TOA1, which the packer put at
+$FB11, after the signature at $FB09-$FB10. The contract asks for the
+accepted value and the property the title tests, how and when it reads
+it, and whether forcing that value on OpenII is enough. If it is, the byte
+becomes a data entry at $FB12.
+
 ## 2026-12-15 — modem_util: the prefix idiom works on OpenII; basic.corpus.028
 
 The report puts modem_util's first failure in BASIC.SYSTEM's handling of

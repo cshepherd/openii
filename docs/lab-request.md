@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-2 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+3 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.corpus.028
 
@@ -12,6 +12,17 @@ modem_util (development partition) stops at '?SYNTAX ERROR IN 30' on OpenII. The
   1. modem_util's line 30 as stored: anything beyond the statement form the report gives (further statements, a different separator, characters LIST does not show such as control characters inside or outside the quotes, or keywords stored differently from how they list), described as statement forms and character codes of non-printing characters, not as program bytes.
   2. On OpenII's image at this contract's commit (the lab runs it as it ran the 12-14 build): which statement of line 30 raises the error, and with which BASIC.SYSTEM command text (as BASIC.SYSTEM receives it through the output hook) if a command is involved; and on the reference, what that statement does and what the command text is.
   3. On the reference, at BASIC.SYSTEM's prompt after modem_util's program has stopped (or after the same program of our own: 10 PRINT CHR$(4)"PREFIX": INPUT P$: PRINT CHR$(4)"PREFIX"P$), with a program line entered and the next line typed at once (as MAME's natural keyboard types it): are all the keys of the next line kept, or are some lost, and how many.
+
+## basic.corpus.029
+
+A ROM byte that a title reads as data and tests: SuperBase ][ (development partition). The lab's report of failures by cause (2026-12-14) says the title makes the same ROM calls on both machines but stays in 40 columns on OpenII because it needs the reference's byte at $FB12. The owner decided on 2026-12-14 that this one byte may cross as an interoperability requirement, by ticket, once there is a contract; and that the lab may state the value of a ROM byte a title tests. On OpenII's image at this contract's commit, $FB12 is not a fixed place: it is the second byte of a packed routine (A2TOA1) that the packer put at $FB11, after OpenII's signature at $FB09-$FB10, and its value is $3E. If the byte becomes a fixed value it will be a data entry at $FB12. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Asked for: the byte value or values the title accepts and how it tests them. Not asked for: any other ROM byte, ROM code, traces or title code.
+
+- Source: The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map; the owner's decisions of 2026-12-14 (the $FB12 byte by ticket once there is a contract; tested byte values may be stated). OpenII's value from its own image. SuperBase ][ is a development title by tools/corpus.py's rule.
+- Setup: power on
+- Questions:
+  1. SuperBase ][ and the byte at $FB12: the value the reference holds there as the title reads it, and what the title tests: equality with that value, or a property of it (a bit, a range, a comparison with another byte); stated as the property and the values that pass. With OpenII's value, $3E, what the title does instead (the report: it stays in 40 columns).
+  2. How the title reads it: from which RAM address or addresses, how many times, and at what point (frame or second, and the ROM calls just before). Whether it reads any other byte of $F800-$FFFF as data in the same test, named by address only, not by value.
+  3. With $FB12 forced to the accepted value on OpenII's image at this contract's commit (MAME, as the lab forced $E005 for basic.corpus.023): does the title then switch to 80 columns and run on as on the reference, by 10, 20 and 40 s?
 
 ## monitor.carry.001
 
