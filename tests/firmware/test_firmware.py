@@ -122,6 +122,23 @@ class TestReset(unittest.TestCase):
         self.assertTrue(sw.text)
         self.assertTrue(sw.mixed, "MIXED is left alone (reset.warm.basic.001 answer 6)")
 
+    def test_a_jump_to_the_reset_vector_puts_the_memory_switches_back(self):
+        # without the hardware's reset (a program's JMP ($FFFC)), the
+        # firmware's own writes to $C000-$C00E do it
+        m = Machine()
+        m.boot(stop_when_waiting=True)
+        sw = m.bus.sw
+        for a in (0xC001, 0xC003, 0xC005, 0xC007, 0xC009, 0xC00B, 0xC00D, 0xC00F):
+            m.bus.write(a, 0)
+        self.assertTrue(sw.slotc3rom and sw.col80 and sw.altchar)
+        m.cpu.reset()                             # the CPU's half only: the bus keeps its switches
+        r = m.run(2_000_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertEqual({k: getattr(sw, k) for k in ("store80", "ramrd", "ramwrt", "intcxrom", "altzp",
+                                                        "slotc3rom", "col80", "altchar")},
+                         dict.fromkeys(("store80", "ramrd", "ramwrt", "intcxrom", "altzp",
+                                        "slotc3rom", "col80", "altchar"), False))
+
     def test_reset_with_language_card_ram_mapped_still_uses_rom(self):
         m = Machine()
         m.bus.read(0xC083)

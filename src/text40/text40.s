@@ -186,6 +186,13 @@ HOME_I      LDA   WNDTOP
             BIT   RD80VID           ; the 80-column display: its column too
             BPL   CLREOP_I          ;   (CH alone would not move it)
             STZ   COL80
+* After the clear, CH := $057B and $05FB := CV: a window past column 79
+* blanks the screen holes too, and then CH is $A0 (text80.window.002).
+            JSR   CLREOP_I
+            LDA   COL80
+            STA   CH
+            JSR   ROWCV
+            BRA   VTABAY
 * CLREOP: blank from the cursor to the end of the window.  The cursor stays.
 * Preserves X.
 CLREOP_I    LDA   CV
@@ -247,17 +254,31 @@ BAS2CALC    JSR   BASCALW           ; A = BASL
 * (W+1)/2 bytes from BASL in auxiliary memory and the first W/2 in main
 * memory.  That is right for an even left edge.  From an odd one the window
 * starts a column later and the halves change places (text80.window.001
-* answer 4): not done here yet, for room; the rows moved are one column
-* to the left of the window.
+* answer 4): main memory's first (W+1)/2 bytes, and auxiliary memory's
+* bytes 1 to W/2, its byte 0 being the column left of the window: copied
+* with the rest and put back.  (From an even edge byte 0 is written
+* again with what it was copied as.)
 COPYROW     LDA   WNDWDTH
             BIT   RD80VID
             BPL   :all              ; 40 columns: WNDWDTH bytes
             LSR                     ; W/2; C: an odd width
-            PHA
-            ADC   #$00              ; (W+1)/2
+            PHA                     ; main memory's count
+            ADC   #$00              ; (W+1)/2: auxiliary memory's
             TAY
             STA   HISCR
+            LDA   WNDLFT
+            LSR
+            LDA   (BASL)            ; an even edge: byte 0 as copied
+            BCC   :keep
+            PLA                     ; an odd edge: W/2 + 1 in auxiliary
+            PHY                     ;   memory, then (W+1)/2 in main
+            TAY
+            INY
+            LDA   (BAS2L)           ; the byte left of the window, kept
+:keep       PHA
             JSR   :run
+            PLA
+            STA   (BAS2L)
             STA   LOWSCR
             PLA
 :all        TAY

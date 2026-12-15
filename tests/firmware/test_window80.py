@@ -217,13 +217,12 @@ class TestLeftEdge(unittest.TestCase):
         self.scrolled(20, 39)
         self.scrolled(0, 1)
 
-    @unittest.expectedFailure
     def test_scroll_from_an_odd_left_edge(self):
-        # NOT MET, for room (COPYROW, text40.s): the reference moves columns
-        # 21 to 60; OpenII moves 20 to 59 and blanks the bottom row in 21 to
-        # 60.  About 20 bytes of the Monitor's region, which has them only
-        # in pieces.
+        # columns 21 to 60 move, and nothing either side of them
         self.scrolled(21)
+        self.scrolled(21, 39)
+        self.scrolled(1, 1)
+        self.scrolled(3, 2)
 
     def test_the_count_is_from_the_left_edge(self):
         s = Session()
@@ -307,9 +306,8 @@ class TestPastColumn79(unittest.TestCase):
     def test_scroll_moves_both_pieces(self):
         self.scrolled(20)
 
-    @unittest.expectedFailure
     def test_scroll_past_column_79_from_an_odd_left_edge(self):
-        self.scrolled(21)                                           # NOT MET: as TestLeftEdge's
+        self.scrolled(21)
 
     HOLES = [base + 0x78 + i for base in range(0x0400, 0x0800, 0x80) for i in range(8)]
 
@@ -337,13 +335,12 @@ class TestPastColumn79(unittest.TestCase):
                 want[r] = span(0, 3 + (left & 1)) + want[r]
             self.assertEqual(blank(m), want, left)
 
-    @unittest.expectedFailure
     def test_what_that_home_leaves_in_ch_and_05fb(self):
-        # NOT MET: the reference leaves CH $A0 (what the clear put in $057B)
-        # and writes $05FB after the clear ($00).  OpenII's HOME sets CH 0
-        # before the clear and does not write $05FB.
-        m = self.full_height_home(20)
-        self.assertEqual((m.peek(CH)[0], m.bus.main[0x05FB]), (0xA0, 0x00))
+        # CH is $A0, what the clear put in $057B, and $05FB is written after
+        # the clear ($00)
+        for left in (20, 21):
+            m = self.full_height_home(left)
+            self.assertEqual((m.peek(CH)[0], m.bus.main[0x05FB]), (0xA0, 0x00), left)
 
     def test_a_window_that_ends_at_column_79_does_none_of_it(self):
         m = lettered(21, width=59)

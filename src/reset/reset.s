@@ -26,20 +26,15 @@ INITIO      LDA   #$FF
 RESET_I     CLD
             LDX   #$FF
             TXS
-            STA   CLR80STORE
-            STA   RDMAINRAM
-            STA   WRMAINRAM
-            STA   SETSLOTCX
-            STA   SETSTDZP
-            STA   SETINTC3
-            STA   CLR80COL
-            STA   CLRALTCHAR
+            LDY   #CLRALTCHAR-CLR80STORE  ; $C00E-$C000, the even ones:
+:sw         STA   CLR80STORE,Y      ;   80STORE off, main memory read and
+            DEY                     ;   written, slot ROMs, main zero page,
+            DEY                     ;   slot 3's ROM, 40 columns, the
+            BPL   :sw               ;   primary character set
             LDA   LCROMWBK2         ; ROM read, RAM write, bank 2 (TRM87 p.93)
             LDA   LCROMWBK2
-            LDA   CLRAN0            ; annunciators 0, 1 off; 2, 3 on (p.93)
-            LDA   CLRAN1
-            LDA   SETAN2
-            LDA   SETAN3
+            JSR   SETTX36           ; annunciators 0, 1 off; 2, 3 on (p.93):
+*                                     $FB36's (its text window, INITIO's too)
             BIT   KBDSTRB
             BIT   CLRROM            ; peripheral $C800 ROMs off
             JSR   INITIO            ; cursor at the bottom (p.93): SETTXT
@@ -55,15 +50,12 @@ RESET_I     CLD
 * Ctrl-Reset goes to BASIC's warm start ($E003, a fixed entry): measured
 * after the no-card start (reset.warm.basic.001 answer 2).  Written before
 * the slot scan; a card that boots sets its own (DOS 3.3 does).
-COLD        LDA   #<BASIC_WARM
-            STA   SOFTEV
-            LDA   #>BASIC_WARM
-            STA   SOFTEV+1
-            JSR   SETPWRC  
-            LDA   #<BRKDEF          ; the documented normal value, $FA59
-            STA   BRKV
-            LDA   #>BRKDEF
-            STA   BRKV+1
+COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
+:vec        LDA   COLDVEC,X         ;   COLDVEC; X ends $FF
+            STA   BRKV,X
+            DEX
+            BPL   :vec
+            JSR   SETPWRC
 * The banner as $FB60 draws it, which leaves the cursor at the window's
 * top left (monitor.fb60.banner.001 answer 3): a boot block finds CH and
 * CV 0 and BASL $0400 (reset.slotboot.002 answer 1).
@@ -73,6 +65,9 @@ COLD        LDA   #<BASIC_WARM
 * (reset.cold.prompt.001 answer 1).  $E000 is a fixed entry, so this
 * names nothing in $D000-$F7FF (reset.f8only.001).
             JMP   BASIC_COLD
+* BRKV: the documented normal value, $FA59; SOFTEV: BASIC's warm start.
+COLDVEC     DA    BRKDEF
+            DA    BASIC_WARM
 
 *@unit
 * SLOTBOOT: jump to the first slot, 7 down to 1, whose ROM carries the

@@ -40,8 +40,7 @@ ROWCV       LDY   CV
 * Preserves X; clobbers Y.
 CLRCOL      BIT   RD80VID
             BPL   CURCOL
-            LDY   CV
-            STY   ROW80
+            JSR   ROWCV
             LDA   CH
             CMP   CHSEEN
             BEQ   CURCOL

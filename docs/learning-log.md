@@ -4,6 +4,42 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-14 — text80.window.002 met: odd-edge scroll, full-height HOME
+
+The last two expected failures in test_window80 now pass.
+- **COPYROW (SCROLL, SCROLLDN) from an odd left edge.** Window column 0
+  is in main memory, so main memory gets the first (W+1)/2 bytes and
+  auxiliary memory bytes 1 to W/2. Auxiliary byte 0 belongs to the column
+  left of the window. It is copied with the rest and then put back: one
+  shared run, with the byte saved before it and written after it. From an
+  even edge the saved byte is the source's own byte 0, so writing it again
+  changes nothing. +17 bytes.
+- **HOME on the 80-column display** clears first, then sets CH := $057B
+  and $05FB := CV. A window that reaches past column 79 from row 0 blanks
+  the screen holes, so CH ends at $A0, as the reference leaves it. +13.
+
+**Room, in the Monitor's pack** (it needs about 45 bytes of slack to pack;
+the gaps are small):
+- RESET writes $C000-$C00E (the even addresses) in a loop, -15. All eight
+  are written now; INITIO writes two of them again.
+- RESET reads the annunciators through $FB36 (SETTX36), whose text-mode
+  and window work INITIO redoes right after, -9. With 80 columns already
+  off, its SETWND writes no $057B.
+- COLD sets BRKV and SOFTEV ($3F0-$3F3) from a 4-byte table, -5.
+- CLRCOL calls ROWCV instead of repeating it, -2.
+HMTAB went back to BASIC's pack; HCOLADJ stayed in the Monitor's. Slack:
+Monitor 47, BASIC 61.
+
+**Mutations.** Caught: the byte-0 restore read from the wrong row;
+auxiliary memory one byte short; HOME without CH or without $05FB;
+CLRCOL without $05FB; RESET without the annunciators; COLD one byte short
+or shifted. "RESET skips $C00A" passed every test, before this change as
+well: the harness's reset line clears the memory switches itself. A new
+test sets all eight, resets only the CPU (as a JMP ($FFFC) would) and
+checks that they are clear. One mutation survives because it is
+equivalent: a single DEY also writes the odd addresses, but each one is
+followed by its even partner, so every switch still ends up off.
+
 ## 2026-12-14 — $F504 fits: 27 bytes from OpenII's own Applesoft code
 
 Entries 221 of 224; basic.corpus.025 is met in full. Image 16,000 bytes
