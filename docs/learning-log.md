@@ -4,9 +4,10 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
-## 2026-12-15 — TheCorrespondent to dev; Word Attack! deferred
+## 2026-12-15 — TheCorrespondent to dev; snapshot cracks are not fixed
 
-From the owner, the lab's report on both (a map). Both are held-out titles.
+From the owner, the lab's report on TheCorrespondent and Word Attack! (a
+map). Both are held-out titles.
 
 - TheCorrespondent matched on the 12-14 build and now stops at $E74F, a
   3-byte gap between $E74C and $E752 since the BASIC entries of this week.
@@ -14,11 +15,20 @@ From the owner, the lab's report on both (a map). Both are held-out titles.
   to serve. The owner moved it to dev; basic.corpus.032 asks for all
   eight interfaces, so that they are fixed before a layout change moves
   them.
-- Word Attack! stays held-out and is deferred, as Visible Computer is,
-  until BASIC is compacted: its disk is a snapshot of a running BASIC
-  program that resumes in the middle of the reference's BASIC routines.
-  The owner's view: both are snapshots, and clean copies of these titles
-  would likely not have the problem.
+- The owner's ruling, the same day: snapshot-based cracks, disks made by
+  dumping a running machine (an F8 ROM reset dump, a Wildcard-style NMI
+  dump) that restore memory and a saved stack and resume in the middle of
+  the reference's routines, will not be fixed. Matching the stack frames
+  they set up is not realistic, and software-preservation archives very
+  likely hold clean copies from disk flux. Word Attack! (it resumes at
+  three points inside the reference's BASIC) stays held-out under this
+  ruling, and so does Visible Computer, which until now was waiting for
+  BASIC to be compacted (2026-12-13, below). This is not a feature drop:
+  the firmware loses nothing.
+- TheCorrespondent is probably a Wildcard dump too, but it fails by
+  calling an unlisted entry, not by resuming mid-routine, so the owner
+  let basic.corpus.032 go ahead: the title may still be fixed from its
+  answers.
 
 ## 2026-12-15 — neon's totals, set last
 
@@ -881,7 +891,7 @@ both to development the same day, as HealthTest and best_of_muse before
 them (SEEN in tools/corpus.py); the LIST question then went into
 basic.corpus.025. Held-out is 364 runnable titles now, development 1,426.
 Visible Computer is left alone: it waits for the BASIC region to be
-compacted.
+compacted. (Superseded 2026-12-15: as a snapshot crack it is not fixed.)
 
 Entries 212; contracts 179 to 181, 178 reference-measured and three
 pending; tests 771 to 773.
