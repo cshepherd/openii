@@ -549,6 +549,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   (TestCorpus018 checks its S)
             if e["name"] == "BAS_F6B9":    # two expressions through CHRGET
                 continue                   #   (TestCorpus031 checks its S)
+            if e["name"] in ("BAS_DEB2", "BAS_E74F"):  # an expression through CHRGET
+                continue                   #   (TestCorpus032 checks their S)
             m = text_machine()
             m.bus.type_keys("\r")
             m.poke(0x3C, [0x00, 0x10, 0x0F, 0x10, 0, 0, 0x00, 0x20])   # A1 A2 A3 A4 for MOVE/VERIFY

@@ -666,10 +666,16 @@ SGN         JSR   SIGN
 FLOAT       STA   FACHO                  ; PUT [ACCA] IN HIGH ORDER.
             STZ   {FACHO+$01}
             LDX   #$88                   ; GET THE EXPONENT.
-* FLOAT THE SIGNED NUMBER IN FAC.
-FLOATS      LDA   FACHO
-            EOR   #$FF
-            ROL                          ; GET COMP OF SIGN IN CARRY.
+* FLOAT THE SIGNED NUMBER IN FAC.  OpenII: entered with A = FACHO (FLOAT
+* and GIVAYF both have it there), so the carry comes from A, and the BIT #
+* skips FLTPOS's SEC.
+FLOATS      EOR   #$FF
+            ASL                          ; GET COMP OF SIGN IN CARRY.
+            DB    $89                    ; BIT #: skips the SEC (C kept)
+* OpenII: FLTPOS ($EB9D): $9E-$9F as an unsigned 16-bit number, X the
+* exponent ($90 for the value itself), always positive (basic.corpus.032
+* answer 2).
+FLTPOS      SEC
 FLOATC      LDA   #$00                   ; ZERO [ACCA] BUT NOT CARRY.
             STA   FACLO
             STA   FACMO

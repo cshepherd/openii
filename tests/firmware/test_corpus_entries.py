@@ -4324,3 +4324,200 @@ class TestCorpus031(Entries):
     def test_e306_at_the_prompt_is_an_illegal_direct_error(self):
         self.m.poke(CURLIN, [0x00, 0xFF])
         self.error(self.call("BAS_E306"), "?ILLEGAL DIRECT ERROR")
+
+
+class TestCorpus032(Entries):
+    """basic.corpus.032: the eight ROM entries TheCorrespondent uses. Direct
+    calls as the lab made them (S $F0; FAC $9D-$A2, $AC its rounding byte;
+    FORPNT $85-$86; INDEX $5E-$5F)."""
+
+    FAC, FACOV, FORPNT, INDEX = 0x9D, 0xAC, 0x85, 0x5E
+    MULTK, MINUTK = PLUSTK + 2, PLUSTK + 1
+    HOOK = [0x8E, 0x3F, 0x03, 0xAE, 0x3E, 0x03, 0x9D, 0x40, 0x03,
+            0xEE, 0x3E, 0x03, 0xAE, 0x3F, 0x03, 0x60]
+
+    def hook(self):
+        m = self.m
+        m.poke(0x0310, self.HOOK)
+        m.poke(0x033E, [0])
+        m.poke(0x36, [0x10, 0x03])
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+
+    def sent(self) -> bytes:
+        return bytes(self.m.peek(0x0340, self.m.peek(0x033E)[0]))
+
+    # ---- $E74F (answer 1): GETBYT, 3 cycles more
+
+    def test_e74f_reads_a_byte_as_getbyt_does(self):
+        m = self.m
+        star, plus = bytes([self.MULTK]), bytes([PLUSTK])
+        for text, x, a, used in ((b"123:", 0x7B, 0x3A, 3), (b"255:", 0xFF, 0x3A, 3), (b"0:", 0x00, 0x3A, 1),
+                                 (b"2" + star + b"3" + plus + b"1:", 0x07, 0x3A, 5), (b"1.9:", 0x01, 0x3A, 3),
+                                 (b"99", 0x63, 0x00, 2)):
+            with self.subTest(text=text):
+                self.text(text)
+                r = self.call("BAS_E74F", a=0x00, x=0x11, y=0x14, p=0xE7)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.x, r.a, r.y, r.p & 0xC3), (x, a, 0x00, 0x03), "C and Z set, N and V clear")
+                self.assertEqual(r.sp, 0xF0, "S as before")
+                self.assertEqual(word(m, TXTPTR), TXT + used)
+                self.text(text)
+                g = self.call("BAS_E6F8", a=0x00, x=0x11, y=0x14, p=0xE7)
+                self.assertEqual((g.x, g.a, g.y, g.p), (r.x, r.a, r.y, r.p), "as $E6F8")
+
+    def test_e74f_errors_as_getbyt_does(self):
+        for text, err in ((b"256", "?ILLEGAL QUANTITY ERROR"), (bytes([self.MINUTK]) + b"1", "?ILLEGAL QUANTITY ERROR"),
+                          (b"A$", "?TYPE MISMATCH ERROR"), (b"", "?SYNTAX ERROR")):
+            with self.subTest(text=text):
+                self.text(text)
+                self.error(self.call("BAS_E74F"), err)
+
+    # ---- $DA63 (answer 2): the FAC into the variable at FORPNT, by N
+
+    def test_da63_stores_a_real_with_n_clear(self):
+        m = self.m
+        for f, ov, a_in, stored in ((fac(112), 0x00, 0x00, [0x87, 0x60, 0, 0, 0]),
+                                    (fac(-112), 0x00, 0x80, [0x87, 0xE0, 0, 0, 0]),
+                                    ([0x81, 0x80, 0x00, 0x00, 0xFF, 0x00], 0x80, 0x00, [0x81, 0x00, 0x00, 0x01, 0x00])):
+            with self.subTest(f=f):
+                m.poke(self.FAC, f)
+                m.poke(self.FACOV, [ov])
+                m.poke(self.FORPNT, [0x00, 0x41])
+                m.poke(0x4100, [0xEE] * 5)
+                r = self.call("BAS_DA63", a=a_in, x=0x70, y=0x00, p=0x36)   # N clear (A $80: the flag counts)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x4100, 5)), stored)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0x80), (stored[0], 0x00, 0x00, 0x80))
+                self.assertEqual(word(m, self.INDEX), 0x4100)
+
+    def test_da63_stores_an_integer_with_n_set(self):
+        m = self.m
+        for value, stored in ((112, [0x00, 0x70]), (-112, [0xFF, 0x90])):
+            with self.subTest(value=value):
+                m.poke(self.FAC, fac(value))
+                m.poke(self.FACOV, [0])
+                m.poke(self.FORPNT, [0x00, 0x41])
+                m.poke(0x4100, [0xEE] * 3)
+                r = self.call("BAS_DA63", a=0x00, p=0xB4)                        # N set
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x4100, 3)), stored + [0xEE])
+                self.assertEqual(r.a, stored[1], "A = the low byte")
+                self.assertEqual(list(m.peek(0x9E, 4)), [0xFF, 0xFF] + stored if value < 0 else [0, 0] + stored)
+        m.poke(self.FAC, fac(40000))
+        self.error(self.call("BAS_DA63", p=0xB4), "?ILLEGAL QUANTITY ERROR")
+
+    # ---- $DAD2 (answer 2): a carriage return
+
+    def test_dad2_sends_one_return(self):
+        for x, y, p in ((0x00, 0x04, 0x33), (0x5A, 0xA5, 0xE4)):
+            with self.subTest(p=p):
+                self.hook()
+                r = self.call("BAS_DAD2", a=0xD4, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.sent(), b"\x8d")
+                self.assertEqual((r.x, r.y, r.p & 0x07), (x, y, 0x01 | (p & 0x04)), "X Y kept, C set, Z clear, I kept")
+
+    # ---- $DEB2 (answer 2): an expression in parentheses
+
+    def test_deb2_evaluates_in_parentheses(self):
+        m = self.m
+        plus = bytes([PLUSTK])
+        for text, f, a, used, zc in ((b"(65532),", [0x90, 0xFF, 0xFC, 0x00, 0x00], 0x2C, 7, 0x01),
+                                     (b"(2" + plus + b"3):", [0x83, 0xA0, 0x00, 0x00, 0x00], 0x3A, 5, 0x03),
+                                     (b"(7)1", [0x83, 0xE0, 0x00, 0x00, 0x00], 0x31, 3, 0x00)):
+            with self.subTest(text=text):
+                self.text(text)
+                r = self.call("BAS_DEB2", a=0x00, x=0xA6, y=0x00, p=0xE7)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(self.FAC, 5)), f)
+                self.assertEqual((r.a, r.x, r.y, word(m, TXTPTR)), (a, 0x00, 0x00, TXT + used))
+                self.assertEqual(r.p & 0x83, zc, "N clear, Z and C as CHRGET leaves them")
+                self.assertEqual(r.sp, 0xF0, "S as before")
+
+    def test_deb2_needs_both_parentheses(self):
+        for text in (b"7)", b"77)", b"(7:"):
+            with self.subTest(text=text):
+                self.text(text)
+                self.error(self.call("BAS_DEB2"), "?SYNTAX ERROR")
+
+    # ---- $E07D (answer 2): a capital letter?
+
+    def test_e07d_sets_carry_for_capital_letters_only(self):
+        for a in range(256):
+            r = self.call("BAS_E07D", a=a, x=0x35, y=0x01, p=0x31 if a & 1 else 0x70)
+            self.assertEqual((r.a, r.x, r.y, r.p & 0x01), (a, 0x35, 0x01, int(0x41 <= a <= 0x5A)), hex(a))
+
+    # ---- $E6DC (answer 2): the string at $A0-$A1 freed, its length returned
+
+    def desc(self, at: int, tempp: int, lastpt: int, fretop: int):
+        m = self.m
+        m.poke(at, [0x05, 0x00, 0x43])                         # 5 bytes at $4300
+        m.poke(0xA0, [at & 0xFF, at >> 8])
+        m.poke(TEMPPT, [tempp])
+        m.poke(LASTPT, [lastpt, 0x00])
+        m.poke(FRETOP, [fretop & 0xFF, fretop >> 8])
+        m.poke(VALTYP, [0xFF])
+
+    def test_e6dc_returns_the_length_and_frees(self):
+        m = self.m
+        for at, tempp, lastpt, fretop, want_tp, want_lp, want_fretop in (
+                (0x4200, 0x58, 0x55, 0x9000, 0x58, 0x55, 0x9000),     # not a temporary
+                (0x0055, 0x58, 0x55, 0x9000, 0x55, 0x52, 0x9000),     # the newest temporary
+                (0x0055, 0x58, 0x55, 0x4300, 0x55, 0x52, 0x4305)):    # ... and the lowest string
+            with self.subTest(at=at, fretop=fretop):
+                self.desc(at, tempp, lastpt, fretop)
+                r = self.call("BAS_E6DC", a=0x04, x=0x00, y=0xFF, p=0x30)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.y, r.x, m.peek(VALTYP)[0], r.p & 0x82), (5, 5, 0, 0, 0x00))
+                self.assertEqual(word(m, self.INDEX), 0x4300)
+                self.assertEqual((m.peek(TEMPPT)[0], m.peek(LASTPT)[0], word(m, FRETOP)), (want_tp, want_lp, want_fretop))
+        self.desc(0x4200, 0x58, 0x55, 0x9000)
+        m.poke(0x4200, [0x00])
+        r = self.call("BAS_E6DC")
+        self.assertEqual((r.a, r.y, r.p & 0x82), (0, 0, 0x02), "length 0: Z set")
+
+    # ---- $EB9D (answer 2): a 16-bit whole number into the FAC
+
+    def test_eb9d_floats_an_unsigned_number(self):
+        m = self.m
+        # P is given in full for 112 ($B0) and zero ($33); for the others, N and Z.
+        for x, hi_lo, f, a, mask, nzc in ((0x90, 0x0070, [0x87, 0xE0, 0x00], 0x87, 0x83, 0x80),
+                                          (0x90, 0x1234, [0x8D, 0x91, 0xA0], 0x8D, 0x82, 0x80),
+                                          (0x90, 0xFFFF, [0x90, 0xFF, 0xFF], 0x90, 0x82, 0x80),
+                                          (0x90, 0x8000, [0x90, 0x80, 0x00], 0x90, 0x82, 0x80),
+                                          (0x88, 0x0070, [0x7F, 0xE0, 0x00], 0x7F, 0x82, 0x00),
+                                          (0x90, 0x0000, [0x00], 0x00, 0x83, 0x03)):
+            for a_in, p_in in ((0x00, 0x32), (0xFF, 0xE7)):
+                with self.subTest(hi_lo=hex(hi_lo), x=x, p=p_in):
+                    m.poke(self.FAC, [0x55, hi_lo >> 8, hi_lo & 0xFF, 0x66, 0x77, 0xFF])
+                    m.poke(self.FACOV, [0x88])
+                    r = self.call("BAS_EB9D", a=a_in, x=x, y=0x2B, p=p_in)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual(list(m.peek(self.FAC, len(f))), f)
+                    if f != [0x00]:
+                        self.assertEqual(list(m.peek(0xA0, 3)) + [m.peek(self.FACOV)[0]], [0, 0, 0, 0])
+                    self.assertEqual((r.a, r.y, r.p & mask), (a, 0x00, nzc), "N from A; Z and C set for zero")
+
+    # ---- $FFA7 (answer 2): hex digits from the input buffer into A2
+
+    def test_ffa7_reads_hex_into_a2(self):
+        m = self.m
+        hi = lambda s: bytes(c | 0x80 for c in s)
+        for buf, y, a2, x, y_out in ((hi(b"1F3\r"), 0, 0x01F3, 1, 4), (hi(b"ABCD\r"), 0, 0xABCD, 1, 5),
+                                     (hi(b"12345\r"), 0, 0x2345, 1, 6), (hi(b"G\r"), 0, 0x0000, 0, 1),
+                                     (hi(b" 12\r"), 0, 0x0000, 0, 1), (hi(b"XX7F,"), 2, 0x007F, 1, 5),
+                                     (hi(b"67") + b"\x00", 0, 0x0067, 1, 3)):
+            for x_in in (0x2B, 0x00):
+                with self.subTest(buf=buf, x=x_in):
+                    m.poke(0x0200, buf)
+                    m.poke(0x3E, [0x5A, 0xA5])
+                    m.poke(0x3C, [0x11, 0x22])
+                    r = self.call("MON_FFA7", a=0x00, x=x_in, y=y, p=0x32)
+                    self.assertEqual(r.outcome, RETURNED, r.detail)
+                    self.assertEqual((word(m, 0x3E), r.x, r.y), (a2, x, y_out))
+                    self.assertEqual(r.p & 0x04, 0x00, "I as on entry")
+                    self.assertEqual(word(m, 0x3C), 0x2211, "A1 untouched")
+        m.poke(0x0200, hi(b"5\r"))
+        r = self.call("MON_FFA7", a=0x00, x=0x2B, y=0, p=0x36)
+        self.assertEqual(r.p & 0x04, 0x04, "I as on entry")

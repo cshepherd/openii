@@ -4,6 +4,46 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — TheCorrespondent's eight entries (basic.corpus.032)
+
+The lab's answers gave all eight interfaces, and each is now a listed entry:
+
+- $E74F is COMBYT's `JMP GETBYT`. With GETNUM and COMBYT in a unit of
+  their own, pinned at $E746, it costs no bytes, and it is GETBYT three
+  cycles later, as measured. GETADR ($E752) became a unit of its own: since
+  $E764 (PEEK) was listed, its body could not sit under $E752.
+- $DA63 (QINTGR), $DEB2 (PARCHK) and $DAD2 (CRDO, by a JMP) are existing
+  routines. ISLETC ($E07D) became a unit of its own, so that it sits on its
+  entry instead of behind a JMP.
+- $E6DC is LEN1's FREFAC half: `LEN1 JSR CHKSTR` now falls into
+  `LENFAC JSR FREFAC`, at the same cost.
+- $EB9D floats $9E-$9F as a positive number. FLOATS now takes A = FACHO (its
+  two callers both have it in A) and skips FLTPOS's `SEC` with a BIT #
+  byte, so the routine is the same size.
+- $FFA7 is GETHEX, a 10-byte wrapper around the Monitor's own hex reader in
+  the internal ROM. MGETNUM0 sets A2 to $0000 first, because the interface
+  always writes A2, while the Monitor's MGETNUM keeps A2 when there is no
+  number. The wrapper then turns MGETNUM's carry into X = 0 or 1 and steps
+  Y past the stopping character. Lower case was not measured; OpenII
+  accepts a-f, as its Monitor does.
+
+Packing lessons:
+- Pack 1 first failed with 48 bytes slack: a 16-byte unit had a largest gap
+  of 15. The COMBYT arrangement gained 6 bytes and it packed (63 free now,
+  up from 57).
+- Pack 0 failed twice by one byte, with 29 and 34 slack, and a search 30
+  times larger did not help. What worked was filling the 25 bytes before
+  $FFA7 with HCALLX (17) and MONLINE (8) instead of a spare byte, then
+  splitting CMD_GO's 17 bytes into 11 and 6 (GOCALL, reached only by JSR).
+  Free cuts in units of a size that keeps missing help more than search
+  budget. Pack 0 has 34 free, c3 and cx 2 each.
+
+In MAME, TheCorrespondent (dev, 26e199efc2fed199) reaches its editor by
+60 s, with no unsupported-entry stop. The tests are TestCorpus032 in
+test_corpus_entries, and eleven same-size mutations were each caught (one
+needed a "77)" case added). The stack-balance test skips $DEB2 and $E74F,
+which evaluate through CHRGET; TestCorpus032 checks their S.
+
 ## 2026-12-15 — TheCorrespondent to dev; snapshot cracks are not fixed
 
 From the owner, the lab's report on TheCorrespondent and Word Attack! (a

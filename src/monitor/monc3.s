@@ -24,7 +24,10 @@ ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_SET,ICMD_SET
             ERR   *-ICMDTAB-CMDCXN-CMDCXN     ; one entry a CMDCHARS character before CMDCXN
 
 * MGETNUM: hex digits at INBUF,Y into A2 (the last four count).  C=1 if there
-* was at least one.  Returns Y past them.  Clobbers A, X.
+* was at least one.  Returns Y past them.  Clobbers A, X.  MGETNUM0 (for
+* GETHEX, $FFA7) first sets A2 to $0000, so it is written with no digit too.
+MGETNUM0    STZ   A2L
+            STZ   A2H
 MGETNUM     LDX   #0
 :digit      LDA   INBUF,Y
             JSR   UPCASE

@@ -291,6 +291,16 @@
    "note": "TXTPTR := TXTPTR + Y; A = the new low byte, C the carry into the high byte; X, Y kept. FlyingColorsIIIb, iwtoolkit, WingsOutOfShadow."
   },
   {
+   "name": "BAS_DA63",
+   "addr": "DA63",
+   "kind": "call",
+   "impl": "jump",
+   "target": "QINTGR",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Stores the FAC into the numeric variable FORPNT points at: N clear a 5-byte real (rounded by $AC; INDEX = FORPNT, A = the exponent byte, X Y $00, N set), N set a 2-byte integer high first (?ILLEGAL QUANTITY outside -32768..32767). A, X, Y, VALTYP not used. TheCorrespondent calls and jumps to it."
+  },
+  {
    "name": "BAS_DA65",
    "addr": "DA65",
    "kind": "call",
@@ -309,6 +319,16 @@
    "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Integer store without the conversion: $A0 (high), $A1 (low) to (FORPNT); A low byte, Y 1. f15se."
+  },
+  {
+   "name": "BAS_DAD2",
+   "addr": "DAD2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CRDO",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Prints a carriage return ($8D through CSW); X and Y kept, C set, Z clear; A changed (not measured exactly)."
   },
   {
    "name": "BAS_DAD7",
@@ -439,6 +459,16 @@
    "note": "ARISGN $AB := A EOR FACSGN; returns A = FACEXP, N and Z from it; X, Y and the FAC unchanged. DARKHORN, MatheMagic, tasc-compiler, PEARL1, MindProber."
   },
   {
+   "name": "BAS_DEB2",
+   "addr": "DEB2",
+   "kind": "call",
+   "impl": "jump",
+   "target": "PARCHK",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "One expression in parentheses from TXTPTR on '(': the value in the FAC (or VALTYP $FF and $A0-$A1 a string descriptor); TXTPTR after ')', A that character, X Y $00, N clear, Z C as CHRGET leaves them; ?SYNTAX ERROR without the parentheses."
+  },
+  {
    "name": "BAS_DEB8",
    "addr": "DEB8",
    "kind": "call",
@@ -547,6 +577,16 @@
    "verify": true,
    "target": "WARMST",
    "note": "Applesoft warm start (Monitor ctrl-C). Its third byte, $E005, is $D4: best_of_muse reads it and goes on only for that value (found by tools/bytesweep.py on OpenII's own image)."
+  },
+  {
+   "name": "BAS_E07D",
+   "addr": "E07D",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ISLETC",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Carry set when A is a capital letter $41-$5A, clear otherwise; A, X, Y kept; nothing written."
   },
   {
    "name": "BAS_E105",
@@ -679,6 +719,16 @@
    "note": "Lets go of the string whose descriptor's address is in A (low) and Y (high). Returns A = the length, X/Y = the text's address, $5E-$5F the same. The newest temporary is taken off ($52 - 3, $53), and its room given back when its text is the lowest string ($6F-$70 up by the length). HomeFilerDemo calls it."
   },
   {
+   "name": "BAS_E6DC",
+   "addr": "E6DC",
+   "kind": "call",
+   "impl": "jump",
+   "target": "LENFAC",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Frees the string whose descriptor $A0-$A1 points at (the newest temporary: TEMPPT and $53 down 3; at FRETOP: FRETOP up by the length) and returns A = Y = its length, X $00, VALTYP $00, INDEX = the text's address; no type check."
+  },
+  {
    "name": "BAS_E6F5",
    "addr": "E6F5",
    "kind": "call",
@@ -727,6 +777,16 @@
    "source": "LAB: contract basic.corpus.018 answer 7, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "A comma at TXTPTR (else ?SYNTAX ERROR), then a byte expression as $E6F8: X = the value, Y $00, A = the next character with CHRGOT's flags. Transitions1."
+  },
+  {
+   "name": "BAS_E74F",
+   "addr": "E74F",
+   "kind": "call",
+   "impl": "jump",
+   "target": "COMBYJ",
+   "source": "LAB: contract basic.corpus.032 answer 1, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "COMBYT's JMP GETBYT: one numeric expression from TXTPTR, 0-255, into X, as $E6F8 three cycles later; A the character after it, Y $00; ?ILLEGAL QUANTITY, ?TYPE MISMATCH, ?SYNTAX ERROR as GETBYT gives them. TheCorrespondent calls it in its boot (line 7)."
   },
   {
    "name": "BAS_E752",
@@ -946,6 +1006,16 @@
    "source": "LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The FAC's sign: A $01, $FF or $00, N and Z from A; FAC, X, Y kept. MindProberA, tasc-compiler."
+  },
+  {
+   "name": "BAS_EB9D",
+   "addr": "EB9D",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FLTPOS",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "The FAC from $9E (high) and $9F (low) as an unsigned number, X the exponent ($90 for the value itself), normalised and positive; $A0, $A1, the sign and $AC cleared; returns A = the exponent, Y $00, N from A, Z and C set for zero. A, Y and the flags on entry are not used."
   },
   {
    "name": "BAS_EBB2",
@@ -2287,6 +2357,16 @@
    "source": "LAB: contract basic.corpus.025 answer 5, reference-measured, owner-reviewed ticket 2026-12-14",
    "verify": false,
    "note": "CALL -144: the input buffer's line as Monitor commands, then the '*' prompt; leaves only through G. FIREORGN."
+  },
+  {
+   "name": "MON_FFA7",
+   "addr": "FFA7",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GETHEX",
+   "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Hex digits (0-9, A-F, bit 7 set) at $0200+Y into A2 $3E-$3F, the last four counting; A2 $0000 when none; stops at the first other character (no spaces skipped). Returns Y = that character's index plus one, X $01 if a digit was read, else $00; S as before, I kept; A, N, V, Z, C by-products (withheld by the lab). Lower case is not measured: OpenII takes a-f as its Monitor does."
   }
  ]
 }

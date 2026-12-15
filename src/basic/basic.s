@@ -2900,15 +2900,7 @@ NOTIT       CLC
             ADC   #{$06+ADDPRC}          ; MAKES NO DIF AMONG TYPES.
             BCC   LOPFND
             INX
-            BNE   STXFND                 ; ALWAYS BRANCHES.
-* TEST FOR A LETTER.	/ CARRY OFF= NOT A LETTER.
-* CARRY ON= A LETTER.
-ISLETC      CMP   #$41
-            BCC   ISLRTS                 ; IF LESS THAN "A", RET.
-            SBC   #$5B
-            SEC
-            SBC   #$A5                   ; RESET CARRY IF [A] .GT. "Z".
-ISLRTS      RTS                          ; RETURN TO CALLER.
+            BRA   STXFND                 ; ALWAYS BRANCHES.  (OpenII: BRA)
 NOTFNS      PLA                          ; CHECK WHO'S CALLING.
             PHA                          ; RESTORE IT.
             CMP   #{{ISVRET-$01}-{{{ISVRET-$01}/$0100}*$0100}} ; IS EVAL CALLING?
@@ -3955,7 +3947,8 @@ PREAM       JSR   CHKCLS                 ; PARAM LIST SHOULD END.
 * PASSED AS AN ARGUMENT.
 LEN         JSR   LEN1
             JMP   SNGFLT
-LEN1        JSR   FRESTR                 ; FREE UP STRING.
+LEN1        JSR   CHKSTR                 ; OpenII: FRESTR'S CHECK, THEN
+LENFAC      JSR   FREFAC                 ;   $E6DC'S TARGET (basic.corpus.032 answer 2)
             LDX   #$00
             STX   VALTYP                 ; FORCE NUMERIC.
             TAY                          ; SET CODES ON LENGTH.
@@ -3968,6 +3961,8 @@ ASC         JSR   LEN1
             TAY
             JMP   SNGFLT
 GOFUC       JMP   FCERR                  ; YES.
+* OpenII: two spare bytes, so LENFAC falls on $E6DC and GTBYTC on $E6F5.
+            DS    2
 GTBYTC      JSR   CHRGET
 GETBYT      JSR   FRMNUM                 ; READ FORMULA INTO FAC.
 * OpenII: $E6FB makes no type check (basic.corpus.025 answer 4: OilRig
@@ -3977,9 +3972,6 @@ CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answe
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
-* OpenII: four spare bytes, so CONINT, CONINB, COMBYT and GETADR fall on
-* $E6FB, $E6FE, $E74C and $E752.
-            DS    4
 * THE "VAL" FUNCTION TAKES A STRING AND TURNS IT INTO
 * A NUMBER BY INTERPRETING THE ASCII DIGITS ETCQ
 * EXCEPT FOR THE PROBLEM THAT A TERMINATOR MUST BE SUPPLIED
@@ -4020,13 +4012,20 @@ VALRTS      RTS                          ; ALL DONE WITH STRINGS.
 *----------------------------------------------------------------------
 * PEEK, POKE, AND FNWAIT.
 *----------------------------------------------------------------------
+*@unit
+* OpenII: a unit of its own (GETNUM and COMBYT on $E746-$E751), so that the
+* one before sits on $E6F5.
 GETNUM      JSR   FRMNUM                 ; GET ADDRESS.
             JSR   GETADR                 ; GET THAT LOCATION.
 COMBYT      JSR   CHKCOM                 ; CHECK FOR A COMMA.  ($E74C)
-            JMP   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
+COMBYJ      JMP   GETBYT                 ; GET SOMETHING TO STORE AND RETURN.
+* OpenII: COMBYJ is $E74F, GETBYT three cycles later (basic.corpus.032
+* answer 1); GETADR ($E752) is a unit of its own, as its body would run over
+* $E764's PEEK.
+*@unit
 GETADR      LDA   FACEXP                 ; OpenII: SIZE FIRST, SO -65536 IS
             CMP   #$91                   ; REFUSED (basic.corpus.002 answer 5)
-            BCS   GOFUC                  ; FUNCTION CALL ERROR.
+            BCS   GOFUCA                 ; FUNCTION CALL ERROR.
             LDA   FACSGN                 ; EXAMINE SIGN.
             BPL   GETAD1
             LDA   #<N65536               ; OpenII: -65535..-1 MEAN 1..65535
@@ -4038,6 +4037,17 @@ GETAD1      JSR   QINT                   ; INTEGERIZE IT.
             STY   POKER
             STA   {POKER+$01}
             RTS                          ; IT'S DONE !.
+GOFUCA      JMP   FCERR                  ; OpenII: (GOFUC IS IN ANOTHER UNIT)
+*@unit
+* OpenII: ISLETC is a unit of its own, at $E07D; moved here from PTRGET (basic.corpus.032 answer 2).
+* TEST FOR A LETTER.	/ CARRY OFF= NOT A LETTER.
+* CARRY ON= A LETTER.
+ISLETC      CMP   #$41
+            BCC   ISLRTS                 ; IF LESS THAN "A", RET.
+            SBC   #$5B
+            SEC
+            SBC   #$A5                   ; RESET CARRY IF [A] .GT. "Z".
+ISLRTS      RTS                          ; RETURN TO CALLER.
 *@unit
 PEEK        LDA   {POKER+$01}
             PHA
