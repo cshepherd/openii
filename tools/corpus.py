@@ -286,6 +286,9 @@ SEEN = {
                     "$FB2F returns differs; the owner moved it to dev (contract monitor.carry.001)",
     "softporn": "2026-12-15: the lab's report of failures by cause (2026-12-14) says it enters four "
                 "unlisted BASIC addresses; the owner moved it to dev (contract basic.corpus.030)",
+    "thecorrespondent": "2026-12-15: the lab's report on it and Word Attack! (2026-12-15) says it enters "
+                        "$E74F and seven more unlisted ROM addresses; the owner moved it to dev "
+                        "(contract basic.corpus.032)",
 }
 
 

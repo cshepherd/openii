@@ -4,6 +4,22 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — TheCorrespondent to dev; Word Attack! deferred
+
+From the owner, the lab's report on both (a map). Both are held-out titles.
+
+- TheCorrespondent matched on the 12-14 build and now stops at $E74F, a
+  3-byte gap between $E74C and $E752 since the BASIC entries of this week.
+  It also enters seven more unlisted addresses that OpenII's code happens
+  to serve. The owner moved it to dev; basic.corpus.032 asks for all
+  eight interfaces, so that they are fixed before a layout change moves
+  them.
+- Word Attack! stays held-out and is deferred, as Visible Computer is,
+  until BASIC is compacted: its disk is a snapshot of a running BASIC
+  program that resumes in the middle of the reference's BASIC routines.
+  The owner's view: both are snapshots, and clean copies of these titles
+  would likely not have the problem.
+
 ## 2026-12-15 — neon's totals, set last
 
 The owner's ruling: neon's two totals of $F800-$FFFF (sum modulo 256 and
