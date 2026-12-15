@@ -228,7 +228,10 @@ SCROLLDN    LDX   WNDBTM
             BEQ   :first
             BCC   :first
             TXA
-            JSR   BAS2CALC          ; the row to fill
+            JSR   BASCALW           ; the row to fill
+            STA   BAS2L
+            LDA   BASH
+            STA   BAS2H
             DEX
             TXA
             JSR   BASCALW           ; from the row above it
@@ -239,14 +242,6 @@ SCROLLDN    LDX   WNDBTM
             JSR   BASCALW
             JSR   CLRROW0
             JMP   VTAB_I
-
-*@unit
-* BAS2CALC: BAS2L/BAS2H := the base of row A.  Preserves X.
-BAS2CALC    JSR   BASCALW           ; A = BASL
-            STA   BAS2L
-            LDA   BASH
-            STA   BAS2H
-            RTS
 
 *@unit
 * COPYROW: the window's width of row BASL into row BAS2.  Preserves X.

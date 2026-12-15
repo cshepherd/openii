@@ -3729,13 +3729,10 @@ class TestCorpus027(Entries):
         self.assertEqual(r.outcome, RETURNED, r.detail)
         self.assertEqual(list(m.peek(0x0A00, 4)), [0x11, 0x22, 0x33, 0xF3])
 
-    @unittest.expectedFailure
     def test_f830_clears_the_lores_screen_and_nothing_else(self):
-        # NOT MET: $F830 is the offset of VLINE's loop branch, which runs as
-        # INC $60,X.  Making it a harmless byte moves the loop's target off
-        # $F827, which costs VLINE 2 cycles a row: VLINE matches the
-        # reference's 461 cycles exactly (monitor.lores.002 answer 2).
-        # answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0, $2E $F0,
+        # $F830 is VLINE's branch offset, $69: ADC #$60 with $F831 as its
+        # operand, then CLRSCR at $F832 (VLLOOP, at $F831 + $69, keeps
+        # VLINE's 461 cycles).  answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0, $2E $F0,
         # A $2F, Y $FF, X kept, N and C set
         m = self.m
         m.poke(0x0400, [0x55] * 0x400)
@@ -3746,6 +3743,11 @@ class TestCorpus027(Entries):
         for a, v in ((0x30, 0x00), (0x2D, 0x2F), (0x26, 0xD0), (0x27, 0x07), (0x2E, 0xF0)):
             before[a] = v
         self.assertEqual(bytes(m.peek(0, 0x100)), bytes(before), "zero page")
+        screen = m.peek(0x0400, 0x400)
+        rows = [base + third * 0x28 for base in range(0x0000, 0x0400, 0x80) for third in range(3)]
+        self.assertEqual({screen[r + c] for r in rows for c in range(40)}, {0x00}, "every block black")
+        self.assertEqual({screen[base + 0x78 + i] for base in range(0, 0x400, 0x80) for i in range(8)}, {0x55},
+                         "the screen holes left alone")
 
     def test_fe9e_and_fea1_set_a_hook(self):
         # answers 3, 4: Z set at $FE9E: (X) := Y, $FD; Z clear, or $FEA1:

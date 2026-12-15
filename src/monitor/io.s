@@ -274,13 +274,13 @@ UPCASE      CMP   #$E1
 
 *@unit
 * SCR2ASC: a screen code to the character code that would print it.
+* $00-$7F: the low six bits z; z < $20 is $C0 + z, the rest $80 + z, so
+* (z EOR $20) + $A0 (C is clear from the compare).  $80-$FF as they are.
 SCR2ASC     CMP   #$80
             BCS   :done
             AND   #$3F
-            CMP   #$20
-            BCS   :high
-            ORA   #$40
-:high       ORA   #$80
+            EOR   #$20
+            ADC   #$A0
 :done       RTS
 
 *@unit

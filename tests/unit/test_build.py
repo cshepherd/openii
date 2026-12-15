@@ -415,6 +415,54 @@ class TestPlacement(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "unknown order"):
             build.place_packs(target, [], set())
 
+class TestAt(unittest.TestCase):
+    """`*@at $ADDR`: a unit at a fixed address that is not an entry (pin_at)."""
+
+    TARGET = {"regions": [], "pack": [{"modules": [], "spans": [{"start": "E000", "end": "E0FF"}]}]}
+
+    def unit(self, at, size=10):
+        u = build.Unit("PACK_M_0", "m.s", Path("m_0.s"), size, 0, first="LOOP")
+        u.at = at
+        return u
+
+    def test_a_unit_goes_to_its_address(self):
+        u, occ = self.unit(0xE09A), {0xE000}
+        self.assertEqual(build.pin_at(self.TARGET, [u], occ), {0xE09A: [u]})
+        self.assertEqual((u.pinned, occ), ("*@at", {0xE000} | set(range(0xE09A, 0xE0A4))))
+        # and the packer leaves it out
+        self.assertEqual(build.place_packs(self.TARGET, [x for x in [u] if not x.pinned], occ), {})
+
+    def test_an_address_over_taken_bytes_is_refused(self):
+        with self.assertRaisesRegex(build.BuildError, r"overlaps \$E0A0, which is taken"):
+            build.pin_at(self.TARGET, [self.unit(0xE09A)], {0xE0A0})
+
+    def test_an_address_outside_the_packs_spans_is_refused(self):
+        with self.assertRaisesRegex(build.BuildError, "outside its pack's spans"):
+            build.pin_at(self.TARGET, [self.unit(0xE0F8)], set())
+
+    def test_a_unit_that_did_not_land_there_is_reported(self):
+        u = self.unit(0xE09A)
+        self.assertEqual(build.check_units([], {"PACK_M_0": 0xE09A}, [u]), [])
+        self.assertEqual(build.check_units([], {"PACK_M_0": 0xE09B}, [u]),
+                         ["m.s: unit PACK_M_0 is at $E09B, not its `*@at` $E09A"])
+
+    def test_the_directive_is_read_and_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            mod = Path(d) / "m.s"
+            target = {"pack": [{"modules": [str(mod)], "spans": [{"start": "E000", "end": "E0FF"}]}]}
+            mod.write_text("*@unit\n*@at $E09A\nLOOP        RTS\n")
+            self.assertEqual([u.at for u in build.split_units(target, Path(d) / "asm")], [0xE09A])
+            mod.write_text("*@unit\n*@at E09A\nLOOP        RTS\n")
+            with self.assertRaisesRegex(build.BuildError, r"one `\*@at \$ADDR`"):
+                build.split_units(target, Path(d) / "asm")
+
+    def test_the_vline_loop_is_where_f830s_byte_sends_it(self):
+        syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]
+        image = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        self.assertEqual(syms["VLLOOP"], "F89A")
+        self.assertEqual(image[0xF82F - 0xC000:0xF832 - 0xC000], bytes([0x90, 0x69, 0x60]))
+
+
 class TestPinning(unittest.TestCase):
     """pin_units: a jump entry's target unit placed so the target is on the entry."""
 

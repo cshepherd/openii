@@ -98,16 +98,16 @@ When each internal range is the firmware's:
 
 | Module | Units | Bytes |
 |---|---:|---:|
-| `src/monitor/monitor.s` | 14 | 290 |
+| `src/monitor/monitor.s` | 14 | 287 |
 | `src/reset/reset.s` | 5 | 195 |
-| `src/monitor/io.s` | 23 | 463 |
-| `src/monitor/lores.s` | 8 | 170 |
-| `src/text40/text40.s` | 16 | 493 |
+| `src/monitor/io.s` | 23 | 459 |
+| `src/monitor/lores.s` | 9 | 181 |
+| `src/text40/text40.s` | 15 | 489 |
 | `src/text40/settx36.s` | 1 | 27 |
 | `src/basic/hclr.s` | 5 | 73 |
 | fixed entries | - | 284 |
 
-Gaps (20, largest 12): $F845 2, $FA56 3, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6D 2, $FBD9 4, $FBE0 2, $FBFA 2, $FC65 1, $FE11 1, $FE1B 4, $FE20 12, $FE7E 1, $FECC 1, $FF2C 1, $FF39 1, $FF57 1, $FF62 3.
+Gaps (19, largest 12): $F845 2, $F898 2, $FB2D 2, $FB32 1, $FB3F 1, $FB5E 2, $FB6D 2, $FBD9 4, $FBE0 2, $FBF8 4, $FC65 1, $FE11 1, $FE1B 4, $FE20 12, $FE7E 1, $FECC 1, $FF2C 1, $FF39 1, $FF62 3.
 
 ### Pack 1: $E000-$F7FF, $D000-$DFFF: 10169 of 10240 bytes used, 71 free
 

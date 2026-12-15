@@ -4,6 +4,44 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — $F830 met: VLINE's branch offset is also an instruction
+
+basic.corpus.027 answer 1: a call to $F830 clears the lo-res screen as
+CLRSCR does. $F830 was the offset byte of VLINE's loop branch ($F6, run as
+`INC $60,X`). It is now $69:
+- as a branch from $F82F it goes to $F831 + $69 = $F89A;
+- as an instruction it is `ADC #$60`, which takes $F831 (VLRTS, the RTS
+  basic.corpus.008 needs) as its operand and runs on into CLRSCR at $F832.
+  It changes only A and the flags, and CLRSCR sets those itself.
+
+VLINE's rows after the first run in a copy of the loop at $F89A
+(VLLOOP), on the same page as the branch. A taken branch still costs 3
+cycles and every row the same instructions, so VLINE stays at the
+reference's 461 cycles (monitor.lores.002 answer 2). The INC at $F827
+stays, so entering there is INC-then-VLINE as before.
+
+**Rejected: the loop at $F7DA** (offset $A9, `LDA #$60`). It would cost a
+cycle per multi-row call (the branch crosses a page), and worse, it
+breaks reset.f8only.001: with $D000-$F7FF replaced (DOS 3.3's Integer
+BASIC), the branch would land in someone else's code. Only page $F8 has a
+free target: `$69` was the one opcode whose target was in a gap.
+
+**Build: `*@at $ADDR`.** The packer could pin a unit only for an ABI jump
+entry, and $F89A is not an entry. pin_at() places such a unit first (it
+fails the build if the address is outside the pack or taken), and
+check_units() checks that it landed there. Unit tests show each check
+failing.
+
+**Room** (VLLOOP is 11 bytes; the Monitor's pack was about 10 short):
+- SCR2ASC: for a code z below $80 (low six bits), (z EOR $20) + $A0
+  equals the old two-branch mapping. -4. Its one caller sets C again.
+- SCROLLDN takes BAS2CALC's 9 bytes inline (its only caller). -4.
+- XHEX, XPRXD, XLDA1Y end `JMP XINTCX`. -3. Merging the X routines into
+  one unit to use BRA would save 8, but the pack fits worse: the small
+  units had been filling small gaps. The exact packer showed this; slack
+  alone does not.
+Monitor pack: 47 bytes free; BASIC's: 61.
+
 ## 2026-12-14 — text80.window.002 met: odd-edge scroll, full-height HOME
 
 The last two expected failures in test_window80 now pass.

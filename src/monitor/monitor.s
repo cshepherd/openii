@@ -172,8 +172,7 @@ XCOUTX      RTS
 * XHEX: PRBYTE the same way (A as two hex digits; keeps X and Y).
 XHEX        STA   SETSLOTCX
             JSR   PRBYTE_I
-            STA   SETINTCX
-            RTS
+            JMP   XINTCX
 
 *@unit
 * XPRXD: PRXDASH (io.s) the same way, the pair at $00,X; XCRXD: a carriage
@@ -183,8 +182,7 @@ XCRXD       STA   SETSLOTCX
             BRA   :pr
 XPRXD       STA   SETSLOTCX
 :pr         JSR   PRXDASH
-            STA   SETINTCX
-            RTS
+            JMP   XINTCX
 
 *@unit
 * XLDA1, XSTA3: the byte at A1, and A stored at A3, for code in the internal
@@ -223,8 +221,7 @@ CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
 * XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
 XLDA1Y      STA   SETSLOTCX
             LDA   (A1L),Y
-            STA   SETINTCX
-            RTS
+            JMP   XINTCX
 
 *@unit
 * !: the mini-assembler (monitor.miniasm.001): a prompt '!' and a line at

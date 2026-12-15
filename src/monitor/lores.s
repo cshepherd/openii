@@ -77,13 +77,16 @@ HLINE_I     JSR   PLOT_I
 * returns A = the last row, C set, Z set when that is V2
 * (monitor.vline.entry.001); entered with A past V2, one cell and A as
 * given (monitor.lores.002 answer 2).  Its RTS is $F831, which programs
-* call to return at once (basic.corpus.008 answer 2).
-VLNEXT      INC
+* call to return at once (basic.corpus.008 answer 2).  The first row is
+* here, the rest in VLLOOP: the branch's offset, $69 at $F830, is also
+* ADC #$60, which takes $F831 as its operand and runs on into CLRSCR, so
+* a call to $F830 clears the screen (basic.corpus.027 answer 1).
+VLNEXT      INC                     ; $F827: INC, then VLINE, as before
 VLINE_I     PHA
             JSR   PLOT_I
             PLA
             CMP   V2
-            BCC   VLNEXT
+            BCC   VLLOOP            ; $F831 + $69: VLLOOP's fixed place
 VLRTS       RTS
 
 *@unit
@@ -123,6 +126,20 @@ CLRROWS     PHA                     ; rows A and A+1 share a byte
             LDA   V2
             CLV                     ; as after a PLOT in the bottom row
             CPY   #$00              ; Y = $FF: N and C set, Z clear
+            RTS
+
+*@unit
+*@at $F89A
+* VLLOOP: VLINE's rows after the first, the same instructions, on one page
+* with the branch to it, so each row costs what it did (461 cycles for
+* four rows: monitor.lores.002 answer 2).  Its address is VLINE's branch
+* offset, $69, which $F830 needs (above).
+VLLOOP      INC
+            PHA
+            JSR   PLOT_I
+            PLA
+            CMP   V2
+            BCC   VLLOOP
             RTS
 
 *@unit
