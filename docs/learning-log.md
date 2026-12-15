@@ -4,6 +4,15 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — softporn to dev; basic.corpus.030
+
+The owner moved softporn (held out) to dev on 2026-12-15, the sixth such
+ruling. The report: OpenII stops at its own "UNSUPPORTED ROM ENTRY $E108";
+the reference also enters $DB41, $E764 and $EB21. None of the four is
+listed in OpenII ($E108 is fill three bytes after the entry $E105). The
+contract asks for all four as interfaces, plus any other unlisted address
+the title enters in its first 60 s, so that one contract covers the title.
+
 ## 2026-12-15 — basic.corpus.029: SuperBase ][ and the byte at $FB12
 
 The report says SuperBase ][ stays in 40 columns on OpenII because it

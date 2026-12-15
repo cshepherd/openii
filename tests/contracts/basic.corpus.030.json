@@ -1,0 +1,16 @@
+{
+ "id": "basic.corpus.030",
+ "description": "Four ROM addresses in BASIC's region that softporn enters and OpenII does not list. The lab's report of failures by cause (2026-12-14) says OpenII stops at its own 'UNSUPPORTED ROM ENTRY $E108' at frame 449; on the reference the title also calls $DB41 in the same frame, and $E764 and $EB21 (both from its own code) earlier. On OpenII's image at this contract's commit, $E108 is three bytes after the listed entry $E105 and is fill, so it traps; $DB41, $E764 and $EB21 fall inside other routines. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map. softporn was held out; the owner moved it to dev on 2026-12-15 (tools/corpus.py SEEN). OpenII's facts from its own image. Nothing here is taken from the report as a fact.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "$E108, called by softporn at frame 449 (on OpenII). As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.",
+  "$DB41, called by softporn in the same frame on the reference. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.",
+  "$E764 and $EB21, called earlier from softporn's own code. Each as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.",
+  "Whether softporn enters any other unlisted address in $D000-$FFFF in its first 60 s on the reference (addresses only), so that one contract covers the title."
+ ]
+}

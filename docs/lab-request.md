@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-3 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+4 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.corpus.028
 
@@ -23,6 +23,18 @@ A ROM byte that a title reads as data and tests: SuperBase ][ (development parti
   1. SuperBase ][ and the byte at $FB12: the value the reference holds there as the title reads it, and what the title tests: equality with that value, or a property of it (a bit, a range, a comparison with another byte); stated as the property and the values that pass. With OpenII's value, $3E, what the title does instead (the report: it stays in 40 columns).
   2. How the title reads it: from which RAM address or addresses, how many times, and at what point (frame or second, and the ROM calls just before). Whether it reads any other byte of $F800-$FFFF as data in the same test, named by address only, not by value.
   3. With $FB12 forced to the accepted value on OpenII's image at this contract's commit (MAME, as the lab forced $E005 for basic.corpus.023): does the title then switch to 80 columns and run on as on the reference, by 10, 20 and 40 s?
+
+## basic.corpus.030
+
+Four ROM addresses in BASIC's region that softporn enters and OpenII does not list. The lab's report of failures by cause (2026-12-14) says OpenII stops at its own 'UNSUPPORTED ROM ENTRY $E108' at frame 449; on the reference the title also calls $DB41 in the same frame, and $E764 and $EB21 (both from its own code) earlier. On OpenII's image at this contract's commit, $E108 is three bytes after the listed entry $E105 and is fill, so it traps; $DB41, $E764 and $EB21 fall inside other routines. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.
+
+- Source: The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map. softporn was held out; the owner moved it to dev on 2026-12-15 (tools/corpus.py SEEN). OpenII's facts from its own image. Nothing here is taken from the report as a fact.
+- Setup: power on
+- Questions:
+  1. $E108, called by softporn at frame 449 (on OpenII). As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.
+  2. $DB41, called by softporn in the same frame on the reference. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.
+  3. $E764 and $EB21, called earlier from softporn's own code. Each as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.
+  4. Whether softporn enters any other unlisted address in $D000-$FFFF in its first 60 s on the reference (addresses only), so that one contract covers the title.
 
 ## monitor.carry.001
 
