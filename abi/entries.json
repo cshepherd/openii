@@ -228,7 +228,7 @@
    "target": "DOSSTM",
    "source": "LAB: contract basic.dos.002 answer 3, reference-measured, owner-reviewed ticket 2026-12-09",
    "verify": false,
-   "note": "Fixed by BASIC.SYSTEM's calls: one statement from TXTPTR (A = its first byte, flags as CHRGET leaves them), then on through the program."
+   "note": "Fixed by BASIC.SYSTEM's calls: one statement from TXTPTR (A = its first byte, flags as CHRGET leaves them), then on through the program. Z set (an empty statement: TXTPTR on a ':' or a line's end byte, as BASIC.SYSTEM enters after a line's last ':') goes on as NEWSTT does from TXTPTR, so a keyword there is ?SYNTAX ERROR (basic.corpus.028 answer 2; basic.dos.007 asks)."
   },
   {
    "name": "BAS_D823",

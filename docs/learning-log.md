@@ -4,6 +4,20 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — modem_util: an empty last statement under BASIC.SYSTEM (basic.corpus.028)
+
+Under BASIC.SYSTEM every statement starts at $D820 (basic.trace.002). For
+a line ending in ':' it enters there with Z set, as CHRGET leaves it on the
+line's end byte; OpenII's DOSSTM took Z set as ?SYNTAX ERROR (true of the
+one case measured, a keyword at TXTPTR, basic.dos.002 answer 3). Shown on
+OpenII itself: with Z set going on as NEWSTT does from TXTPTR, which still
+gives ?SYNTAX ERROR for a keyword, modem_util runs past line 30 into its
+file browser (with Z clear and A $00 it would still have failed, so Z is
+set). Not measured on the reference: contract basic.dos.007 asks.
+
+The two keys lost after the error (028's description) were not looked at:
+the error no longer happens there.
+
 ## 2026-12-15 — Oregon Trail's $F6B9 and $E306 (basic.corpus.031)
 
 - $E306 is ERRDIR. It was at $E305, in the unit pinned for GIVAYF ($E2F2),

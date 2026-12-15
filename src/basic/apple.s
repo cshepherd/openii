@@ -655,8 +655,11 @@ DOSERR      BIT   ERRFLG
 *@unit
 * DOSSTM ($D820): one statement, then on through the program as NEWSTT
 * goes.  Entered as CHRGET leaves the statement's first byte: TXTPTR on it,
-* A = the byte, C set, Z clear; Z set is a syntax error.  ONERR's stack mark
-* is taken as GONE takes it; no TRACE output (not measured: basic.dos.003).
+* A = the byte, C set, Z clear.  Z set (CHRGET's ':' or line end) goes on as
+* NEWSTT does from TXTPTR: a keyword there is ?SYNTAX ERROR (basic.dos.002
+* answer 3); BASIC.SYSTEM enters so after a line's last ':' (basic.corpus.028
+* answer 2; asked in basic.dos.007).  ONERR's stack mark is taken as GONE
+* takes it; no TRACE output (basic.dos.003).
 DOSSTM      PHP
             PHA
             TSX
@@ -668,7 +671,7 @@ DOSSTM      PHP
             BEQ   :syn
             JSR   GONE2
             JMP   NEWSTT
-:syn        JMP   SNERR
+:syn        JMP   NEWSTT            ; (Z set: an empty statement)
 
 *@unit
 * DOSNRM ($F273): normal text: INVFLG $FF and $F3 zero; returns A = $FF,

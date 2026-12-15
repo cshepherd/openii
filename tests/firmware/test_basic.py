@@ -1146,6 +1146,32 @@ class TestDosEntries(unittest.TestCase):
         self.stmt_stub(s, line20, z=True)
         self.assertEqual(s.out("CALL 768"), ["", "?SYNTAX ERROR IN 20"])
 
+    def stub_at(self, s, tp, z):
+        # TXTPTR = tp, CURLIN 20, A = the byte there, C set, Z as given: JMP $D820.
+        tok = s.m.peek(tp)[0]
+        s.m.poke(0x0300, [0xA9, tp & 0xFF, 0x85, 0xB8, 0xA9, tp >> 8, 0x85, 0xB9,
+                          0xA9, 20, 0x85, 0x75, 0xA9, 0, 0x85, 0x76,
+                          0xA9, tok, 0x38] + ([0xA2, 0x00] if z else [0xA2, 0x01]) + [0x4C, 0x20, 0xD8])
+
+    def test_d820_with_z_set_on_a_statement_end_goes_on(self):
+        # Z set (as CHRGET leaves it on a ':' or a line's end byte) resumes
+        # as BASIC's loop does from TXTPTR: under BASIC.SYSTEM a line ending
+        # in ':' then goes on to the next line, as on the reference
+        # (basic.corpus.028 answer 2; asked directly in basic.dos.007).
+        s = Session()
+        s.type('10 PRINT "A"')
+        s.type('20 PRINT "B":PRINT "C":')
+        s.type('30 PRINT "D"')
+        line20 = word(s.m, word(s.m, TXTTAB))
+        line30 = word(s.m, line20)
+        self.assertEqual(s.m.peek(line30 - 2, 2), bytes([0x3A, 0x00]), "line 20 ends ':' then its end byte")
+        self.stub_at(s, line30 - 1, z=True)                               # on the end byte
+        self.assertEqual(s.out("CALL 768"), ["D"])
+        colon = line20 + 4 + 4                                            # PRINT "B" is 4 bytes
+        self.assertEqual(s.m.peek(colon)[0], 0x3A)
+        self.stub_at(s, colon, z=True)                                    # on the first ':'
+        self.assertEqual(s.out("CALL 768"), ["C", "D"])
+
     def test_f273_sets_normal_text(self):                          # basic.dos.002 answer 3
         m = basic()
         m.poke(0x32, [0x3F])
