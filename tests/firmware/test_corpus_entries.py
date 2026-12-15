@@ -4155,3 +4155,112 @@ class TestCarry001(Entries):
         r = self.call(0xFE98, a=0xFD, x=0x36, y=0xF0, p=0x36)
         self.assertEqual(r.outcome, TRAP_UNSUPPORTED, r.detail)
         self.assertEqual(list(m.peek(0x36, 2)), [0x11, 0x22])
+
+
+class TestCorpus030(Entries):
+    """basic.corpus.030: $E108, $DB41, $E764 and $EB21, which softporn
+    enters.  Direct calls as the lab made them: FAC $9D-$A2, $AC its
+    rounding byte; P as the trampoline returns it, compared with B and bit 5
+    set."""
+
+    FAC, FACOV = 0x9D, 0xAC
+    HOOK = [0x8E, 0x3F, 0x03, 0xAE, 0x3E, 0x03, 0x9D, 0x40, 0x03,
+            0xEE, 0x3E, 0x03, 0xAE, 0x3F, 0x03, 0x60]
+
+    def hook(self):
+        m = self.m
+        m.poke(0x0310, self.HOOK)
+        m.poke(0x033E, [0])
+        m.poke(0x36, [0x10, 0x03])
+        m.poke(0xF1, [0x01])
+        m.poke(0xF3, [0x00])
+
+    def sent(self) -> bytes:
+        return bytes(self.m.peek(0x0340, self.m.peek(0x033E)[0]))
+
+    # ---- $E108 (answer 1)
+
+    def test_e108_makes_a_whole_number_of_the_fac(self):
+        m = self.m
+        for value, hi, lo in ((5, 0x00, 0x05), (1000, 0x03, 0xE8), (32767, 0x7F, 0xFF)):
+            with self.subTest(value=value):
+                f = fac(value)
+                m.poke(self.FAC, f)
+                r = self.call("BAS_E108", a=0x55, x=0x66, y=0x77, p=0xE7)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(self.FAC, 6)), [f[0], 0x00, 0x00, hi, lo, f[5]])
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, 0x9D, 0x00, 0x02), "Z set, N and C clear")
+
+    def test_e108_drops_a_fraction(self):
+        m = self.m
+        m.poke(self.FAC, fac(0.5))
+        r = self.call("BAS_E108")
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x9E, 4)), [0, 0, 0, 0])
+        self.assertEqual((r.a, m.peek(self.FACOV)[0], r.p & 0x83), (0x80, 0x80, 0x80))
+
+    def test_e108_refuses_negative_and_too_large(self):
+        for value in (-1, 32768, 40000):
+            with self.subTest(value=value):
+                self.m.poke(self.FAC, fac(value))
+                self.error(self.call("BAS_E108"), "?ILLEGAL QUANTITY ERROR")
+
+    # ---- $DB41 (answer 2)
+
+    def test_db41_prints_x_characters_from_index(self):
+        m = self.m
+        m.poke(0x4000, [0x41, 0x42, 0x43, 0x44, 0x45, 0x46])
+        for x, y in ((1, 0), (2, 1), (3, 2), (4, 0)):
+            with self.subTest(x=x, y=y):
+                self.hook()
+                m.poke(0x5E, [0x00, 0x40])
+                r = self.call("BAS_DB41", x=x, y=y)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.sent(), bytes(0xC1 + i for i in range(x)), "from the first, whatever Y is")
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x41 + x - 1, 0x00, x, 0x03))
+                self.assertEqual(list(m.peek(0x5E, 2)), [0x00, 0x40])
+
+    def test_db41_with_x_zero_prints_nothing(self):
+        m = self.m
+        self.hook()
+        m.poke(0x5E, [0x00, 0x40])
+        r = self.call("BAS_DB41", a=0x12, x=0x00, y=0x34, p=0x24)
+        self.assertEqual((r.outcome, self.sent(), r.x, r.p & 0xC3), (RETURNED, b"", 0x00, 0x02))
+
+    # ---- $E764 (answer 3)
+
+    def test_e764_peeks_the_fac_address_and_keeps_linnum(self):
+        m = self.m
+        m.poke(0x4000, [0x5A])
+        for value in (16384, 16384.25):
+            with self.subTest(value=value):
+                m.poke(self.FAC, fac(value))
+                m.poke(0x50, [0x34, 0x12])
+                r = self.call("BAS_E764", a=0x89, x=0x9D, y=0x00, p=0xB4)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(self.FAC, 6)), [0x87, 0xB4, 0x00, 0x00, 0x00, 0x00], "90")
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x87, 0x5A, 0x00, 0x80))
+                self.assertEqual(list(m.peek(0x50, 2)), [0x34, 0x12], "LINNUM kept")
+
+    def test_e764_refuses_65536(self):
+        self.m.poke(self.FAC, fac(65536))
+        self.error(self.call("BAS_E764"), "?ILLEGAL QUANTITY ERROR")
+
+    # ---- $EB21 (answer 3)
+
+    def test_eb21_packs_the_rounded_fac_at_93(self):
+        m = self.m
+        for f, ov, packed, p in (([0x81, 0x80, 0, 0, 0, 0x00], 0x00, [0x81, 0x00, 0, 0, 0], 0x80),
+                                 ([0x83, 0xA0, 0, 0, 0, 0xFF], 0x00, [0x83, 0xA0, 0, 0, 0], 0x80),
+                                 ([0x81, 0x80, 0, 0, 1, 0x00], 0x80, [0x81, 0x00, 0, 0, 2], 0x81),
+                                 ([0x81, 0x80, 0, 0, 1, 0x00], 0x7F, [0x81, 0x00, 0, 0, 1], 0x80),
+                                 ([0x00, 0x12, 0x34, 0x56, 0x78, 0x00], 0x00, [0x00, 0x12, 0x34, 0x56, 0x78], 0x02)):
+            with self.subTest(f=f, ov=ov):
+                m.poke(self.FAC, f)
+                m.poke(self.FACOV, [ov])
+                m.poke(0x93, [0xEE] * 5)
+                r = self.call("BAS_EB21", a=0x04, x=0x60, y=0x04, p=0x24)   # the lab's P
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x93, 5)), packed)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0x83), (packed[0], 0x93, 0x00, p))
+                self.assertEqual((list(m.peek(0x5E, 2)), m.peek(self.FACOV)[0]), ([0x93, 0x00], 0x00))

@@ -350,6 +350,16 @@
    "note": "Prints the $00-ended text at A (low) + 256*Y; returns A = the last character with bit 7 clear, X = 0, Y = the count."
   },
   {
+   "name": "BAS_DB41",
+   "addr": "DB41",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STRPRX",
+   "source": "LAB: contract basic.corpus.030 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Prints X characters from the address in INDEX ($5E-$5F), always from the first whatever Y is; X = 0 prints nothing. Returns X $00, Y = the count. softporn jumps here with its own return address on the stack."
+  },
+  {
    "name": "BAS_DB57",
    "addr": "DB57",
    "kind": "call",
@@ -549,6 +559,16 @@
    "note": "A numeric expression from the current character to 0..32767 in $A0 (high), $A1 (low); negative or larger: ?ILLEGAL QUANTITY; a string: ?TYPE MISMATCH; Z set. David's Midnight Magic, Eliminator, Pest Patrol."
   },
   {
+   "name": "BAS_E108",
+   "addr": "E108",
+   "kind": "call",
+   "impl": "jump",
+   "target": "POSIN2",
+   "source": "LAB: contract basic.corpus.030 answer 1, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "The FAC, 0..32767, to a whole number in $A0 (high), $A1 (low), $9E-$9F := 0, the fraction dropped; negative or 32768 and above: ?ILLEGAL QUANTITY. Ignores A, X, Y and the flags. Whether it checks VALTYP was not measured: POSIN2 does not. softporn."
+  },
+  {
    "name": "USR_AYINT",
    "addr": "E10C",
    "kind": "call",
@@ -709,6 +729,16 @@
    "note": "The FAC to 16 bits in LINNUM, A high, Y low, $A0-$A1 high/low; -65535..65535 (negative n: 65536-n), else ?ILLEGAL QUANTITY; X $9D; carry clear."
   },
   {
+   "name": "BAS_E764",
+   "addr": "E764",
+   "kind": "call",
+   "impl": "jump",
+   "target": "PEEK",
+   "source": "LAB: contract basic.corpus.030 answer 3, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "PEEK's work: the FAC as an address (as GETADR: -1 counts back from $FFFF; 65536 and above ?ILLEGAL QUANTITY), the byte there to the FAC; LINNUM kept. softporn."
+  },
+  {
    "name": "BAS_E77E",
    "addr": "E77E",
    "kind": "call",
@@ -836,6 +866,16 @@
    "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "The FAC from the five-byte number at A (low), Y (high); INDEX $5E-$5F = it; $AC = 0; returns A = the exponent, Y $00, X kept. ComputerCrosswords-Dell, AnAppleADay1, MatheMagic, MindProber."
+  },
+  {
+   "name": "BAS_EB21",
+   "addr": "EB21",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOV1F",
+   "source": "LAB: contract basic.corpus.030 answer 3, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "The FAC, rounded, packed at $93-$97 (TEMPF1); INDEX := $0093; returns A = the exponent stored, X $93, Y $00. softporn."
   },
   {
    "name": "BAS_EB2B",

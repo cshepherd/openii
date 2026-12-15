@@ -2102,7 +2102,7 @@ COMTAB      STX   INDEX
 TABER       PHP                          ; REMEMBER IF SPC OR TAB FUNCTION.
             JSR   GTBYTC                 ; GET VALUE INTO ACCX.
             CMP   #$29
-            BNE   SNERR4
+            BNE   SNERRP
             PLP
             BCC   XSPAC                  ; PRINT [X] SPACES.
             JSR   CURCOL                 ; OpenII: TAB(n) goes to column n-1
@@ -2118,26 +2118,31 @@ XSPAC2      DEX                          ; DECREMENT THE COUNT.
 NOTABR      JSR   CHRGET                 ; REGET LAST CHARACTER.
             BRA   PRINTC                 ; DON'T CALL CRDO.
 XSPAC1      JSR   OUTSPC
-            BNE   XSPAC2
+            BRA   XSPAC2                 ; OpenII: (OUTSPC RETURNS Z CLEAR)
+SNERRP      JMP   SNERR                  ; OpenII: (SNERR4 IS IN ANOTHER UNIT)
+*@unit
+* OpenII: A UNIT OF ITS OWN, SO THAT STROUT CAN SIT AT $DB3A ITSELF AND
+* STRPRX FALL ON $DB41 (basic.corpus.030 answer 2).
 * PRINT THE STRING POINTED TO BY [Y,A] WHICH ENDS WITH A ZERO.
 * IF THE STRING IS BELOW DSCTMP IT WILL BE COPIED INTO STRING SPACE.
 STROUT      JSR   STRLIT                 ; GET A STRING LITERAL.
 * PRINT THE STRING WHOSE DESCRIPTOR IS POINTED TO BY FACMO.
 STRPRT      JSR   FREFAC                 ; RETURN TEMP POINTER.
             TAX                          ; PUT COUNT INTO COUNTER.
-            LDY   #$00
-            INX                          ; MOVE ONE AHEAD.
+STRPRX      LDY   #$00                   ; OpenII: $DB41'S TARGET: X CHARACTERS
+            INX                          ; MOVE ONE AHEAD.  (basic.corpus.030 answer 2)
 STRPR2      DEX
-            BEQ   PRTRTS                 ; ALL DONE.
+            BEQ   STRPRR                 ; ALL DONE.
             LDA   (INDEX),Y              ; PNTR TO ACT STRNG SET BY FREFAC.
             JSR   OUTDO
             INY
-            BNE   STRPR2                 ; OpenII: (no column count to reset)
-            JMP   OUTSPC
+            BRA   STRPR2                 ; OpenII: Y IS AT MOST 255 HERE (X IS
+STRPRR      RTS                          ;   DONE FIRST), SO NO JMP OUTSPC
 * OUTDO OUTPUTS THE CHARACTER IN ACCA.  NO REGISTERS ARE CHANGED.
 * OpenII: OUTDO and OUTSPC are at $DB5C (src/entries/BAS_DB5C.s).
 OUTQST      LDA   #$3F
             JMP   OUTDO
+*@unit
 
 *----------------------------------------------------------------------
 * INPUT AND READ CODE.
@@ -2976,14 +2981,17 @@ JSRGM       STA   ARYPNT
             RTS
 *@unit
 N32768      DB    $90,$80,$00,$00        ; -32768.
+*@unit
+* OpenII: INTEVL IS JSR FRMNUM (FRMEVL, THEN CHKNUM, AS POSINT DID), SO
+* THAT INTEVL, POSIN2 AND AYINT FALL ON $E105, $E108 AND $E10C THEMSELVES
+* (basic.corpus.030 answer 1: $E108).
 * INTIDX READS A FORMULA FROM THE CURRENT POSITION AND
 * TURNS IT INTO A POSITIVE INTEGER
 * LEAVING THE RESULT IN FACMO&LO. NEGATIVE ARGUMENTS
 * ARE NOT ALLOWED.
 INTIDX      JSR   CHRGET
-INTEVL      JSR   FRMEVL                 ; GET A NUMBER (OpenII: $E105'S TARGET)
-POSINT      JSR   CHKNUM
-POSIN2      LDA   FACSGN
+INTEVL      JSR   FRMNUM                 ; GET A NUMBER (OpenII: $E105'S TARGET)
+POSIN2      LDA   FACSGN                 ; OpenII: $E108'S TARGET
             BMI   NONONO                 ; IF NEGATIVE, BLOW HIM OUT.
 AYINT       LDA   FACEXP
             CMP   #$90                   ; FAC .GT. 32767?
@@ -2991,8 +2999,10 @@ AYINT       LDA   FACEXP
             LDA   #<N32768               ; GET ADDR OF -32768.
             LDY   #>N32768
             JSR   FCOMP                  ; SEE IF FAC=[[Y,A]].
-NONONO      BNE   FCERR                  ; NO, FAC IS TOO BIG.
+            BEQ   QINTGO                 ; OpenII: (FCERR IS OUT OF A BRANCH'S
+NONONO      JMP   FCERR                  ;   REACH HERE) NO, FAC IS TOO BIG.
 QINTGO      JMP   QINT                   ; GO TO QINT AND SHOVE IT.
+*@unit
 * FORMAT OF ARRAYS IN CORE.
 * DESCRIPTOR:
 * LOWBYTE = FIRST CHARACTER.

@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — softporn's four BASIC entries (basic.corpus.030)
+
+Each interface the lab measured is a routine OpenII's port already has:
+$E108 POSIN2 (sign check, then AYINT), $DB41 STRPRT's loop from its
+LDY #0 (STRPRX), $E764 PEEK, $EB21 MOV1F. As four JMPs they cost pack 1
+24 bytes of slack and it no longer packed. Pinned instead:
+
+- $E764 and $EB21: their units sit on the entries (no JMP).
+- $DB3A/$DB41: STROUT, STRPRT and OUTQST are a unit of their own, so it
+  sits at $DB3A and STRPRX falls on $DB41. To split it off: the PRINT
+  code before ends BRA XSPAC2 (OUTSPC returns Z clear, so the BNE was
+  always taken); TABER's branch to SNERR4, now in another unit, goes to
+  its own SNERRP; STRPRT's loop is DEX/BEQ STRPRR ... BRA STRPR2, as Y is
+  at most 255 there (X runs out first), so the JMP OUTSPC after the old
+  BNE could not run. A unit cannot branch to a fixed label: pass 1
+  measures units at a dummy address.
+- $E105/$E108/$E10C: INTEVL is JSR FRMNUM (FRMEVL, then CHKNUM, as
+  POSINT did), so POSIN2 falls on $E108 and AYINT on $E10C, and the unit
+  (cut off from the array code after QINTGO) sits at $E102: three JMPs
+  and two holes gone. NONONO is a JMP FCERR now (out of a branch's reach).
+- Whether $E108 checks VALTYP was not measured; POSIN2 does not.
+
+Pack 1: 61 bytes free (71 before).
+
 ## 2026-12-15 — $C2 at $FB12 for SuperBase ][ (basic.corpus.029); INIT and TABV inline
 
 The revised basic.corpus.029 showed that $C2 at $FB12 is enough: OpenII
