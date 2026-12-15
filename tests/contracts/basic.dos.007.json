@@ -2,7 +2,7 @@
  "id": "basic.dos.007",
  "description": "$D820, the statement entry BASIC.SYSTEM jumps to (basic.dos.002 answer 3, basic.trace.002 answer 2), entered with Z set. basic.dos.002 answer 3 measured Z set with a keyword token at TXTPTR (?SYNTAX ERROR IN 20). basic.corpus.028 answer 2 shows that under BASIC.SYSTEM a program line ending in ':' (10 PRINT \"A\":) runs on the reference, and that on OpenII the error comes with TXTPTR on that line's end-of-line byte, after the '#' of the empty statement. On OpenII's image at this contract's commit, $D820 entered with Z set goes on as BASIC's statement loop does from TXTPTR: the next statement after a ':', the next line after a line's end byte, ?SYNTAX ERROR at anything else; modem_util (development partition) then runs past its line 30 under its own BASIC.SYSTEM. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no BASIC.SYSTEM code.",
  "mode": "boot",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "basic.corpus.028 answer 2 and basic.dos.002 answer 3 (reference-measured, owner-reviewed); OpenII's facts from its own image.",
  "assert": {
   "outcome": "waits_for_key"
@@ -10,5 +10,19 @@
  "questions": [
   "Without a disk, a program of three lines: 10 PRINT \"A\" / 20 PRINT \"B\":PRINT \"C\": / 30 PRINT \"D\". $D820 entered by a jump (as BASIC.SYSTEM enters it; S as you choose, given) with CURLIN 20, C set and Z set: (a) TXTPTR on line 20's end-of-line byte, A = $00; (b) TXTPTR on line 20's first ':', A = $3A; (c) TXTPTR on line 20's last ':', A = $3A. For each: what is printed, whether an error is raised (which), where BASIC goes on, and CURLIN when line 30 runs. And the same three with Z clear (C set, N clear).",
   "Under BASIC.SYSTEM (any version you have; name it), the program 10 PRINT \"A\": / 20 PRINT \"B\", run: at the jump to $D820 for the empty statement after line 10's ':' (if there is one), A, P and TXTPTR (and the byte there) on entry. If BASIC.SYSTEM does not enter $D820 for that statement, where BASIC goes on instead (as an address BASIC.SYSTEM jumps to, if it is a ROM address)."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY"
+  },
+  "masks": {},
+  "answers": {
+   "1": "Program as given; in memory line 10 is at $0801, line 20 at $080A (its first ':' at $0812, its last ':' at $0817, its end-of-line byte at $0818) and line 30 at $0819. Entered from the lab's stub after CALL 768 at the prompt, with CURLIN 20, TXTPTR and A as given, C set, N clear, and S = $EE at entry (the stub's own call left two bytes above it; $D820 never returns to it, so this is the same as a jump with S = $EE). P at entry: $37 with Z set, $35 with Z clear (I set in both). Z SET. (a) TXTPTR on the end-of-line byte, A = $00: prints 'D' only; no error; BASIC goes on with line 30 (CURLIN becomes 30 when it runs), the program ends and the ']' prompt waits for a key. (b) TXTPTR on the first ':', A = $3A: prints 'C' then 'D'; no error; BASIC runs the statement after that ':' (PRINT \"C\"), then the empty statement after the last ':', then line 30 (CURLIN 30), then the prompt. (c) TXTPTR on the last ':', A = $3A: prints 'D' only; no error; the empty statement before the end of the line does nothing and BASIC goes on with line 30 (CURLIN 30), then the prompt. In all three CURLIN goes from 20 straight to 30 (no other value in between). Z CLEAR (C set, N clear), same three TXTPTR and A values: all three print '?SYNTAX ERROR IN 20' and stop at the ']' prompt, waiting for a key; nothing of line 20 or 30 is printed and CURLIN is not changed before the error.",
+   "2": "Measured with BASIC.SYSTEM 18-JUN-84 (under ProDOS 1.1.1, the lab's prodos_basic.dsk) and BASIC.SYSTEM 6-DEC-91 (the lab's prodos_master_a.dsk); both give the same. Program 10 PRINT \"A\": / 20 PRINT \"B\", typed after start-up, then RUN: prints 'A' then 'B', then the ']' prompt; no error. In memory line 10 is at $0801 (its ':' at $0809, its end-of-line byte at $080A) and line 20 at $080B. BASIC.SYSTEM does enter $D820 for the empty statement after line 10's ':', by a jump from its own code (the instruction before $D820 ran in BASIC.SYSTEM's RAM, not in the ROM). On that entry: A = $00; P = $37 (C set, Z set, N clear, V clear, D clear, I set); S = $F8; TXTPTR = $080A, on line 10's end-of-line byte (the byte there is $00, the next byte is the low byte of line 20's link); CURLIN 10. BASIC then goes on with line 20 and prints 'B'. For comparison, the same run's other two entries to $D820 (the PRINT statements of lines 10 and 20) come with A = the PRINT token ($BA), P = $B5 (C set, Z clear, N set), S = $F8 and TXTPTR on that token."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-15",
+  "notes": "Reference only. The observed outcome is the cold start of reset.cold.prompt.001, as the contract asks. In Q1 the entry is made by the lab's stub calling $D820 (the stub's return address stays on the stack above S = $EE and is never used); MAME shows bit 4 of P set in every value given here. The P values in Q2 are those BASIC.SYSTEM jumps with; nothing was forced. No ROM bytes, no addresses inside the ROM other than $D820, no BASIC.SYSTEM code."
+ }
 }

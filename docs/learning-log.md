@@ -13,7 +13,9 @@ one case measured, a keyword at TXTPTR, basic.dos.002 answer 3). Shown on
 OpenII itself: with Z set going on as NEWSTT does from TXTPTR, which still
 gives ?SYNTAX ERROR for a keyword, modem_util runs past line 30 into its
 file browser (with Z clear and A $00 it would still have failed, so Z is
-set). Not measured on the reference: contract basic.dos.007 asks.
+set). basic.dos.007 then measured it: on the reference Z set goes on from
+TXTPTR (a ':' or a line's end byte) and Z clear there is ?SYNTAX ERROR;
+BASIC.SYSTEM enters with A $00, P $37 on the line's end byte.
 
 The two keys lost after the error (028's description) were not looked at:
 the error no longer happens there.

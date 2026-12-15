@@ -1153,11 +1153,10 @@ class TestDosEntries(unittest.TestCase):
                           0xA9, 20, 0x85, 0x75, 0xA9, 0, 0x85, 0x76,
                           0xA9, tok, 0x38] + ([0xA2, 0x00] if z else [0xA2, 0x01]) + [0x4C, 0x20, 0xD8])
 
-    def test_d820_with_z_set_on_a_statement_end_goes_on(self):
+    def test_d820_with_z_set_on_a_statement_end_goes_on(self):    # basic.dos.007 answer 1
         # Z set (as CHRGET leaves it on a ':' or a line's end byte) resumes
-        # as BASIC's loop does from TXTPTR: under BASIC.SYSTEM a line ending
-        # in ':' then goes on to the next line, as on the reference
-        # (basic.corpus.028 answer 2; asked directly in basic.dos.007).
+        # as BASIC's loop does from TXTPTR; BASIC.SYSTEM enters so after a
+        # line's last ':' (answer 2). Z clear there is ?SYNTAX ERROR.
         s = Session()
         s.type('10 PRINT "A"')
         s.type('20 PRINT "B":PRINT "C":')
@@ -1171,6 +1170,12 @@ class TestDosEntries(unittest.TestCase):
         self.assertEqual(s.m.peek(colon)[0], 0x3A)
         self.stub_at(s, colon, z=True)                                    # on the first ':'
         self.assertEqual(s.out("CALL 768"), ["C", "D"])
+        self.stub_at(s, line30 - 2, z=True)                               # on the last ':'
+        self.assertEqual(s.out("CALL 768"), ["D"])
+        for tp in (line30 - 1, colon, line30 - 2):                        # Z clear: an error,
+            with self.subTest(tp=tp):                                     # nothing printed
+                self.stub_at(s, tp, z=False)
+                self.assertEqual(s.out("CALL 768"), ["", "?SYNTAX ERROR IN 20"])
 
     def test_f273_sets_normal_text(self):                          # basic.dos.002 answer 3
         m = basic()
