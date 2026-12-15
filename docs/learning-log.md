@@ -4,6 +4,16 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — OTR-S1 to dev; basic.corpus.031
+
+The owner moved Oregon Trail's disk 1 (OTR-S1, held out, both images) to
+dev on 2026-12-15, the seventh such ruling. The report: under an active
+ONERR, after the title's call to $F6B9 in line 1005, OpenII's program
+ends at the prompt; the reference goes on to line 1010 and calls $E306.
+Neither is listed in OpenII. The contract asks for both as interfaces,
+$F6B9 with and without ONERR active and where BASIC goes on, and any
+other unlisted address the title enters in its first 60 s.
+
 ## 2026-12-15 — softporn to dev; basic.corpus.030
 
 The owner moved softporn (held out) to dev on 2026-12-15, the sixth such

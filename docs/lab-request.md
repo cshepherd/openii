@@ -1,6 +1,6 @@
 # OpenII lab request: reference measurements wanted
 
-4 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
+5 contracts await a reference measurement. For each, run the setup on the reference machine and report the observations as a sanitized ticket (spec section 8: masked register values, printed text, memory bytes named in the contract; never ROM bytes or traces).
 
 ## basic.corpus.028
 
@@ -35,6 +35,17 @@ Four ROM addresses in BASIC's region that softporn enters and OpenII does not li
   2. $DB41, called by softporn in the same frame on the reference. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.
   3. $E764 and $EB21, called earlier from softporn's own code. Each as an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller, A X Y P S on entry and on return.
   4. Whether softporn enters any other unlisted address in $D000-$FFFF in its first 60 s on the reference (addresses only), so that one contract covers the title.
+
+## basic.corpus.031
+
+Two ROM addresses in BASIC's region that Oregon Trail's disk 1 (OTR-S1, both images) enters and OpenII does not list. The lab's report of failures by cause (2026-12-14) says BASIC line 1005 runs the title's own ampersand commands under an active ONERR GOTO; both machines reach the title's call to $F6B9 in that line; afterwards OpenII's program ends at the prompt with no further ROM calls, while the reference goes on to line 1010 and calls $E306 there. On OpenII's image at this contract's commit, $F6B9 and $E306 fall inside other routines. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces and BASIC statement forms are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.
+
+- Source: The lab's report of failures by cause (2026-12-14, cleared for I), handed over by the owner on 2026-12-15, as a map. OTR-S1 was held out; the owner moved it to dev on 2026-12-15 (tools/corpus.py SEEN). OpenII's facts from its own image. Nothing here is taken from the report as a fact.
+- Setup: power on
+- Questions:
+  1. $F6B9, called by OTR-S1 in line 1005. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller (or the BASIC line), A X Y P S on entry and on return. Also: what it does when an ONERR GOTO is active and when none is (if the title's call depends on it), and where BASIC goes on afterwards (the next statement of line 1005, line 1010, or the ONERR line).
+  2. $E306, called by OTR-S1 in line 1010. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches), whether it returns to its caller, and cycles, with examples that show each result; and the title's first call: RAM caller (or the BASIC line), A X Y P S on entry and on return.
+  3. Whether OTR-S1 enters any other unlisted address in $D000-$FFFF in its first 60 s on the reference (addresses only), so that one contract covers the title.
 
 ## monitor.carry.001
 
