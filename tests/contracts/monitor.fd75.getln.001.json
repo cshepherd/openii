@@ -3,7 +3,7 @@
  "entry": "MON_FD75",
  "status": "measured",
  "source": "owner 2026-12-10 (no public document found); LAB: reset.f8only.001 answer 7 (Integer BASIC calls $FD75); the reference measurement below",
- "description": "$FD75 reads a line into the input buffer from a given index. On the reference (owner's description), with X = the buffer index it reads keys through the input hook, echoes them and stores them at $0200 + X until Return; it returns with $8D stored, A = $8D and X pointing at the Return: X = 2 for \"AB\" started at 0, X = 5 for \"AB\" started at 3. No prompt is printed. Integer BASIC under DOS 3.3 calls it (reset.f8only.001 answer 7). Here X = 0 and the keys are A, B, Return.",
+ "description": "$FD75 reads a line into the input buffer from a given index. On the reference (owner's description), with X = the buffer index it reads keys through the input hook, echoes them and stores them at $0200 + X until Return; it returns with $8D stored, A = $8D and X pointing at the Return: X = 2 for \"AB\" started at 0, X = 5 for \"AB\" started at 3. No prompt is printed. Integer BASIC under DOS 3.3 calls it (reset.f8only.001 answer 7). Here X = 0 and the keys are A, B, Return. Correction 2026-12-16 (monitor.getln.pick.001, owner-reviewed): answer 4's right arrow 'stored with bit 7 clear' ($46 $58) was measured with the lab's key routine and holds only for it; with real keys the reference stores and echoes the screen byte as it is, bit 7 included ($C6 $D8 for normal 'FX'). The answer below is left as measured.",
  "setup": {
   "text_window": true,
   "x": "00",
