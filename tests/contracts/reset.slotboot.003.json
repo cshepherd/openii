@@ -1,0 +1,16 @@
+{
+ "id": "reset.slotboot.003",
+ "description": "What a cold start does when the highest slot with the boot signature holds a card that cannot boot: a mass-storage card in slot 7 with no media, and a Disk II with a bootable disk in slot 6. A user reports that, under an emulator, OpenII 1.0 boots such a card in slot 7 but not slot 6's disk: the screen fills with $00 cells and the Monitor prompt appears, and 6 ctrl-P then boots slot 6. In OpenII's own MAME runs at this contract's commit (MAME 0.284 apple2ee, -sl6 diskiing with TheCorrespondent's dev image, sha256 26e199efc2fed199, in drive 1, -aux ext80, and -sl7 cffa2 with no CF image or -sl7 hsscsi with no drives), OpenII enters $C700 as reset.slotboot.001 describes. Control then reaches RAM, at $00FA (cffa2) or $0FC8 (hsscsi), where a BRK stops it; slot 6 is never entered. The card's ROM evidently hands control back to the system ROM in a way OpenII does not serve. No contract gives that interface: reset.slotboot.001 measured only a card that boots. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces of the reference, and no card ROM code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "A user's report relayed by the owner (2026-12-15), and OpenII's own MAME runs with MAME's cffa2 and hsscsi cards, whose ROMs are in the owner's ROM set. Nothing here is taken from the report as a fact about the reference.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "On the reference, MAME 0.284 apple2ee with -aux ext80, -sl6 diskiing and TheCorrespondent's dev image (sha256 26e199efc2fed199) in drive 1, and in slot 7 first -sl7 cffa2 with no CF image, then -sl7 hsscsi with no drives; other slots empty, no keys. For each: is slot 6 entered, and when (frame)? The text screen row by row at 10 s, and the display switches.",
+  "For each card: the first transfer of control from the card's ROM ($C700-$C7FF or its $C800-$CFFE expansion ROM) into the system ROM ($C100-$C7FF internal, or $D000-$FFFF): the address entered, whether by call, jump or return (RTS or RTI), and A X Y P S, $00-$01, $07F8 and the two stack bytes above S at that moment. Any further entries into the system ROM made by the card's ROM before slot 6 is entered, as addresses only with the same kind and registers.",
+  "As an interface in the way of basic.corpus.014 answer 1, each system-ROM address the card's ROM enters: what it reads (registers, flags, zero page including $00-$01, $07F8 and the stack), what it changes, whether it returns, and where control goes next. In particular: does it go on with the slot scan, from which slot, and how does it decide that slot ($00-$01, $07F8, the stack, or something else)? What does it do when no lower slot has the boot signature? If the answer depends on what the card leaves in a register or zero page, give examples that show it, from the lab's own stub if needed.",
+  "Whether entering $C700 on the reference leaves anything on the stack that the card's ROM uses to come back (the two bytes above S on entry to $C700, as reset.slotboot.001 answer 2 gave S $FD), and if a card returns by RTS to it, where that goes."
+ ]
+}

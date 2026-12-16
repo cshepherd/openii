@@ -4,6 +4,19 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — after 1.0: a slot 7 card with no media stops the scan (reset.slotboot.003)
+
+A user reported, through the owner, that under an emulator a disk in slot 6
+does not boot. The screen fills with $00 cells and the Monitor prompt
+appears, while 6 ctrl-P boots it. OpenII's own MAME runs reproduce it with
+MAME's cffa2 (no CF image) or hsscsi (no drives) in slot 7: $C700 is
+entered, control reaches RAM ($00FA or $0FC8) and a BRK stops it, and slot
+6 is never tried. A Disk II in slot 7, with slot 6 empty, boots normally.
+The card's ROM hands control back to the system ROM in a way OpenII does
+not serve. reset.slotboot.001 measured only a card that boots, so
+reset.slotboot.003 asks how such a card comes back, and what the reference
+does then.
+
 ## 2026-12-15 — 1.0: the banner is "OPENII ROM 1.0"
 
 The owner named this build 1.0, and the banner now reads "OPENII ROM 1.0".
