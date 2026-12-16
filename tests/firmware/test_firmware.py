@@ -188,6 +188,92 @@ class TestReset(unittest.TestCase):
         self.assertEqual(r.pc, 0xC700)
 
 
+
+def boot_card(give_up: bool = False) -> bytes:
+    """A slot ROM with the boot signature at offsets 1, 3, 5, as code: LDX #$20,
+    LDY #$00, LDX #$03; then, for a card that finds no media, LDA #$C5 and
+    JMP $FABA (as MAME's cffa2 and hsscsi do, reset.slotboot.003 answer 2)."""
+    card = bytearray([0xEA] * 256)
+    card[0:6] = bytes([0xA2, 0x20, 0xA0, 0x00, 0xA2, 0x03])
+    if give_up:
+        card[6:11] = bytes([0xA9, 0xC5, 0x4C, 0xBA, 0xFA])
+    return bytes(card)
+
+
+class TestSlotScanGoesOn(unittest.TestCase):
+    """reset.slotboot.003: $FABA, where a slot ROM that cannot boot sends the
+    scan on to the next slot down."""
+
+    def test_a_card_that_gives_up_in_slot_7_boots_slot_6(self):
+        m = Machine()
+        m.bus.slot_rom[7] = boot_card(give_up=True)
+        m.bus.slot_rom[6] = boot_card()
+        r = m.boot(stop_at={0xFABA})
+        self.assertEqual(r.pc, 0xFABA, r.detail)
+        sp = m.cpu.sp
+        r = m.run(200_000, stop_at={0xC600})
+        self.assertEqual(r.pc, 0xC600, r.detail)
+        cpu = m.cpu
+        self.assertEqual((cpu.a, cpu.x, cpu.y, cpu.sp), (0x20, 0x03, 0xFF, sp), "A $20, X kept, Y $FF, S kept")
+        self.assertEqual(cpu.p & 0xC3, 0x81, "N and C set, Z clear")
+        self.assertEqual((m.peek(0x00, 2), m.peek(0x07F8)[0]), (b"\x00\xC6", 0xC6))
+
+    def scan(self, lo: int, hi: int, mslot: int = 0xC7, a=0x00, x=0x33, y=0x00, cursor_row=None):
+        """From the BASIC prompt, cards (no media) in slots 4 and 6: $FABA
+        entered with $00-$01 = lo, hi; where it goes, and the machine."""
+        m = Machine()
+        self.assertEqual(m.boot(stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+        m.bus.slot_rom[4] = boot_card()
+        m.bus.slot_rom[6] = boot_card()
+        self.empty_vartab = m.peek(0x69, 2)            # VARTAB with no program
+        m.poke(0x69, [0x00, 0x09])                     # as if a program were there
+        if cursor_row is not None:                     # column 0 of that row
+            base = 0x0400 + (cursor_row & 7) * 0x80 + (cursor_row >> 3) * 0x28
+            m.poke(0x24, [0x00, cursor_row])
+            m.poke(0x28, [base & 0xFF, base >> 8])
+        m.poke(0x00, [lo, hi])
+        m.poke(0x07F8, [mslot])
+        before = m.peek(0x0000, 0x0800)
+        m.bus.events.clear()
+        r = m.call("MON_FABA", a=a, x=x, y=y, sp=0xF0, stop_at={0xC400, 0xC600}, stop_when_waiting=True)
+        return m, r, before
+
+    def test_the_page_below_01_and_down(self):
+        for hi, want in ((0xC7, 0xC600), (0xC6, 0xC400), (0xC5, 0xC400), (0xC8, 0xC600), (0xD0, 0xC600),
+                         (0x00, 0xC600)):
+            with self.subTest(hi=hex(hi)):
+                m, r, before = self.scan(0x00, hi)
+                self.assertEqual(r.pc, want, r.detail)
+                slot = want >> 8
+                self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x20, 0x33, 0xFF), "A $20, X kept, Y $FF")
+                self.assertEqual((m.peek(0x00, 2), m.peek(0x07F8)[0]), (bytes([0x00, slot]), slot))
+                after = m.peek(0x0000, 0x0800)
+                changed = [a for a in range(0x0800) if before[a] != after[a] and not 0x0100 <= a <= 0x01FF]
+                self.assertEqual(changed, [0x0001, 0x07F8], "only $01 and $07F8 outside the stack")
+
+    def test_registers_and_07f8_do_not_choose(self):
+        for a, x, y, mslot in ((0x00, 0x00, 0x00, 0xC7), (0xFF, 0xFF, 0xFF, 0xC3), (0x5A, 0x70, 0x05, 0x00)):
+            with self.subTest(a=a, x=x, y=y, mslot=mslot):
+                m, r, _ = self.scan(0x00, 0xC7, mslot=mslot, a=a, x=x, y=y)
+                self.assertEqual((r.pc, m.cpu.x), (0xC600, x))
+
+    def test_no_slot_left_is_basic_cold_start(self):
+        # As the lab's stub ran, from a typed CALL: the cursor at the start of
+        # the row after it (row 3 here).  Two blank rows, then the prompt; the
+        # screen kept, no banner printed (reset.slotboot.003 answer 3).
+        for lo, hi in ((0x00, 0xC4), (0x00, 0xC2), (0x00, 0xC1), (0x55, 0xC7), (0x01, 0xC7)):
+            with self.subTest(lo=hex(lo), hi=hex(hi)):
+                m, r, _ = self.scan(lo, hi, cursor_row=3)
+                self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+                rows = [ln.rstrip(" \x7f") for ln in m.screen()]
+                self.assertEqual(rows[0].strip(), "OPENII ROM 1.0", "the screen kept")
+                self.assertEqual((rows[3], rows[4], rows[5], m.peek(0x25)[0]), ("", "", "]", 5))
+                self.assertEqual(sum(r.count("OPENII") for r in rows), 1, "no banner printed")
+                self.assertEqual(m.peek(0x69, 2), self.empty_vartab, "a cold start: the program is gone")
+                io_read = {e.addr for e in m.bus.events if e.kind == "r"}
+                self.assertFalse(io_read & {0xC001, 0xC003, 0xC005}, "page $C0 is not tested: slot 1 is the last")
+
+
 def fill_trap_addr(m: Machine) -> int:
     """An address in an unused stretch of the image: it traps as a stub does."""
     return machine_fill_trap_addr((REPO / "dist" / "openii-iie-enhanced.rom").read_bytes(), m.unused)

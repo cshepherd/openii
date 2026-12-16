@@ -1615,6 +1615,16 @@
    "note": "the documented normal value of the BRK vector $3F0-$3F1; the manuals name no routine here"
   },
   {
+   "name": "MON_FABA",
+   "addr": "FABA",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "SCANNXT",
+   "source": "LAB: contract reset.slotboot.003 answers 2 and 3, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "Goes on with the slot scan: from the page below $01 ($00 as it stands) down to $C1, the boot signature at offsets 5, 3, 1; on a match $07F8 = the page, $00-$01 = $Cn00, and a jump there with A $20, Y $FF, X kept, S as it was. A, Y, the flags, $07F8 and the stack are not read; only $01 and $07F8 change. No match: BASIC's cold start, without the banner or clearing the screen. Slot ROMs that find no media (MAME's cffa2, hsscsi) jump here."
+  },
+  {
    "name": "SIG_FB09",
    "addr": "FB09",
    "kind": "data",

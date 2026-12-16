@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — $FABA: a card that cannot boot sends the scan on (reset.slotboot.003)
+
+The lab's answers: the CFFA2 and SCSI cards, with no media, both jump to
+$FABA, and the reference then goes on to slot 6. The CFFA2 also calls
+$FCA8 (WAIT) as a delay, which OpenII already lists. $FABA reads only
+$00-$01: it tests the pages below $01 down to $C1 ($00 as it stands), keeps
+X, and changes only $01 and $07F8. With no slot left it goes to BASIC's
+cold start without the banner. Nothing is pushed for a return, and the two
+bytes above S on entry to a slot are only leftover power-on RAM.
+
+SLOTBOOT is now `LDX #0 / STZ $00 / LDA #$C8 / STA $01`, falling into
+SCANNXT, which is placed on $FABA. SCANNXT has the old scan loop, plus a
+`JMP BASIC_COLD` when no slot is left (2 bytes more in all). COLD's own
+`JMP BASIC_COLD` after `JSR SLOTBOOT` is never reached, but stays because
+the JSR keeps the measured S $FD at the slot and a unit must end with a
+transfer.
+
+Tests: TestSlotScanGoesOn has a card that gives up in slot 7, answer 3's
+$01 cases from a direct call, and the no-slot cold start: the screen kept,
+the program gone, and no read of page $C0, since slot 1 is the last page
+tested. Six same-size mutations were each caught. One, `CMP #$C0`, changed
+nothing visible until the test checked I/O reads. In MAME, slot 6 boots
+with cffa2 or hsscsi (no media) in slot 7. Pack 0: 32 free.
+
 ## 2026-12-15 — after 1.0: a slot 7 card with no media stops the scan (reset.slotboot.003)
 
 A user reported, through the owner, that under an emulator a disk in slot 6

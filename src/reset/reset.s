@@ -60,10 +60,13 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
 * top left (monitor.fb60.banner.001 answer 3): a boot block finds CH and
 * CV 0 and BASL $0400 (reset.slotboot.002 answer 1).
             JSR   BANNER_I
-            JSR   SLOTBOOT
-* No bootable card: BASIC's prompt, two rows under the banner
-* (reset.cold.prompt.001 answer 1).  $E000 is a fixed entry, so this
-* names nothing in $D000-$F7FF (reset.f8only.001).
+            JSR   SLOTBOOT          ; S $FD at the slot, as measured; it does
+*                                     not return (no slot: BASIC's cold start)
+* Not reached: with no bootable card SLOTBOOT goes to BASIC's cold start
+* itself, the prompt two rows under the banner (reset.cold.prompt.001
+* answer 1).  The jump stays because a unit must end with a transfer.
+* $E000 is a fixed entry, so this names nothing in $D000-$F7FF
+* (reset.f8only.001).
             JMP   BASIC_COLD
 
 * COLDVEC (BRKV's and SOFTEV's cold values) is after FULLWB in text40.s,
@@ -74,26 +77,33 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
 * boot signature ($Cn05=$03, $Cn03=$00, $Cn01=$20, read in that order;
 * the first mismatch moves on).  $07F8 holds $Cn during each check, and
 * $00-$01 point at $Cn00, as the slot ROM finds them (reset.slotboot.001).
-* Returns if no slot has it.
-SLOTBOOT    STZ   LOC0
-            LDA   #$C7
-:slot       STA   LOC1
+* With no slot that has it, BASIC's cold start.
+SLOTBOOT    LDX   #$00              ; X $00 at the jump (reset.slotboot.001)
+            STZ   LOC0
+            LDA   #$C8              ; SCANNXT goes on one page down: $C7
+            STA   LOC1
+* SCANNXT ($FABA): go on with the scan from the page below $01, $00 as it
+* stands.  A slot ROM that cannot boot (no media) jumps here with $00-$01
+* still on it, so the next slot down is tried.  A, Y and the stack are not
+* used, X is kept, and only $01 and $07F8 change; with no slot left, BASIC's
+* cold start (no banner, the screen kept): nothing is pushed for a return
+* (reset.slotboot.003 answer 3).
+SCANNXT     LDA   LOC1
+            DEC
+            CMP   #$C1
+            BCC   :none             ; below slot 1 (also $01 $C1 itself)
+            STA   LOC1
             STA   MSLOT
-            LDX   #$00              ; (X is $00 at the jump)
             LDY   #5                ; $Cn05 = $03, $Cn03 = $00, $Cn01 = $20,
 :sig        LDA   (LOC0),Y          ;   read in that order
             CMP   SLOTSIG-1,Y
-            BNE   :next
+            BNE   SCANNXT
             DEY
             DEY
             BPL   :sig
-            JMP   (LOC0)            ; enter with A $20, X $00, Y $FF; N and C
-*                                     set, Z clear (reset.slotboot.001)
-:next       LDA   LOC1
-            DEC
-            CMP   #$C0
-            BNE   :slot
-            RTS
+            JMP   (LOC0)            ; enter with A $20, X kept, Y $FF; N and C
+*                                     set, Z clear (reset.slotboot.001, .003)
+:none       JMP   BASIC_COLD
 
 *@unit
 * By Y - 1: $Cn01, $Cn03, $Cn05 (SLOTBOOT's; a unit of its own, to fill a
