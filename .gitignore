@@ -22,3 +22,6 @@ cfg/
 nvram/
 snap/
 diff/
+# Release builds: OpenII's own images, one folder per tag (copies of dist/
+# from a clean tree), the only *.rom files that may be committed.
+!/releases/v*/openii-iie-enhanced.rom
