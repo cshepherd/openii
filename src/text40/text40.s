@@ -127,14 +127,19 @@ CLRROW0     LDY   #0
 * CLEOLZ: blank from column Y to the window's right edge on the BASL row.
 * (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
 * 80 columns: CLEOWC (cleowc.s), a run per memory bank (basic.disks.timing.001
-* answer 3: HOME and $C300 cost three times the reference's).
-* Preserves X.  Returns A = blank.  Clobbers Y.
+* answer 3: HOME and $C300 cost three times the reference's), with the blank
+* masked by INVFLG and Y one past the last byte (text80.clear.inverse.001).
+* Preserves X.  Returns A = blank, Z set, C clear.  Clobbers Y.
 CLEOLZ_I    BIT   RD80VID
             BPL   :narrow
             PHX
-            LDX   #$02              ; CLEOWC: Y := WNDWDTH
+            LDX   #$02              ; CLEOWC
             JSR   HCALLX
+            LDA   #CHR_SPACE
+            AND   INVFLG            ; its blank
             PLX
+            BIT   #$40              ; Z set: no blank has bit 6 ($FC9C's
+            BEQ   CLRLEND           ;   P $37, answer 4)
 :narrow     LDA   #CHR_SPACE
 * (A loop on two pages costs a cycle a cell: 960 a 40-column HOME.)
 *@samepage CLRLOOP CLRLEND

@@ -10,8 +10,11 @@
 * c/2, in auxiliary memory when c is even (TRM87 p.31; STORECELL): the odd
 * columns are one run of bytes in main memory, the even ones a run in
 * auxiliary memory through 80STORE and PAGE2.  A window that ends beyond
-* column 79 is not cut off (text80.window.001 answer 4).  Returns
-* Y = WNDWDTH when Y was below it, else Y unchanged.  Clobbers A, X.
+* column 79 is not cut off (text80.window.001 answer 4).  The blank is $A0
+* masked by INVFLG: $20 under INVERSE and FLASH (text80.clear.inverse.001
+* answers 1-3; 40 columns keep $A0, answer 5).  Returns Y one past the last
+* byte of the even run ($28 for the full window: answer 4), or Y unchanged
+* when it was not below WNDWDTH.  Clobbers A, X.
 CLEOWC      CPY   WNDWDTH
             BCS   :out
             LDA   WNDLFT
@@ -39,7 +42,6 @@ CLEOWC      CPY   WNDWDTH
             STA   HISCR
             JSR   :run
             STA   LOWSCR
-            LDY   WNDWDTH
 :out        RTS
 * :run: blank bytes Y to A-1 of the BASL row (none when A = Y).
 :run        PHY
@@ -50,6 +52,7 @@ CLEOWC      CPY   WNDWDTH
             TAX
             BEQ   :none
             LDA   #CHR_SPACE
+            AND   INVFLG
 :l          STA   (BASL),Y
             INY
             DEX

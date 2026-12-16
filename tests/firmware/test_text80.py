@@ -311,6 +311,79 @@ class TestInput(unittest.TestCase):
                 self.assertEqual((m.bus.aux[row_base(0)], m.peek(row_base(0))[0]), cells)
 
 
+class TestClearBlank80(unittest.TestCase):
+    """text80.clear.inverse.001: in 80 columns every clear writes $A0 masked
+    by INVFLG ($20 under INVERSE and FLASH, $A0 under NORMAL) in both banks
+    (answers 1-3); $FC9C returns Y $28 and P $37 (answer 4); 40 columns keep
+    $A0 (answer 5)."""
+
+    def setup80(self, invflg, col, row):
+        m = activated()
+        out(m, b"\x0c")
+        for r in range(24):                         # letters in both banks
+            m.poke(row_base(r), [0xC1] * 40)
+            for i in range(40):
+                m.bus.aux[row_base(r) + i] = 0xC2
+        m.poke(INVFLG, invflg)
+        m.poke(0x057B, col)
+        m.poke(CV, row)
+        m.call("VTAB")
+        return m
+
+    @staticmethod
+    def row80(m, r):
+        b = row_base(r)
+        return bytes(m.bus.aux[b + i // 2] if i % 2 == 0 else m.peek(b + i // 2)[0] for i in range(80))
+
+    def assert_cleared(self, m, blank, first_row, first_col, last_row):
+        for r in range(first_row, last_row + 1):
+            lo = first_col if r == first_row else 0
+            row = self.row80(m, r)
+            self.assertEqual(row[lo:], bytes([blank]) * (80 - lo), f"row {r}")
+            self.assertEqual(row[:lo], b"\xC2\xC1" * (lo // 2), f"row {r} before column {lo}")
+
+    def test_each_clear_uses_invflgs_blank(self):
+        cases = {
+            "FC9C": (lambda m: m.call("CLREOL", x=0x5A, y=0xA5), 5, 10, 5),
+            "FC42": (lambda m: m.call("CLREOP"), 5, 10, 23),
+            "HOME": (lambda m: m.call("HOME"), 0, 0, 23),
+            "ctrl-]": (lambda m: out(m, b"\x1d"), 5, 10, 5),
+            "ctrl-K": (lambda m: out(m, b"\x0b"), 5, 10, 23),
+            "ctrl-L": (lambda m: out(m, b"\x0c"), 0, 0, 23),
+            "GETLN Return": (lambda m: (m.bus.type_keys(b"\r"), m.call("GETLN1")), 5, 10, 5),
+        }
+        for invflg, blank in ((0x3F, 0x20), (0x7F, 0x20), (0xFF, 0xA0)):
+            for name, (act, row, col, last) in cases.items():
+                with self.subTest(invflg=invflg, case=name):
+                    m = self.setup80(invflg, 10, 5)
+                    act(m)
+                    self.assert_cleared(m, blank, row, col, last)
+            with self.subTest(invflg=invflg, case="scrolling line feed"):
+                m = self.setup80(invflg, 10, 23)
+                out(m, b"\x0a")
+                self.assertEqual(self.row80(m, 23), bytes([blank]) * 80)
+
+    def test_fc9c_returns_y_28(self):
+        for invflg, blank in ((0xFF, 0xA0), (0x3F, 0x20)):
+            with self.subTest(invflg=invflg):
+                r = self.setup80(invflg, 10, 5).call("CLREOL", x=0x5A, y=0xA5)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (blank, 0x5A, 0x28, 0x03))
+
+    def test_getln_returns_y_28(self):                 # monitor.getln.edit.001 answer 3(d)
+        m = self.setup80(0xFF, 0, 5)
+        m.bus.type_keys(b"AB\r")
+        self.assertEqual(m.call("GETLN1").y, 0x28)
+
+    def test_40_columns_keep_a0(self):
+        m = text_machine()
+        m.poke(INVFLG, 0x3F)
+        m.poke(row_base(5), [0xC1] * 40)
+        m.poke(CH, [10, 5])
+        m.call("VTAB")
+        m.call("CLREOL")
+        self.assertEqual(m.peek(row_base(5) + 10, 30), b"\xA0" * 30)
+
+
 class TestHoles(unittest.TestCase):
     # text80.holes.002: what the firmware leaves in the holes software reads.
     HOLES = (0x047B, 0x067B, 0x06FB, 0x077B, 0x07FB)

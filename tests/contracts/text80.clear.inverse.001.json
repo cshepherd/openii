@@ -4,7 +4,7 @@
  "mode": "basic",
  "status": "measured",
  "source": "LAB: monitor.getln.pick.001 answer 5, monitor.getln.edit.001 answer 3(d), monitor.clreol.entry.001 answer 1, monitor.clreop.cursor.001 answer 1 (reference-measured, owner-reviewed); owner request 2026-12-16",
- "description": "Which blank the clears write in 80 columns after INVERSE or FLASH. In 40 columns the reference clears with $A0 whatever INVFLG is ($FC9C, $FC42: monitor.clreol.entry.001, monitor.clreop.cursor.001). In 80 columns, after INVERSE, GETLN's Return cleared the rest of its row to $20 (monitor.getln.pick.001 answer 5), and GETLN returned Y $28, P $B4 where the 40-column window gives Y = WNDWDTH, P $34 (monitor.getln.edit.001 answer 3). OpenII clears with $A0 in every case, through one routine for all the clears, and returns Y = WNDWDTH from it. Here, after PR#3 and INVERSE, HOME clears the screen; the assert is OpenII's $A0 in main memory's row 0 at $0410-$0411 (columns 33 and 35).",
+ "description": "Which blank the clears write in 80 columns after INVERSE or FLASH. In 40 columns the reference clears with $A0 whatever INVFLG is ($FC9C, $FC42: monitor.clreol.entry.001, monitor.clreop.cursor.001). In 80 columns, after INVERSE, GETLN's Return cleared the rest of its row to $20 (monitor.getln.pick.001 answer 5), and GETLN returned Y $28, P $B4 where the 40-column window gives Y = WNDWDTH, P $34 (monitor.getln.edit.001 answer 3). OpenII clears with $A0 in every case, through one routine for all the clears, and returns Y = WNDWDTH from it. Here, after PR#3 and INVERSE, HOME clears the screen. The assert was OpenII's $A0 until the reference was measured; it is now the reference's $20 in main memory at $0410-$0411 and $0628-$0629 (answer 1).",
  "setup": {
   "lines": [
    "PR#3",
@@ -15,7 +15,8 @@
  "assert": {
   "outcome": "waits_for_key",
   "mem": {
-   "0410": "A0A0"
+   "0410": "2020",
+   "0628": "2020"
   }
  },
  "questions": [

@@ -4,6 +4,35 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — 80-column clears use INVFLG's blank (text80.clear.inverse.001)
+
+The lab's answers: in 80 columns every clear writes $A0 masked by INVFLG,
+in both banks. That is $20 under INVERSE ($3F) and under FLASH ($7F),
+since there is no flashing blank, and $A0 under NORMAL. It covers $FC9C,
+$FC42, HOME, Ctrl-], Ctrl-K, Ctrl-L, a scrolling line feed and GETLN's
+Return. 40 columns always use $A0, and Ctrl-] Ctrl-K Ctrl-L do nothing
+there. $FC9C in 80 columns returns Y $28, not the window's width, with P
+$37, as in 40 columns.
+
+OpenII cleared with $A0 in every case, and CLEOWC returned Y = WNDWDTH
+($50). All eight cases go through CLEOLZ, then CLEOWC (internal ROM), so
+there is one fix: CLEOWC's blank is `LDA #$A0 / AND INVFLG`, and Y is left
+where the even run ends ($28 for the full window), without the
+`LDY WNDWDTH` (cx: net 0 bytes). CLEOLZ's 80-column branch can no longer
+fall into the 40-column loop, which relied on Y = WNDWDTH to skip it, and
+HCALLX gives back neither A nor the flags. So the branch makes the blank
+itself, then `BIT #$40` (no blank has bit 6) sets Z for $FC9C's P $37, and
+it ends at CLRLEND (pack 0: +8 bytes, 38 free).
+
+Tests (test_text80 TestClearBlank80): the eight cases under INVERSE, FLASH
+and NORMAL, in both banks; $FC9C's A, X, Y and flags; GETLN's Y $28; and 40
+columns staying $A0. Every INVERSE and FLASH case and each Y check fails on
+the old code (19 failures).
+
+Still open: GETLN's P in 80 columns. The reference gives $B4 (N set) and
+OpenII $34. Answer 4 shows N does not come from $FC9C, and no measured
+rule explains it.
+
 ## 2026-12-16 — issue #1: the right arrow keeps the screen's byte (monitor.getln.pick.001)
 
 The lab measured the right arrow's echo. With real keys the reference
