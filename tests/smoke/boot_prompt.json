@@ -4,12 +4,12 @@
   "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
   "max_frames": 600,
   "steps": [
-    {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+    {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
     {"op": "wait_frames", "n": 10},
     {"op": "snapshot", "label": "prompt"}
   ],
   "expect": [
-    {"snapshot": "prompt", "screen_contains": ["OPENII COMPUTER"], "row_startswith": {"1": "", "2": "]"},
+    {"snapshot": "prompt", "screen_contains": ["OPENII ROM 1.0"], "row_startswith": {"1": "", "2": "]"},
      "screen_lacks": ["UNSUPPORTED"]}
   ]
 }

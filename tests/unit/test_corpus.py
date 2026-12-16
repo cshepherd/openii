@@ -389,7 +389,7 @@ class TestOutcome(unittest.TestCase):
         self.assertEqual(corpus.outcome(self.screen("0306-  A=42 X=17 Y=05 P=30 S=FB", "*"), {})[0], "BREAK")
         self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2", "*"), {})[0], "MONITOR")
         self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2"), {})[0], "NO_BOOT")
-        self.assertEqual(corpus.outcome(self.screen("            OPENII COMPUTER"), {})[0], "NO_BOOT")
+        self.assertEqual(corpus.outcome(self.screen("             OPENII ROM 1.0"), {})[0], "NO_BOOT")
         self.assertEqual(corpus.outcome(self.screen("", "  LOADING..."), {}), ("RUNNING", "  LOADING..."))
 
     def test_report_never_claims_a_verdict(self):

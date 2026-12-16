@@ -349,7 +349,8 @@ def mode_name(m: dict | None) -> str:
     return f"{'hi-res' if m['hires'] else 'lo-res'} {page}" + (", mixed" if m["mixed"] else "")
 
 
-# OpenII's power-on banner, now and before 2026-12-15 (journals hold both).
+# OpenII's power-on banner prefixes: "OPENII ROM" (1.0, and before b03d555) and
+# "OPENII COMPUTER" (b03d555 only); journals may hold either.
 BANNERS = ("OPENII COMPUTER", "OPENII ROM")
 
 def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = None) -> tuple[str, str]:

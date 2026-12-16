@@ -23,7 +23,7 @@
   "steps": [
     {
       "op": "wait_text",
-      "text": "OPENII COMPUTER",
+      "text": "OPENII ROM 1.0",
       "timeout_frames": 300
     },
     {

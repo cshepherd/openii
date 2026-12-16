@@ -177,7 +177,7 @@ class TestDisplayMode(unittest.TestCase):
 
     def test_our_banner_under_a_picture_is_not_a_failed_boot(self):
         from tools import corpus
-        banner = ["OPENII COMPUTER"] + [" " * 40] * 23
+        banner = ["OPENII ROM 1.0"] + [" " * 40] * 23
         g = dict(text=False, mixed=False, page2=False, hires=True, altchar=False, col80=False)
         self.assertEqual(corpus.outcome(banner, {}, g), ("RUNNING", "(hi-res page 1)"))
         self.assertEqual(corpus.outcome(banner, {}, {**g, "text": True}), ("NO_BOOT", ""))
@@ -254,7 +254,7 @@ class TestMameEntries(unittest.TestCase):
         self.assertNotEqual(rom[0xD040 - 0xC000], 0x60, "the test needs a ROM byte unlike the RTS it plants")
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
         scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-            {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+            {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
             {"op": "type", "text": "CALL -151\r"},
             {"op": "wait_text", "text": "*", "timeout_frames": 300},
             {"op": "record_entries"},
@@ -283,7 +283,7 @@ class TestMameEntries(unittest.TestCase):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
         scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-            {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+            {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
             {"op": "type", "text": "CALL -151\r"},
             {"op": "wait_text", "text": "*", "timeout_frames": 300},
             {"op": "record_entries"},
@@ -305,7 +305,7 @@ class TestMameEntries(unittest.TestCase):
 
         def run(**rec):
             scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-                {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+                {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
                 {"op": "wait_frames", "n": 60},
                 {"op": "record_entries", **rec},
                 {"op": "type", "text": "POKE 768,96: CALL 768: CALL -936: PRINT 6*7\r"},
@@ -324,7 +324,7 @@ class TestMameEntries(unittest.TestCase):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
         scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-            {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+            {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
             {"op": "wait_frames", "n": 60},
             {"op": "snapshot", "label": "start"},
             {"op": "type", "text": "HGR\r"},
@@ -350,7 +350,7 @@ class TestMameEntries(unittest.TestCase):
         self.assertNotEqual(rom[0xD040 - 0xC000], 0x60)
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
         scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-            {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+            {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
             {"op": "type", "text": "CALL -151\r"},
             {"op": "wait_text", "text": "*", "timeout_frames": 300},
             {"op": "record_rom_reads"},
@@ -370,7 +370,7 @@ class TestMameEntries(unittest.TestCase):
         rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
         target = json.loads((REPO / "targets/iie-enhanced.json").read_text())
         scn = {"mame_args": SCN["mame_args"], "max_frames": 2400, "steps": [
-            {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
+            {"op": "wait_text", "text": "OPENII ROM 1.0", "timeout_frames": 300},
             {"op": "type", "text": "CALL -151\r"},
             {"op": "wait_text", "text": "*", "timeout_frames": 300},
             {"op": "record_screen_writes"},

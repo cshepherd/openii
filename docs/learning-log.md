@@ -4,6 +4,14 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — 1.0: the banner is "OPENII ROM 1.0"
+
+The owner named this build 1.0, and the banner now reads "OPENII ROM 1.0".
+At 14 characters it is centred exactly (columns 13-26), one byte shorter
+than "OPENII COMPUTER", which was the banner for one commit (b03d555).
+tools/corpus.py recognises both. The owner will run a full regression
+check for the banner change.
+
 ## 2026-12-15 — $FB51 for Chess; the banner is "OPENII COMPUTER"
 
 - $FB51 (basic.corpus.033 answer 1) is FULLWB, a 6-byte stub
