@@ -2,7 +2,7 @@
  "id": "text80.clear.inverse.002",
  "entry": "HOME",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: text80.clear.inverse.001 answers 1-5 (reference-measured, owner-reviewed); lab survey report 2026-12-16 (UCSD Pascal 1.2_3, Profile1); owner request 2026-12-16",
  "description": "Which blank the 80-column clears write when INVFLG is none of $FF, $3F, $7F. text80.clear.inverse.001 measured those three: $A0 under $FF, $20 under $3F and $7F, in both banks. OpenII now writes $A0 AND INVFLG, so INVFLG $00 gives $00 (an inverse '@'). The lab's survey found two Pascal disks whose 80-column screen fills with '@' on OpenII, where the reference and OpenII 1.0.2 show spaces. Here, after PR#3, INVFLG $00 (POKE 50,0) and HOME; the assert is OpenII's $00 in main memory's row 0 at $0410-$0411 (columns 33 and 35).",
  "setup": {
@@ -22,5 +22,24 @@
   "After the setup (PR#3, POKE 50,0, HOME typed at the BASIC prompt): the bytes at $0410-$0411 (row 0) and $0628-$0629 (row 12, columns 0-3) in main memory and in auxiliary memory.",
   "In 80 columns (after PR#3), with INVFLG $00, $80, $40, $C0 and $BF in turn, and the row preset with letters in normal video: the blank each of text80.clear.inverse.001's cases (a)-(f) writes, in main and auxiliary memory. Does the blank follow any rule you can state from these and the three values already measured?",
   "UCSD Pascal 1.2_3 and Profile1: each disk's sha256; the ROM entry (address) through which the screen is cleared before the 'Insert boot disk with SYSTEM.PASCAL' message, with the registers on entry; and INVFLG ($32) at that call."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0410": "2020",
+    "0628": "2020"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$20 in both banks: in main memory and in auxiliary memory, $0410-$0411 = $20 $20 and $0628-$0629 = $20 $20. HOME left every cell of both banks $20, except on row 1, where BASIC then printed its prompt: ']' as $1D in column 0 (auxiliary) and $A0 in column 1 (main), where the cursor sits. INVFLG was still $00 afterwards. So the reference does not write $00 here: the contract's assert of $00 is OpenII's value, not the reference's.",
+   "2": "Every case (a)-(f), all eight of them, wrote $20 in both banks with INVFLG $00 and $40, and $A0 in both banks with INVFLG $80, $C0 and $BF, over the same cells as in text80.clear.inverse.001 answer 2. Rule, from these five values and 001's three ($3F and $7F give $20, $FF gives $A0): the blank is $A0 when INVFLG's top bit is set and $20 when it is clear; across these eight values no other bit of INVFLG made a difference, and no other byte appeared. $FC9C, case (a), returned A = the blank it wrote, with Y $28 and P $37, under every one of the eight values. INVFLG was unchanged by each call.",
+   "3": "UCSD Pascal 1.2_3.DSK: sha256 488bc4bd76afd4cd074fe2b598f2e8a96af2e48e9f3cd323e1cf0e14c210d275. Profile1.dsk: sha256 924048b7b683642fa5fd3b64c87a69c9972fb1cc7db616cfdde02539508d1d39. Both boot the same way. At about 5.0 s Pascal's own code, running from the language card, writes $A0 into main memory's text page itself, 960 writes (one screen's worth), with INVFLG $00 (no ROM entry). At about 5.0 s it also reads the slot-3 Pascal 1.1 protocol bytes ($C30B-$C311). At about 5.5 s it calls the 80-column firmware's Pascal 1.1 initialisation entry, the one the protocol's init offset byte ($C30D) names, entered with A $06, X $C3, Y $30, P $34, S $FB, and INVFLG $00. During that call INVFLG becomes $FF, and the call writes $A0 960 times into each bank's text page (the whole screen is blank afterwards); it returns, and INVFLG is $FF from then on. The message is then written one character per call through the write entry the protocol names ($C30F), with calls to its status entry ($C310) between, all entered with X $C3, Y $30 and INVFLG $FF."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-16",
+  "notes": "Answer 1 is the contract's setup typed at the keyboard. Answer 2: entry calls from a lab stub, set up exactly as in text80.clear.inverse.001 (every visible cell of both banks filled with normal-video letters first; INVFLG, CH, CV, BASL and the 80-column firmware's column and row set for the case; S $F0, P $24). Answer 3: the disk alone in drive 1 of a Disk II in slot 6, no keys, from power-on; times are emulated seconds; P as MAME shows it, with bit 4 set. FOR REVIEW: question 3 asks for the address of the clearing entry. It is reached only through the published protocol byte at $C30D, so giving its address would give that ROM byte's value (an implied ROM byte, withheld under the clean-room strikes of 2026-12-13). Pascal reads the byte and calls whatever entry it names, so OpenII may use any address; the answer names the entry by its role and route instead. The lab has the address if the owner decides otherwise."
+ }
 }
