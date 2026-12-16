@@ -1,30 +1,52 @@
 {
-  "id": "monitor.getln.pick.001",
-  "entry": "GETLN1",
-  "status": "pending_reference_measurement",
-  "source": "LAB: monitor.fd75.getln.001 answer 4 and monitor.getln.edit.001 answer 2 (reference-measured, owner-reviewed); GitHub issue #1 (a user's report, 2026-12-16); owner request 2026-12-16",
-  "description": "What the right arrow (Ctrl-U) echoes. monitor.fd75.getln.001 answer 4 measured that it stores the character under the cursor with bit 7 clear ($46 $58 for normal-video 'FX') and 'echoes FX', but not which byte reaches the output hook nor what the screen cell holds after. OpenII echoes the stored byte, so with INVFLG $FF COUT1 puts $46 $58 on screen: flashing characters where normal ones were. A user reported this when retyping a listed BASIC line (issue #1). Here GETLN1 ($FD6F) starts at column 0 of row 0 with normal-video 'FXYZ' ($C6 $D8 $D9 $DA) on it, and reads Ctrl-U, Ctrl-U, Return. The assert states what OpenII does now, the screen cells included.",
-  "setup": {
-    "text_window": true,
-    "mem": {
-      "0400": "C6D8D9DA"
-    },
-    "keys": "\u0015\u0015\r"
+ "id": "monitor.getln.pick.001",
+ "entry": "GETLN1",
+ "status": "measured",
+ "source": "LAB: monitor.fd75.getln.001 answer 4 and monitor.getln.edit.001 answer 2 (reference-measured, owner-reviewed); GitHub issue #1 (a user's report, 2026-12-16); owner request 2026-12-16",
+ "description": "What the right arrow (Ctrl-U) echoes. monitor.fd75.getln.001 answer 4 measured that it stores the character under the cursor with bit 7 clear ($46 $58 for normal-video 'FX') and 'echoes FX', but not which byte reaches the output hook nor what the screen cell holds after. OpenII echoes the stored byte, so with INVFLG $FF COUT1 puts $46 $58 on screen: flashing characters where normal ones were. A user reported this when retyping a listed BASIC line (issue #1). Here GETLN1 ($FD6F) starts at column 0 of row 0 with normal-video 'FXYZ' ($C6 $D8 $D9 $DA) on it, and reads Ctrl-U, Ctrl-U, Return. The assert states what OpenII does now, the screen cells included.",
+ "setup": {
+  "text_window": true,
+  "mem": {
+   "0400": "C6D8D9DA"
   },
-  "assert": {
-    "returns": true,
-    "a": "8D",
-    "x": "02",
-    "mem": {
-      "0200": "46588D",
-      "0400": "4658"
-    }
+  "keys": "\u0015\u0015\r"
+ },
+ "assert": {
+  "returns": true,
+  "a": "8D",
+  "x": "02",
+  "mem": {
+   "0200": "46588D",
+   "0400": "4658"
+  }
+ },
+ "questions": [
+  "After the setup: A and X on return, $0200-$0202, the bytes passed to the output hook (CSW) in order, and text page 1's cells $0400-$0403 after the return.",
+  "The same three keys with the row holding inverse 'FX' ($06 $18) and then flashing 'FX' ($46 $58) at columns 0-1 instead: the stored bytes, the bytes passed to the output hook, and $0400-$0401 after.",
+  "The same with INVFLG ($32) = $3F (after INVERSE) and the normal-video 'FXYZ' row: the bytes passed to the output hook and $0400-$0401 after.",
+  "In BASIC: after 10 PRINT 12345, LIST and two ESC D moves up to the listed row, then Ctrl-U across the whole listed line and Return. Is line 10 entered again with no error? Give the screen cells of the listed row after the Ctrl-U keys (normal, inverse or flashing), and the program's line 10 afterwards (LIST).",
+  "In 80 columns (after PR#3): the setup's three keys, with 'FXYZ' as the first four characters of row 0 in normal video (the 80-column display's own cells). The bytes passed to the output hook, and how the four characters show afterwards (normal, inverse or flashing, by screen memory: main and auxiliary cells)."
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "RETURNED",
+   "a": "8D",
+   "x": "02",
+   "mem": {
+    "0202": "8D"
+   }
   },
-  "questions": [
-    "After the setup: A and X on return, $0200-$0202, the bytes passed to the output hook (CSW) in order, and text page 1's cells $0400-$0403 after the return.",
-    "The same three keys with the row holding inverse 'FX' ($06 $18) and then flashing 'FX' ($46 $58) at columns 0-1 instead: the stored bytes, the bytes passed to the output hook, and $0400-$0401 after.",
-    "The same with INVFLG ($32) = $3F (after INVERSE) and the normal-video 'FXYZ' row: the bytes passed to the output hook and $0400-$0401 after.",
-    "In BASIC: after 10 PRINT 12345, LIST and two ESC D moves up to the listed row, then Ctrl-U across the whole listed line and Return. Is line 10 entered again with no error? Give the screen cells of the listed row after the Ctrl-U keys (normal, inverse or flashing), and the program's line 10 afterwards (LIST).",
-    "In 80 columns (after PR#3): the setup's three keys, with 'FXYZ' as the first four characters of row 0 in normal video (the 80-column display's own cells). The bytes passed to the output hook, and how the four characters show afterwards (normal, inverse or flashing, by screen memory: main and auxiliary cells)."
-  ]
+  "masks": {},
+  "answers": {
+   "1": "It depends on the input routine. With real key presses and KSW as the machine sets it: A $8D, X $02; $0200-$0202 = $C6 $D8 $8D, the screen bytes unchanged, bit 7 included; the output hook received $C6, $D8, $8D; $0400-$0403 after the return = $C6 $D8 $A0 $A0 (normal 'FX'; Return cleared the rest of the row). While the routine waits, the cell under the cursor shows $FF; the original byte is back before the pick, and the $FF never reaches the buffer. With the lab key routine on KSW (it hands GETLN1 the key codes $95 $95 $8D from a table, as in monitor.fd75.getln.001): A $8D, X $02; $0200-$0202 = $46 $58 $8D; the output hook received $46, $58, $8D; $0400-$0403 = $46 $58 $A0 $A0, flashing 'FX'. So OpenII's assert matches the reference with the lab routine, but not with real keys, where normal video stays normal.",
+   "2": "Real keys: inverse 'FX' ($06 $18): stored $06 $18 $8D, the output hook received $06, $18, $8D, and $0400-$0401 = $06 $18 afterwards (still inverse). Flashing 'FX' ($46 $58): stored $46 $58 $8D, the hook received $46, $58, $8D, and $0400-$0401 = $46 $58 (still flashing). Each cell keeps its own video mode. With the lab key routine, both rows give the same result as normal video: stored and echoed $46 $58 $8D, and $0400-$0401 = $46 $58 afterwards (the inverse cells end up flashing).",
+   "3": "Real keys: the output hook received $C6, $D8, $8D (the stored bytes, as in answer 1), and $0400-$0401 = $06 $18 afterwards: inverse 'FX', as for any normal character printed after INVERSE. With the lab key routine: the hook received $46, $58, $8D, and $0400-$0401 = $46 $58 (flashing; INVFLG made no difference).",
+   "4": "Yes. After LIST the listed row reads ' 10  PRINT 12345' from column 0. Two ESC D moves put the cursor on that row at column 1, under the '1' (the column it had after the ']' prompt). 16 Ctrl-U presses moved it across columns 1-16, through the '5' and one blank after it. During and after the presses, every cell of the row held its original normal-video byte (the cursor's $FF aside); nothing went inverse or flashing. Return gave no error message and a fresh ']' prompt. LIST afterwards shows ' 10  PRINT 12345', and RUN prints 12345: line 10 is unchanged.",
+   "5": "After PR#3, with the 80-column firmware's own input and output hooks (a recording routine on CSW passed each character on to the firmware), WNDWDTH $50, and the cursor at column 0 of row 0. 'F' and 'Y' were in auxiliary $0400-$0401 and 'X' and 'Z' in main $0400-$0401, all four in normal video ($C6, $D8, $D9, $DA). Real keys: A $8D, X $02, Y $28, P $B4; $0200-$0202 = $C6 $D8 $8D; the output hook received $C6, $D8, $8D. Afterwards, auxiliary $0400 = $C6 and main $0400 = $D8 (normal 'F' and 'X'); columns 2-3 were cleared to $A0 by Return. The lab key routine on KSW gave the same in 80 columns ($C6 $D8 stored, normal on screen). With INVFLG $3F and real keys, the hook received $C6, $D8, $8D, the two cells became $06 and $18 (inverse), and Return cleared columns 2-3 to $20."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-16",
+  "notes": "Entry calls were made from a lab stub with I's text_window setup (window 0/40/0/24, CH = CV = 0, BASL $0400, INVFLG $FF), S = $F0 before the JSR, and the contract's registers. P values are as MAME shows them, with bit 4 set (entry P $24 shows as $34). Unless the answer says otherwise, the keys were real key presses (Control-U, Control-U, Return, about 0.7 s apart) with KSW left as the machine set it, and a recording routine on CSW passed each character on to COUT1. Answer 4 typed everything at the keyboard. observed carries only what both input routines give, because the contract's setup does not say how the keys arrive. With real keys the reference stores $C6 $D8 at $0200 and leaves $C6 $D8 at $0400; with the lab key routine it gives OpenII's $46 $58 at both. Correction to monitor.fd75.getln.001 answer 4: that answer ('stored with bit 7 clear', $46 $58) was measured with the lab key routine and is true only for it. Side checks: RDKEY itself returns $95 for a real Control-U and leaves the screen cell unchanged. A lab routine on KSW that jumps on to the machine's keyboard routine gives the real-key result ($C6 $D8). Changing what the lab routine returns in C, V, N, Z or the slot-3 ROM switches did not change its result. Y does matter: GETLN1 picks the cell at the column given by the Y the input routine returns."
+ }
 }
