@@ -18,9 +18,9 @@ The image covers $C000-$FFFF: 16,384 bytes, as two 8 KiB halves (`openii-cd.bin`
 | $C400-$C7FF | 1024 | internal ROM `cx`: `hgrcore.s`, `insds.s`, `disasm.s`, `monmsg.s`, `cleowc.s`, `cassette.s`, `search.s`, `cxcall.s` | 1022 | 2 |
 | $C800-$CFFE | 2047 | internal ROM `c8`: `c8.s`, `text80.s`, `moncx.s`, `miniasm.s` | 2047 | 0 |
 | $CFFF | 1 | unused: an access to $CFFF releases the $C800 space | 0 | - |
-| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4078 | 18 |
-| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6099 | 45 |
-| $F800-$FFF9 | 2042 | pack 0: `monitor.s`, `reset.s`, `io.s`, `lores.s`, `text40.s`, `settx36.s`, `hclr.s`, around fixed entries | 2008 | 34 |
+| $D000-$DFFF | 4096 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 4071 | 25 |
+| $E000-$F7FF | 6144 | pack 1: `basic.s`, `math.s`, `apple.s`, `hires.s`, `tapeio.s`, around fixed entries | 6108 | 36 |
+| $F800-$FFF9 | 2042 | pack 0: `monitor.s`, `reset.s`, `io.s`, `lores.s`, `text40.s`, `settx36.s`, `hclr.s`, around fixed entries | 2006 | 36 |
 | $FFFA-$FFFF | 6 | 6502 vectors: NMI `NMI3`, RESET `RESET_I`, IRQ `IRQ3` | 6 | - |
 
 Free bytes in a pack are its spans' unused bytes, scattered between fixed entries and
@@ -94,33 +94,33 @@ When each internal range is the firmware's:
 
 ## Packs
 
-### Pack 0: $F800-$FFF9: 2008 of 2042 bytes used, 34 free
+### Pack 0: $F800-$FFF9: 2006 of 2042 bytes used, 36 free
 
 | Module | Units | Bytes |
 |---|---:|---:|
 | `src/monitor/monitor.s` | 14 | 295 |
-| `src/reset/reset.s` | 7 | 195 |
+| `src/reset/reset.s` | 6 | 191 |
 | `src/monitor/io.s` | 23 | 454 |
 | `src/monitor/lores.s` | 9 | 181 |
-| `src/text40/text40.s` | 16 | 492 |
+| `src/text40/text40.s` | 17 | 502 |
 | `src/text40/settx36.s` | 1 | 27 |
-| `src/basic/hclr.s` | 5 | 73 |
+| `src/basic/hclr.s` | 4 | 65 |
 | fixed entries | - | 291 |
 
-Gaps (15, largest 5): $F845 2, $F898 2, $FA54 5, $FB11 1, $FB2D 2, $FB6D 2, $FBBE 2, $FBE0 2, $FBFA 2, $FE11 1, $FE1B 4, $FE28 4, $FF2C 1, $FF62 3, $FFF9 1.
+Gaps (17, largest 5): $F845 2, $F898 2, $FA54 5, $FB11 1, $FB2D 2, $FB50 1, $FB6D 2, $FBBF 1, $FBD9 4, $FBE0 2, $FBFA 2, $FE11 1, $FE1D 2, $FE28 4, $FF2C 1, $FF62 3, $FFF9 1.
 
-### Pack 1: $E000-$F7FF, $D000-$DFFF: 10177 of 10240 bytes used, 63 free
+### Pack 1: $E000-$F7FF, $D000-$DFFF: 10179 of 10240 bytes used, 61 free
 
 | Module | Units | Bytes |
 |---|---:|---:|
 | `src/basic/basic.s` | 58 | 5829 |
-| `src/basic/math.s` | 28 | 2455 |
-| `src/basic/apple.s` | 36 | 991 |
+| `src/basic/math.s` | 29 | 2463 |
+| `src/basic/apple.s` | 37 | 991 |
 | `src/basic/hires.s` | 21 | 706 |
 | `src/basic/tapeio.s` | 1 | 32 |
-| fixed entries | - | 164 |
+| fixed entries | - | 158 |
 
-Gaps (33, largest 6): $E2FD 2, $E305 1, $E651 1, $E6F3 2, $E742 4, $E7A4 3, $E7B7 2, $E912 1, $E9E2 1, $EA0D 1, $EBB0 2, $ED18 1, $EF71 1, $F258 1, $F38F 1, $F393 6, $F456 1, $F5C9 2, $F65C 1, $F6B6 3, $F6EF 1, $F72D 3, $F7E6 4, $D52B 1, $D695 2, $D848 1, $D940 2, $DAD5 2, $DB55 2, $DBAD 1, $DE33 2, $DE60 2, $DF65 3.
+Gaps (29, largest 6): $E2FD 2, $E305 1, $E515 6, $E6F3 2, $E7A5 2, $E7B7 2, $E912 1, $EA0D 1, $EBB0 2, $ED18 1, $F257 2, $F5C9 2, $F659 4, $F6EF 1, $F72D 3, $F7E6 1, $F7FD 3, $D392 1, $D52B 1, $D614 6, $D695 2, $D848 1, $D940 2, $DAD5 2, $DB55 2, $DBAD 1, $DE33 2, $DE60 2, $DF65 3.
 
 ## The internal ROM's dispatch (`HCALLX`)
 
@@ -152,7 +152,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-242 entries at documented addresses (`abi/entries.json`, which gives each one's
+243 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 11 are marked verify: the address or behaviour still needs reference confirmation.
@@ -271,7 +271,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $ED34 | `BAS_ED34` | call | placed `FOUT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $EED0 | `BAS_EED0` | call | placed `NEGOP` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $EFAE | `BAS_EFAE` | call | placed `RND` |  | LAB: contract basic.corpus.005 answer 2 (h), reference-measured, owner-reviewed ticket 2026-12-12: where BASIC evaluates RND; contract basic.corpus.018 answer 6, owner-reviewed ticket 2026-12-13 |
-| $F000 | `BAS_F000` | call | JMP `ZFAC0` |  | LAB: contract basic.corpus.014 answer 1 (no general interface), basic.corpus.016 answer 2 (Blitzkrieg's call), reference-measured, owner-reviewed tickets 2026-12-13; owner decision 2026-12-13 to match the one measured call |
+| $F000 | `BAS_F000` | call | placed `ZFAC0` |  | LAB: contract basic.corpus.014 answer 1 (no general interface), basic.corpus.016 answer 2 (Blitzkrieg's call), reference-measured, owner-reviewed tickets 2026-12-13; owner decision 2026-12-13 to match the one measured call |
 | $F114 | `BAS_F114` | call | placed `CHZCMP` |  | LAB: contract basic.corpus.009 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F1D8 | `BAS_F1D8` | call | placed `CALLX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F259 | `BAS_F259` | call | JMP `VTABX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
@@ -302,7 +302,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $F724 | `BAS_F724` | call | placed `ROTSX` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F72A | `BAS_F72A` | call | placed `SCALESX` |  | LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F730 | `BAS_F730` | call | placed `SHPLK` |  | LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13 |
-| $F7EA | `BAS_F7EA` | call | JMP `HTABX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
+| $F7EA | `BAS_F7EA` | call | placed `HTABX` |  | LAB: contract basic.corpus.008 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F800 | `PLOT` | call | placed `PLOT_I` |  | spec-seed; TRM87 p.68; TRM87 pp.65-68, App. B |
 | $F818 | `MON_F818` | call | placed `PLOTRTS` |  | LAB: contract basic.corpus.008 answer 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $F819 | `HLINE` | call | placed `HLINE_I` |  | spec-seed; TRM87; TRM87 pp.65-68, App. B |
@@ -332,6 +332,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $FB3C | `MON_FB3C` | call | JMP `FULLWND` |  | LAB: contract basic.corpus.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $FB3F | `TOTALS_FB3F` | data | data (totals, set last) |  | owner decision 2026-12-15 (find neon's totals on OpenII's own image; set them last); tools/totalsweep.py on neon (dev, 73078b2484c7): sum $3E, and xor $36 or $96, both 'both right' by basic.corpus.026 answer 2's signs and answer 1's steady page 2 |
 | $FB40 | `SETGR` | call | inline |  | spec-seed; LAB: contract monitor.setgr.entry.001, reference-measured, owner-reviewed ticket 2026-12-11 |
+| $FB51 | `MON_FB51` | call | placed `FULLWB` |  | LAB: contract basic.corpus.033 answer 1, reference-measured, owner-reviewed ticket 2026-12-15 |
 | $FB5B | `TABV` | call | inline |  | spec-seed |
 | $FB60 | `MON_FB60` | call | placed `BANNER_I` |  | owner 2026-12-10; LAB: contract monitor.fb60.banner.001, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $FB6F | `SETPWRC` | call | inline |  | LAB: contract basic.disks.001 answer 1, reference-measured, owner-reviewed ticket 2026-12-10 |

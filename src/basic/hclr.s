@@ -1,6 +1,7 @@
 *==============================================================================
 * hclr.s -- HSTEPY and HCOLADJ, leaves of the hi-res code (hires.s,
-* hgrcore.s), HCOLOR='s table and ZFAC0 ($F000).  In $F800-$FFF9 for room;
+* hgrcore.s) and HCOLOR='s table.  (ZFAC0, once here, sits on its entry
+* $F000 in math.s, for $FB51's room in this pack.)  In $F800-$FFF9 for room;
 * they use only zero page.  (The page fill, once here, is HFILLC in
 * hgrcore.s.)  Original OpenII code.
 *==============================================================================
@@ -24,20 +25,6 @@ HSTEPY      BIT   LSY
 *@unit
 * HMTAB: HPOSN's dot masks (hires.s), in this pack for room.
 HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0   ; bit 7 too, as $F411 leaves $30
-
-*@unit
-* ZFAC0 ($F000's target): not an interface on the reference (basic.corpus.014
-* answer 1: the middle of a longer calculation, depending on much of zero
-* page).  This matches the one call measured, Blitzkrieg's from $0220
-* (basic.corpus.016 answer 2): it returns, with the FAC zero (exponent
-* $00), A, X and Y $00, Z set, N and C clear.  The FAC's other bytes, ARG
-* and the scratch bytes the reference leaves are not reproduced.
-ZFAC0       STZ   FAC
-            LDA   #$00
-            TAX
-            TAY
-            CLC
-            RTS
 
 *@unit
 * HCOLADJ: HTMP := colour byte A for HCOLB's column.  The byte is for even

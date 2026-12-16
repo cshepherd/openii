@@ -353,6 +353,8 @@ HTABX       DEX                     ; $F7EA: X 0 counts as 256 (basic.corpus.008
 :set        STX   CH
             RTS
 
+*@unit
+* OpenII: a unit of its own (a free cut), so pack 1 packs with ZFAC0 on $F000.
 * VTAB n, 1-24, absolute (AS p.50).
 VTABS       JSR   GETBYT
 VTABX       DEX                     ; $F259 (basic.corpus.008 answer 1)

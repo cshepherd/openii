@@ -94,18 +94,31 @@ SETWND      PHP
             STZ   WNDLFT
             LDA   #40
             BIT   RD80VID
-            BPL   :width
+            BPL   SETWW
             BIT   M80
-            BVS   :width
+            BVS   SETWW
             STZ   COL80
             ASL
-:width      STA   WNDWDTH
+SETWW       STA   WNDWDTH
             LDA   #24
             STA   WNDBTM
             DEC
             JSR   TABV              ; CV 23
             LDY   BASH
             JMP   PLPZ
+
+*@unit
+* FULLWB ($FB51): the window's width 40 (whatever the display) and bottom
+* 24, the cursor on row 23 (BASL = that row plus WNDLFT); WNDLFT, WNDTOP,
+* CH and INVFLG stay.  A = BASL, Y = BASH ($07), X kept, N and V clear, C
+* and I kept (basic.corpus.033 answer 1).  Z is a by-product: set here.
+FULLWB      PHP
+            LDA   #40
+            JMP   SETWW
+* COLDVEC (reset.s COLD): BRKV, the documented normal value, $FA59; SOFTEV,
+* BASIC's warm start.  Here to fill $FB57-$FB5A, up to TABV.
+COLDVEC     DA    BRKDEF
+            DA    BASIC_WARM
 
 *@unit
 * CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and

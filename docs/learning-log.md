@@ -4,6 +4,32 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-15 — $FB51 for Chess; the banner is "OPENII COMPUTER"
+
+- $FB51 (basic.corpus.033 answer 1) is FULLWB, a 6-byte stub
+  (`PHP / LDA #40 / JMP SETWW`) into SETWND's tail. That tail already gives
+  bottom 24, row 23 through TABV, Y = BASH and PLPZ's flags. FULLWB
+  differs from SETWND only in leaving WNDTOP and WNDLFT, and in a width of
+  40 whatever the display. COLDVEC moved after it to fill $FB57-$FB5A, up
+  to TABV.
+- Pack 0 was then one byte short. An exact solver (gaps smallest first,
+  waste capped at the slack: seconds for pack 0) showed it could not fit,
+  and that saving any one byte, or splitting any unit, would make it fit.
+  No free cut or one-byte saving was left in pack 0. ZFAC0 moved to
+  math.s, where it sits on its own entry $F000 instead of behind a JMP:
+  8 bytes freed in pack 0 for 5 in pack 1. Pack 1 then needed a free cut
+  (VTABS) to pack. Room now: pack 0 36 free, pack 1 61.
+- The owner asked for the banner to read "OPENII COMPUTER", or "OPENII" if
+  room was short. It is the same length as "OPENII ROM - M4" (15), so it
+  costs nothing, and XBANNER centres it at columns 12-26 for both the boot
+  and $FB60. tools/corpus.py recognises both banners (journals hold the
+  old one). The banner-only check, `startswith`, had never matched the
+  centred banner (it starts with 12 spaces), so such boots were counted
+  as RUNNING. It now strips the leading spaces.
+- In MAME, Chess (dev, 7e2e3774d143) is in hi-res mode at 5, 20 and 30 s,
+  where it used to stop at the banner. Five same-size mutations were each
+  caught.
+
 ## 2026-12-15 — Chess's $FB51: timed is not listed (basic.corpus.033)
 
 The lab's report (a map, from the owner) on How About A Nice Game of Chess

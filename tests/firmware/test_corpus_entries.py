@@ -4521,3 +4521,46 @@ class TestCorpus032(Entries):
         m.poke(0x0200, hi(b"5\r"))
         r = self.call("MON_FFA7", a=0x00, x=0x2B, y=0, p=0x36)
         self.assertEqual(r.p & 0x04, 0x04, "I as on entry")
+
+
+class TestCorpus033(Entries):
+    """basic.corpus.033 answer 1: $FB51, which How About A Nice Game of Chess
+    calls in its boot: the window's width 40 and bottom 24, the cursor on
+    row 23; WNDLFT, WNDTOP, CH and INVFLG kept."""
+
+    def test_fb51_full_width_and_bottom_cursor_on_row_23(self):
+        m = self.m
+        # WNDLFT WNDWDTH WNDTOP WNDBTM CH CV before; A X Y P in; BASL after
+        for win, ch, cv, regs, basl in (((0, 40, 0, 24), 0, 3, (0x00, 0x36, 0xFF, 0x30), 0x07D0),
+                                        ((5, 20, 4, 12), 7, 6, (0x00, 0x36, 0xFF, 0x30), 0x07D5),
+                                        ((2, 32, 16, 20), 3, 18, (0xFF, 0xFF, 0xFF, 0xE7), 0x07D2),
+                                        ((0, 40, 0, 24), 16, 0, (0xFD, 0x36, 0xFF, 0xB5), 0x07D0)):
+            with self.subTest(win=win, ch=ch, cv=cv):
+                m.poke(0x20, list(win) + [ch, cv])
+                m.poke(0x32, [0x3F])
+                m.poke(0x0400, [0xC1, 0xC2])
+                m.poke(0x07D0, [0xC3])
+                a, x, y, p = regs
+                r = self.call("MON_FB51", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x20, 6)), [win[0], 40, win[2], 24, ch, 23])
+                self.assertEqual(word(m, 0x28), basl)
+                self.assertEqual(m.peek(0x32)[0], 0x3F, "INVFLG kept")
+                self.assertEqual(list(m.peek(0x0400, 2)) + list(m.peek(0x07D0, 1)), [0xC1, 0xC2, 0xC3], "no cell")
+                self.assertEqual((r.a, r.x, r.y, r.sp), (basl & 0xFF, x, 0x07, 0xF0))
+                self.assertEqual(r.p & 0xC5, p & 0x05, "N and V clear, C and I kept")
+
+    def test_fb51_the_titles_call(self):
+        m = self.m
+        m.poke(0x20, [0, 0, 0, 0, 0, 0])
+        r = self.call("MON_FB51", a=0xFD, x=0x36, y=0xFF, p=0xB5)
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xC7), (0xD0, 0x36, 0x07, 0x07))
+        self.assertEqual((m.peek(0x21)[0], m.peek(0x23)[0], m.peek(0x25)[0], word(m, 0x28)), (0x28, 0x18, 0x17, 0x07D0))
+
+    def test_fb51_keeps_40_columns_with_the_80_column_display_on(self):
+        m = self.m
+        m.poke(0x20, [0, 80, 0, 24, 0, 3])
+        m.bus.write(0xC00D, 0)                       # 80-column display on
+        r = self.call("MON_FB51", a=0x00, x=0x00, y=0x00, p=0x30)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((m.peek(0x21)[0], m.peek(0x23)[0], m.peek(0x25)[0], word(m, 0x28)), (40, 24, 23, 0x07D0))

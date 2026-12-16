@@ -349,6 +349,9 @@ def mode_name(m: dict | None) -> str:
     return f"{'hi-res' if m['hires'] else 'lo-res'} {page}" + (", mixed" if m["mixed"] else "")
 
 
+# OpenII's power-on banner, now and before 2026-12-15 (journals hold both).
+BANNERS = ("OPENII COMPUTER", "OPENII ROM")
+
 def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = None) -> tuple[str, str]:
     """Classify a candidate screen.  Order matters: the firmware's own reports
     win over anything else on the screen, even one a graphics mode hides."""
@@ -369,7 +372,7 @@ def outcome(lines: list[str], entry_names: dict[int, str], mode: dict | None = N
         return "RUNNING", shown[0][:40] if shown else f"({mode_name(mode)})"
     if "*" in body:
         return "MONITOR", ""
-    if body and all(ln.startswith("OPENII ROM") for ln in body):
+    if body and all(ln.lstrip().startswith(BANNERS) for ln in body):   # centred
         return "NO_BOOT", ""
     return "RUNNING", body[0][:40] if body else "(blank text page)"
 

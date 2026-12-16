@@ -10,7 +10,7 @@
     {"op": "snapshot", "label": "booted"}
   ],
   "expect": [
-    {"snapshot": "booted", "row_startswith": {"0": "            OPENII ROM - M4", "1": "OPENII TEST DISK BOOTED FROM SLOT 6", "2": "*"},
+    {"snapshot": "booted", "row_startswith": {"0": "            OPENII COMPUTER", "1": "OPENII TEST DISK BOOTED FROM SLOT 6", "2": "*"},
      "screen_lacks": ["UNSUPPORTED"]}
   ],
   "_doc": "The test disk is generated from tests/media/bootsector.s at run time (harness/bootdisk.py): original code, nothing committed but source."

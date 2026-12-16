@@ -4,7 +4,7 @@
   "mame_args": ["-sl1", "", "-sl2", "", "-sl3", "", "-sl4", "", "-sl5", "", "-sl6", "", "-sl7", "", "-aux", "ext80"],
   "max_frames": 1200,
   "steps": [
-    {"op": "wait_text", "text": "OPENII ROM", "timeout_frames": 300},
+    {"op": "wait_text", "text": "OPENII COMPUTER", "timeout_frames": 300},
     {"op": "wait_frames", "n": 10},
     {"op": "type", "text": "CALL -151\n300:C1 C2 C3\n300.302\n"},
     {"op": "wait_text", "text": "0300- C1 C2 C3", "timeout_frames": 600},

@@ -24,7 +24,7 @@
   "steps": [
     {
       "op": "wait_text",
-      "text": "OPENII ROM",
+      "text": "OPENII COMPUTER",
       "timeout_frames": 300
     },
     {
@@ -61,7 +61,7 @@
         "6": "*"
       },
       "screen_lacks": [
-        "OPENII ROM"
+        "OPENII COMPUTER"
       ]
     }
   ],

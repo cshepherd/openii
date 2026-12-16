@@ -52,7 +52,7 @@ class TestReset(unittest.TestCase):
     def test_cold_boot_reaches_prompt_with_banner(self):
         m = booted()
         screen = m.screen()
-        self.assertEqual(screen[0].strip(), "OPENII ROM - M4", screen[0])   # drawn as $FB60 draws it
+        self.assertEqual(screen[0].strip(), "OPENII COMPUTER", screen[0])   # drawn as $FB60 draws it
         # no bootable card: BASIC's prompt on row 2 (reset.cold.prompt.001 answer 1)
         self.assertEqual((screen[1].strip(), screen[2][0], m.peek(0x25)[0]), ("", "]", 2))
 
@@ -100,7 +100,7 @@ class TestReset(unittest.TestCase):
         m.hook(0x0900, lambda mm, c: "stop")
         r = m.boot(stop_when_waiting=True)
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
-        self.assertEqual(m.screen()[0].strip(), "OPENII ROM - M4")
+        self.assertEqual(m.screen()[0].strip(), "OPENII COMPUTER")
 
     def test_open_apple_forces_cold_start(self):
         m = booted()

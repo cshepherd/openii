@@ -66,11 +66,8 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
 * names nothing in $D000-$F7FF (reset.f8only.001).
             JMP   BASIC_COLD
 
-*@unit
-* BRKV: the documented normal value, $FA59; SOFTEV: BASIC's warm start
-* (copied by COLD; a unit of its own, to fill a small gap).
-COLDVEC     DA    BRKDEF
-            DA    BASIC_WARM
+* COLDVEC (BRKV's and SOFTEV's cold values) is after FULLWB in text40.s,
+* filling the bytes to $FB5B.
 
 *@unit
 * SLOTBOOT: jump to the first slot, 7 down to 1, whose ROM carries the

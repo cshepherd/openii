@@ -1681,3 +1681,18 @@ CHZRTS      RTS                          ; RETURN TO CALLER.
             DB    $58
 * OpenII: INIT, its memory-size and width dialogue and its messages are
 * replaced by COLDST in apple.s, which copies CHRGET from INITAT above.
+
+*@unit
+* ZFAC0 ($F000, placed on its entry; in hclr.s, pack 0, until $FB51 needed
+* the room): not an interface on the reference (basic.corpus.014
+* answer 1: the middle of a longer calculation, depending on much of zero
+* page).  This matches the one call measured, Blitzkrieg's from $0220
+* (basic.corpus.016 answer 2): it returns, with the FAC zero (exponent
+* $00), A, X and Y $00, Z set, N and C clear.  The FAC's other bytes, ARG
+* and the scratch bytes the reference leaves are not reproduced.
+ZFAC0       STZ   FAC
+            LDA   #$00
+            TAX
+            TAY
+            CLC
+            RTS

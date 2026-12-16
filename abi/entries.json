@@ -1728,6 +1728,16 @@
    "note": "Mixed lo-res graphics: TXTCLR, MIXSET, the top 40 rows black (COLOR 0), window rows 20-23, cursor on row 23; returns A = BASL, Y = BASH, Z and C set, X kept."
   },
   {
+   "name": "MON_FB51",
+   "addr": "FB51",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FULLWB",
+   "source": "LAB: contract basic.corpus.033 answer 1, reference-measured, owner-reviewed ticket 2026-12-15",
+   "verify": false,
+   "note": "The text window's width 40 and bottom 24, the cursor on row 23: CV $17, BASL/BASH row 23 plus WNDLFT ($07D0 for WNDLFT 0); WNDLFT, WNDTOP, CH, INVFLG kept, no screen cell or soft switch touched. Returns A = BASL, Y $07, X kept, N V clear, C I kept; Z a by-product (withheld). How About A Nice Game of Chess calls it in its boot."
+  },
+  {
    "name": "TABV",
    "addr": "FB5B",
    "kind": "call",
