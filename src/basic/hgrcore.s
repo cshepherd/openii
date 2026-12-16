@@ -20,6 +20,25 @@ HPOSC       JSR   HPOSN
 HPLOTC      JSR   HPOSC
             JMP   HPUTT
 
+* HCOLADJ: HTMP := colour byte A for HCOLB's column (HCOLADJL: HLASTC,
+* for HPUT in hires.s, through HCALLX).  The byte is for even
+* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
+* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
+HCOLADJL    LDA   HLASTC
+HCOLADJ     STA   HTMP
+            LDA   HCOLB
+            LSR
+            BCC   :done
+            LDA   HTMP
+            AND   #$7F
+            BEQ   :done             ; black
+            CMP   #$7F
+            BEQ   :done             ; white
+            LDA   HTMP
+            EOR   #$7F
+            STA   HTMP
+:done       RTS
+
 * HFILLC ($F3F6's core, through HCALLX from its stub): from HPAG x 256 up
 * to the next 8 KB boundary, through HCLP ($1B ends at the boundary, $1A
 * $00), HTMP ($1C) at even addresses and its partner at odd ones: HTMP
@@ -66,19 +85,14 @@ HFILLC      LDA   HTMP
 * begins with $00 moves up once and ends at the next $00
 * (basic.corpus.020 answer 3).  Bit 2 of DQ is set once a dot is plotted;
 * the callers return it in C.
-HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
-:save       LDA   HGRX,X            ;   on in the same order)
-            STA   DSAVX,X
-            DEX
-            BPL   :save
-            LDA   HGRHC
+* The shape starts at the plotting position, which a DRAW without AT
+* inherits, and moves it ($26-$27, $30, $E5: HSTEPX and HSTEPY in hires.s);
+* the pen $E0-$E2 keeps the start.
+HSHPC       LDA   HGRHC
             STA   HLASTC
             STZ   HCOLL
-            JSR   HPENXY            ; start at the plotting position, which
-                                    ;   a DRAW without AT inherits
-            TYA                     ; the rotation, as the caller gave it
-                                    ;   (HPENXY keeps Y): quarter turns,
-                                    ;   clockwise (AS p.99)
+            TYA                     ; the rotation, as the caller gave it:
+                                    ;   quarter turns, clockwise (AS p.99)
             LSR
             LSR
             LSR
@@ -99,14 +113,9 @@ HSHPC       LDX   #2                ; $E0-$E2 saved (DSAVX, DSAVY follow
             INC   {SPTR+$01}
 :byte       LDA   (SPTR)
             BNE   :sec
-            JSR   HPOSC             ; the position: where the last move left
-                                    ;   it (basic.hires.pen.001 answers 1, 3)
-            LDX   #2                ; $E0-$E2 keep the start
-:back       LDA   DSAVX,X
-            STA   HGRX,X
-            DEX
-            BPL   :back
-            RTS
+            LDA   HGRHC             ; the position: where the last move left
+            JMP   HCOLADJ           ;   it (basic.hires.pen.001 answers 1,
+                                    ;   3), $1C HCOLOR's pattern there
 
 * HVEC: one section (A = 0-7), SCALE times (0 means 256): plot if bit 2,
 * then move one dot in the rotated direction.
@@ -138,8 +147,7 @@ HVEC        STA   DSEC
 * The collision count: DRAW counts dots already lit, XDRAW dots that were
 * not (basic.hires.001 answer 4).  XDRAW inverts the dot's bit alone, bit 7
 * kept (answer 7); DRAW plots in HCOLOR.
-HSDOT       JSR   HPOSN
-            LDA   HMASK
+HSDOT       LDA   HMASK
             AND   #$7F              ; the dot's bit alone
             TAX
             LDY   HCOLB

@@ -46,16 +46,15 @@ MINIC       LDY   #0
             INY
 :ins        JSR   MASM
             BCC   :err
-            LDX   #3                ; as the reference shows it (answer 3):
-            JSR   XSPC              ;   three spaces, up two rows, then L's
+            JSR   XSPC3             ; as the reference shows it (answer 3):
+*                                     three spaces, up two rows, then L's
             DEC   CV                ;   row over the typed line (its CR
             DEC   CV                ;   first)
             LDA   #1
             JSR   LISTN
             LDA   INSLEN
             BNE   :done
-            LDX   #3                ; no operand: three spaces more
-            JSR   XSPC
+            JSR   XSPC3             ; no operand: three spaces more
             BRA   :done
 :err0       LDA   #0
 :err        TAX                     ; spaces to the caret's column (the

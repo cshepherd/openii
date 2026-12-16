@@ -46,13 +46,9 @@ COLDST      LDX   #$FF
             STX   SPEEDZ            ; SPEED=255: 256-255 (basic.text.001)
             STX   {BUF-$03}         ; non-zero bytes before BUF (MS INIT)
             STX   {BUF-$04}
-            LDX   #TEMPST
-            STX   TEMPPT
             LDY   #$C0
-            STZ   MEMSIZ            ; HIMEM: $C000
-            STY   {MEMSIZ+$01}
-            STZ   FRETOP
-            STY   {FRETOP+$01}
+            STZ   MEMSIZ            ; HIMEM: $C000 (SCRTCH's CLEARC sets
+            STY   {MEMSIZ+$01}      ;   FRETOP from it; STKINI, TEMPPT)
             STZ   $0800             ; the byte before the program is zero
             LDA   #$01
             LDY   #$08
@@ -304,13 +300,7 @@ TFIND
             LDA   (LOWTR),Y
             JMP   FMAPT1
 :skip       LDY   #2                ; on to the next array
-            LDA   (LOWTR),Y
-            CLC
-            ADC   LOWTR
-            TAX
-            INY
-            LDA   (LOWTR),Y
-            ADC   {LOWTR+$01}
+            JSR   ARYNXT
             BRA   :next
 :none       LDX   #ERROD
             JMP   ERROR
@@ -425,8 +415,7 @@ POPS
             TXS
             CMP   #GOSUTK
             BEQ   :pop
-            LDX   #ERRRG
-            JMP   ERROR
+            JMP   RGERR             ; RETURN's (basic.s)
 :pop        PLA                     ; token, line, text pointer
             PLA
             PLA
@@ -564,24 +553,16 @@ OMERRA      JMP   OMERR
 *@unit
 * DEL a,b (AS p.49): lines a through b; both are needed.  Execution stops.
 DELS        BCS   SNERRB            ; a line number first
-            JSR   LINGET
-            JSR   FNDLIN            ; LOWTR: the first line >= a
+            JSR   LINFND            ; LOWTR: the first line >= a
             LDA   LOWTR
             STA   INDEX2
             LDA   {LOWTR+$01}
             STA   {INDEX2+$01}
             JSR   CHKCOM
             BCS   SNERRB
-            JSR   LINGET
-            JSR   FNDLIN            ; the first line >= b
+            JSR   LINFND            ; the first line >= b
             BCC   :span
-            LDY   #$00              ; b itself goes too: its link
-            LDA   (LOWTR),Y
-            TAX
-            INY
-            LDA   (LOWTR),Y
-            STA   {LOWTR+$01}
-            STX   LOWTR
+            JSR   LOWNXT            ; b itself goes too: its link
 :span       LDA   LOWTR             ; nothing if the end is not past the start
             CMP   INDEX2
             LDA   {LOWTR+$01}

@@ -4,6 +4,49 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — the hi-res four, and room in BASIC's pack (basic.corpus.035, part 2)
+
+$F48A (right), $F49C (XDRAW's dot, then a move), $F4B3 (DRAW's dot, then a
+move) and $F4D5 (up) are fixed slots. With $F504 (down, basic.corpus.025),
+they become one unit, HMOVES, pinned over $F461-$F532. An ERR checks each
+entry's offset, and the spare bytes between the slots hold HSTEPY and the
+left/right dispatch. The line and shape code now step through these moves
+on the address (HSTEPX, HSTEPY), so a line no longer recomputes the
+position for every dot.
+
+- One flag needed its own code. The contract gives $F4D5's C as set,
+  including on BasicBuildingBlocks1's call, while $F504's measured flags
+  vary (C clear in most cases). HUP's two group-change paths therefore end
+  through HUPC (SEC) rather than the shared HDNHI.
+- Room: the unit needed about 12 bytes more than pack 1 had free, but a
+  feasible packing needed about 30 more. The 1-2 byte gaps between pinned
+  entries are dead space, and a 3-byte gap needs a 3-byte unit. So slack is
+  not enough. The work went two ways:
+  - Small units that cost nothing to split: FP constants and message
+    strings referenced only by full address (PI2, TWOPI, FR4, the NZ
+    constants, " IN ", "BREAK"), and the units before STRLIT and VAL.
+    RMULZC and RADDZC overlap RND's first byte, and OPTAB, ERRTAB and
+    FOUTBL are indexed, so those stay whole.
+  - Real savings:
+    - $DB5A's load is OUTQST.
+    - LINFND (JSR LINGET) falls into FNDLIN, using the free bytes in front
+      of it.
+    - ARYNXT and LOWNXT share the array and line link steps.
+    - POP raises RETURN's RG error.
+    - COLDST's FRETOP and TEMPPT stores are already done by SCRTCH.
+    - NEGFCH complements the mantissa in a loop.
+    - $FEB9 goes through IOREST; XSPC3 serves five places in the Monitor
+      code.
+    - HPENXY moved to pack 0 and HCOLADJ to $C400 (HCALLX $28).
+- Speed is part of the interface. A shared JSR in FRETMP (INDLNK) made
+  string comparison 20 cycles slower than the reference's measured bound
+  (TestCorpus022), so it was withdrawn. NEGFCH's loop costs about 30
+  cycles per negation (FADD sign changes, INT of a negative number), and
+  ARYNXT costs 12 per array skipped in a search. No contract bounds these
+  yet; they are candidates for the lab's timing comparison.
+- Mutations: each hi-res test, and the NEGFCH, LOWNXT and ARYNXT rewrites,
+  were shown to fail under a one-instruction change of the same size.
+
 ## 2026-12-16 — unlisted addresses placed on purpose (basic.corpus.035, part 1)
 
 basic.corpus.034 listed 15 more addresses that dev titles enter but no

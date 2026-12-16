@@ -860,8 +860,10 @@ ERRUF       EQU   $E0
 *@unit
 ERR         DB    $20,$45,$52,$52,$4F,$52 ; " ERROR"
             DB    $07,$00                ; OpenII: bell (basic.errors.001)
+*@unit
 INTXT       DB    $20,$49,$4E,$20        ; " IN "
             DB    $00
+*@unit
 * OpenII: no "OK" (AS p.2: the prompt alone); BREAK on a line of its own.
 BRKTXT      DB    $42,$52,$45,$41,$4B    ; "BREAK"
             DB    $07,$00                ; OpenII: bell (basic.errors.001)
@@ -871,6 +873,7 @@ BRKTXT      DB    $42,$52,$45,$41,$4B    ; "BREAK"
 *----------------------------------------------------------------------
 * FIND A "FOR" ENTRY ON THE STACK VIA "VARPNT".
 FORSIZ      EQU   {{$02*ADDPRC}+$10}
+*@unit
 FNDFOR      TSX                          ; LOAD XREG WITH STK PNTR.
             INX                          ; IGNORE ADR(NEWSTT) AND RTS ADDR.
             INX
@@ -1350,6 +1353,17 @@ CRDONE      STA   {BUF-$03},Y            ; SO THAT IF THIS IS A DIR STATEMENT
             STA   TXTPTR                 ; CRUNCHED LINE.
 LISTRT      RTS                          ; RETURN TO CALLER.
 *@unit
+* OpenII: LOWNXT: LOWTR := the link at LOWTR (the next line), X the low
+* byte, A the high with N and Z from it, Y 1.  For LIST and DEL.
+LOWNXT      LDY   #$00
+            LDA   (LOWTR),Y
+            TAX
+            INY
+            LDA   (LOWTR),Y
+            STX   LOWTR
+            STA   {LOWTR+$01}
+            RTS
+*@unit
 * FNDLIN SEARCHES THE PROGRAM TEXT FOR THE LINE
 * WHOSE NUMBER IS PASSED IN "LINNUM".
 * THERE ARE TWO POSSIBLE RETURNS:
@@ -1359,6 +1373,8 @@ LISTRT      RTS                          ; RETURN TO CALLER.
 * 2) CARRY NOT SET.
 * LINE NOT FOUND. [LOWTR] POINTS TO THE LINE IN THE
 * PROGRAM GREATER THAN THE ONE SOUGHT AFTER.
+* OpenII: LINFND reads the line number first (LINGET), for LIST and DEL.
+LINFND      JSR   LINGET
 FNDLIN      LDA   TXTTAB                 ; LOAD [X,A] WITH [TXTTAB]
             LDX   {TXTTAB+$01}
 FNDLNC      LDY   #$01
@@ -1480,8 +1496,8 @@ LIST        BCC   GOLST                  ; IT IS A DIGIT.
             BEQ   GOLST
             CMP   #$2C                   ; OpenII: OR A COMMA (AS p.48)
             BNE   LSTRTS                 ; NO, SO SYNTAX ERROR.
-GOLST       JSR   LINGET                 ; GET LINE NUMBER INTO NUMLIN.
-            JSR   FNDLIN                 ; FIND LINE .GE. [NUMLIN].
+GOLST       JSR   LINFND                 ; GET LINE NUMBER INTO NUMLIN,
+*                                          FIND LINE .GE. [NUMLIN].
             JSR   CHRGOT                 ; GET LAST CHARACTER.
             BEQ   LSTEND                 ; IF END OF LINE, # IS THE END.
             CMP   #MINUTK                ; DASH?
@@ -1533,13 +1549,7 @@ PLOOP1      JSR   LSTWRP                 ; OpenII: wrap at column 33
 * HARDWARE. LET THE GUY RECOVER
             LDA   (LOWTR),Y              ; GET NEXT CHAR. IS IT ZERO?
             BNE   QPLOP                  ; YES. END OF LINE.
-            TAY
-            LDA   (LOWTR),Y
-            TAX
-            INY
-            LDA   (LOWTR),Y
-            STX   LOWTR
-            STA   {LOWTR+$01}
+            JSR   LOWNXT                 ; OpenII: (A = 0)
             BNE   LIST4                  ; BRANCH IF SOMETHING TO LIST.
 * OpenII: the last line ends with a CR, and stopping at a line past the
 * range gives one more (basic.corpus.025 answer 6); then back to NEWSTT.
@@ -1840,7 +1850,7 @@ RETURN      BNE   GORTS                  ; NO TERMINATOR=BLOW HIM UP.
             TXS
             CMP   #GOSUTK                ; RETURN WITHOUT GOSUB?
             BEQ   RETU1
-            LDX   #ERRRG
+RGERR       LDX   #ERRRG                 ; (OpenII: POP's too)
             DB    $2C                    ; SKIP2: BIT opcode skips
 USERR       LDX   #ERRUS                 ; NO MATCH SO "US" ERROR.
             JMP   ERROR                  ; YES.
@@ -2139,9 +2149,8 @@ STRPR2      DEX
             BRA   STRPR2                 ; OpenII: Y IS AT MOST 255 HERE (X IS
 STRPRR      RTS                          ;   DONE FIRST), SO NO JMP OUTSPC
 * OUTDO OUTPUTS THE CHARACTER IN ACCA.  NO REGISTERS ARE CHANGED.
-* OpenII: OUTDO and OUTSPC are at $DB5C (src/entries/BAS_DB5C.s).
-OUTQST      LDA   #$3F
-            JMP   OUTDO
+* OpenII: OUTDO is at $DB5C (src/entries/BAS_DB5C.s), OUTQST at $DB5A and
+* OUTSPC at $DB57 (BAS_DB5A.s, BAS_DB57.s).
 *@unit
 
 *----------------------------------------------------------------------
@@ -3059,14 +3068,18 @@ LOPFDV      LDY   #$00
             CMP   (LOWTR),Y              ; LOW ORDERS?
             BEQ   GOTARY                 ; WELL, HERE IT IS !!
 NMARY1      INY
-            LDA   (LOWTR),Y              ; GET LENGTH.
+            JSR   ARYNXT
+            BCC   LOPFDA                 ; ALWAYS BRANCHES.
+* OpenII: ARYNXT: the next array's address in X (low), A (high): LOWTR plus
+* the length at (LOWTR),Y; Y + 1.  Shared with apple.s's array walk.
+ARYNXT      LDA   (LOWTR),Y              ; GET LENGTH.
             CLC
             ADC   LOWTR
             TAX
             INY
             LDA   (LOWTR),Y
             ADC   {LOWTR+$01}
-            BCC   LOPFDA                 ; ALWAYS BRANCHES.
+            RTS
 BSERR       LDX   #ERRBS                 ; GET BAD SUB ERROR NUMBER.
             DB    $2C                    ; SKIP2: BIT opcode skips
 FCERR       LDX   #ERRFC                 ; TOO BIG. "FUNCTION CALL" ERROR.
@@ -3196,9 +3209,8 @@ GETDEF      LDA   (LOWTR),Y
             STA   CURTOL
 INLPNM      STA   {CURTOL+$01}
             INY
-            PLA                          ; GET LOW INDICE.
-            TAX
-            STA   INDICE
+            PLX                          ; GET LOW INDICE.
+            STX   INDICE
             PLA                          ; AND THE HIGH PART
             STA   {INDICE+$01}
             CMP   (LOWTR),Y              ; COMPARE WITH MAX INDICE.
@@ -3466,6 +3478,7 @@ STRSPA      JSR   GETSPA                 ; GET STRING SPACE.
             STY   {{DSCTMP+$01}+$01}
             STA   DSCTMP                 ; SAVE LENGTH.
             RTS                          ; ALL DONE.
+*@unit
 * "STRLT2" TAKES THE STRING LITERAL WHOSE FIRST CHARACTER
 * IS POINTED TO BY [Y,A] AND BUILDS A DESCRIPTOR FOR IT.
 * THE DESCRIPTOR IS INITIALLY BUILT IN "DSCTMP", BUT "PUTNEW"
@@ -3972,6 +3985,7 @@ CONINB      LDX   FACMO                  ; OpenII: $E6FE (basic.corpus.001 answe
             BNE   GOFUC                  ; RESULT MUST BE .LE. 255.
             LDX   FACLO
 CHRGO2      JMP   CHRGOT                 ; SET CONDITION CODES ON TERMINATOR.
+*@unit
 * THE "VAL" FUNCTION TAKES A STRING AND TURNS IT INTO
 * A NUMBER BY INTERPRETING THE ASCII DIGITS ETCQ
 * EXCEPT FOR THE PROBLEM THAT A TERMINATOR MUST BE SUPPLIED

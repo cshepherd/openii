@@ -1356,6 +1356,46 @@
    "target": "HPLOTE"
   },
   {
+   "name": "BAS_F48A",
+   "addr": "F48A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HMVRT",
+   "source": "LAB: contract basic.corpus.035 answer 3, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "The hi-res position one dot right: HMASK $30's dot bit up one with bit 7 set, A = the new $30, Y kept; from bit 6, $30 $81 in the next byte (Y + 1, after $27 $00), $E5 := Y, A $FE. X kept; the flags are not an interface. BasicBuildingBlocks1."
+  },
+  {
+   "name": "BAS_F49C",
+   "addr": "F49C",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HXPLT",
+   "source": "LAB: contract basic.corpus.035 answer 4, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "With $D1 bit 2 set, XDRAW's dot at ($26),Y first: the byte EORed with $30 AND $1C, $EA + 1 when the dot was off; then one move, ($D1 + $D3) AND 3: up ($F4D5), right ($F48A), down ($F504), left. X kept; Y as the move leaves it. The left move past bit 0 was not measured. BasicBuildingBlocks1."
+  },
+  {
+   "name": "BAS_F4B3",
+   "addr": "F4B3",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HDPLT",
+   "source": "LAB: contract basic.corpus.035 answer 4, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "With $D1 bit 2 set, DRAW's dot at ($26),Y first: $30's bits of the byte take $1C's, $EA + 1 when the byte is unchanged; then one move as $F49C. X kept; Y as the move leaves it. BasicBuildingBlocks1."
+  },
+  {
+   "name": "BAS_F4D5",
+   "addr": "F4D5",
+   "kind": "call",
+   "impl": "jump",
+   "target": "HUP",
+   "source": "LAB: contract basic.corpus.035 answer 4, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "The hi-res position one row up: $26-$27 the address of the row above on the same page, row 0 to row 191; A = the new $27, X and Y kept. BasicBuildingBlocks1."
+  },
+  {
    "name": "BAS_F504",
    "addr": "F504",
    "kind": "call",

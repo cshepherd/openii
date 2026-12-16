@@ -4797,3 +4797,135 @@ class TestCorpus035(Entries):
         self.assertEqual(list(m.peek(0x25))[0], 0x17, "CV one less")
         self.assertEqual(word(m, 0x28), 0x07D0)
         self.assertEqual(list(m.peek(0x0400, 40)), [0xC1] * 40, "row 1 now row 0")
+
+    # ---- the hi-res four (answers 3 and 4: BasicBuildingBlocks1) ----
+
+    HBAS, HMASK, HCOLOR1, HNDX, HPAG, HCOLL, HDIR, HDIRA = 0x26, 0x30, 0x1C, 0xE5, 0xE6, 0xEA, 0xD1, 0xD3
+
+    @staticmethod
+    def row(line):
+        """A hi-res line's address on page 1 (TRM87 ch. 2's layout)."""
+        return 0x2000 + (line & 7) * 0x400 + ((line >> 3) & 7) * 0x80 + (line >> 6) * 0x28
+
+    def test_f48a_moves_right_within_the_byte(self):
+        for mask, new in ((0x81, 0x82), (0x01, 0x82), (0x82, 0x84), (0xA0, 0xC0)):
+            with self.subTest(mask=hex(mask)):
+                self.setUp()
+                m = self.m
+                m.poke(self.HMASK, [mask])
+                m.poke(self.HNDX, [0x33])
+                r = self.call("BAS_F48A", a=0x00, x=0x0C, y=0x02, p=0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(m.peek(self.HMASK)[0], new)
+                self.assertEqual(self.regs(r), (new, 0x0C, 0x02), "A the new HMASK, X and Y kept")
+                self.assertEqual(m.peek(self.HNDX)[0], 0x33, "$E5 not written")
+
+    def test_f48a_from_bit_6_the_next_byte(self):
+        for mask, y, ny in ((0xC0, 0x05, 0x06), (0x40, 0x10, 0x11), (0xC0, 0x27, 0x00)):
+            with self.subTest(mask=hex(mask), y=y):
+                self.setUp()
+                m = self.m
+                m.poke(self.HMASK, [mask])
+                r = self.call("BAS_F48A", a=0x00, x=0x0C, y=y, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.peek(self.HMASK)[0], m.peek(self.HNDX)[0]), (0x81, ny))
+                self.assertEqual(self.regs(r), (0xFE, 0x0C, ny))
+
+    def test_f4d5_moves_up_a_line(self):
+        for old, new in ((0x2080, 0x3C00), (0x2400, 0x2000), (0x3FD0, 0x3BD0),
+                         (0x2028, 0x3F80), (0x2000, 0x3FD0), (0x4080, 0x5C00)):
+            with self.subTest(old=hex(old)):
+                self.setUp()
+                m = self.m
+                m.poke(self.HBAS, [old & 0xFF, old >> 8])
+                m.poke(self.HPAG, [0x60])           # not read
+                r = self.call("BAS_F4D5", a=0x00, x=0x08, y=0x03, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(m, self.HBAS), new)
+                self.assertEqual(self.regs(r), (new >> 8, 0x08, 0x03), "A the new $27")
+                self.assertTrue(r.p & 0x01, "C set, as BasicBuildingBlocks1's call returned")
+
+    def test_f4d5_every_line(self):
+        for page in (0x0000, 0x2000):
+            for line in range(192):
+                m = self.m
+                old = self.row(line) + page
+                m.poke(self.HBAS, [old & 0xFF, old >> 8])
+                r = self.call("BAS_F4D5", a=0x00, x=0x00, y=0x00, p=0x34)
+                self.assertEqual(word(m, self.HBAS), self.row((line - 1) % 192) + page, f"line {line}")
+                self.assertTrue(r.p & 0x01, f"C, line {line}")
+
+    def plot(self, name, old, mask, colour, d1=0x04, d3=0x00, y=0x02):
+        m = self.m
+        m.poke(self.HBAS, [0x80, 0x20])
+        m.poke(0x2080 + y, [old])
+        m.poke(self.HMASK, [mask])
+        m.poke(self.HCOLOR1, [colour])
+        m.poke(self.HCOLL, [0x00])
+        m.poke(self.HDIR, [d1])
+        m.poke(self.HDIRA, [d3])
+        r = self.call(name, a=0x09, x=0x00, y=y, p=0x74)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r, m.peek(0x2080 + y)[0], m.peek(self.HCOLL)[0]
+
+    def test_f4b3_draws_the_dot(self):
+        for old, mask, colour, new, coll in ((0x00, 0x82, 0xFF, 0x82, 0), (0x80, 0x82, 0x7F, 0x02, 0),
+                                             (0x7F, 0x02, 0x55, 0x7D, 0), (0x02, 0x82, 0x00, 0x00, 0),
+                                             (0x02, 0x82, 0x7F, 0x02, 1), (0x55, 0x82, 0x00, 0x55, 1)):
+            with self.subTest(old=hex(old), mask=hex(mask), colour=hex(colour)):
+                self.setUp()
+                r, byte, c = self.plot("BAS_F4B3", old, mask, colour)
+                self.assertEqual((byte, c), (new, coll))
+                self.assertEqual((r.x, r.y), (0x00, 0x02))
+                self.assertEqual(word(self.m, self.HBAS), 0x3C00, "then up a line ($D1 $04)")
+
+    def test_f49c_xdraws_the_dot(self):
+        for old, mask, new, coll in ((0x20, 0x81, 0x21, 1), (0x01, 0x81, 0x00, 0), (0x80, 0x82, 0x82, 1),
+                                     (0x7F, 0x82, 0x7D, 0), (0x02, 0x02, 0x00, 0), (0x00, 0xA0, 0x20, 1),
+                                     (0x20, 0xA0, 0x00, 0)):
+            with self.subTest(old=hex(old), mask=hex(mask)):
+                self.setUp()
+                r, byte, c = self.plot("BAS_F49C", old, mask, 0x7F)
+                self.assertEqual((byte, c), (new, coll))
+                self.assertEqual((r.x, r.y), (0x00, 0x02))
+
+    def test_f4b3_f49c_directions(self):
+        for name in ("BAS_F4B3", "BAS_F49C"):
+            with self.subTest(name=name, d1=0x07):
+                self.setUp()
+                r, byte, _ = self.plot(name, 0x00, 0xA0, 0x7F, d1=0x07)
+                self.assertEqual((byte, self.m.peek(self.HMASK)[0], word(self.m, self.HBAS)),
+                                 (0x20, 0x90, 0x2080), "plots, then left")
+                self.assertEqual(r.a, 0x90)
+            with self.subTest(name=name, d1=0x06):
+                self.setUp()
+                self.m.poke(self.HPAG, [0x20])
+                r, byte, _ = self.plot(name, 0x00, 0xA0, 0x7F, d1=0x06)
+                self.assertEqual((byte, word(self.m, self.HBAS)), (0x20, 0x2480), "plots, then down")
+            with self.subTest(name=name, d1=0x00):
+                self.setUp()
+                r, byte, _ = self.plot(name, 0x00, 0xA0, 0x7F, d1=0x00)
+                self.assertEqual((byte, word(self.m, self.HBAS)), (0x00, 0x3C00), "only moves up")
+                self.assertEqual(r.a, 0x3C)
+            with self.subTest(name=name, d1=0x01, d3=0xFF):
+                self.setUp()
+                r, byte, _ = self.plot(name, 0x00, 0xA0, 0x7F, d1=0x01, d3=0xFF)
+                self.assertEqual((self.m.peek(self.HMASK)[0], word(self.m, self.HBAS)), (0xA0, 0x3C00),
+                                 "$D3 $FF turns right into up")
+            with self.subTest(name=name, d1=0x01, d3=0x80):
+                self.setUp()
+                r, byte, _ = self.plot(name, 0x00, 0xA0, 0x7F, d1=0x01, d3=0x80)
+                self.assertEqual(self.m.peek(self.HMASK)[0], 0xC0, "$D3 $80 changes nothing")
+
+    def test_f4b3_basicbuildingblocks1s_call(self):
+        r, byte, _ = self.plot("BAS_F4B3", 0x00, 0x82, 0x7F, d1=0x01)
+        self.assertEqual(self.m.peek(self.HMASK)[0], 0x84)
+        self.assertEqual(self.regs(r), (0x84, 0x00, 0x02))
+
+    def test_f49c_f4b3_right_past_bit_6(self):
+        for name in ("BAS_F4B3", "BAS_F49C"):
+            with self.subTest(name=name):
+                self.setUp()
+                r, _, _ = self.plot(name, 0x00, 0xC0, 0x7F, d1=0x01, y=0x27)
+                self.assertEqual((self.m.peek(self.HMASK)[0], self.m.peek(self.HNDX)[0]), (0x81, 0x00))
+                self.assertEqual(self.regs(r), (0xFE, 0x00, 0x00), "Y $00 after $27")

@@ -197,18 +197,12 @@ RNDRTS      RTS                          ; ALL DONE ADDING.
 NEGFAC      LDA   FACSGN                 ; COMPLEMENT FAC	 ENTIRELY.
             EOR   #$FF
             STA   FACSGN
-NEGFCH      LDA   FACHO                  ; COMPLEMENT JUST THE NUMBER.
-            EOR   #$FF
-            STA   FACHO
-            LDA   FACMOH
-            EOR   #$FF
-            STA   FACMOH
-            LDA   FACMO
-            EOR   #$FF
-            STA   FACMO
-            LDA   FACLO
-            EOR   #$FF
-            STA   FACLO
+NEGFCH      LDX   #{FACLO-FACHO}         ; COMPLEMENT JUST THE NUMBER.
+:byte       LDA   FACHO,X                ; OpenII: FACHO..FACLO by a loop
+            EOR   #$FF                   ;   (room); X is $FF after.
+            STA   FACHO,X
+            DEX
+            BPL   :byte
             LDA   FACOV
             EOR   #$FF
             STA   FACOV
@@ -752,11 +746,11 @@ QINT        LDA   FACEXP
             SBC   #{{$08*ADDPRC}+$98}    ; GET NUMBER OF PLACES TO SHIFT.
             BIT   FACSGN
             BPL   QISHFT
-            TAX
+            PHA                          ; OpenII: NEGFCH uses X
             LDA   #$FF
             STA   BITS                   ; PUT 377 IN WHEN SHFTR SHIFTS BYTES.
             JSR   NEGFCH                 ; TRULY NEGATE QUANTITY IN FAC.
-            TXA
+            PLA
 QISHFT      LDX   #FAC
             CMP   #$F9
             BPL   QINT1                  ; IF NUMBER OF PLACES .GE. 7
@@ -919,11 +913,13 @@ NZ0999      DB    $9B                    ; 99999999.9499
             DB    $BC
             DB    $1F
             DB    $FD
+*@unit
 NZ9999      DB    $9E                    ; 999999999.499
             DB    $6E
             DB    $6B
             DB    $27
             DB    $FD
+*@unit
 NZMIL       DB    $9E                    ; 10^9
             DB    $6E
             DB    $6B
@@ -1510,16 +1506,19 @@ PI2         DB    $81                    ; PI/2
             DB    $0F
             DB    {$DB-ADDPRC}
             DB    $A2
+*@unit
 TWOPI       DB    $83                    ; 2*PI.
             DB    $49
             DB    $0F
             DB    {$DB-ADDPRC}
             DB    $A2
+*@unit
 FR4         DB    $7F                    ; 1/4
             DB    $00
             DB    $00
             DB    $00
             DB    $00
+*@unit
 SINCON      DB    $05                    ; DEGREE-1.
             DB    $84                    ; -14.381383816
             DB    $E6

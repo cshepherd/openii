@@ -18,8 +18,7 @@ LISTC       LDA   #20
 LISTN       PHA
 :row        LDX   #PCL              ; a CR, "AAAA-"
             JSR   XCRXD
-            LDX   #3
-            JSR   XSPC
+            JSR   XSPC3
             JSR   XLDPC0            ; the opcode, as the user's memory has it
             STA   INSOP
             JSR   INSDSC            ; INSLEN, INSMODE; X = the mode's number
@@ -36,8 +35,7 @@ LISTN       PHA
             INY
             CPY   #3
             BCC   :byte
-            LDX   #3
-            JSR   XSPC
+            JSR   XSPC3
             JSR   MNOF              ; the mnemonic ($80, ???, if undefined)
             LDY   #3
 :mn         LDA   MNTXT,X
@@ -49,8 +47,7 @@ LISTN       PHA
             CPX   #2
             BCC   :next             ; undefined or implied: no operand
             PHX
-            LDX   #3
-            JSR   XSPC
+            JSR   XSPC3
             PLX
             LDA   OPPRE,X           ; '#', '(' or nothing
             BEQ   :dol

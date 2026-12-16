@@ -177,6 +177,8 @@ HCOLB       EQU   $E5    ; the dot's byte column, 0-39  bytes 1
 HCLP        EQU   $1A    ; $F3F2's page pointer; its high byte ends at the page's end (basic.corpus.001 answer 1; $1A: basic.corpus.004)  bytes 2
 HTMP        EQU   $1C    ; the colour pattern for that column  bytes 1
 HLASTC      EQU   $D0    ; colour byte of the last dot plotted (HPLOT TO, AS p.89; App. L $D0-$D5 hi-res scratch)  bytes 1
+HDIR        EQU   $D1    ; $F49C/$F4B3: bit 2 plot first, bits 0-1 + HDIRA the move (basic.corpus.035 answer 4)  bytes 1
+HDIRA       EQU   $D3    ; $F49C/$F4B3: added to HDIR's direction, modulo 4 (basic.corpus.035 answer 4)  bytes 1
 HGRX        EQU   $E0    ; pen X, 0-279 (App. L $E0-$E2)  bytes 2
 HGRY        EQU   $E2    ; pen Y, 0-191  bytes 1
 HGRHC       EQU   $E4    ; HCOLOR='s colour byte (App. L $E4)  bytes 1
@@ -202,5 +204,3 @@ DSEC        EQU   {ARGEXP+$03}  ; shape: the current section
 DCNT        EQU   {ARGEXP+$04}  ; shape: SCALE repeats left
 DQ          EQU   {ARGEXP+$05}  ; shape: quarter turns (ROT / 16)
 DMODE       EQU   {FAC+$02}  ; shape: bit 7 = XDRAW (LSX/LSY are shared)
-DSAVX       EQU   {FAC+$03}  ; shape: pen at the start, 16-bit
-DSAVY       EQU   {FAC+$05}

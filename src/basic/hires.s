@@ -124,55 +124,6 @@ HMOVE       STA   HGRY
             JMP   HCALLX
 
 *@unit
-* HPENXY ($F5CB): the plotting position, as $26-$27 (the row's address),
-* $E5 (the byte column) and $30 (the dot's bit) hold it, back into
-* HGRX/HGRY.  The position lives only in those bytes (basic.hires.pen.001
-* answer 2): DRAW without AT and HPLOT TO start from it, and a program
-* calls this after DRAW to read where the shape ended (basic.corpus.018
-* answer 4).  Returns A = x's low byte, C set for 256 or more; keeps Y.
-* Called from hgrcore.s.
-* y: bits 0-2 from $27 bits 2-4, bit 3 from $26 bit 7, bits 4-5 from $27
-* bits 0-1, bits 6-7 from $26 bits 5-6 (HPOSN's map, inverted).
-HPENXY      LDA   HBASL
-            ASL
-            LDA   HBASH
-            AND   #$03
-            ROL
-            ASL
-            ASL
-            ASL
-            STA   HGRY
-            LDA   HBASH
-            LSR
-            LSR
-            AND   #$07
-            TSB   HGRY
-            LDA   HBASL             ; the third: $26 bits 5-6 ($00, $28, $50)
-            AND   #$60
-            ASL
-            TSB   HGRY
-* x = 7 x $E5 + the number of the highest bit set in $30's bits 0-6 (0
-* when none is).
-            LDA   HMASK
-            AND   #$7F
-            LDX   #$FF
-:bit        INX
-            LSR
-            BNE   :bit
-            STX   HGRX
-            LDA   HCOLB             ; n, 0-39: 2n, 3n, 6n fit a byte
-            ASL
-            ADC   HCOLB
-            ASL
-            ADC   HGRX
-            ADC   HCOLB             ; 7n + the bit; C: 256 or more
-            STA   HGRX
-            STZ   {HGRX+$01}
-            BCC   :lo
-            INC   {HGRX+$01}
-:lo         RTS
-
-*@unit
 * HDOT: plot the pen's dot in colour byte A; it becomes the last dot.
 HDOT        STA   HLASTC
 HDOTB       JSR   HPOSN             ; (HLINC: in HLASTC already)
@@ -332,9 +283,10 @@ HPOSN       LDA   HGRY
             RTS
 *@unit
 * HPUT: write the dot at HPOSN's place in colour byte HLASTC (HPUTT: in
-* the pattern already in HTMP).  Bit 7 comes from the colour.
-HPUT        LDA   HLASTC
-            JSR   HCOLADJ
+* the pattern already in HTMP).  Bit 7 comes from the colour.  Clobbers X
+* (HCOLADJ is in the internal ROM, for room).
+HPUT        LDX   #$28              ; HCOLADJL: HTMP for HCOLB's column
+            JSR   HCALLX
 HPUTT       LDY   HCOLB
             LDA   (HBASL),Y
             EOR   HTMP
@@ -342,39 +294,6 @@ HPUTT       LDY   HCOLB
             EOR   (HBASL),Y         ; old with the replaced bits from HTMP
             STA   (HBASL),Y
             RTS
-
-*@unit
-* HSTEPX / HSTEPY: the pen one dot along LSX / LSY.  The screen wraps: off
-* the right edge to x = 0, the left to 279, and at 192 rows (basic.hires.001
-* answer 6, for shapes; a line never leaves the screen).
-HSTEPX      BIT   LSX
-            BMI   :left
-            INC   HGRX
-            BNE   :r
-            INC   {HGRX+$01}
-:r          LDA   {HGRX+$01}
-            BEQ   :done
-            LDA   HGRX
-            CMP   #$18              ; 280
-            BCC   :done
-            STZ   HGRX
-            STZ   {HGRX+$01}
-:done       RTS
-:left       LDA   HGRX
-            ORA   {HGRX+$01}
-            BNE   :l
-            LDA   #$17              ; 279
-            STA   HGRX
-            LDA   #$01
-            STA   {HGRX+$01}
-            RTS
-:l          LDA   HGRX
-            BNE   :low
-            DEC   {HGRX+$01}
-:low        DEC   HGRX
-            RTS
-
-* HSTEPY is in hclr.s ($F800-$FFF9, for room).
 
 *@unit
 * The line (moved from the internal ROM, hgrcore.s, to make room there).
@@ -389,7 +308,9 @@ HSTEPX      BIT   LSX
 * column: the last dot's, or HCOLOR's after $F411 (basic.hires.f53a.001
 * answer 4).  HCOLADJ undoes its own column adjustment.
 HLINEC      LDA   HTMP
-            JSR   HCOLADJ
+            STA   HLASTC
+            LDX   #$28              ; HCOLADJL
+            JSR   HCALLX
             LDA   HTMP
             STA   HLASTC
 HLINC       STZ   LSX
@@ -467,8 +388,7 @@ HLINC       STZ   LSX
             STA   {LERR+$01}
             DEX
             BPL   :ya
-:plot       JSR   HPOSN
-            JSR   HPUT
+:plot       JSR   HPUT              ; (the steps moved the position)
             LDA   LCNT
             BNE   :dec
             DEC   {LCNT+$01}
@@ -483,17 +403,139 @@ HLINC       STZ   LSX
             RTS
 
 *@unit
-* HDOWN ($F504's target): HBASL/HBASH ($26-$27), a hi-res row's address,
-* made the row below's (basic.corpus.025 answer 7).  Within a group of
-* eight rows $27 + 4; from a group's last row the next group's first, its
-* page from HPAG ($E6); after the third third's last group, row 0.  Writes
-* only $26-$27; returns A = $27, X and Y kept; the flags are not an
-* interface.  Original OpenII code.
+* HMOVES: the plotting position ($26-$27 the row's address, $30 the dot's
+* bit plus bit 7, Y the byte column, $E5 kept equal to it) moved one dot,
+* and plotted, as the entries at $F48A, $F49C, $F4B3, $F4D5 and $F504 do
+* (basic.corpus.035 answers 3 and 4; basic.corpus.025 answer 7).  One unit
+* over $F461-$F532, so that each entry is on its address: the offsets are
+* checked below.  The screen wraps: right from byte 39's last dot to byte 0,
+* left the other way, up from row 0 to row 191 of the same page, down from
+* 191 to 0.  The moves keep X; the flags are not an interface.
+* HSTEPX / HSTEPY, the shape's and the line's steps, are these moves by the
+* sign of LSX / LSY; the pen ($E0-$E2) is not touched (the line sets it at
+* its end, a shape leaves it).  Original OpenII code.
+HMOVES
+* HSTEPX: right, or left when LSX is negative.
+HSTEPX      LDY   HCOLB
+            BIT   LSX
+            BPL   HMVRT
+* HMVLT: left: $30's dot bit down one; from bit 0, $C0 in the byte to the
+* left (Y - 1, from 0 to 39), $E5 := Y.  (The reference's move left past
+* bit 0 was not measured.)
+HMVLT       LDA   HMASK
+            AND   #$7F
+            LSR
+            BNE   HMSET0            ; still in this byte
+            DEY
+            BPL   :y
+            LDY   #39
+:y          STY   HCOLB
+            LDA   #$C0
+            BRA   HMSET
+* HMVRW: right, from bit 6: $81 in the next byte (Y + 1, after 39 0),
+* $E5 := Y, A = $FE (answer 3).
+HMVRW       INY
+            CPY   #40
+            BCC   :y
+            LDY   #$00
+:y          STY   HCOLB
+            LDA   #$81
+            STA   HMASK
+            EOR   #$7F              ; $FE
+            RTS
+            DS    {HMOVES+41}-*
+* HMVRT ($F48A): right: $30's dot bit up one, bit 7 set ($01 or $81 to $82,
+* $A0 to $C0), A = the new $30; Y and $E5 kept.  From bit 6, HMVRW.
+HMVRT       LDA   HMASK
+            ASL
+            BMI   HMVRW             ; bit 6 was the dot
+HMSET0      ORA   #$80
+HMSET       STA   HMASK
+            RTS
+HMRL        BEQ   HMVRT             ; HMVDIR's 1 and 3
+            BRA   HMVLT
+* HSTEPY: down, or up when LSY is negative.
+HSTEPY      BIT   LSY
+            BRA   HSTUD
+            ERR   *-HMOVES-59
+* HXPLT ($F49C): with $D1 bit 2 set, XDRAW's dot first: the byte EORed
+* with $30 AND $1C; the collision count $EA + 1 when the dot (bits 0-6 of
+* $30) was off.  Then HMVDIR.
+HXPLT       LDA   #$04
+            BIT   HDIR
+            BEQ   HMVDIR
+            LDA   (HBASL),Y
+            AND   HMASK
+            ASL                     ; the dot alone (bit 7 out)
+            BNE   :on
+            INC   HCOLL
+:on         LDA   HMASK
+            AND   HTMP
+            EOR   (HBASL),Y
+            BRA   HXSTO
+            ERR   *-HMOVES-82
+* HDPLT ($F4B3): with $D1 bit 2 set, DRAW's dot first: $30's bits take
+* $1C's, the others stay; $EA + 1 when the byte is unchanged.  Then HMVDIR.
+HDPLT       LDA   #$04
+            BIT   HDIR
+            BEQ   HMVDIR
+            LDA   (HBASL),Y
+            EOR   HTMP
+            AND   HMASK
+            BNE   :chg
+            INC   HCOLL
+:chg        EOR   (HBASL),Y
+HXSTO       STA   (HBASL),Y
+* HMVDIR: one move, ($D1 + $D3) AND 3: 0 up, 1 right, 2 down, 3 left
+* ($D3 $FF turns right into up: answer 4).
+HMVDIR       LDA   HDIR
+            CLC
+            ADC   HDIRA
+            AND   #$03
+            LSR
+            BCS   HMRL              ; 1 right, 3 left
+            DEC                     ; 0 up: N set; 2 down: N clear
+            NOP                     ; (HSTUD and HUP at their places)
+HSTUD       BPL   HDOWN
+            ERR   *-HMOVES-116
+* HUP ($F4D5): $26-$27 the row above's address, on the same page; from row
+* 0, row 191.  A = the new $27, C set; X and Y kept (answer 4).
+HUP         LDA   HBASH
+            BIT   #$1C
+            BEQ   :grp              ; the first row of a group of eight
+            SEC
+            SBC   #$04
+            BRA   HDNHI
+:grp        ORA   #$1C              ; the last row of the group above:
+            ASL   HBASL             ;   $26 bit 7 is the group's low bit
+            BCC   :even
+            LSR   HBASL             ; odd: the even one, same $27 bits 0-1
+            BRA   HUPC
+:even       SEC                     ; even: the odd one below it
+            ROR   HBASL
+            BIT   #$03
+            BEQ   :third
+            DEC
+            BRA   HUPC
+:third      ORA   #$03              ; the third above's last group
+            PHA
+            LDA   HBASL             ; C clear (ROR's bit 0)
+            SBC   #$27              ;   - $28
+            BMI   :lo
+            LDA   #$D0              ; from the first third, the last
+:lo         STA   HBASL
+            PLA
+            BRA   HDNHI
+            ERR   *-HMOVES-163
+* HDOWN ($F504): $26-$27 the row below's address (basic.corpus.025 answer
+* 7).  Within a group of eight $27 + 4; from a group's last row the next
+* group's first, its page from HPAG ($E6); after the third third's last
+* group, row 0.  Writes only $26-$27; returns A = $27, X and Y kept.
 HDOWN       LDA   HBASH
             CLC
             ADC   #$04              ; the next of eight
             BIT   #$1C
-            BNE   :hi               ; still within the group
+            BNE   HDNHI             ; still within the group
             LDA   HBASL             ; the next group: $80 more
             ADC   #$80              ;   (C clear: the page bit took the carry)
             STA   HBASL
@@ -510,5 +552,10 @@ HDOWN       LDA   HBASH
 :lo         STA   HBASL
             LDA   #$00              ; the third's first group
 :page       ORA   HPAG
-:hi         STA   HBASH
+HDNHI       STA   HBASH
             RTS
+* HUPC: HUP's end where C would be clear: the reference's C is set
+* (basic.corpus.035 answer 4).  (HDOWN's C is as measured: answer 7 of
+* basic.corpus.025.)
+HUPC        SEC
+            BRA   HDNHI
