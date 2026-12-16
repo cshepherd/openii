@@ -4564,3 +4564,30 @@ class TestCorpus033(Entries):
         r = self.call("MON_FB51", a=0x00, x=0x00, y=0x00, p=0x30)
         self.assertEqual(r.outcome, RETURNED, r.detail)
         self.assertEqual((m.peek(0x21)[0], m.peek(0x23)[0], m.peek(0x25)[0], word(m, 0x28)), (40, 24, 23, 0x07D0))
+
+
+class TestCorpus034(Entries):
+    """basic.corpus.034 answer 1: $FB93, which ZAXXON_128K_hr calls once and
+    ignores the result of (answer 4). OpenII has the measured part only, by
+    the owner's ruling of 2026-12-16: it returns with X, Y and S kept, C set,
+    V clear, D and I kept, nothing written. On the reference A, N and Z are a
+    function of A, X and D whose values were withheld."""
+
+    def test_fb93_the_titles_call(self):
+        m = self.m
+        m.bus.writes = {}
+        r = self.call("MON_FB93", a=0xD0, x=0x97, y=0x07, p=0x36)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.x, r.y, r.p & 0x4D), (0x97, 0x07, 0x05), "X Y kept; C set, V clear, D clear, I set")
+        written = sorted(a for a in m.bus.writes
+                         if not (0x0100 <= a < 0x0200 or TRAMP <= a < TRAMP + 16))
+        self.assertEqual(written, [], "nothing written outside the stack and the call's trampoline")
+
+    def test_fb93_keeps_x_y_d_i_and_sets_c_clears_v(self):
+        for a, x, y, p in ((0x00, 0x00, 0x00, 0x24), (0xFF, 0xFF, 0xFF, 0xE7),
+                           (0x5A, 0x5A, 0xA5, 0x6C), (0x80, 0x01, 0x7F, 0x48)):
+            with self.subTest(a=a, x=x, y=y, p=p):
+                r = self.call("MON_FB93", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.x, r.y), (x, y))
+                self.assertEqual(r.p & 0x4D, (p & 0x0C) | 0x01, "C set, V clear, D and I kept")

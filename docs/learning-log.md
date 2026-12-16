@@ -4,6 +4,42 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — $FB93 for Zaxxon 128K, the measured part (basic.corpus.034)
+
+The lab's survey of 1.0.2 found ZAXXON_128K_hr (dev by tools/corpus.py's
+rule: the title is the file name without its extension; the owner had it
+as held-out) stopping at a BRK when it calls $FB93. On OpenII's images
+$FB93 was inside the escape-key code in 1.0.1, where the call happened to
+return harmlessly, and on a $00 operand byte in 1.0.2. basic.corpus.034
+answer 1: $FB93 returns with X, Y and S kept, C set and V clear, D and I
+kept, and touches nothing else. Its A (with N and Z) is a function of A, X
+and D, but the lab withheld those values because they would show the
+routine's constants. Answer 4: the title ignores the result.
+
+The owner ruled (2026-12-16) to implement the measured part and flag it:
+MON_FB93 in abi/entries.json with `verify: true` and a PARTIAL note, and
+FB93RET (`SEC / CLV / RTS`) pinned on it. A, N and Z stay as they came in,
+so A differs from the reference except where it is ignored.
+
+Pinning 3 bytes at $FB93 split a 59-byte gap. The exact solver showed pack
+0 infeasible by one byte (35 bytes of slack, lost in small fixed gaps), and
+no unit merged before or after FB93RET helped. Any unit 1 byte smaller
+packs. The byte came from code written earlier the same day: CLEOLZ's
+80-column branch now sits just before CLRLEND and falls into it, which
+saves its BEQ (-2). The 40-column loop's BNE became a BRA, with the same
+cycles; Y cannot wrap there because the CPY ends the loop first.
+KEYWAIT's `SEC / RTS` tail could have been shared too, but only by
+reordering its polling loop, which would change the cursor blink.
+
+Tests (test_corpus_entries TestCorpus034): the title's own call (X, Y kept,
+C set, V clear, nothing written outside the stack and the call's
+trampoline), plus four register sets. SEC to CLC, CLV to NOP and RTS to
+BRK each fail them.
+
+basic.corpus.034 answer 3 also maps every unlisted address the survey's
+working images enter (17). The interfaces of 15 of them are asked for in
+basic.corpus.035, so that each can be placed on purpose.
+
 ## 2026-12-16 — 80-column clears use INVFLG's blank (text80.clear.inverse.001)
 
 The lab's answers: in 80 columns every clear writes $A0 masked by INVFLG,

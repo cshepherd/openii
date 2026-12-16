@@ -260,3 +260,14 @@ CMDTAB      DA    CMD_GO,MOVE_I,VERIFY_I,USRADR,BASIC_COLD,BASIC_WARM
             DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI
             ERR   *-CMDTAB-CMDCOUNT-CMDCOUNT+CMDCXN+CMDCXN  ; one entry a character from CMDCXN
 
+
+*@unit
+* FB93RET ($FB93, MON_FB93): the measured part of the reference's $FB93
+* (basic.corpus.034 answer 1): it returns with X, Y and S kept, C set and
+* V clear, D and I kept, and touches nothing else.  PARTIAL, by the owner's
+* ruling of 2026-12-16: on the reference A (with N and Z) is a function of
+* A, X and D whose values the lab withheld; here A, N and Z stay as they
+* came in.  ZAXXON_128K_hr calls it once and ignores the result (answer 4).
+FB93RET     SEC
+            CLV
+            RTS

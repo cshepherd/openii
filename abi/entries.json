@@ -1785,6 +1785,16 @@
    "note": "$03F4 := A EOR $A5, returned in A, N and Z from it; X, Y kept; $03F3 not read. 221B_BakerStreet1, BISMARK, GEMSTON1."
   },
   {
+   "name": "MON_FB93",
+   "addr": "FB93",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FB93RET",
+   "source": "LAB: contract basic.corpus.034 answers 1 and 4, reference-measured, owner-reviewed ticket 2026-12-16; owner ruling 2026-12-16 (the measured part, flagged)",
+   "verify": true,
+   "note": "Returns with X, Y and S kept, C set, V clear, D and I kept, no RAM, screen or soft switch touched. PARTIAL: on the reference A and N, Z come from A, X and D (values withheld by the lab); OpenII leaves A, N and Z as they came in, so A differs except where it is ignored. ZAXXON_128K_hr calls it once and ignores the result."
+  },
+  {
    "name": "ID_FBB3",
    "addr": "FBB3",
    "kind": "data",

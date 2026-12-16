@@ -148,10 +148,10 @@ class TestBuildChecksFail(unittest.TestCase):
     def test_global_label_with_local_operand_is_refused(self):
         # Merlin32 resolves the :local in the previous label's scope, silently.
         self.assertEqual(build.lint_sources(self.tmp / "src"), [])
-        self.edit("src/text40/text40.s", "CLEOLZ_I    BIT   RD80VID\n            BPL   :narrow",
-                  "CLEOLZ_I    BPL   :narrow\n            BIT   RD80VID")
+        self.edit("src/text40/text40.s", "STORECELL   BIT   RD80VID\n            BMI   :wide",
+                  "STORECELL   BMI   :wide\n            BIT   RD80VID")
         errs = build.lint_sources(self.tmp / "src")
-        self.assertTrue(any("CLEOLZ_I" in e and "own line" in e for e in errs), errs)
+        self.assertTrue(any("STORECELL" in e and "own line" in e for e in errs), errs)
 
     def test_local_label_defined_twice_in_one_scope_is_refused(self):
         # Merlin32 takes the first definition for every reference, silently

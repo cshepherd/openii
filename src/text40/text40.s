@@ -131,24 +131,24 @@ CLRROW0     LDY   #0
 * masked by INVFLG and Y one past the last byte (text80.clear.inverse.001).
 * Preserves X.  Returns A = blank, Z set, C clear.  Clobbers Y.
 CLEOLZ_I    BIT   RD80VID
-            BPL   :narrow
-            PHX
-            LDX   #$02              ; CLEOWC
-            JSR   HCALLX
+            BMI   CLRWIDE
             LDA   #CHR_SPACE
-            AND   INVFLG            ; its blank
-            PLX
-            BIT   #$40              ; Z set: no blank has bit 6 ($FC9C's
-            BEQ   CLRLEND           ;   P $37, answer 4)
-:narrow     LDA   #CHR_SPACE
 * (A loop on two pages costs a cycle a cell: 960 a 40-column HOME.)
 *@samepage CLRLOOP CLRLEND
 CLRLOOP     CPY   WNDWDTH
             BCS   CLRLEND
             STA   (BASL),Y          ; 40 columns: STORECELL's narrow case
             INY
-            BNE   CLRLOOP
-CLRLEND     CLC                     ; Y = WNDWDTH, Z set, C clear
+            BRA   CLRLOOP           ; (Y never wraps: the CPY ends it first)
+CLRWIDE     PHX
+            LDX   #$02              ; CLEOWC
+            JSR   HCALLX
+            LDA   #CHR_SPACE
+            AND   INVFLG            ; its blank
+            PLX
+            BIT   #$40              ; Z set: no blank has bit 6 ($FC9C's
+*                                     P $37, answer 4); on into CLRLEND
+CLRLEND     CLC                     ; 40 columns: Y = WNDWDTH; Z set, C clear
             RTS
 
 *@unit
