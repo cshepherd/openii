@@ -1,0 +1,16 @@
+{
+ "id": "basic.corpus.034",
+ "description": "$FB93, which ZAXXON_128K_hr.dsk (development partition by tools/corpus.py's rule, title ZAXXON_128K_hr; image sha256 b0c2ff15c9bb5206) calls, and which OpenII does not list. The lab's survey of OpenII 1.0.2 (2026-12-16) says that on 1.0.2 the call reaches a BRK and the title stops in the Monitor with OPENII: UNSUPPORTED ROM ENTRY $FB93, while on 1.0 it reached the Mockingboard question as on the reference. On OpenII's own images, $FB93 is inside a packed routine in 1.0.1 and on an operand byte in 1.0.2: whatever ran there was never meant for this call, and any layout change moves it. This is the third such address after $FB51 (basic.corpus.033) and the SD040a relocator's $F88E. So, besides $FB93, a list is asked for: every address OpenII does not list that any image of the survey enters from RAM. The setup is the cold start of reset.cold.prompt.001, as a harmless check. Only interfaces and addresses are asked for: no ROM code, no ROM bytes, no instruction addresses inside an entry, no traces and no title code.",
+ "mode": "boot",
+ "status": "pending_reference_measurement",
+ "source": "The lab's survey of OpenII 1.0.2 (survey-openii-1.0.2-2026-12-16), handed over by the owner on 2026-12-16, as a map. OpenII's facts are from its own release images (releases/v1.0.1, releases/v1.0.2) and abi/entries.json. Nothing here is taken from the report as a fact.",
+ "assert": {
+  "outcome": "waits_for_key"
+ },
+ "questions": [
+  "$FB93, as ZAXXON_128K_hr.dsk calls it. As an interface in the way of basic.corpus.014 answer 1: what it reads (registers, flags, zero page, memory), what it returns or changes (A, X, Y, each flag, S, zero page, the screen by row and column, soft switches, the speaker), whether it returns to its caller, and cycles. Give examples that show each result. Also the title's calls: how many in its first 60 s, the RAM caller, and A X Y P S on entry and on return for the first one (and for any later one whose registers differ).",
+  "Whether ZAXXON_128K_hr.dsk enters any other address in $C100-$FFFF that OpenII does not list (abi/entries.json at this contract's commit), in its first 60 s on the reference: addresses only, so that one contract covers the title.",
+  "For the survey's images that run properly on the reference (1,795 on 2026-12-16), with the recorder of basic.corpus.033 answer 3 (every transfer from RAM into $C100-$FFFF; $D000-$FFFF counted as ROM only while the ROM is read there; slot ROMs left out unless the IIe's internal $C100-$CFFF ROM is selected): every address entered that is not in abi/entries.json at this contract's commit. For each address: the number of images, the number of entries, and for up to five images the sha256 prefix, file name and the RAM caller of the first entry. Leave out entries made from the ROM itself (BASIC's own dispatch, a slot ROM calling its own code) and from a copy of the ROM in language-card RAM.",
+  "Whether any title runs on the reference only because an unlisted address is entered with the result it happens to give (for example, a call whose result the title ignores): name the addresses where a title calls and goes on regardless of what the routine does, if the recorder shows it (for example: no register or memory it changed is read afterwards)."
+ ]
+}
