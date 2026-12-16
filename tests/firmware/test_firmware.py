@@ -281,8 +281,7 @@ def fill_trap_addr(m: Machine) -> int:
 
 class TestUnsupportedIsLoud(unittest.TestCase):
     def test_every_stub_entry_traps(self):
-        # None are left (READ and WRITE were the last, monitor.cassette.001);
-        # this guards any added later.  The fill tests below cover the trap.
+        # READ and WRITE, the cassette's, on this branch (docs/netboot.md).
         stubs = json.loads(DEFAULT_SYMS.read_text())["stubs"]
         for name in stubs:
             r = Machine().call(name)
@@ -629,8 +628,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   cold start (test_make402s_percentage_... covers it)
             if e["name"] == "BAS_EC4A":    # the number reader calls CHRGET: needs a cold
                 continue                   #   start (TestNumberReader checks its S)
-            if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
-                continue                   #   test_cassette checks both
+            if e["name"] in ("READ", "WRITE"):  # stubs on this branch (docs/netboot.md):
+                continue                   #   they trap, test_netboot checks it
             if e["name"] == "BAS_E74C":    # a comma, then GETBYT: CHRGET again
                 continue                   #   (TestCorpus018 checks its S)
             if e["name"] == "BAS_F6B9":    # two expressions through CHRGET

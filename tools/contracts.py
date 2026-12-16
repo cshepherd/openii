@@ -53,7 +53,7 @@ KNOWN_ASSERT = {"returns", "outcome", "hook_calls", "hook_a", "stack_balanced", 
                 "a", "x", "y", "sp", "mem", "low_ram_writes_within", "screen_row", "reaches_pc",
                 "softev_valid", "switches", "prints", "same_as_rom"}
 # runs_on: still running at setup.max_cycles (default 2,000,000), neither
-# returned nor waiting for a key (READ with no cassette signal)
+# returned nor waiting for a key
 OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP, "runs_on": TIMEOUT,
             "stopped_at": STOPPED_AT, "returned": RETURNED}
 STATUSES = {"pending_reference_measurement", "measured", "property_only"}

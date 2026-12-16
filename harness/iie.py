@@ -108,6 +108,7 @@ class IIe:
         self.kbd_strobe = False
         self.buttons = [False, False, False]
         self.slot_rom: dict[int, bytes] = {}       # slot -> 256 bytes ($Cn00)
+        self.slot_io: dict[int, object] = {}       # slot -> card, read(reg) / write(reg, v), reg 0-15
         self.writes: dict[int, int] | None = None   # (bank<<16 | addr) -> value, when recording
 
     # ------------------------------------------------------------------ reset
@@ -325,6 +326,14 @@ class IIe:
         if 0x80 <= lo < 0x90:
             self._lc_switch(lo, write)
             return self.floating()
+        card = self.slot_io.get((lo >> 4) - 8)
+        if card is not None:
+            if write:
+                card.write(lo & 0x0F, value)
+            else:
+                v = card.read(lo & 0x0F)
+                if v is not None:
+                    return v
         return self.floating()            # slot I/O, nothing installed
 
     def _lc_switch(self, lo: int, write: bool) -> None:

@@ -2268,19 +2268,19 @@
    "name": "WRITE",
    "addr": "FECD",
    "kind": "call",
-   "impl": "inline",
-   "source": "REF82 p.221-223; TRM87; LAB: contract monitor.cassette.001, reference-measured, owner-reviewed ticket 2026-12-11",
+   "impl": "stub",
+   "source": "REF82 p.221-223; TRM87",
    "verify": false,
-   "note": "cassette: the format and behaviour in monitor.cassette.001 (src/monitor/cassette.s)"
+   "note": "cassette: dropped on the netboot branch by the owner's decision of 2026-12-16 (docs/netboot.md); a call is reported as an unsupported entry"
   },
   {
    "name": "READ",
    "addr": "FEFD",
    "kind": "call",
-   "impl": "inline",
-   "source": "REF82 p.221-223; TRM87; LAB: contract monitor.cassette.001, reference-measured, owner-reviewed ticket 2026-12-11",
+   "impl": "stub",
+   "source": "REF82 p.221-223; TRM87",
    "verify": false,
-   "note": "cassette: the format and behaviour in monitor.cassette.001 (src/monitor/cassette.s)"
+   "note": "cassette: dropped on the netboot branch by the owner's decision of 2026-12-16 (docs/netboot.md); a call is reported as an unsupported entry"
   },
   {
    "name": "PRERR",

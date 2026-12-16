@@ -34,8 +34,7 @@
       "modules": [
         "src/text80/c3page.s",
         "src/monitor/monc3.s",
-        "src/monitor/cassedge.s",
-        "src/monitor/cassin.s"
+        "src/reset/netsend.s"
       ]
     },
     {
@@ -56,10 +55,9 @@
       "end": "C2FF",
       "modules": [
         "src/monitor/distab.s",
-        "src/basic/tape.s",
-        "src/basic/tio.s"
+        "src/reset/netboot.s"
       ],
-      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s), through HCALLX"
+      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); the network boot (netboot.s), through HCALLX"
     },
     {
       "name": "cx",
@@ -71,18 +69,18 @@
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
         "src/text80/cleowc.s",
-        "src/monitor/cassette.s",
+        "src/reset/netsock.s",
         "src/monitor/search.s",
         "src/monitor/cxcall.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), CLEOLZ's 80 columns (cleowc.s), the cassette (cassette.s) and S (search.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), CLEOLZ's 80 columns (cleowc.s), the network boot's tables and W5100 access (netsock.s) and S (search.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
     }
   ],
   "standalone": {
     "_doc": "The Monitor and display ($F800-$FFFF) and the internal ROM must work with $D000-$F7FF replaced (contract reset.f8only.001): the build refuses any address there in their code, ABI entries apart.  hgrcore.s is BASIC's, reached only from BASIC.",
     "code": ["C100-CFFE", "F800-FFFF"],
     "forbid": "D000-F7FF",
-    "exempt_modules": ["src/basic/hgrcore.s", "src/basic/tape.s"]
+    "exempt_modules": ["src/basic/hgrcore.s"]
   },
   "vectors": {
     "NMI": "NMI3",
@@ -142,8 +140,7 @@
         "src/basic/basic.s",
         "src/basic/math.s",
         "src/basic/apple.s",
-        "src/basic/hires.s",
-        "src/basic/tapeio.s"
+        "src/basic/hires.s"
       ]
     }
   ],

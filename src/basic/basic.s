@@ -578,7 +578,7 @@ STMDSP      DA    {END-$01}
             DA    {HOMES-$01}
             DA    {ROTS-$01}
             DA    {SCALES-$01}
-            DA    {SHLDST-$01}
+            DA    {SNERR-$01}
             DA    {TRACES-$01}
             DA    {NOTRCS-$01}
             DA    {NORMS-$01}
@@ -591,8 +591,8 @@ STMDSP      DA    {END-$01}
             DA    {LOMEMS-$01}
             DA    {ONERRS-$01}
             DA    {RESUMS-$01}
-            DA    {RECLST-$01}
-            DA    {STORST-$01}
+            DA    {SNERR-$01}
+            DA    {SNERR-$01}
             DA    {SPEEDS-$01}
             DA    {LET-$01}
             DA    {GOTO-$01}
@@ -606,8 +606,8 @@ STMDSP      DA    {END-$01}
             DA    {STOP-$01}
             DA    {ONGOTO-$01}
             DA    {FNWAIT-$01}
-            DA    {LOADST-$01}
-            DA    {SAVEST-$01}
+            DA    {SNERR-$01}
+            DA    {SNERR-$01}
             DA    {DEF-$01}
             DA    {POKE-$01}
             DA    {PRINT-$01}
@@ -998,10 +998,7 @@ REARTS      RTS
 * ERROR HANDLER, READY, TERMINAL INPUT, COMPACTIFY, NEW, REINIT.
 *----------------------------------------------------------------------
 OMERR       LDX   #ERROM
-* OpenII: the slots' ROMs back first, for an error raised in the internal
-* ROM (tape.s).
-ERROR       STA   SETSLOTCX
-            JSR   ONERRT                 ; OpenII: ONERR GOTO active?
+ERROR       JSR   ONERRT                 ; OpenII: ONERR GOTO active?
             BCC   ERRCRD
             JMP   ONERRH
 ERRCRD      JSR   CRDO                   ; OpenII: a CR even at column 0 (basic.errors.001)
@@ -1033,7 +1030,7 @@ MAIN        JSR   CRDO
 MAINNC      LDX   #$DD                   ; "]" ($D43F: no CR, basic.dos.002)
             JSR   INLINP                 ; GET A LINE FROM TERMINAL.
             BIT   RUNFLG                 ; OpenII: a run-only program runs
-            BMI   RUNONLY                ; at any line (basic.tape.001 answer 2)
+            BMI   RUNONLY                ; at any line
             LDA   #$80                   ; OpenII: a typed line ends ONERR
             TRB   ERRFLG                 ; (basic.onerr.001 answer 3)
             STX   TXTPTR
@@ -1143,10 +1140,8 @@ STOLOP      LDA   {BUF-$04},Y
             STA   (LOWTR),Y
             DEY
             BPL   STOLOP
-* OpenII: LOAD ends here, from the internal ROM (tape.s): the slots' ROMs
-* back first.  A run-only program then runs (basic.tape.001 answer 2).
-FINI        STA   SETSLOTCX
-            JSR   RUNC                   ; DO CLEAR & SET UP STACK.
+* OpenII: a run-only program (RUNFLG) then runs.
+FINI        JSR   RUNC                   ; DO CLEAR & SET UP STACK.
 * AND SET [TXTPTR] TO [TXTTAB]-1.
             JSR   LNKPRG                 ; FIX UP PROGRAM LINKS
             JSR   SETPGE                 ; OpenII: THE END OF PROGRAM ($AF)
@@ -1773,7 +1768,8 @@ JCC2
 CONTRT      RTS                          ; RETURN TO CALLER.
 *@unit
 
-* OpenII: the cassette statements are in apple.s and tape.s.
+* OpenII netboot: no cassette.  SAVE, LOAD, STORE, RECALL and SHLOAD keep their
+* tokens (so programs list) and are ?SYNTAX ERROR when run (STMDSP).
 
 *----------------------------------------------------------------------
 * RUN,GOTO,GOSUB,RETURN.
@@ -2962,7 +2958,7 @@ FINNOW      STA   VARPNT                 ; THIS IS IT.
 * MULTIPLE DIMENSION CODE.
 *----------------------------------------------------------------------
 FMAPTR      LDA   COUNT
-FMAPT1      ASL                          ; OpenII: TFIND (apple.s) enters here
+FMAPT1      ASL                          ; 
             ADC   #$05                   ; POINT TO ENTRIES. C CLR'D BY ASL.
             ADC   LOWTR
             LDY   {LOWTR+$01}

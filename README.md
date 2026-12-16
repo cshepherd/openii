@@ -4,6 +4,12 @@ Independently written, freely redistributable motherboard firmware for the
 **enhanced Apple IIe** (65C02, NTSC, 128 KiB), assembled with Merlin32. The
 specification and clean-room protocol are in [`OpenII-spec.md`](OpenII-spec.md).
 
+> **This is the `netboot` branch.** It has no cassette support, so it is not
+> a 100% compatible enhanced IIe ROM; `main` is. In its place the cold start
+> can boot over the network from an Uthernet II or another W5100 card: see
+> [`docs/netboot.md`](docs/netboot.md). Where this page speaks of cassette
+> support, or of the contracts' count, it describes `main`.
+
 > **Status: M5 in progress (corpus fixes); M4 BASIC and graphics done.** The image builds
 > reproducibly, resets, and boots slot cards. Under MAME an unchanged Disk II
 > card boots DOS 3.3 and ProDOS 8 (1.0.1, Users Disk) through their

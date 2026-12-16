@@ -495,9 +495,8 @@ class TestContractRunner(unittest.TestCase):
         c = copy.deepcopy(self.base)
         c["assert"] = {"outcome": "runs_on"}
         self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
-        c = json.loads((REPO / "tests/contracts/monitor.read.entry.001.json").read_text())
-        self.assertEqual(c["assert"].get("outcome"), "runs_on")
-        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS", "READ with no signal")
+        c.update(entry="WAIT", setup={"a": "00", "max_cycles": 10_000}, status="property_only", reference=None)
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS", "WAIT's longest is 167,000 cycles")
 
     def test_malformed_contract_is_an_error(self):
         for mutate in (lambda c: c.update(status="done"),
