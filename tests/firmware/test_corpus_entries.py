@@ -4591,3 +4591,209 @@ class TestCorpus034(Entries):
                 self.assertEqual(r.outcome, RETURNED, r.detail)
                 self.assertEqual((r.x, r.y), (x, y))
                 self.assertEqual(r.p & 0x4D, (p & 0x0C) | 0x01, "C set, V clear, D and I kept")
+
+
+class TestCorpus035(Entries):
+    """basic.corpus.035: unlisted addresses titles enter, now placed on
+    purpose. (The I/O hooks $FE98, $FE9E, $FEA1, HGR2's $F3D9, $F3DB, $F3DE
+    and $F830 were measured in basic.corpus.027: TestCorpus027.)"""
+
+    def regs(self, r):
+        return r.a, r.x, r.y
+
+    # answer 5: $D39A, the block move man_eng, soloflt and StarshipCommander
+    # jump to (with a return address of their own pushed; here a JSR).
+    def test_d39a_man_engs_first_move(self):
+        m = self.m
+        src = [(0x31 * i + 7) & 0xFF for i in range(0x17)]
+        m.poke(0x4020, src)
+        m.poke(0x8B70, [0xEE] * 0x20)
+        m.poke(0x9B, [0x20, 0x40])          # source start
+        m.poke(0x96, [0x37, 0x40])          # source end (one past)
+        m.poke(0x94, [0x8D, 0x8B])          # destination end (one past)
+        m.poke(0x5E, [0x0E])
+        r = self.call("BAS_D39A", a=0x40, x=0x20, y=0x04, p=0x34)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x8B76, 0x17)), src, "23 bytes, ending just below $8B8D")
+        self.assertEqual((m.peek(0x8B75)[0], m.peek(0x8B8D)[0]), (0xEE, 0xEE), "nothing either side")
+        self.assertEqual((r.a, r.x, r.y), (src[0], 0x00, 0x00), "A the byte from the source start")
+        self.assertTrue(r.p & 0x02, "Z set")
+        self.assertEqual((word(m, 0x96), word(m, 0x94), m.peek(0x5E)[0], word(m, 0x9B)),
+                         (0x3F20, 0x8A76, 0x17, 0x4020), "the starts minus $100, the length, $9B kept")
+
+    def test_d39a_registers_not_used(self):
+        for x, y in ((0x00, 0x00), (0x10, 0x05), (0x03, 0x04)):
+            with self.subTest(x=x, y=y):
+                self.setUp()
+                m = self.m
+                m.poke(0x4000, list(range(1, 17)))
+                m.poke(0x9B, [0x00, 0x40])
+                m.poke(0x96, [0x10, 0x40])
+                m.poke(0x94, [0x20, 0x60])
+                r = self.call("BAS_D39A", a=0x00, x=x, y=y)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x6010, 16)), list(range(1, 17)))
+                self.assertEqual(self.regs(r), (0x01, 0x00, 0x00))
+
+    def test_d39a_across_pages(self):
+        m = self.m
+        data = [(i * 7 + 3) & 0xFF for i in range(640)]
+        m.poke(0x3F00, data)
+        m.poke(0x9B, [0x00, 0x3F])
+        m.poke(0x96, [0x80, 0x41])
+        m.poke(0x94, [0x80, 0x71])
+        r = self.call("BAS_D39A", a=0x00, x=0x00, y=0x00)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x6F00, 640)), data)
+
+    # answer 5: $D539, the input line's end (MicroDiary, with BASIC's line
+    # read's return on the stack).
+    def test_d539_ends_the_line(self):
+        line = [c | 0x80 for c in b"PRINT 12"] + [0x8D, 0xC1]
+        for x, plain in ((0x08, b"PRINT 12"), (0x03, b"PRI"), (0x00, b"")):
+            with self.subTest(x=x):
+                self.setUp()
+                m = self.m
+                m.poke(0x0200, line)
+                r = self.call("BAS_D539", a=0x02, x=x, y=0x04, p=0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.regs(r), (0x00, 0xFF, 0x01))
+                self.assertEqual(list(m.peek(0x0200, x + 1)), list(plain) + [0x00])
+                self.assertEqual(list(m.peek(0x0201 + x, 10 - x - 1)), line[x + 1:], "the rest untouched")
+
+    # answer 2: $DEBB, '(' then the next character (modem_util).
+    def test_debb_past_the_parenthesis(self):
+        self.text(b"(F$")
+        r = self.call("BAS_DEBB", a=0x28, x=0xF8, y=0x5E, p=0x35)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(self.regs(r), (ord("F"), 0xF8, 0x00))
+        self.assertEqual(word(self.m, TXTPTR), TXT + 1)
+        self.assertEqual(r.p & 0x83, 0x01, "a letter: C set, N and Z clear")
+        self.text(b"(1")
+        r = self.call("BAS_DEBB", a=0x00, x=0x00, y=0x00, p=0x35)
+        self.assertEqual((r.a, r.p & 0x03), (ord("1"), 0x00), "a digit: C clear")
+        self.text(b"(")
+        r = self.call("BAS_DEBB", a=0x00, x=0x00, y=0x00, p=0x34)
+        self.assertEqual((r.a, r.p & 0x03), (0x00, 0x03), "the line's end: Z and C set")
+
+    def test_debb_anything_else_is_a_syntax_error(self):
+        for text in (b" (", b"1"):
+            with self.subTest(text=text):
+                self.setUp()
+                self.text(text)
+                self.error(self.call("BAS_DEBB", a=0x28, x=0, y=0), "?SYNTAX ERROR")
+
+    # answer 4: $E82E, the FAC normalized (pirates).
+    def test_e82e_normalizes(self):
+        # exponent, mantissa, $AC, FACSGN -> exponent, mantissa, X
+        for exp, man, ac, sgn, exp2, man2, x in (
+                (0x81, [0x80, 0, 0, 0], 0x00, 0x00, 0x81, [0x80, 0, 0, 0], 0x80),
+                (0x81, [0x40, 0, 0, 0], 0x00, 0x00, 0x80, [0x80, 0, 0, 0], 0x40),
+                (0x90, [0x00, 0x12, 0x34, 0x56], 0x00, 0x00, 0x85, [0x91, 0xA2, 0xB0, 0x00], 0x12),
+                (0x85, [0x0F, 0, 0, 0], 0x00, 0x80, 0x81, [0xF0, 0, 0, 0], 0x0F),
+                (0x85, [0, 0, 0, 0x01], 0x80, 0x00, 0x66, [0xC0, 0, 0, 0], 0x01),
+                (0x81, [0x03, 0xFF, 0xDB, 0x9B], 0x00, 0x00, 0x7B, [0xFF, 0xF6, 0xE6, 0xC0], 0x03)):
+            with self.subTest(exp=exp, man=man, ac=ac):
+                self.setUp()
+                m = self.m
+                m.poke(0x9D, [exp] + man + [sgn])
+                m.poke(0xAC, [ac])
+                r = self.call("BAS_E82E", a=0x9D, x=0x00, y=0x00, p=0xB5)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(m.peek(0x9D, 6)), [exp2] + man2 + [sgn], "FACSGN kept")
+                self.assertEqual(list(m.peek(0xAC))[0], 0x00)
+                self.assertEqual(self.regs(r), (exp2, x, 0x00))
+                self.assertEqual(r.p & 0x83, 0x80 if exp2 & 0x80 else 0x00, "N from A, Z and C clear")
+
+    def test_e82e_zero_results(self):
+        for exp, man, ac in ((0x90, [0, 0, 0, 0], 0xC0), (0x00, [0x40, 0, 0, 0], 0x00),
+                             (0x08, [0x00, 0x01, 0x00, 0x00], 0x00)):
+            with self.subTest(exp=exp, man=man):
+                self.setUp()
+                m = self.m
+                m.poke(0x9D, [exp] + man + [0x80])
+                m.poke(0xAC, [ac])
+                r = self.call("BAS_E82E", a=0x9D, x=0x00, y=0x00, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((m.peek(0x9D)[0], m.peek(0xA2)[0]), (0x00, 0x00), "zero, sign positive")
+                self.assertEqual((r.a, r.p & 0x03), (0x00, 0x03), "A $00, Z and C set")
+
+    # answer 2: $EBAF, FACSGN shifted right (TELLSTAR).
+    def test_ebaf_shifts_facsgn(self):
+        for sgn, out, c in ((0x49, 0x24, 1), (0x80, 0x40, 0), (0x01, 0x00, 1), (0xFF, 0x7F, 1)):
+            with self.subTest(sgn=sgn):
+                self.m.poke(0xA2, [sgn])
+                r = self.call("BAS_EBAF", a=0x80, x=0xFF, y=0x00, p=0xF4)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(self.m.peek(0xA2))[0], out)
+                self.assertEqual(self.regs(r), (0x80, 0xFF, 0x00), "A, X, Y kept")
+                self.assertEqual(r.p & 0xC3, 0x40 | c | (0x02 if out == 0 else 0), "N clear, V kept, Z, C")
+
+    # answer 3: $FBF4, the cursor right (PlayWriter).
+    def window(self, ch, cv, left=0x00, width=0x28):
+        self.m.poke(0x20, [left, width, 0x00, 0x18, ch, cv])
+
+    def test_fbf4_playwriters_calls(self):
+        for ch in range(4):
+            with self.subTest(ch=ch):
+                self.window(ch, 0x03)
+                r = self.call("MON_FBF4", a=0xA0, x=0xA0, y=ch, p=0x37 if ch == 0 else 0x35)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(self.regs(r), (ch + 1, 0xA0, ch))
+                self.assertEqual(r.p & 0x83, 0x80, "N set, Z and C clear")
+                self.assertEqual(list(self.m.peek(0x24, 2)), [ch + 1, 0x03], "CH + 1, CV kept")
+
+    def test_fbf4_below_the_width_no_wrap(self):
+        for ch, width in ((0x26, 0x28), (0x1F, 0x24)):
+            with self.subTest(ch=ch, width=width):
+                self.window(ch, 0x03, 0x28 - width, width)
+                r = self.call("MON_FBF4", a=0x00, x=0x5A, y=0xA5, p=0x37)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(self.m.peek(0x24, 2)), [ch + 1, 0x03])
+                self.assertEqual(self.regs(r), (ch + 1, 0x5A, 0xA5))
+                self.assertEqual(r.p & 0x01, 0x00, "C clear: below WNDWDTH")
+
+    def test_fbf4_wraps_at_the_windows_edge(self):
+        for ch, cv, left, width, cv2, basl in ((0x27, 0x03, 0x00, 0x28, 0x04, 0x0600),
+                                               (0x28, 0x03, 0x00, 0x28, 0x04, 0x0600),
+                                               (0x23, 0x03, 0x04, 0x24, 0x04, 0x0604),
+                                               (0x27, 0x16, 0x00, 0x28, 0x17, 0x07D0)):
+            with self.subTest(ch=ch, cv=cv, left=left):
+                self.window(ch, cv, left, width)
+                r = self.call("MON_FBF4", a=0x00, x=0x5A, y=0xA5, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(list(self.m.peek(0x24, 2)), [0x00, cv2], "column 0 of the next line")
+                self.assertEqual(word(self.m, 0x28), basl)
+                self.assertEqual(self.regs(r), (basl & 0xFF, 0x5A, 0xA5), "A = BASL, X and Y kept")
+
+    def test_fbfc_still_returns_at_once(self):
+        # basic.corpus.006 answer 2: $FBFC is now ADVANCE's RTS.
+        self.window(0x05, 0x03)
+        r = self.call("MON_FBFC", a=0x12, x=0x34, y=0x56, p=0xE7)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual((r.a, r.x, r.y, r.p & 0xCF), (0x12, 0x34, 0x56, 0xC7))
+        self.assertEqual(list(self.m.peek(0x24))[0], 0x05)
+
+    # answer 3: $FC68, BASL for CV (Summer Games disk 1, Winter_Games).
+    def test_fc68_sets_basl_for_cv(self):
+        for cv, left, a, basl in ((0x03, 0x00, 0x00, 0x0580), (0x03, 0x00, 0x1F, 0x0580),
+                                  (0x10, 0x00, 0x05, 0x0450), (0x17, 0x00, 0x05, 0x07D0),
+                                  (0x03, 0x04, 0x05, 0x0584), (0x05, 0x00, 0x05, 0x0680)):
+            with self.subTest(cv=cv, left=left, a=a):
+                self.window(0x07, cv, left, 0x28 - left)
+                self.m.poke(0x28, [0xD0, 0x07])
+                r = self.call("MON_FC68", a=a, x=0x03, y=0x00, p=0x34)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual(word(self.m, 0x28), basl)
+                self.assertEqual(self.regs(r), (basl & 0xFF, 0x03, 0x00), "A = BASL, X and Y kept")
+                self.assertEqual(list(self.m.peek(0x24, 2)), [0x07, cv], "CH and CV kept")
+
+    def test_fc68_at_the_bottom_scrolls(self):
+        m = self.m
+        self.window(0x00, 0x18)
+        m.poke(0x0480, [0xC1] * 40)        # row 1
+        r = self.call("MON_FC68", a=0x00, x=0x03, y=0x00, p=0x34, max_cycles=200_000)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual(list(m.peek(0x25))[0], 0x17, "CV one less")
+        self.assertEqual(word(m, 0x28), 0x07D0)
+        self.assertEqual(list(m.peek(0x0400, 40)), [0xC1] * 40, "row 1 now row 0")

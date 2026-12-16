@@ -73,6 +73,16 @@
    "verify": false
   },
   {
+   "name": "BAS_D39A",
+   "addr": "D39A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "BLTUC",
+   "source": "LAB: contract basic.corpus.035 answer 5, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "Block move down: the bytes from $9B-$9C up to $96-$97 (one past) copied to end just below $94-$95, highest first; returns A = the byte from the source start, X $00, Y $00, Z set, $96-$97 and $94-$95 the starts minus $100, $5E the length's low byte, by an RTS to whatever the stack holds. man_eng, soloflt, StarshipCommander (jumping there with their own return address pushed)."
+  },
+  {
    "name": "BAS_D3C3",
    "addr": "D3C3",
    "kind": "call",
@@ -131,6 +141,16 @@
    "source": "LAB: contract basic.corpus.018 answer 2, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "Reads a line with X as the prompt character ($33): into $0200, bit 7 clear, $00 at the end; returns A $00, X $FF, Y $01. $D52C is the same with X $80. StrangeBrew."
+  },
+  {
+   "name": "BAS_D539",
+   "addr": "D539",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GDBUFS",
+   "source": "LAB: contract basic.corpus.035 answer 5, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "Ends the input line: X bytes from $0200 with bit 7 cleared, $00 at $0200+X; returns A $00, X $FF, Y $01. MicroDiary (jumping there with BASIC's line-read return on the stack)."
   },
   {
    "name": "BAS_D553",
@@ -477,6 +497,16 @@
    "source": "LAB: contract basic.corpus.027 answer 4, reference-measured, owner-reviewed ticket 2026-12-14",
    "verify": false,
    "note": "$DEC0 with A a closing parenthesis: past it, or ?SYNTAX ERROR. WingsOutOfShadow."
+  },
+  {
+   "name": "BAS_DEBB",
+   "addr": "DEBB",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CHKOPN",
+   "source": "LAB: contract basic.corpus.035 answer 2, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "$DEC0 with A an opening parenthesis: past it, A the next character with CHRGET's flags, Y $00, X kept; or ?SYNTAX ERROR. modem_util."
   },
   {
    "name": "BAS_DEBE",
@@ -859,6 +889,16 @@
    "note": "FAC := FAC + ARG, with $AB the signs exclusive-ored; A and the flags on entry not used. ComputerCrosswords-Dell."
   },
   {
+   "name": "BAS_E82E",
+   "addr": "E82E",
+   "kind": "call",
+   "impl": "jump",
+   "target": "NORMAL",
+   "source": "LAB: contract basic.corpus.035 answer 4, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "Normalizes the FAC ($9D-$A1 with $AC): A = the exponent, N and Z from it, Y $00, C clear, X = the first non-zero mantissa byte as it came in; or a zero FAC ($9D and $A2 $00), A $00, Z and C set. pirates."
+  },
+  {
    "name": "BAS_E90F",
    "addr": "E90F",
    "kind": "call",
@@ -1016,6 +1056,16 @@
    "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
    "verify": false,
    "note": "The FAC from $9E (high) and $9F (low) as an unsigned number, X the exponent ($90 for the value itself), normalised and positive; $A0, $A1, the sign and $AC cleared; returns A = the exponent, Y $00, N from A, Z and C set for zero. A, Y and the flags on entry are not used."
+  },
+  {
+   "name": "BAS_EBAF",
+   "addr": "EBAF",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ABS",
+   "source": "LAB: contract basic.corpus.035 answer 2, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "FACSGN $A2 shifted right one bit: bit 0 into C, N clear, Z from the result; A, X, Y and V kept. TELLSTAR."
   },
   {
    "name": "BAS_EBB2",
@@ -1863,13 +1913,24 @@
    "note": "CALL -1052: Y toggles of the speaker (256 for 0), 546 cycles apart; returns Y $00, X kept, N V clear, Z C set, A a speaker read. TennisChampionship."
   },
   {
+   "name": "MON_FBF4",
+   "addr": "FBF4",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ADVANCE",
+   "source": "LAB: contract basic.corpus.035 answer 3, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "CH + 1; below WNDWDTH, A = CH with N and C from the compare; else column 0 of the next line (a scroll at the window's bottom), A = BASL. X and Y kept. PlayWriter."
+  },
+  {
    "name": "MON_FBFC",
    "addr": "FBFC",
    "kind": "call",
-   "impl": "inline",
+   "impl": "jump",
    "source": "LAB: contract basic.corpus.006 answer 2, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
-   "note": "Returns at once; registers, flags and memory unchanged. GEMSTON1."
+   "note": "Returns at once; registers, flags and memory unchanged. GEMSTON1.",
+   "target": "ADVRTS"
   },
   {
    "name": "MON_FBFD",
@@ -1974,10 +2035,21 @@
    "name": "LF",
    "addr": "FC66",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "FFIDX",
    "verify": true,
-   "target": "LINEFEED"
+   "falls_into": "MON_FC68",
+   "note": "INC CV, falling into $FC68 (MON_FC68): the next line, same column (basic.corpus.035 answer 3)."
+  },
+  {
+   "name": "MON_FC68",
+   "addr": "FC68",
+   "kind": "call",
+   "impl": "jump",
+   "target": "LFCHK",
+   "source": "LAB: contract basic.corpus.035 answer 3, reference-measured, owner-reviewed ticket 2026-12-16",
+   "verify": false,
+   "note": "BASL for row CV plus WNDLFT (half of it in 80 columns), A = BASL; with CV at or below WNDBTM, CV one less and the window scrolled first. X and Y kept; the flags are not an interface. Summer Games, Winter_Games."
   },
   {
    "name": "MON_FC70",

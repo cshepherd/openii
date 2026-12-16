@@ -621,10 +621,12 @@ class TestStackBalance(unittest.TestCase):
                              "BAS_DD6C", "BAS_DD67", "BAS_E105",
                              "BAS_E5FD", "BAS_E484",   # (and BASIC's tables)  #   error handler:
                              "BAS_DFE3", "BAS_DAD7", "BAS_F730", "BAS_E6F8",
-                             "BAS_DD6A", "BAS_DEB8", "BAS_E6F5"):   # TestCorpus027 checks their S
+                             "BAS_DD6A", "BAS_DEB8", "BAS_E6F5",   # TestCorpus027 checks their S,
+                             "BAS_DEBB"):                          #   TestCorpus035 $DEBB's
                 continue                   #   need a cold start; test_corpus_entries checks their S
-            if e["name"] == "BAS_D3C3":    # a block copy through $94-$97, X pages: with any
-                continue                   #   registers it overwrites RAM (test_corpus_entries)
+            if e["name"] in ("BAS_D3C3", "BAS_D39A"):  # block copies through $94-$97 (and
+                continue                   #   $9B-$9C): with any pointers they overwrite RAM
+                                           #   (test_corpus_entries)
             if e["name"] in ("BAS_E6FB", "BAS_E6FE"):  # end in CHRGOT, BASIC's zero-page code: need a
                 continue                   #   cold start (test_make402s_percentage_... covers it)
             if e["name"] == "BAS_EC4A":    # the number reader calls CHRGET: needs a cold

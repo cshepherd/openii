@@ -4,6 +4,39 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — unlisted addresses placed on purpose (basic.corpus.035, part 1)
+
+basic.corpus.034 listed 15 more addresses that dev titles enter but no
+contract had named; 035 measured their interfaces. Seven were already
+placed and tested from basic.corpus.027 ($FE98, $FE9E, $FEA1, $F3D9,
+$F3DB, $F3DE, $F830). Of the other eight, three were already right, but
+only because of how the units happened to fall ($D39A, $D539, $DEBB); four
+were wrong ($EBAF ran an RTS, $E82E negated first, $FBF4 hit an undefined
+opcode, $FC68 was the middle of a JMP). The hi-res four ($F48A, $F49C,
+$F4B3, $F4D5) are still to do.
+
+- Jump entries whose target already lands on the address cost nothing:
+  pin_units "covers" them. They turn luck into a build check.
+- Fixed addresses also show where the reference's routine boundaries are,
+  and room is sometimes made by honouring them. ADVANCE from $FBF4 is
+  exactly nine bytes, so its RTS is $FBFC (measured: returns at once) and
+  STOADV follows on $FBFD. One unit pinned across $FBF0-$FC0F replaced
+  three fixed fragments (a JMP, an inline RTS and a JMP) and made pack 0
+  feasible again.
+- The measuring pass assembles units at $1000, so a unit cannot branch to
+  a fixed label outside itself. The ADVANCE unit starts four bytes early
+  with its own JMP NEWLINE.
+- A lab sentence like "X, Y and V come back unchanged" can be true only
+  of the cases it tried. LF's scroll case (Lf002, measured) returns Y $28,
+  and $FC68 is the same code after the INC, so the scroll case keeps
+  SCROLL's Y. The test suite caught the change that would have broken it.
+- $F830's byte is VLINE's branch offset (ADC #$60 into CLRSCR), so there is
+  no room to also clear $07F8, as the reference does. KUNGFU does not
+  depend on it (answer 6), and the difference is recorded in lores.s.
+- Mutations: each new entry's test was shown to fail. Two initial
+  mutations proved nothing: one did not assemble, and one (ADVANCE
+  comparing with WNDBTM) needed a test with CH between $18 and the width.
+
 ## 2026-12-16 — $FB93 for Zaxxon 128K, the measured part (basic.corpus.034)
 
 The lab's survey of 1.0.2 found ZAXXON_128K_hr (dev by tools/corpus.py's

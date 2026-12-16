@@ -337,27 +337,37 @@ COUTZ       STY   YSAV1
             RTS
 
 *@unit
+* ADVANCE ($FBF4): cursor right, to the next line at the window's edge:
+* A = the new CH, N and C from comparing it with WNDWDTH; X and Y kept
+* (basic.corpus.035 answer 3).  Nine bytes, so that its RTS is $FBFC,
+* which returns at once (basic.corpus.006 answer 2), and STOADV follows on
+* $FBFD.  The unit starts at $FBF0 with the way to NEWLINE.
+ADVNL       JMP   NEWLINE           ; $FBF0
+            DS    1                 ; $FBF3
+ADVANCE     INC   CH
+            LDA   CH
+            CMP   WNDWDTH
+            BCS   ADVNL
+ADVRTS      RTS                     ; $FBFC
 * STOADV ($FBFD): one character to the 40-column window: A at the cursor
 * exactly as given, then advance; $80-$9F are controls, with Y = the
 * character.  Clobbers A, X, Y.  $00-$7F are stored as they are, screen
 * codes; COUT1 applies INVFLG to $A0-$FF first (monitor.cout1.print.001
 * answers 2, 3).  After PUTRAW, A = the new CH and Y = the old one, N set,
 * Z and C clear (ADVANCE's compare), or VTAB's return after a wrap
-* (basic.corpus.014 answer 4).
+* (basic.corpus.014 answer 4).  Nineteen bytes, up to BACKSP's $FC10.
 STOADV      TAY
             CMP   #$A0
             BCS   PUTRAW
             CMP   #$80
-            BCS   PUTCTRL
+            BCS   STOCTL
 * PUTRAW: screen code A at the cursor, then advance.
 PUTRAW      LDY   CH
             JSR   STORECELL
-* ADVANCE: cursor right, to the next line at the window's edge.
-ADVANCE     INC   CH
-            LDA   CH
-            CMP   WNDWDTH
-            BCS   NEWLINE
-            RTS
+            BRA   ADVANCE
+STOCTL      JMP   PUTCTRL
+
+*@unit
 PUTCTRL     ORA   #$80
             CMP   #CHR_CR
             BEQ   NEWLINE
@@ -373,9 +383,11 @@ PUTCTRL     ORA   #$80
 
 * NEWLINE: column 0 of the next line, scrolling at the window bottom.
 NEWLINE     STZ   CH
-* LINEFEED: next line, same column.
+* LINEFEED: next line, same column.  LFCHK ($FC68's target): CV kept if
+* above WNDBTM, else one less and the window scrolled; then VTAB
+* (basic.corpus.035 answer 3: Summer and Winter Games call $FC68).
 LINEFEED    INC   CV
-            LDA   CV
+LFCHK       LDA   CV
             CMP   WNDBTM
             BCC   LFVTAB
             DEC   CV

@@ -80,7 +80,9 @@ HLINE_I     JSR   PLOT_I
 * call to return at once (basic.corpus.008 answer 2).  The first row is
 * here, the rest in VLLOOP: the branch's offset, $69 at $F830, is also
 * ADC #$60, which takes $F831 as its operand and runs on into CLRSCR, so
-* a call to $F830 clears the screen (basic.corpus.027 answer 1).
+* a call to $F830 clears the screen (basic.corpus.027 answer 1).  The
+* reference's $F830 also sets $07F8 to $00 (basic.corpus.035 answer 6):
+* not here, as the byte has no room.  KUNGFU depends only on the clear.
 VLNEXT      INC                     ; $F827: INC, then VLINE, as before
 VLINE_I     PHA
             JSR   PLOT_I

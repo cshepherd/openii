@@ -128,9 +128,12 @@ SUBIT       SEC
             LDA   $01,Y
             SBC   $01,X
             STA   FACHO
-FADFLT      BCS   NORMAL                 ; HERE IF SIGNS DIFFER. IF CARRY,
-* FAC IS SET OK.
-            JSR   NEGFAC                 ; NEGATE [FAC].
+FADFLT      BCC   FADNEG                 ; HERE IF SIGNS DIFFER. IF CARRY,
+* FAC IS SET OK.  OpenII: the negation is after ZEROML, so that NORMAL is on
+* $E82E (basic.corpus.035 answer 4: pirates calls it).  NORMAL: FAC
+* ($9D-$A1, $AC) normalized; A = the exponent, N and Z from it, Y $00, C
+* clear, X = the first non-zero mantissa byte as it came in; or a zero FAC
+* ($9D and FACSGN $00), A $00, Z and C set.
 NORMAL      LDY   #$00
             TYA
             CLC
@@ -152,6 +155,8 @@ ZEROFC      LDA   #$00                   ; NOT NEED BY NORMAL BUT BY OTHERS.
 ZEROF1      STA   FACEXP                 ; NUMBER MUST BE ZERO.
 ZEROML      STA   FACSGN                 ; MAKE SIGN POSITIVE.
             RTS                          ; ALL DONE.
+FADNEG      JSR   NEGFAC                 ; NEGATE [FAC].
+            BRA   NORMAL
 FADD2       ADC   OLDOV
             STA   FACOV
             LDA   FACLO
@@ -683,15 +688,18 @@ FLOATB      STX   FACEXP
             STA   FACOV
             STA   FACSGN
             JMP   FADFLT
-* ABSOLUTE VALUE OF FAC.
+* OpenII: two spare bytes, so that with SIGN on $EB82 ABS is on $EBAF and
+* FCOMP on $EBB2.
+            DS    2
+* ABSOLUTE VALUE OF FAC.  OpenII: ABS ($EBAF): FACSGN $A2 shifted right, its
+* bit 0 into C, N clear, Z from the result; A, X, Y and V kept
+* (basic.corpus.035 answer 2: TELLSTAR calls it).
 ABS         LSR   FACSGN
             RTS
 
 *----------------------------------------------------------------------
 * COMPARE TWO NUMBERS.
 *----------------------------------------------------------------------
-* OpenII: two spare bytes, so that with SIGN on $EB82 FCOMP is on $EBB2.
-            DS    2
 * A=1 IF ARG .LT. FAC.
 * A=0 IF ARG=FAC.
 * A=-1 IF ARG .GT. FAC.
