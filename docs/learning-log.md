@@ -4,6 +4,38 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — issue #1: the right arrow keeps the screen's byte (monitor.getln.pick.001)
+
+The lab measured the right arrow's echo. With real keys the reference
+stores the screen byte under the cursor as it is, bit 7 included, and
+echoes that byte. A normal cell stays normal, inverse stays inverse and
+flashing stays flashing, and after INVERSE a normal one prints inverse.
+80 columns is the same, and the issue's BASIC edit leaves line 10
+unchanged. monitor.fd75.getln.001 answer 4's "bit 7 clear" (12-10) was
+measured with the lab's own key routine, and the reference gives that only
+there: the lab found the routine's returned Y decides which cell is picked.
+OpenII had built that artefact in: GLPICK converted the cell with SCR2ASC
+and cleared bit 7, so COUT1 printed normal letters as flashing.
+
+GLPICK now stores LOADCELL's byte unchanged. SCR2ASC had no other caller,
+so it went too: pack 0 has 46 bytes free. Pack 0 was re-laid around its
+pinned entries (38 symbols moved). None of the fourteen unlisted timed
+addresses (basic.corpus.033 answer 2) is in $F800-$FFFF. Keeping SCR2ASC as
+dead code moved 44 symbols, so it was no help.
+
+Tests: the contract's assert is now the reference's real-key result. The
+picks in the escape-mode tests have bit 7 set. New cases: normal, inverse
+and flashing cells, INVERSE, 80 columns (test_text80) and the issue's BASIC
+edit (test_basic TestEditListedLine). Every new case fails on the old code
+except flashing cells, where old and new agree.
+
+Seen while testing, left open (both were there before; neither is part of
+issue #1):
+- in 80 columns GETLN returns Y $50, where monitor.getln.edit.001 answer
+  3(d) measured $28 (P $B4);
+- in 80 columns after INVERSE, Return clears the rest of the row to $A0,
+  where the reference clears it to $20 (monitor.getln.pick.001 answer 5).
+
 ## 2026-12-16 — issue #1: escape moves broke line editing (RDCHAR changed X)
 
 A user reported (GitHub issue #1) that editing a listed BASIC line with

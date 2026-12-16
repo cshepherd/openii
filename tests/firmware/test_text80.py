@@ -292,6 +292,24 @@ class TestInput(unittest.TestCase):
         out(m, b"\x0c")
         self.assertTrue(all(ln == "" for ln in screen80(m)))
 
+    def test_right_arrow_keeps_each_cells_video(self):
+        # monitor.getln.pick.001 answer 5: 'F' 'Y' in auxiliary $0400-$0401,
+        # 'X' 'Z' in main, normal video; Ctrl-U Ctrl-U Return through the
+        # firmware's hooks stores and echoes $C6 $D8.  After INVERSE the two
+        # cells become inverse ($06 $18).
+        for invflg, cells in ((0xFF, (0xC6, 0xD8)), (0x3F, (0x06, 0x18))):
+            with self.subTest(invflg=invflg):
+                m = activated()
+                out(m, b"\x0c")
+                m.bus.aux[row_base(0)], m.bus.aux[row_base(0) + 1] = 0xC6, 0xD9
+                m.poke(row_base(0), [0xD8, 0xDA])
+                m.poke(INVFLG, invflg)
+                m.bus.type_keys(b"\x15\x15\r")
+                r = m.call("GETLN1")
+                self.assertEqual((r.outcome, r.a, r.x), (RETURNED, 0x8D, 2))
+                self.assertEqual(m.peek(0x0200, 3), b"\xC6\xD8\x8D")
+                self.assertEqual((m.bus.aux[row_base(0)], m.peek(row_base(0))[0]), cells)
+
 
 class TestHoles(unittest.TestCase):
     # text80.holes.002: what the firmware leaves in the holes software reads.

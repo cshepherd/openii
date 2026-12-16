@@ -269,17 +269,6 @@ UPCASE      CMP   #$E1
 :done       RTS
 
 *@unit
-* SCR2ASC: a screen code to the character code that would print it.
-* $00-$7F: the low six bits z; z < $20 is $C0 + z, the rest $80 + z, so
-* (z EOR $20) + $A0 (C is clear from the compare).  $80-$FF as they are.
-SCR2ASC     CMP   #$80
-            BCS   :done
-            AND   #$3F
-            EOR   #$20
-            ADC   #$A0
-:done       RTS
-
-*@unit
 * RDCHAR: a key through RDKEY with escape sequences acted on, not returned.
 * ESC @ A B C D E F act once; ESC I J K M stay in escape mode until another
 * key, which ends it and is discarded.  X is kept across escape mode:
@@ -304,7 +293,7 @@ RDCHAR_I    JSR   RDKEY
 * GETLN and GETLN1 alike, monitor.getln.edit.001 answer 2):
 *   left arrow   echoed, back one, below the starting index too; from index
 *                0 it cancels: return, prompt again, no backslash
-*   right arrow  the character under the cursor, bit 7 clear
+*   right arrow  the screen byte under the cursor, as it is (getln.pick.001)
 *   ctrl-X       echoed, then backslash, return, prompt again from index 0
 *   a bell after each character stored at $F8 or above; the 256th cancels.
 * Return clears the rest of the row (answer 4) and ends the line: X at it,
@@ -360,11 +349,12 @@ GLDONE      JSR   CROUT1_I          ; the rest of the row, then Return
             CPY   #$00              ; N, Z from Y; C clear
             CLC
             RTS
-GLPICK      JSR   CURCOL            ; right arrow: the character under the
-            TAY                     ;   cursor (the 80-column display: COL80)
+* GLPICK: right arrow: the screen byte under the cursor, stored and echoed
+* as it is, so each cell keeps its video (normal, inverse or flashing;
+* monitor.getln.pick.001 answers 1-5; 80 columns: COL80's cell).
+GLPICK      JSR   CURCOL
+            TAY
             JSR   LOADCELL
-            JSR   SCR2ASC
-            AND   #$7F
             BRA   GLSTOR
 * NEWOUT: start a fresh output line unless the cursor is already at the left.
 NEWOUT      JSR   CURCOL

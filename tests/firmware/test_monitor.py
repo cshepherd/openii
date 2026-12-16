@@ -411,8 +411,31 @@ class TestLineInput(unittest.TestCase):
         self.m.poke(row_base(0), [0xA0, 0xD8, 0xD9])     # " XY" after the prompt
         r = self.getln(b"\x15\x15\r")
         self.assertEqual(r.x, 2)
-        # stored with bit 7 clear (monitor.fd75.getln.001 answer 4)
-        self.assertEqual(self.m.peek(0x200, 2), b"\x58\x59")
+        # the screen bytes as they are (monitor.getln.pick.001 answer 1; it
+        # corrects monitor.fd75.getln.001 answer 4's bit 7 clear, which held
+        # only for the lab's key routine)
+        self.assertEqual(self.m.peek(0x200, 2), b"\xD8\xD9")
+
+    def test_right_arrow_keeps_each_cells_video(self):
+        # monitor.getln.pick.001 answers 1-3, GETLN1 from column 0 of row 0
+        # with 'FX' then 'YZ' there: what is stored (and echoed), and the
+        # cells after.  INVERSE inverts a normal cell's echo like any print.
+        for cells, invflg, screen in (
+                ([0xC6, 0xD8], 0xFF, [0xC6, 0xD8]),        # normal stays normal
+                ([0x06, 0x18], 0xFF, [0x06, 0x18]),        # inverse stays inverse
+                ([0x46, 0x58], 0xFF, [0x46, 0x58]),        # flashing stays flashing
+                ([0xC6, 0xD8], 0x3F, [0x06, 0x18])):       # after INVERSE
+            with self.subTest(cells=cells, invflg=invflg):
+                m = text_machine()
+                m.poke(row_base(0), cells + [0xD9, 0xDA])
+                m.poke(INVFLG, invflg)
+                m.bus.type_keys(b"\x15\x15\r")
+                r = m.call("GETLN1")
+                self.assertEqual((r.a, r.x), (0x8D, 2))
+                self.assertEqual(m.peek(0x0200, 3), bytes(cells + [0x8D]))
+                self.assertEqual(m.peek(row_base(0), 2), bytes(screen))
+                if invflg == 0xFF:                          # Return cleared the rest
+                    self.assertEqual(m.peek(row_base(0) + 2, 2), b"\xA0\xA0")
 
     def test_bell_from_f8_and_cancel_at_256(self):
         # monitor.fd75.getln.001 answer 6: a bell after each character
@@ -480,12 +503,13 @@ class TestLineInput(unittest.TestCase):
         # issue #1: ESCKEY's table search left X at the key's index ($FF for
         # the key ending escape mode), and GETLN keeps its buffer index in X.
         # GETLN with 'FXYZ' at columns 0-3: ESC K Return Ctrl-U Ctrl-U Return
-        # stores $59 $5A from index 0 (monitor.getln.edit.001 answer 2).
+        # stores 'YZ' from index 0 (monitor.getln.edit.001 answer 2; bit 7
+        # as on screen, monitor.getln.pick.001 answer 1).
         for name, keys, want in (
-                ("GETLN", b"\x1bK\r\x15\x15\r", b"\x59\x5A\x8D"),
-                ("GETLN1", b"\x1bK\r\x15\x15\r", b"\x58\x59\x8D"),
-                ("GETLN1", b"\x1bA\x1bB\x15\x15\r", b"\x46\x58\x8D"),   # once-only moves
-                ("GETLN1", b"\x1bKJ\x1b\x15\r", b"\x46\x8D")):          # K, J; ESC ends it
+                ("GETLN", b"\x1bK\r\x15\x15\r", b"\xD9\xDA\x8D"),
+                ("GETLN1", b"\x1bK\r\x15\x15\r", b"\xD8\xD9\x8D"),
+                ("GETLN1", b"\x1bA\x1bB\x15\x15\r", b"\xC6\xD8\x8D"),   # once-only moves
+                ("GETLN1", b"\x1bKJ\x1b\x15\r", b"\xC6\x8D")):          # K, J; ESC ends it
             with self.subTest(name=name, keys=keys):
                 m = text_machine()
                 m.poke(row_base(0), [0xC6, 0xD8, 0xD9, 0xDA])

@@ -3,7 +3,7 @@
  "entry": "GETLN1",
  "status": "measured",
  "source": "LAB: monitor.fd75.getln.001 answer 4 and monitor.getln.edit.001 answer 2 (reference-measured, owner-reviewed); GitHub issue #1 (a user's report, 2026-12-16); owner request 2026-12-16",
- "description": "What the right arrow (Ctrl-U) echoes. monitor.fd75.getln.001 answer 4 measured that it stores the character under the cursor with bit 7 clear ($46 $58 for normal-video 'FX') and 'echoes FX', but not which byte reaches the output hook nor what the screen cell holds after. OpenII echoes the stored byte, so with INVFLG $FF COUT1 puts $46 $58 on screen: flashing characters where normal ones were. A user reported this when retyping a listed BASIC line (issue #1). Here GETLN1 ($FD6F) starts at column 0 of row 0 with normal-video 'FXYZ' ($C6 $D8 $D9 $DA) on it, and reads Ctrl-U, Ctrl-U, Return. The assert states what OpenII does now, the screen cells included.",
+ "description": "What the right arrow (Ctrl-U) echoes. monitor.fd75.getln.001 answer 4 measured that it stores the character under the cursor with bit 7 clear ($46 $58 for normal-video 'FX') and 'echoes FX', but not which byte reaches the output hook nor what the screen cell holds after. OpenII echoes the stored byte, so with INVFLG $FF COUT1 puts $46 $58 on screen: flashing characters where normal ones were. A user reported this when retyping a listed BASIC line (issue #1). Here GETLN1 ($FD6F) starts at column 0 of row 0 with normal-video 'FXYZ' ($C6 $D8 $D9 $DA) on it, and reads Ctrl-U, Ctrl-U, Return. The assert was OpenII's behaviour until the reference was measured; it is now the reference's with real keys (answer 1): the screen bytes stored and echoed as they are, so the cells keep their video.",
  "setup": {
   "text_window": true,
   "mem": {
@@ -16,8 +16,8 @@
   "a": "8D",
   "x": "02",
   "mem": {
-   "0200": "46588D",
-   "0400": "4658"
+   "0200": "C6D88D",
+   "0400": "C6D8A0A0"
   }
  },
  "questions": [

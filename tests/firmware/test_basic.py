@@ -285,6 +285,38 @@ class TestInput(unittest.TestCase):
         self.assertIn("?EXTRA IGNORED", s.screen())                           # AS p.67
 
 
+class TestEditListedLine(unittest.TestCase):
+    """Issue #1, as monitor.getln.pick.001 answer 4 measured it: LIST, two ESC
+    D moves up to the listed row, Ctrl-U across it (16 presses from column
+    1) and Return.  No error, line 10 unchanged, and the row's cells keep
+    their normal video throughout."""
+
+    def edit(self, moves: bytes):
+        s = Session()
+        s.type("10 PRINT 12345")
+        s.type("LIST")
+        row = s.m.peek(CV)[0] - 2
+        base = 0x0400 + (row & 7) * 0x80 + (row >> 3) * 0x28
+        s.m.bus.type_keys(moves)
+        s.m.run(30_000_000, stop_when_waiting=True)
+        s.m.bus.type_keys(b"\x15" * 16)
+        s.m.run(30_000_000, stop_when_waiting=True)
+        cells = s.m.peek(base, 17)
+        s.type("")
+        return s, cells
+
+    def test_escape_d_and_right_arrow_reenter_the_line(self):
+        for moves in (b"\x1bD\x1bD", b"\x1bII "):            # once-only moves; I, then a key
+            with self.subTest(moves=moves):
+                s, cells = self.edit(moves)
+                normal = bytes(c | 0x80 for c in b" 10  PRINT 12345 ")
+                self.assertEqual(cells, normal, cells.hex(" "))
+                scr = s.screen()
+                self.assertFalse(any("ERROR" in ln for ln in scr), scr)
+                self.assertEqual(s.out("LIST"), ["", " 10  PRINT 12345"])
+                self.assertEqual(s.out("RUN"), ["12345"])
+
+
 class TestProgram(unittest.TestCase):
     def test_list_spacing(self):
         s = Session()
