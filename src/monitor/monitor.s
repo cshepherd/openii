@@ -26,7 +26,7 @@
 *   ctrl-Y         JSR to the user vector at $3F8
 *   ctrl-B/ctrl-C  BASIC cold / warm entry
 *   A1.A2S         search A1..A2 for the two bytes in A4 (V<A1.A2S)
-*   L, W, R        list; write, read cassette
+*   L              list
 *   !              the mini-assembler, a line at a time until an empty line
 *                  (miniasm.s, monitor.miniasm.001)
 * Anything else rings the bell and abandons the rest of the line.
@@ -85,7 +85,7 @@ MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
 * Monitor's own reader, MGETNUM0); A2 is $0000 when there are none.  Returns
 * Y one past the character it stopped at, X = $01 if there was a digit,
 * else $00 (basic.corpus.032 answer 2).  A and the flags: by-products.
-GETHEX      LDX   #$26              ; MGETNUM0 (cxcall.s): C = a digit came
+GETHEX      LDX   #$22              ; MGETNUM0 (cxcall.s): C = a digit came
             JSR   HCALLX
             INY
             LDA   #0
@@ -149,7 +149,7 @@ CMD_LIST
 :cont       LDX   #$10
 CMDHC       JMP   HCALLX
 * S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
-CMD_SRCH    LDX   #$20
+CMD_SRCH    LDX   #$1E
             BRA   CMDHC
 
 *@unit
@@ -214,22 +214,6 @@ XINTCX      STA   SETINTCX
             RTS
 
 *@unit
-* W and R: A1..A2 to and from cassette ("300.303W": A1 from the dot, A2 the
-* number before the letter, as for M and V), through WRITE and READ's work
-* (CASSGO, READ.s; READ says ERR on a bad check).  The rest of the line goes
-* on.  Called as the reference's Monitor calls them: X = 1 after a number,
-* 0 with none, and C set (monitor.cassette.cmd.001 answers 1, 3, 5).
-CMD_WRITE   LDA   #$1C              ; CASSW
-            BRA   CMDCASS
-CMD_READ    LDA   #$1E              ; CASSR
-CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
-            BCC   :none
-            INY                     ;   1 after one
-:none       TAX
-            SEC
-            JMP   CASSGO
-
-*@unit
 * XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
 XLDA1Y      STA   SETSLOTCX
             LDA   (A1L),Y
@@ -242,7 +226,7 @@ XLDA1Y      STA   SETSLOTCX
 CMD_MINI    LDA   #"!"
             STA   PROMPT
 :line       JSR   GETLNZ
-            LDX   #$24
+            LDX   #$20
             JSR   HCALLX
             BCC   :line
             PLA                     ; MONITEM's two calls
@@ -253,10 +237,10 @@ CMD_MINI    LDA   #"!"
 
 *@unit
 * CMDTAB: by CMDCHARS (moncx.s) from CMDCXN on: G M V ctrl-Y ctrl-B ctrl-C
-* L S W R !
+* L S !
 * (M V ctrl-Y ctrl-B ctrl-C straight to MOVE, VERIFY, the user vector and
 * BASIC's cold and warm starts, which reset the stack.)
 CMDTAB      DA    CMD_GO,MOVE_I,VERIFY_I,USRADR,BASIC_COLD,BASIC_WARM
-            DA    CMD_LIST,CMD_SRCH,CMD_WRITE,CMD_READ,CMD_MINI
+            DA    CMD_LIST,CMD_SRCH,CMD_MINI
             ERR   *-CMDTAB-CMDCOUNT-CMDCOUNT+CMDCXN+CMDCXN  ; one entry a character from CMDCXN
 

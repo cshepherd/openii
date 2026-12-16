@@ -77,15 +77,18 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
 * boot signature ($Cn05=$03, $Cn03=$00, $Cn01=$20, read in that order;
 * the first mismatch moves on).  $07F8 holds $Cn during each check, and
 * $00-$01 point at $Cn00, as the slot ROM finds them (reset.slotboot.001).
-* With no slot that has it, BASIC's cold start.
+* A slot without it is asked for a network card (netboot.s): one that gets a
+* boot0 runs it, at $0800 with X = slot x 16 and S as a slot ROM finds it.
+* With no slot that has either, BASIC's cold start.
 SLOTBOOT    LDX   #$00              ; X $00 at the jump (reset.slotboot.001)
             STZ   LOC0
             LDA   #$C8              ; SCANNXT goes on one page down: $C7
             STA   LOC1
 * SCANNXT ($FABA): go on with the scan from the page below $01, $00 as it
 * stands.  A slot ROM that cannot boot (no media) jumps here with $00-$01
-* still on it, so the next slot down is tried.  A, Y and the stack are not
-* used, X is kept, and only $01 and $07F8 change; with no slot left, BASIC's
+* still on it, so the next slot down is tried.  X is kept, what is on the
+* stack stays, and only $01 and $07F8 change (with a network card that gets
+* no answer, also $2A-$2D and $3C-$43); with no slot left, BASIC's
 * cold start (no banner, the screen kept): nothing is pushed for a return
 * (reset.slotboot.003 answer 3).
 SCANNXT     LDA   LOC1
@@ -97,12 +100,20 @@ SCANNXT     LDA   LOC1
             LDY   #5                ; $Cn05 = $03, $Cn03 = $00, $Cn01 = $20,
 :sig        LDA   (LOC0),Y          ;   read in that order
             CMP   SLOTSIG-1,Y
-            BNE   SCANNXT
+            BNE   :net
             DEY
             DEY
             BPL   :sig
             JMP   (LOC0)            ; enter with A $20, X kept, Y $FF; N and C
 *                                     set, Z clear (reset.slotboot.001, .003)
+:net        PHX
+            LDX   #$1C              ; NETBOOT
+            JSR   HCALLX            ; the slots' ROMs are back after it
+            PLA                     ; keeps C
+            BCS   :boot0
+            TAX
+            BRA   SCANNXT
+:boot0      JMP   $0800
 :none       JMP   BASIC_COLD
 
 *@unit

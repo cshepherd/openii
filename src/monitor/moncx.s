@@ -39,8 +39,8 @@ CMDCHARS    DB    CHR_CR,CHR_SPACE
 CMDCXN      EQU   12
             ASC   "GMV"
             DB    $99,$82,$83                    ; ctrl-Y B C
-            ASC   "LSWR!"
-CMDCOUNT    EQU   23
+            ASC   "LS!"
+CMDCOUNT    EQU   21
 
 * XESCAPE: act on the escape code in Y (ESCKEY, text40.s).  C=1 if escape
 * mode continues; X = the code's index ($FF: none).  The actions are the

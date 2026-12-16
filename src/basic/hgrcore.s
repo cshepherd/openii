@@ -6,9 +6,8 @@
 *
 * Reached only through HCALLX (hires.s), which switches the internal ROM in
 * (INTCXROM, TRM87 Table 4-7) for the call and restores the caller's setting.
-* So nothing here may do I/O (a card's firmware is out of sight); a BASIC
-* error would be safe (ERROR puts the slots' ROMs back, for tape.s) but none
-* is raised here.  BASIC's $D000-$FFFF
+* So nothing here may do I/O (a card's firmware is out of sight) or raise a
+* BASIC error.  BASIC's $D000-$FFFF
 * ROM stays visible throughout.
 *==============================================================================
 

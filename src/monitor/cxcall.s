@@ -19,9 +19,7 @@ CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
             DA    XPRREGS               ; $16: PRREGS
             DA    XBANNER               ; $18: $FB60's banner
             DA    CXITEM                ; $1A: the Monitor's next command
-            DA    CASSW                 ; $1C: WRITE (cassette.s)
-            DA    CASSR                 ; $1E: READ (cassette.s)
-            DA    SRCHC                 ; $20: the Monitor's S (search.s)
-            DA    TAPEC                 ; $22: BASIC's tape statements (tape.s)
-            DA    MINIC                 ; $24: a line of the Monitor's '!' (miniasm.s)
-            DA    MGETNUM0              ; $26: hex digits into A2, $0000 first (monc3.s; GETHEX)
+            DA    NETBOOT               ; $1C: a slot's network card (netboot.s; reset.s)
+            DA    SRCHC                 ; $1E: the Monitor's S (search.s)
+            DA    MINIC                 ; $20: a line of the Monitor's '!' (miniasm.s)
+            DA    MGETNUM0              ; $22: hex digits into A2, $0000 first (monc3.s; GETHEX)

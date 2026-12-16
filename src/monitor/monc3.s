@@ -83,8 +83,8 @@ ICMDMODE    TXA
             DEC
             RTS
 * '.': after "n<" the source (M_LTDOT); after a number it is opened without
-* being shown, so that a command ending the range ("300.303W") shows
-* nothing first (monitor.cassette.cmd.001 answer 2), a dump shows it at
+* being shown, so that a command ending the range ("300.303G") shows
+* nothing first, a dump shows it at
 * the line's end (M_DOTOPEN).
 ICMD_DOT    BCC   ICMDMODE
             LDY   #M_LTDOT

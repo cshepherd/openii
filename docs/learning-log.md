@@ -4,6 +4,27 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — netboot branch: the cassette out, a network boot in
+
+**The owner's decision, for this branch alone.** Cassette support is dropped
+for a boot over an Uthernet II (W5100); `main` keeps the cassette and the rule
+that nothing is dropped for room. READ and WRITE are stubs again, SAVE, LOAD,
+STORE, RECALL and SHLOAD are ?SYNTAX ERROR, and the Monitor's W and R ring the
+bell. The six cassette contracts and their tests are removed here.
+
+**The boot.** Part of the slot scan: a slot with no boot signature is asked
+for a W5100 (`docs/netboot.md`). The chip's facts are from the owner's
+hdtelnet (HDT in `docs/sources.md`). It takes 398 bytes in the internal ROM.
+
+**Found by the tests that were already there.** $FABA entered with $01 = $00
+scans from page $FF down, and the first version worked out a card address for
+pages that are no slot's: for $E0 that is $C084, a language-card switch. Only
+$C1-$C7 are asked now.
+
+**Not arbitrated.** MAME 0.284 has the first Uthernet (CS8900) but not the II,
+so the network path is tested only against `harness/w5100.py`, a model written
+from hdtelnet. It has not run on a real card.
+
 ## 2026-12-16 — 80-column clears use INVFLG's blank (text80.clear.inverse.001)
 
 The lab's answers: in 80 columns every clear writes $A0 masked by INVFLG,
