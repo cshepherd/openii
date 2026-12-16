@@ -2,7 +2,7 @@
  "id": "text80.clear.inverse.001",
  "entry": "CLREOL",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "LAB: monitor.getln.pick.001 answer 5, monitor.getln.edit.001 answer 3(d), monitor.clreol.entry.001 answer 1, monitor.clreop.cursor.001 answer 1 (reference-measured, owner-reviewed); owner request 2026-12-16",
  "description": "Which blank the clears write in 80 columns after INVERSE or FLASH. In 40 columns the reference clears with $A0 whatever INVFLG is ($FC9C, $FC42: monitor.clreol.entry.001, monitor.clreop.cursor.001). In 80 columns, after INVERSE, GETLN's Return cleared the rest of its row to $20 (monitor.getln.pick.001 answer 5), and GETLN returned Y $28, P $B4 where the 40-column window gives Y = WNDWDTH, P $34 (monitor.getln.edit.001 answer 3). OpenII clears with $A0 in every case, through one routine for all the clears, and returns Y = WNDWDTH from it. Here, after PR#3 and INVERSE, HOME clears the screen; the assert is OpenII's $A0 in main memory's row 0 at $0410-$0411 (columns 33 and 35).",
  "setup": {
@@ -24,5 +24,26 @@
   "In 80 columns with INVFLG $FF (NORMAL): the same cases (a)-(f): is the blank always $A0 in both banks?",
   "$FC9C called directly in 80 columns (after PR#3, INVFLG $FF), from column 10 of row 5 with WNDWDTH $50: A, X, Y and P on return (X $5A, Y $A5 on entry). Does Y come back $28 with N set, as after GETLN (monitor.getln.edit.001 answer 3(d)), or the window's width, or something else? The same with INVFLG $3F.",
   "In 40 columns (no PR#3, the 80-column display off) with INVFLG $3F: do Ctrl-] Ctrl-K Ctrl-L (if they act at all there), a scrolling line feed, and GETLN's Return clear with $A0, as $FC9C and $FC42 do?"
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0410": "2020",
+    "0628": "2020"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "$20 everywhere. In main memory and in auxiliary memory, $0410-$0411 = $20 $20 and $0628-$0629 = $20 $20. HOME left every cell of both banks $20 (inverse blanks), except on row 1, where BASIC then printed its prompt: an inverse ']' ($1D) in column 0 (auxiliary) and $A0 in column 1 (main) where the cursor sits. INVFLG was $3F.",
+   "2": "With INVFLG $3F and with INVFLG $7F, every one of these writes $20, in main and in auxiliary memory alike: (a) $FC9C from column 10 cleared columns 10-79 of the row; (b) $FC42 from column 10 of row 5 cleared the rest of row 5 and rows 6-23; (c) $FC58 cleared all 24 rows; (d) Ctrl-] through COUT cleared as (a), Ctrl-K as (b), and Ctrl-L the whole window as (c); (e) a line feed at row 23 scrolled, and the new bottom row is all $20; (f) GETLN1's Return (a real key press) cleared columns 10-79 of its row. FLASH gives no flashing blank: $7F gives the same $20 as $3F.",
+   "3": "Yes. With INVFLG $FF, (a)-(f) write $A0 in both banks, over the same cells as in answer 2.",
+   "4": "In 80 columns, entered with X $5A and Y $A5 from column 10 of row 5 (WNDWDTH $50): A $A0, X $5A, Y $28, P $37 (N clear, Z and C set) with INVFLG $FF; with INVFLG $3F: A $20, X $5A, Y $28, P $37. So Y comes back $28, not the window's width, but N is clear: it is not GETLN's P $B4. (GETLN1's Return in these runs still returned Y $28, P $B4, as in monitor.getln.edit.001 answer 3(d).) For comparison, in 40 columns $FC9C with INVFLG $3F returned A $A0, X $5A, Y $28, P $37.",
+   "5": "Yes, $A0 throughout. With INVFLG $3F: a scrolling line feed at row 23 leaves the new bottom row all $A0, and GETLN1's Return clears the rest of its row (columns 10-39) to $A0, as $FC9C and $FC42 do (and $FC58: all $A0). Ctrl-], Ctrl-K and Ctrl-L do not act in 40 columns: printed through COUT (CSW at COUT1), they change no cell and leave the cursor where it was. The same with INVFLG $FF."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-16",
+  "notes": "Answer 1 is the contract's setup typed at the keyboard; observed holds main memory, and auxiliary memory holds the same bytes there. Answers 2-5 are entry calls from a lab stub. After PR#3 (or HOME in 40 columns), the stub filled every visible text cell with normal-video letters, a different letter in each bank, leaving the screen holes alone. It then set INVFLG, CH, CV and BASL for the case, and in 80 columns also the 80-column firmware's column and row ($057B, $05FB) to the same column and row, and called the entry with S = $F0 and P $24. COUT cases passed A ($9D, $8B, $8C, $8A) to $FDED with CSW as PR#3 or the BASIC prompt left it. KSW and CSW were left as the machine set them. The 80-column window was the firmware's (0/80/0/24). 'Column' means the screen column: in 80 columns, even columns are in auxiliary memory and odd ones in main. P values are as MAME shows them, with bit 4 set."
+ }
 }
