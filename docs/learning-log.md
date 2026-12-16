@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — the 80-column blank follows INVFLG's bit 7 (text80.clear.inverse.002)
+
+The lab's survey of 7c6894d found UCSD Pascal 1.2_3 and Profile1 with their
+80-column screens full of '@'. The cause came in with
+text80.clear.inverse.001's change (0a37f6a), after 1.0.2. The clears wrote
+$A0 AND INVFLG, which fits the three values measured ($FF, $3F, $7F) but
+gives $00 under INVFLG $00. Both disks call the Pascal 1.1 init with
+INVFLG $00. Our init then cleared before PWRITE set INVFLG to $FF.
+
+- A rule fitted to three measurements is a guess about the rest. The
+  ticket measured five more values: the blank is $A0 when bit 7 is set and
+  $20 when it is clear. ORA #$20 after the mask gives that in both places
+  the blank is built (CLEOWC's run and CLEOLZ's 80-column branch).
+- The reference's init sets INVFLG to $FF before it clears. PINIT80 now
+  sets bit 7 with TSB INVFLG (A already holds $91), and PWRITE80 still
+  makes it $FF.
+- Pack 0 had the 2 bytes but not in one piece. MONJMP (a JMP (abs,X))
+  became a 3-byte unit of its own, which a small gap takes.
+- The simulator did not show the bug until the call matched the title's
+  state: the init entered with the INVFLG the title had. Setting INVFLG
+  after the init, as the first check did, hid it.
+
 ## 2026-12-16 — the hi-res four, and room in BASIC's pack (basic.corpus.035, part 2)
 
 $F48A (right), $F49C (XDRAW's dot, then a move), $F4B3 (DRAW's dot, then a

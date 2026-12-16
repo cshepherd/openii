@@ -326,6 +326,8 @@ E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
 * Leaves $04FB $81, $077B $00, $07FB $04 (text80.holes.002 answer 1).
 PINIT80     LDA   #$91              ; Pascal, the cursor off (not on the
             STA   M80               ;   screen): the write of $05 below
+            TSB   INVFLG            ; bit 7 set first: SET80 clears with $A0
+*                                     (text80.clear.inverse.002 answer 3)
             STZ   CRMARK
             LDA   #$04
             STA   GOTOX

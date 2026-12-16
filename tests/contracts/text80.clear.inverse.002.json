@@ -4,7 +4,7 @@
  "mode": "basic",
  "status": "measured",
  "source": "LAB: text80.clear.inverse.001 answers 1-5 (reference-measured, owner-reviewed); lab survey report 2026-12-16 (UCSD Pascal 1.2_3, Profile1); owner request 2026-12-16",
- "description": "Which blank the 80-column clears write when INVFLG is none of $FF, $3F, $7F. text80.clear.inverse.001 measured those three: $A0 under $FF, $20 under $3F and $7F, in both banks. OpenII now writes $A0 AND INVFLG, so INVFLG $00 gives $00 (an inverse '@'). The lab's survey found two Pascal disks whose 80-column screen fills with '@' on OpenII, where the reference and OpenII 1.0.2 show spaces. Here, after PR#3, INVFLG $00 (POKE 50,0) and HOME; the assert is OpenII's $00 in main memory's row 0 at $0410-$0411 (columns 33 and 35).",
+ "description": "Which blank the 80-column clears write when INVFLG is none of $FF, $3F, $7F. text80.clear.inverse.001 measured those three: $A0 under $FF, $20 under $3F and $7F, in both banks. OpenII now writes $A0 AND INVFLG, so INVFLG $00 gives $00 (an inverse '@'). The lab's survey found two Pascal disks whose 80-column screen fills with '@' on OpenII, where the reference and OpenII 1.0.2 show spaces. Here, after PR#3, INVFLG $00 (POKE 50,0) and HOME; the assert is the reference's $20 at $0410-$0411 (row 0, columns 33 and 35) and $0628-$0629 (row 12, columns 0-3) in main memory (answer 1).",
  "setup": {
   "lines": [
    "PR#3",
@@ -15,7 +15,8 @@
  "assert": {
   "outcome": "waits_for_key",
   "mem": {
-   "0410": "0000"
+   "0410": "2020",
+   "0628": "2020"
   }
  },
  "questions": [

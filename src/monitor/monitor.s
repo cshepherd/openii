@@ -111,6 +111,7 @@ MONTAB      PLP
             JSR   MONJMP            ; every handler in CMDTAB that returns
             LDA   #M_NONE           ;   leaves no mode
             RTS
+*@unit
 MONJMP      JMP   (CMDTAB-CMDCXN-CMDCXN,X)
 
 *@unit

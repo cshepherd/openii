@@ -312,10 +312,13 @@ class TestInput(unittest.TestCase):
 
 
 class TestClearBlank80(unittest.TestCase):
-    """text80.clear.inverse.001: in 80 columns every clear writes $A0 masked
-    by INVFLG ($20 under INVERSE and FLASH, $A0 under NORMAL) in both banks
-    (answers 1-3); $FC9C returns Y $28 and P $37 (answer 4); 40 columns keep
-    $A0 (answer 5)."""
+    """text80.clear.inverse.001: in 80 columns every clear writes $20 under
+    INVERSE and FLASH, $A0 under NORMAL, in both banks (answers 1-3); $FC9C
+    returns Y $28 and P $37 (answer 4); 40 columns keep $A0 (answer 5).
+    text80.clear.inverse.002 answer 2: the blank is $A0 when INVFLG's bit 7
+    is set and $20 when it is clear; answer 3: the Pascal init clears with
+    $A0 whatever INVFLG it finds (UCSD Pascal 1.2_3, Profile1 enter it with
+    $00)."""
 
     def setup80(self, invflg, col, row):
         m = activated()
@@ -352,7 +355,8 @@ class TestClearBlank80(unittest.TestCase):
             "ctrl-L": (lambda m: out(m, b"\x0c"), 0, 0, 23),
             "GETLN Return": (lambda m: (m.bus.type_keys(b"\r"), m.call("GETLN1")), 5, 10, 5),
         }
-        for invflg, blank in ((0x3F, 0x20), (0x7F, 0x20), (0xFF, 0xA0)):
+        for invflg, blank in ((0x3F, 0x20), (0x7F, 0x20), (0xFF, 0xA0), (0x00, 0x20), (0x40, 0x20),
+                              (0x80, 0xA0), (0xC0, 0xA0), (0xBF, 0xA0)):
             for name, (act, row, col, last) in cases.items():
                 with self.subTest(invflg=invflg, case=name):
                     m = self.setup80(invflg, 10, 5)
@@ -364,7 +368,7 @@ class TestClearBlank80(unittest.TestCase):
                 self.assertEqual(self.row80(m, 23), bytes([blank]) * 80)
 
     def test_fc9c_returns_y_28(self):
-        for invflg, blank in ((0xFF, 0xA0), (0x3F, 0x20)):
+        for invflg, blank in ((0xFF, 0xA0), (0x3F, 0x20), (0x00, 0x20), (0x80, 0xA0)):
             with self.subTest(invflg=invflg):
                 r = self.setup80(invflg, 10, 5).call("CLREOL", x=0x5A, y=0xA5)
                 self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (blank, 0x5A, 0x28, 0x03))
@@ -373,6 +377,22 @@ class TestClearBlank80(unittest.TestCase):
         m = self.setup80(0xFF, 0, 5)
         m.bus.type_keys(b"AB\r")
         self.assertEqual(m.call("GETLN1").y, 0x28)
+
+    def test_pascal_init_clears_with_a0(self):
+        # answer 3: entered with INVFLG $00 (A $06, X $C3, Y $30, P $34, S
+        # $FB), INVFLG becomes $FF and both banks are all $A0.
+        for invflg in (0x00, 0x3F, 0x80, 0xFF):
+            with self.subTest(invflg=invflg):
+                m = self.setup80(0xFF, 10, 5)
+                m.poke(INVFLG, invflg)
+                r = m.call("PINIT3", a=0x06, x=0xC3, y=0x30, p=0x34, sp=0xFB, max_cycles=2_000_000)
+                self.assertEqual(r.outcome, RETURNED)
+                self.assertEqual(m.peek(INVFLG)[0], 0xFF)
+                for row in range(24):
+                    cells = self.row80(m, row)
+                    if row == 0:
+                        cells = cells[1:]                       # the cursor's cell
+                    self.assertEqual(set(cells), {0xA0}, f"row {row}")
 
     def test_40_columns_keep_a0(self):
         m = text_machine()

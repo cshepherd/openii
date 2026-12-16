@@ -128,7 +128,8 @@ CLRROW0     LDY   #0
 * (The CLREOL entry is inline: LDY CH falling into CLEOLZ.)
 * 80 columns: CLEOWC (cleowc.s), a run per memory bank (basic.disks.timing.001
 * answer 3: HOME and $C300 cost three times the reference's), with the blank
-* masked by INVFLG and Y one past the last byte (text80.clear.inverse.001).
+* $A0 or $20 by INVFLG's bit 7 and Y one past the last byte
+* (text80.clear.inverse.001, .002).
 * Preserves X.  Returns A = blank, Z set, C clear.  Clobbers Y.
 CLEOLZ_I    BIT   RD80VID
             BMI   CLRWIDE
@@ -144,7 +145,8 @@ CLRWIDE     PHX
             LDX   #$02              ; CLEOWC
             JSR   HCALLX
             LDA   #CHR_SPACE
-            AND   INVFLG            ; its blank
+            AND   INVFLG            ; its blank: $A0 or $20 by bit 7
+            ORA   #$20              ;   (text80.clear.inverse.002)
             PLX
             BIT   #$40              ; Z set: no blank has bit 6 ($FC9C's
 *                                     P $37, answer 4); on into CLRLEND
