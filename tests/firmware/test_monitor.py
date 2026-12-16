@@ -476,6 +476,34 @@ class TestLineInput(unittest.TestCase):
                 self.assertEqual(r.a, 0xD1)
                 self.assertEqual(m.peek(CH, 2), bytes([10 + dx, 5 + dy]))
 
+    def test_getln_index_survives_escape_mode(self):
+        # issue #1: ESCKEY's table search left X at the key's index ($FF for
+        # the key ending escape mode), and GETLN keeps its buffer index in X.
+        # GETLN with 'FXYZ' at columns 0-3: ESC K Return Ctrl-U Ctrl-U Return
+        # stores $59 $5A from index 0 (monitor.getln.edit.001 answer 2).
+        for name, keys, want in (
+                ("GETLN", b"\x1bK\r\x15\x15\r", b"\x59\x5A\x8D"),
+                ("GETLN1", b"\x1bK\r\x15\x15\r", b"\x58\x59\x8D"),
+                ("GETLN1", b"\x1bA\x1bB\x15\x15\r", b"\x46\x58\x8D"),   # once-only moves
+                ("GETLN1", b"\x1bKJ\x1b\x15\r", b"\x46\x8D")):          # K, J; ESC ends it
+            with self.subTest(name=name, keys=keys):
+                m = text_machine()
+                m.poke(row_base(0), [0xC6, 0xD8, 0xD9, 0xDA])
+                m.poke(0x33, 0xBE)
+                m.bus.type_keys(keys)
+                r = m.call(name)
+                self.assertEqual(r.x, len(want) - 1)
+                self.assertEqual(m.peek(0x0200, len(want)), want)
+
+    def test_rdchar_keeps_x_through_escape_mode(self):
+        for keys in (b"\x1bDQ", b"\x1bKK\x1bQ", b"\x1bIZQ", b"\x1b@Q"):
+            with self.subTest(keys=keys):
+                m = text_machine()
+                m.poke(CH, [10, 5])
+                m.call("VTAB")
+                m.bus.type_keys(keys)
+                self.assertEqual(m.call("RDCHAR", x=0x5A).x, 0x5A)
+
     def test_escape_at_clears(self):
         m = self.m
         m.poke(row_base(3), [0xC1] * 40)

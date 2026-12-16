@@ -4,6 +4,33 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-16 — issue #1: escape moves broke line editing (RDCHAR changed X)
+
+A user reported (GitHub issue #1) that editing a listed BASIC line with
+ESC I or ESC D and the right arrow went wrong: a beep and garbled output,
+a ?SYNTAX ERROR on Return, and backspace going past the start. The cause
+was RDCHAR's escape path. ESCKEY's table search (XESCAPE, moncx.s,
+since M5) returned with X set to the key's index in its table: 3 after
+ESC D, and $FF after the key that ends ESC I/J/K/M mode. GETLN keeps its
+buffer index in X. After ESC D, input was stored from index 3, behind
+leftover bytes. After ESC I ... space, X was $FF, which GETLN treats as the
+256th character, so it rang the bell, printed `\` and cancelled the line.
+
+The fix is a PHX/PLX around ESCKEY in RDCHAR (2 bytes, pack 0: 30
+free). monitor.getln.edit.001 answer 2 had measured this: ESC K Return
+Ctrl-U Ctrl-U Return stores from index 0. But the contract's assert used
+another key sequence, and monitor.rdchar.entry.001's only run used
+'Q', with no escape at all. Lesson: a measured answer that no assert or
+test checks is not covered. The new tests in test_monitor take that answer
+as written, plus once-only moves and moves that stay in escape mode, and
+check that RDCHAR keeps X. All 8 cases fail without the fix.
+
+Still open from the issue: a character taken with the right arrow is
+echoed as it is stored, with bit 7 clear, so COUT1 shows it inverse or
+flashing. monitor.fd75.getln.001 answer 4 says only "echoes 'FX'", which
+gives neither the byte sent to the hook nor the screen cell. That is a lab
+question.
+
 ## 2026-12-15 — $FABA: a card that cannot boot sends the scan on (reset.slotboot.003)
 
 The lab's answers: the CFFA2 and SCSI cards, with no media, both jump to

@@ -282,11 +282,15 @@ SCR2ASC     CMP   #$80
 *@unit
 * RDCHAR: a key through RDKEY with escape sequences acted on, not returned.
 * ESC @ A B C D E F act once; ESC I J K M stay in escape mode until another
-* key, which ends it and is discarded.
+* key, which ends it and is discarded.  X is kept across escape mode:
+* GETLN's buffer index (monitor.getln.edit.001 answer 2, ESC K Return then
+* Ctrl-U stores from index 0; ESCKEY's table search changes X).
 RDCHAR_I    JSR   RDKEY
             CMP   #CHR_ESC
             BNE   :done
-:esc        JSR   ESCKEY
+:esc        PHX
+            JSR   ESCKEY
+            PLX                     ; (C, escape mode on, survives)
             BCS   :esc
             BRA   RDCHAR_I
 :done       CLV                     ; V clear (monitor.rdchar.entry.001)
