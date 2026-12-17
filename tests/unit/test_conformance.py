@@ -329,12 +329,35 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("VERDICT EMPTY", last)
 
-    def test_the_list_names_each_left_out_test_and_why(self):
+    def test_the_list_names_each_left_out_check_and_why(self):
         rc, out, last = self.tool("--list")
         self.assertEqual(rc, 0, out)
         self.assertIn("test_firmware.TestReset.test_the_banner_is_openiis\n    OpenII's own name", out)
-        n = int(re.match(r"conformance: (\d+) of \d+ firmware tests", last)[1])
-        self.assertEqual(out.count("\n    "), n)
+        m = re.match(r"conformance: (\d+) of \d+ firmware tests .*; (\d+) contracts are not measured yet", last)
+        self.assertEqual(out.count("\n    "), int(m[1]) + int(m[2]))
+        pending = [p.stem for p in contracts.CONTRACTS.glob("*.json")
+                   if json.loads(p.read_text())["status"] == conformance.PENDING]
+        self.assertEqual(int(m[2]), len(pending))
+        for cid in pending:
+            self.assertIn(f"contract:{cid}\n    not measured", out)
+
+    def test_a_contract_not_yet_measured_is_left_out_and_a_measured_one_is_judged(self):
+        # a pending contract asserts what OpenII does now, which another image need not do
+        c = json.loads((contracts.CONTRACTS / "monitor.cout1.print.001.json").read_text())
+        self.assertEqual(c["status"], "measured")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "measured.json").write_text(json.dumps({**c, "id": "measured"}))
+            wrong = {**c, "id": "measured_wrong", "assert": {**c["assert"], "a": "00"}}
+            (Path(d) / "measured_wrong.json").write_text(json.dumps(wrong))
+            pending = {k: v for k, v in wrong.items() if k != "reference"}
+            pending.update(id="pending_wrong", status=conformance.PENDING)
+            (Path(d) / "pending_wrong.json").write_text(json.dumps(pending))
+            with conformance_env(), mock.patch.object(contracts, "CONTRACTS", Path(d)):
+                out = conformance.run_contracts(["measured", "measured_wrong", "pending_wrong"], 60)
+        self.assertEqual({k: v["outcome"] for k, v in out.items()},
+                         {"contract:measured": "pass", "contract:measured_wrong": "fail",
+                          "contract:pending_wrong": "openii_only"})
+        self.assertIn("not measured", out["contract:pending_wrong"]["detail"])
 
 
 if __name__ == "__main__":

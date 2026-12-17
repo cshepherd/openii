@@ -7,8 +7,9 @@
   python3 tools/conformance.py --list          the tests left out as OpenII's own, and why
   python3 tools/conformance.py --json FILE     every check's outcome, detail and time
 
-The checks are the contracts in tests/contracts/ (each measured on the
-reference by the lab) and the tests in tests/firmware/, except those marked
+The checks are the contracts in tests/contracts/ that the lab has measured
+on the reference (one still pending asserts only what OpenII does now, and
+is left out) and the tests in tests/firmware/, except those marked
 @openii_only (harness/conformance.py).  They reach the image through ABI
 names (abi/entries.json), documented addresses and bytes the image itself
 publishes.  This build's symbol file is not read, so OpenII's image is
@@ -47,6 +48,8 @@ from harness.machine import CONFORMANCE_ENV, DEFAULT_ROM, IMAGE_ENV, IMAGE_SIZE 
 TESTS = REPO / "tests" / "firmware"
 PREFIX = "tests.firmware."
 LEFT_OUT = "OpenII only: "
+PENDING = "pending_reference_measurement"
+PENDING_WHY = "not measured on the reference yet: its assert is what OpenII does now"
 ARCHIVES = {".zip", ".7z", ".gz", ".rar"}
 
 
@@ -181,6 +184,9 @@ def run_contracts(ids: list[str], limit: float) -> dict:
     out = {}
     for cid in ids:
         c = json.loads((contracts.CONTRACTS / f"{cid}.json").read_text())
+        if c.get("status") == PENDING:
+            out["contract:" + cid] = {"outcome": "openii_only", "detail": PENDING_WHY, "s": 0}
+            continue
         t = time.time()
         signal.setitimer(signal.ITIMER_REAL, limit)
         try:
@@ -255,12 +261,17 @@ def main() -> int:
     os.environ[IMAGE_ENV] = str(image)
 
     tests, left_out, broken = collect()
+    from tools import contracts
     if a.list:
         for tid, reason in sorted(left_out.items()):
             print(f"{tid}\n    {reason}")
-        print(f"conformance: {len(left_out)} of {len(tests)} firmware tests are OpenII's own and left out")
+        pending = [p.stem for p in sorted(contracts.CONTRACTS.glob("*.json"))
+                   if json.loads(p.read_text()).get("status") == PENDING]
+        for cid in pending:
+            print(f"contract:{cid}\n    {PENDING_WHY}")
+        print(f"conformance: {len(left_out)} of {len(tests)} firmware tests are OpenII's own and left out; "
+              f"{len(pending)} contracts are not measured yet")
         return 0
-    from tools import contracts
     wanted = lambda check: not a.only or any(k in check for k in a.only)
     cids = [p.stem for p in sorted(contracts.CONTRACTS.glob("*.json")) if wanted("contract:" + p.stem)]
     groups: dict[str, list[str]] = {}
@@ -309,8 +320,9 @@ def main() -> int:
             "image": str(shown), "verdict": verdict, "seconds": round(secs, 1), "only": a.only,
             "counts": total, "areas": areas, "checks": dict(sorted(checks.items())),
         }, indent=1) + "\n")
+    crow = areas.get("contracts", {"pass": 0, "fail": 0, "not_run": 0})
     print(f"conformance: VERDICT {verdict}  {total['pass']} of {judged} checks pass "
-          f"({areas.get('contracts', {}).get('pass', 0)} of {len(cids)} contracts); "
+          f"({crow['pass']} of {crow['pass'] + crow['fail'] + crow['not_run']} contracts); "
           f"{total['openii_only']} of OpenII's own left out; {secs:.0f} s")
     return {"PASS": 0, "FAIL": 1, "EMPTY": 2, "INCOMPLETE": 3}[verdict]
 

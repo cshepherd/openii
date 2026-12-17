@@ -73,6 +73,8 @@ portable:
   marked `@openii_only("why")` (`harness/conformance.py`). Only inside one
   does `Machine.internal(name)` give a label from `dist/openii.sym.json`.
   `tools/conformance.py --list` prints each with its reason.
+- A contract still awaiting its reference measurement is left out too: its
+  assert is what OpenII does now.
 - Under the tool the symbol file is not read at all, marked tests are
   skipped before their `setUp`, and every other test gets a record whatever
   happens: a failed class fixture fails each of its tests, a skip is "not
