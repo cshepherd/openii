@@ -4,6 +4,80 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — leaving the 80-column firmware: PR#0, the input hook, the quits (text80.window.002, text80.quit.001 asked)
+
+Issue 3 stays open until the 80-column firmware does what earlier tickets
+had already measured. Three such points were found unimplemented, one of
+them by accident.
+
+- **PR#0 after PR#3 did nothing to the display.** Measured in
+  text80.window.002 answers 1 to 3: before the statement ends the width is
+  40, $04FB is $FF, 80COL is off and $36-$37 hold COUT1; the rows are cut
+  at 40 columns (main memory rewritten, auxiliary left); the input hook is
+  still $C305 inside the line and the Monitor's at the next prompt. Now:
+  every OUTPORT asks the firmware (HCALLX $2A, XPR0), which acts for slot
+  0 with bit 7 of $04FB clear, and OUTPORT then sets its hook as before.
+  The test of $04FB had to go into the internal ROM, and XPR0 also hands
+  back X = CSWL and keeps the slot in Y through the cut: the pack in
+  $F800-$FFFF placed everything with OUTPORTX at 12 bytes (it was 7) and
+  not at 14.
+- **The firmware's input hands the input hook back** when it finds bit 7
+  of $04FB set: $38-$39 := KEYIN, and the key in hand is still read by the
+  firmware. That gives the PR#0 answers (hook $C305 inside the line, 1B FD
+  at the prompt) and text80.esc.hooked.001 answer 4 ($04FB poked $FF, $F7
+  or $81: $FF, $FF, $89 at the next prompt, the input hook 1B FD, the
+  output hook kept), which the issue-3 entry below listed as not matched.
+- **ESC ctrl-Q and ctrl-U keep the text**, through the same code as PR#0
+  (QUITD falls into the change to 40 columns): OpenII cleared and homed.
+  This is OpenII's choice until text80.quit.001 is answered; the measured
+  cursor after ESC ctrl-Q (one row down, same column) now comes out. The
+  contract's assert was written for the clearing firmware (CV $02); it is
+  CV $06 now, and the description says so.
+- **The Pascal write at the right edge stayed on its line.** Found while
+  checking coverage: the deliberate breakage of that branch failed no test
+  in the three 80-column modules, because the one test of it
+  (test_end_of_line_returns_to_column_0_same_line, unmarked, no contract)
+  asserted the same-line assumption and passed either way through the
+  column clamp on the way in. basic.corpus.014 answer 7 gives a printable
+  character at row 23, column 79 as "wrap and scroll", 34,581 cycles
+  against 467 elsewhere, and the conformance report lists that test among
+  those the reference fails. The write now ends in the Monitor's ADVANCE:
+  column 0 of the next line, scrolling at the bottom. The scroll is
+  tested as measured; where the cursor is afterwards is marked OpenII's
+  own. An unmarked test with no source had stood as a compatibility claim
+  since M3: when a test cites nothing, ask what it rests on.
+- **Room.** $C800-$CFFE had 4 bytes free and has 9. Saved, 40: the key
+  wait loops on the Monitor's KEYWAIT (9); the two quits share the reset's
+  SETVID/SETKBD tail, a skipped LDA and the change to 40 columns (11); the
+  two ways into 80 columns share ON80 (10); the Pascal write lost a push
+  and pull that did nothing (2) and its own edge test (8). Spent, 35: the
+  hand-back 13, XPR0 with the kept column 21, one INY. The $C400 region is
+  full (the new table entry took its last 2 bytes); $F800-$FFFF has 23
+  free in pieces of at most 4.
+- **Measured and still not matched.** (1) IN#0 alone with the firmware on
+  leaves $38-$39 at $C305 on the reference (window.002 answer 3); OpenII
+  sets the Monitor's. The rule for when IN#0 and PR#0 take the firmware as
+  on is question 4 of text80.quit.001. (2) After ESC ctrl-Q with bit 7 of
+  $04FB set, the reference's $04FB has bit 3 clear ($F7, $81); OpenII's
+  $FF, $89 (question 5). (3) The Monitor's input in 80 columns (question
+  6), and CH while the firmware waits, as before.
+- **OpenII's own, marked so in the tests:** PR#0 in the middle of a line
+  keeps the cursor's column (the firmware leaves CH 0 in 80 columns, so
+  the column is taken from $057B first); only slot 0 leaves, and only
+  with the firmware on; the Monitor's 0 ctrl-P is PR#0; the firmware's
+  cursor is steady while it waits.
+- **Shown to fail.** 12 new tests (10 in test_esc80.py, 2 in
+  test_text80.py; 6 marked OpenII's own). On the firmware as it was, 8 of
+  the 10 fail. Then one change at a time, 17 in all: PR#0 never leaving,
+  any slot leaving, leaving with the firmware off, leaving $F7, not
+  keeping the column, the slot lost through the cut, the alternate
+  character set kept, the cut blanking the rows or writing through the
+  80-column cell store, the input hook never handed back, always handed
+  back, or only its low byte, the quits leaving the hooks or setting only
+  the output hook, ESC ctrl-Q leaving $F7, the cursor code not put back
+  each half second, and the Pascal write staying on its line. Each of the
+  12 fails under at least one, and every change fails at least one test.
+
 ## 2026-12-17 — issue #3: escape mode behind a DOS, and CHR$(18) (text80.esc.hooked.001, text80.width.002)
 
 The report (GitHub issue 3, on v1.0.1): after PR#3, ESC shows no inverse

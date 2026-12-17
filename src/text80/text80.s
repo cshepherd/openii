@@ -36,11 +36,30 @@ ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.0
             STA   KSWH
             ERR   {BASICOUT/$0100}-{BASICIN/$0100}
 * SET80: the 80-column display, a full window, cleared.
-SET80       STA   SET80STORE
-            STA   SETALTCHAR
-            STA   SET80COL
-            LDA   #80
-            BRA   SETWIN
+SET80       STA   SETALTCHAR
+            JSR   ON80
+            JMP   HOME_I
+* XPR0 (HCALLX $2A), QUITD: the display's part of leaving the firmware:
+* $04FB with b7 set (A), the primary character set, then SET40's 40
+* columns, text and cursor kept, as PR#0 was measured (text80.window.002
+* answers 1 to 3; auxiliary memory is left as it was).  Every OUTPORT comes
+* to XPR0 (io.s), which acts for slot 0 with the firmware on (b7 of $04FB
+* clear); OUTPORT then sets its own hook, and the input hook follows at the
+* next key (IN80).  Not measured: the cursor when PR#0 comes in the middle
+* of a line in 80 columns; OpenII keeps it where it is, as every width
+* change does.
+XPR0        TYA                     ; Y = the slot, and is kept: 0 again
+            BNE   :x                ;   after SET40
+            BIT   M80
+            BMI   :x
+            JSR   CURCOL            ; in 80 columns the column is $057B and
+            STA   CH                ;   CH was left 0: the cursor stays put
+            LDA   #$FF
+            JSR   QUITD
+:x          LDX   #CSWL             ; (for OUTPORTX, which has no room)
+            RTS
+QUITD       STA   M80
+            STA   CLRALTCHAR
 * SET40: 40 columns with the firmware still active.  Not a clear: each
 * row keeps its first 40 characters and the cursor its row; ALTCHAR stays
 * (text80.width.001 answer 1).  The cursor keeps its column too
@@ -60,6 +79,7 @@ SET40       LDA   #40
             BPL   :cell
             DEX
             BPL   :row
+            INY                     ; Y = 0 (for XPR0)
             STA   CLR80COL
             STA   CLR80STORE
             LDA   CH
@@ -76,10 +96,7 @@ SETVT       JMP   VTAB_I
 * far reached main bytes 0 to (y-1)/2 only.
 SET80R      BIT   RD80VID
             BMI   WINX
-            STA   SET80STORE
-            STA   SET80COL
-            LDA   #80
-            JSR   WIN
+            JSR   ON80
             LDX   #23
 :row        TXA
             JSR   BASCALC
@@ -95,30 +112,30 @@ SET80R      BIT   RD80VID
             DEX
             BPL   :row
             BRA   SETVT
-SETWIN      JSR   WIN
-            JMP   HOME_I
+* ON80: the 80-column display and its full window.
+ON80        STA   SET80STORE
+            STA   SET80COL
+            LDA   #80
 * WIN: a full window A columns wide.
 WIN         STA   WNDWDTH
             STZ   WNDLFT
             STZ   WNDTOP
             LDA   #24
             STA   WNDBTM
-WINX        RTS
+WINX
+SETRTS      RTS
 
-* QUIT80: firmware off: 40 columns, primary character set, hooks to COUT1
-* and KEYIN.  $04FB: $F7 after ctrl-U, $FF after ESC ctrl-Q
-* (text80.holes.001 answer 1, text80.holes.002 answer 2).
+* QUIT80: firmware off: the display's part (QUITD), then both hooks to
+* COUT1 and KEYIN.  $04FB: $F7 after ctrl-U, $FF after ESC ctrl-Q
+* (text80.holes.001 answer 1, text80.holes.002 answer 2).  The text is
+* kept, as after PR#0; what the reference's screen holds after these two is
+* asked in text80.quit.001.
 ESCQ80      LDA   #$FF
-            BRA   QUITM
+            DB    $2C               ; BIT abs: steps over the LDA
 QUIT80      LDA   #$F7
-QUITM       STA   M80
-            STA   CLR80COL
-            STA   CLRALTCHAR
-            STA   CLR80STORE
-            JSR   SETVID
-            JSR   SETKBD
-            LDA   #40
-            BRA   SETWIN
+            JSR   QUITD
+            JMP   SETVK             ; SETVID, SETKBD (reset.s); $04FB has b7
+*                                     set by now: OUTPORT does not come back
 
 * ---- output (BASICOUT) -------------------------------------------------------
 
@@ -282,7 +299,13 @@ HOMECUR     STZ   CH
 * IN80: a key, with a steady inverse-space cursor (an inverse '+' in escape
 * mode) and the escape codes of Table 3-6 acted on.  Returns the key with bit
 * 7 set.  Stirs RNDL/RNDH while waiting, like KEYIN.
-IN80        BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
+IN80        BIT   M80               ; the firmware off (b7 of $04FB set: PR#0
+            BPL   :on               ;   was given, or a program came here):
+            LDY   #<KEYIN           ;   the Monitor's input from the next key
+            STY   KSWL              ;   on (text80.window.002 answer 1,
+            LDY   #>KEYIN           ;   text80.esc.hooked.001 answer 4); this
+            STY   KSWH              ;   key is still read here
+:on         BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
             BMI   IN80K             ;   is in the cell; A is its character
             LDY   CH
             JSR   STORECELL
@@ -300,15 +323,11 @@ GETKEY80    TAX                     ; the cursor code
             LDY   CH
             JSR   LOADCELL
             PHA                     ; the cell
-            TXA
-            JSR   STORECELL
             LDA   #$08
             TSB   M80
-:wait       INC   RNDL
-            BNE   :poll
-            INC   RNDH
-:poll       LDA   KBD
-            BPL   :wait
+:wait       TXA                     ; the code into the cell, steady, and
+            JSR   KEYWAIT           ;   the Monitor's wait (io.s): C=1 a key
+            BCC   :wait
             JMP   KEYGOT            ; the cell back, the key (io.s)
 
 * One table and one search serve both escape modes.
@@ -422,10 +441,8 @@ PWRITE80    PHA
 :inv        STY   INVFLG
             JSR   PCURTOG           ; the cursor off the screen
             PLA
-            PHA
             JSR   PWRITE1
             JSR   PCURTOG           ; and back, unless now turned off
-            PLA
 PDONE       LDA   #0
             TAX
             SEC
@@ -467,12 +484,10 @@ PWRITE1     ORA   #$80
             JSR   SCRCODE
             LDY   CH
             JSR   STORECELL
-            INC   CH                ; at the right edge: column 0, same line
-            LDA   CH
-            CMP   WNDWDTH
-            BCC   :done
-            STZ   CH
-            RTS
+            JMP   ADVANCE           ; at the right edge: column 0 of the next
+*                                     line, scrolling at the bottom (the lab's
+*                                     "wrap and scroll" at row 23, column 79:
+*                                     basic.corpus.014 answer 7)
 :ctrl       LDX   #P80TOP           ; C80CHARS (above)
 :find       CMP   C80CHARS,X
             BEQ   :hit

@@ -9,8 +9,15 @@
 
 *@unit
 * OUTPORTX: OUTPORT ($FE95) goes on here: the screen's hook in X and Y,
-* then as $FE8B (src/entries/OUTPORT.s, MON_FE8B.s).
-OUTPORTX    LDX   #CSWL
+* then as $FE8B (src/entries/OUTPORT.s, MON_FE8B.s).  Slot 0 with the
+* 80-column firmware on (b7 of $04FB clear) first leaves 80 columns: PR#0
+* after PR#3 is 40 columns, $04FB $FF and COUT1 before the statement ends
+* (text80.window.002 answer 1).  The test of $04FB is XPR0's, in the
+* internal ROM: this pack has no room for it.
+OUTPORTX    TAY                     ; (HCALLX takes A; XPR0 keeps Y, and
+            LDX   #$2A              ;   leaves X = CSWL: text80.s)
+            JSR   HCALLX
+            TYA
             LDY   #<COUT1
             JMP   OUTPA
 

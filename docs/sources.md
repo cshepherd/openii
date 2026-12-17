@@ -70,6 +70,17 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     row and its column, as measured (contracts `text80.width.001`,
     `text80.width.002`). OpenII's own: a column past the 40-column edge
     becomes 0.
+  - Leaving the firmware keeps the text as well. `PR#0` with the firmware
+    on gives 40 columns, each row's first 40 characters, $04FB $FF and the
+    Monitor's output hook before the statement ends; the input hook is the
+    Monitor's from the next key, because the firmware's input hands it back
+    when it finds bit 7 of $04FB set (contract `text80.window.002`,
+    `text80.esc.hooked.001` answer 4). OpenII's own until
+    `text80.quit.001` is answered: ESC ctrl-Q and ctrl-U keep the text the
+    same way, the Monitor's `0 ctrl-P` is `PR#0`, and a `PR#0` in the middle
+    of a line keeps the cursor's column. Not matched: `IN#0` alone with the
+    firmware on leaves the input hook in the $C3 page on the reference and
+    sets the Monitor's here.
   - Escape mode is the firmware's when the firmware read the ESC, wherever
     the hooks point: bit 3 of $04FB, set by its input and cleared by its
     output. The rule is OpenII's reading of `text80.esc.hooked.001`.

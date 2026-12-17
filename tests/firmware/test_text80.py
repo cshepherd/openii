@@ -528,13 +528,35 @@ class TestPascal(unittest.TestCase):
         r = self.pcall(m, "PREAD3")
         self.assertEqual((r.a, r.x), (0x71, 0))
 
-    def test_end_of_line_returns_to_column_0_same_line(self):
+    def put(self, m, col, row, text):
+        for ch in bytes([0x1E, 32 + col, 32 + row]) + text.encode():
+            self.pcall(m, "PWRITE3", a=ch)
+
+    def test_a_write_in_the_last_cell_scrolls(self):
+        # basic.corpus.014 answer 7: a printable character at row 23, column
+        # 79 costs a scroll on the reference (the lab's "wrap and scroll")
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        self.pcall(m, "PWRITE3", a=0x06)
+        self.put(m, 0, 0, "TOP")
+        self.put(m, 0, 1, "SECOND")
+        self.put(m, 76, 23, "LAS")
+        self.assertEqual((screen80(m)[0], screen80(m)[23]), ("TOP", " " * 76 + "LAS"))
+        self.pcall(m, "PWRITE3", a=ord("T"))
+        s = screen80(m)
+        self.assertEqual((s[0], s[22], s[23]), ("SECOND", " " * 76 + "LAST", ""))
+
+    @openii_only("where the cursor is after a write in column 79: the lab's answer gives the scroll at row 23, not the cursor")
+    def test_the_cursor_after_the_last_column(self):
         m = text_machine()
         self.pcall(m, "PINIT3")
         self.pcall(m, "PWRITE3", a=0x06)
         for _ in range(81):
             self.pcall(m, "PWRITE3", a=ord("w"))
-        self.assertEqual(cursor80(m), bytes([1, 0]))
+        self.assertEqual(cursor80(m), bytes([1, 1]))             # column 0 of the next line, then on
+        self.assertEqual(screen80(m)[:2], ["w" * 80, "w"])
+        self.put(m, 76, 23, "LAST")
+        self.assertEqual(cursor80(m), bytes([0, 23]))
 
     def test_cursor_toggle_undoes_itself(self):
         # The Pascal cursor flips the cell between normal and inverse forms;

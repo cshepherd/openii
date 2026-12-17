@@ -18,8 +18,8 @@ INITIO      LDA   #$FF
             STA   CLR80COL
             STA   CLRALTCHAR        ; MIXED left alone (reset.warm.basic.001
             JSR   INIT              ;   answer 6)
-            JSR   SETVID
-            JMP   SETKBD
+SETVK       JSR   SETVID            ; (also the 80-column firmware's quit,
+            JMP   SETKBD            ;   text80.s)
 
 *@unit
 * RESET: the CPU's reset vector.

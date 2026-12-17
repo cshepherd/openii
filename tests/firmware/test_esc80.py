@@ -1,8 +1,9 @@
 """Escape mode with the 80-column firmware on, wherever the hooks point
-(text80.esc.hooked.001), and the change from 40 columns back to 80
-(text80.width.002).  Both were measured on the reference for GitHub issue 3:
-with a DOS loaded, or the hooks pointing at jumps in RAM, escape mode did
-nothing and CHR$(18) cleared the screen.
+(text80.esc.hooked.001), the change from 40 columns back to 80
+(text80.width.002), and leaving the firmware with PR#0 (text80.window.002
+answers 1 to 3).  The first two were measured on the reference for GitHub
+issue 3: with a DOS loaded, or the hooks pointing at jumps in RAM, escape
+mode did nothing and CHR$(18) cleared the screen.
 
 Every line is typed at the ']' prompt after a cold start, as the lab typed
 them.  Rows and columns are counted from 0.  Values the lab read "at the
@@ -233,10 +234,11 @@ class TestTheMonitorsInputHook(unittest.TestCase):
 
 
 class TestTheModeByteFromOutside(unittest.TestCase):
-    """Answer 4: what $04FB and the 80-column switch change.  Not matched, and
-    not asserted: the reference's input also sets the input hook back to the
-    Monitor's when it finds bit 7 set, so there $04FB reads $F7 or $81 after
-    ESC ctrl-Q."""
+    """Answer 4: what $04FB and the 80-column switch change.  (The input
+    hook's way back to the Monitor's is in TestPr0LeavesTheFirmware.)  Not
+    matched, and not asserted: after ESC ctrl-Q with bit 7 set the
+    reference's $04FB reads $F7 or $81, bit 3 clear, where OpenII's reads
+    $FF or $89; asked in text80.quit.001."""
 
     def test_bit_7_set_only_the_firmwares_own_keys_stop(self):
         for poke, waiting in ((255, 0xFF), (247, 0xFF), (129, 0x89)):
@@ -409,7 +411,122 @@ class TestTo40Columns(unittest.TestCase):
         self.assertEqual(s.m.peek(WINDOW, 4).hex(), "00280018")
 
 
+# on the same line, after the statement: WNDWDTH, $04FB, $C01F (80COL in bit 7) and $36-$39
+INSIDE = (": POKE 768,PEEK(33): POKE 769,PEEK(1275): POKE 770,PEEK(49183): POKE 771,PEEK(54): "
+          "POKE 772,PEEK(55): POKE 773,PEEK(56): POKE 774,PEEK(57)")
+
+
+def inside(m) -> tuple[int, int, bool, str]:
+    b = m.peek(0x0300, 7)
+    return b[0], b[1], bool(b[2] & 0x80), b[3:].hex()
+
+
+def holes(m) -> tuple[int, int, int, int]:
+    """$047B, $04FB, $057B, $05FB."""
+    return tuple(m.peek(a)[0] for a in (0x047B, M80, COL80, ROW80))
+
+
+def switches(m) -> tuple[bool, bool, bool]:
+    return m.bus.sw.col80, m.bus.sw.store80, m.bus.sw.altchar
+
+
+class TestPr0LeavesTheFirmware(unittest.TestCase):
+    """text80.window.002 answers 1 to 3: PR#0 after PR#3.  (IN#0 alone, which
+    answer 3 found to change nothing, is not matched: OpenII's sets the input
+    hook to the Monitor's.)"""
+
+    def test_inside_the_line_and_at_the_next_prompt(self):
+        # answer 1: 40 columns, $04FB $FF and COUT1 before the statement
+        # ends; the input hook follows at the next key
+        s = prompt("PR#3", "PR#0" + INSIDE)
+        self.assertEqual(inside(s.m), (0x28, 0xFF, False, "f0fd05c3"))
+        self.assertEqual(s.m.peek(WINDOW, 6).hex(), "002800180104")
+        self.assertEqual((s.m.peek(0x28, 2).hex(), hooks(s.m)), ("0006", monitors_hooks(s.m)))
+        self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0xFF, 0x00, 0x03), (False, False, False)))
+
+    def test_the_rows_are_cut_at_40_columns(self):
+        # answer 2: main memory rewritten, auxiliary memory left; the prompt
+        # two rows below the PR#0 line, the cursor in column 1
+        s = prompt("PR#3", f'PRINT "{LONG}"')
+        aux = bytes(s.m.bus.aux[0x0400:0x0800])
+        s.type("PR#0")
+        self.assertEqual(rows(s.m, False)[:8],
+                         ["", f']PRINT "{LONG}"'[:40], LONG[:40], "", "]PR#0", "", "]", ""])
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0]), (1, 6))
+        kept = [r for r in range(24) if r != 4]           # row 4 took the typed PR#0, in 80 columns
+        for r in kept:
+            b = row_base(r)
+            self.assertEqual(bytes(s.m.bus.aux[b:b + 40]), aux[b - 0x0400:b - 0x0400 + 40], r)
+
+    def test_in0_after_it_on_the_same_line(self):
+        # answer 3
+        s = prompt("PR#3", "PR#0: IN#0" + INSIDE)
+        self.assertEqual(inside(s.m), (0x28, 0xFF, False, "f0fd1bfd"))
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), hooks(s.m)), ("002800180104", monitors_hooks(s.m)))
+        self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0xFF, 0x00, 0x03), (False, False, False)))
+
+    def test_from_40_columns_with_the_firmware_on(self):
+        # answer 3: PR#3, ESC 4, then PR#0
+        s = press(prompt("PR#3"), ESC + b"4")
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), switches(s.m), hooks(s.m), s.m.peek(M80)[0]),
+                         ("00280018", (False, False, True), "07c305c3", 0x09))
+        s.type("PR#0" + INSIDE)
+        self.assertEqual(inside(s.m), (0x28, 0xFF, False, "f0fd05c3"))
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), s.m.peek(0x28, 2).hex(), hooks(s.m)),
+                         ("002800180106", "0007", monitors_hooks(s.m)))
+        self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0xFF, 0x00, 0x05), (False, False, False)))
+
+    def test_the_input_hook_goes_back_at_the_next_key(self):
+        # text80.esc.hooked.001 answer 4: $04FB poked $FF, $F7 or $81: at the
+        # next prompt $38-$39 are 1B FD and the output hook is kept
+        for poke in (255, 247, 129):
+            s = prompt("PR#3", f"POKE 1275,{poke}")
+            self.assertEqual(hooks(s.m), "07c3" + monitors_hooks(s.m)[4:], poke)
+        s = prompt("PR#3", "POKE 1275,0")
+        self.assertEqual(hooks(s.m), "07c305c3")
+
+
 class TestOpeniisOwn(unittest.TestCase):
+    @openii_only("after ESC ctrl-Q and ctrl-U OpenII keeps the text as PR#0 does: the reference's screen is asked in text80.quit.001")
+    def test_the_two_quits_keep_the_text(self):
+        for quit in (lambda s: press(s, ESC + b"\x11"), lambda s: s.type("PRINT CHR$(21)")):
+            s = prompt("PR#3", f'PRINT "{LONG}"')
+            quit(s)
+            self.assertEqual(rows(s.m, False)[1:3], [f']PRINT "{LONG}"'[:40], LONG[:40]])
+            self.assertEqual((s.m.peek(WINDOW, 4).hex(), switches(s.m), hooks(s.m)),
+                             ("00280018", (False, False, False), monitors_hooks(s.m)))
+
+    @openii_only("PR#0 in the middle of a line in 80 columns keeps the cursor where it is: not measured")
+    def test_pr0_in_the_middle_of_a_line(self):
+        s = prompt("PR#3", 'PRINT "ABC";: PR#0: PRINT "D"')
+        self.assertIn("ABCD", rows(s.m, False))
+        s = prompt("PR#3", f'PRINT "{LONG}";: PR#0: PRINT "D"')     # past the 40-column edge: column 0
+        y = rows(s.m, False).index("D" + LONG[1:40])
+        self.assertGreater(y, 0)
+
+    @openii_only("only slot 0 leaves the firmware, and only when it is on: PR#1 and a PR#0 with $04FB's bit 7 set are not measured")
+    def test_what_does_not_leave_it(self):
+        s = prompt("PR#3")
+        self.assertEqual(s.m.call("OUTPORT", a=1, trampoline=0x0310).outcome, "RETURNED")
+        self.assertEqual((display(s.m), s.m.peek(M80)[0] & 0x80, hooks(s.m)), ((0x50, True, True), 0, "00c105c3"))
+        s = prompt("POKE 32,5: POKE 33,20: PR#0: POKE 768,PEEK(32): POKE 769,PEEK(33)")    # never on: $04FB $FF
+        self.assertEqual(s.m.peek(0x0300, 2).hex(), "0514")
+
+    @openii_only("the Monitor's 0 ctrl-P is PR#0: asked in text80.quit.001")
+    def test_the_monitors_ctrl_p(self):
+        s = prompt("PR#3", f'PRINT "{LONG}"', "CALL -151")
+        press(s, b"0\x10\r")
+        self.assertEqual((display(s.m), s.m.peek(M80)[0], rows(s.m, False)[2]), ((0x28, False, False), 0xFF, LONG[:40]))
+
+    @openii_only("the firmware's cursor does not flash while it waits: sampled over two seconds")
+    def test_the_waiting_cursor_is_steady(self):
+        s = prompt("PR#3")
+        seen = set()
+        for _ in range(40):
+            s.m.run(50_000, stop_when_waiting=False)
+            seen.add(under(s.m))
+        self.assertEqual(seen, {INVERSE_SPACE})
+
     @openii_only("back to 80 columns with a window set in 40: the text is still taken by screen column (only $20-$23 measured)")
     def test_back_to_80_takes_screen_columns_whatever_the_window_was(self):
         s = wide(f'PRINT "{LONG}"', "PRINT CHR$(17)")
