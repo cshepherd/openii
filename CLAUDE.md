@@ -30,8 +30,9 @@ python3 tools/build.py          # dist/: image, halves, symbols, manifest
 python3 -m unittest discover -s tests -t .   # ~3.5 min: unit, firmware, harness self-tests
 python3 -m unittest tests.firmware.test_basic  # one module while working (seconds to half a minute)
 python3 tools/contracts.py      # ~40 s. contracts: PASS / FAIL / UNSUPPORTED, reference denominators
+python3 tools/conformance.py    # ~40 s. contracts + firmware tests as any image is judged (--image FILE)
 python3 tools/smoke.py          # ~30 s. sim + MAME tiers, must agree
-python3 tools/gate.py           # ~5 min. all of it, writes .gate/<sha>.json; exit 75 = lock held, retry
+python3 tools/gate.py           # ~6 min. all of it, writes .gate/<sha>.json; exit 75 = lock held, retry
 ```
 
 - Read the gate's VERDICT line, not just `$?`. `incomplete` (exit 3) is not green.
@@ -39,6 +40,11 @@ python3 tools/gate.py           # ~5 min. all of it, writes .gate/<sha>.json; ex
   overrun. Unimplemented entries stay `stub` (BRK): never silently succeed.
 - Zero page and page 3: only addresses named in `src/defs.s`. The build
   refuses others. A new private scratch location needs a contract.
+- Firmware tests name ABI entries only (`Machine` refuses any other name). A
+  test of this build, or of a choice that is OpenII's own, is marked
+  `@openii_only("why")`; only there does `Machine.internal()` give a label.
+  `tools/conformance.py` runs only images written under the rules above:
+  never a reference ROM.
 - Every checker must be shown to fail (see `tests/unit/test_build.py`,
   `tests/unit/test_harness.py`). Add the failing case with the check.
 - Merlin32 traps are in `docs/testing.md` ("Toolchain facts").

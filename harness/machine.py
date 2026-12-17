@@ -8,11 +8,20 @@ The two ways in:
 Outcomes are explicit: RETURNED, TRAP_UNSUPPORTED (a BRK in ROM: an
 unimplemented entry or the fill), TRAP_UNDEFINED_OPCODE, HOOK_STOP,
 STOPPED_AT (a requested PC), or TIMEOUT.  Nothing is inferred from silence.
+
+Names: a Machine resolves the ABI's names (abi/entries.json) and nothing
+else, whatever image it runs.  That is all another implementation of the
+ABI has, so a test that runs here on names runs on any image.  This
+build's own labels (dist/openii.sym.json) are reached only through
+Machine.internal(), and only inside a test marked @openii_only
+(harness/conformance.py).
 """
 
 from __future__ import annotations
 
 import json
+import os
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -23,6 +32,59 @@ from .iie import IIe
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_ROM = REPO / "dist" / "openii-iie-enhanced.rom"
 DEFAULT_SYMS = REPO / "dist" / "openii.sym.json"
+ABI_FILE = REPO / "abi" / "entries.json"
+CONFORMANCE_ENV = "OPENII_CONFORMANCE"
+IMAGE_ENV = "OPENII_IMAGE"
+IMAGE_SIZE = 0x4000
+
+
+def conformance_mode() -> bool:
+    """Set by tools/conformance.py: the image is judged as any
+    implementation of the ABI would be.  The build's symbol file is not read
+    even if one is there, and tests marked @openii_only are skipped."""
+    return os.environ.get(CONFORMANCE_ENV) == "1"
+
+
+def image_path() -> Path:
+    """The image under test: this build's, or under tools/conformance.py the
+    one it names in OPENII_IMAGE."""
+    if not conformance_mode():
+        return DEFAULT_ROM
+    p = os.environ.get(IMAGE_ENV)
+    if not p:
+        raise RuntimeError(f"{CONFORMANCE_ENV}=1 without {IMAGE_ENV}: run tools/conformance.py")
+    return Path(p)
+
+
+def image_bytes() -> bytes:
+    """The 16 KiB image under test, $C000-$FFFF."""
+    data = image_path().read_bytes()
+    if len(data) != IMAGE_SIZE:
+        raise ValueError(f"{image_path()}: {len(data)} bytes, not the {IMAGE_SIZE} of $C000-$FFFF")
+    return data
+
+
+def abi_symbols() -> dict[str, int]:
+    """Every ABI entry's name and address (abi/entries.json)."""
+    return {e["name"]: int(e["addr"], 16) for e in json.loads(ABI_FILE.read_text())["entries"]}
+
+
+class NotAnAbiName(KeyError):
+    """A name that is not an ABI entry was looked up."""
+
+
+_internal_depth = 0
+
+
+@contextmanager
+def internals_allowed():
+    """Machine.internal() works inside this (see @openii_only)."""
+    global _internal_depth
+    _internal_depth += 1
+    try:
+        yield
+    finally:
+        _internal_depth -= 1
 
 RETURNED = "RETURNED"
 TRAP_UNSUPPORTED = "TRAP_UNSUPPORTED"
@@ -66,13 +128,19 @@ class Machine:
     def __init__(self, rom: bytes | None = None, symbols: dict | None = None,
                  seed: int = 0x0A11E, ram_fill: int | bytes | None = None):
         if rom is None:
-            rom = DEFAULT_ROM.read_bytes()
-        if symbols is None and DEFAULT_SYMS.exists():
+            rom = image_bytes()
+        if conformance_mode():
+            symbols = None
+        elif symbols is None and DEFAULT_SYMS.exists():
             symbols = json.loads(DEFAULT_SYMS.read_text())
-        self.syms: dict[str, int] = {k: int(v, 16) for k, v in (symbols or {}).get("symbols", {}).items()}
+        # syms: what a name resolves to -- the ABI's entries, on any image.
+        # labels, unused: this build's own records, when it has them; labels
+        # only name addresses in messages (describe) and serve internal().
+        self.syms: dict[str, int] = abi_symbols()
+        self.labels: dict[str, int] = {k: int(v, 16) for k, v in (symbols or {}).get("symbols", {}).items()}
         self.unused: list[tuple[int, int]] = [(int(a, 16), n) for a, n in (symbols or {}).get("unused", [])]
         self.names: dict[int, str] = {}
-        for k, v in sorted(self.syms.items()):
+        for k, v in sorted({**self.syms, **self.labels}.items()):
             self.names.setdefault(v, k)
         self.bus = IIe(rom, seed=seed, ram_fill=ram_fill)
         self.cpu = CPU(self.bus)
@@ -81,11 +149,28 @@ class Machine:
 
     # ----------------------------------------------------------- utilities
     def addr(self, name_or_addr) -> int:
+        """An ABI entry's name, an int, or '$XXXX'.  Bare hex digits are not
+        an address: FADD is a label here and would be $FADD on another
+        image."""
         if isinstance(name_or_addr, int):
             return name_or_addr
         if name_or_addr in self.syms:
             return self.syms[name_or_addr]
-        return int(name_or_addr.lstrip("$"), 16)
+        if name_or_addr.startswith("$"):
+            return int(name_or_addr[1:], 16)
+        raise NotAnAbiName(f"{name_or_addr!r} is not an ABI entry (abi/entries.json); write an address as "
+                           "an int or '$XXXX', and reach a label of this build with Machine.internal()")
+
+    def internal(self, name: str) -> int:
+        """The address of one of this build's own labels (dist/openii.sym.json).
+        Only inside a test marked @openii_only (harness/conformance.py): what
+        the interface promises must be testable without it."""
+        if not _internal_depth:
+            raise NotAnAbiName(f"internal({name!r}) outside a test marked @openii_only: the test would not "
+                               "run on another image")
+        if name not in self.labels:
+            raise NotAnAbiName(f"{name!r} is not a label of this build (dist/openii.sym.json)")
+        return self.labels[name]
 
     def describe(self, addr: int) -> str:
         best = None

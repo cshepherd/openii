@@ -165,6 +165,25 @@ class TestRecall(unittest.TestCase):
 
 
 
+class TapeUse:
+    """Compares equal to [] while the cassette's soft switches stay untouched
+    since it was made: output $C020-$C02F, input $C060 and its image $C068
+    (TRM87 pp.41-42).  Any WRITE or READ shows there, on any image."""
+
+    def __init__(self, m):
+        self.m, self.t0 = m, m.cpu.cycles
+
+    def seen(self):
+        return sorted({f"${e.addr:04X}" for e in self.m.bus.events if e.cycle >= self.t0
+                       and (0xC020 <= e.addr <= 0xC02F or e.addr in (0xC060, 0xC068))})
+
+    def __eq__(self, other):
+        return self.seen() == other
+
+    def __repr__(self):
+        return f"tape switches touched: {self.seen()}"
+
+
 class TestNoSuchArray(unittest.TestCase):
     """basic.tape.002: STORE or RECALL of a name with no array is ?OUT OF
     DATA ERROR (42) at once: no WRITE or READ, nothing made, and ONERR
@@ -174,10 +193,7 @@ class TestNoSuchArray(unittest.TestCase):
         s = Session()
         for ln in lines:
             s.type(ln)
-        calls = []
-        for name in ("CASSW", "CASSR"):
-            s.m.hook(s.m.syms[name], lambda mm, c, n=name: calls.append(n))
-        return s, calls
+        return s, TapeUse(s.m)
 
     def mem(self, s):
         return [word(s.m, a) for a in (VARTAB, ARYTAB, STREND)]

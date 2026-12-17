@@ -5,6 +5,7 @@ pending contracts in tests/contracts/text80.*."""
 
 import unittest
 
+from harness.conformance import openii_only
 from harness.machine import RETURNED, WAITING_FOR_KEY, Machine
 
 from .test_firmware import CH, CV, INVFLG, row_base, text_machine
@@ -20,8 +21,20 @@ def cursor80(m) -> bytes:
     return bytes([m.peek(0x057B)[0], m.peek(CV)[0]])
 
 
-def rom_word(m, name):
-    return m.syms[name]
+PASCAL = {"PINIT3": 0xC30D, "PREAD3": 0xC30E, "PWRITE3": 0xC30F, "PSTAT3": 0xC310}
+
+
+def pascal(m, name):
+    """A Pascal 1.1 entry's address, found as Pascal finds it: $C300 plus the
+    offset the image publishes at $C30D-$C310 (TRM87 Table 6-7; the lab saw
+    both Pascal disks read them: text80.clear.inverse.002 answer 3).  The
+    names are only labels for the four bytes."""
+    return 0xC300 + m.bus.rom[PASCAL[name] - 0xC000]
+
+
+def irq_vector(m):
+    """Where the CPU's IRQ/BRK vector ($FFFE) points in this image."""
+    return m.bus.rom[0xFFFE - 0xC000] | m.bus.rom[0xFFFF - 0xC000] << 8
 
 
 def activated(keys: bytes = b"") -> Machine:
@@ -51,10 +64,16 @@ class TestC3Page(unittest.TestCase):
         rom = lambda a: m.bus.rom[a - 0xC000]
         # TRM87 p.149 ($C305/$C307), Tables 3-9 and 6-6 ($C30B/$C30C)
         self.assertEqual([rom(0xC305), rom(0xC307), rom(0xC30B), rom(0xC30C)], [0x38, 0x18, 0x01, 0x88])
-        offs = {n: 0xC300 + rom(a) for n, a in
-                (("PINIT3", 0xC30D), ("PREAD3", 0xC30E), ("PWRITE3", 0xC30F), ("PSTAT3", 0xC310))}
-        for name, addr in offs.items():
-            self.assertEqual(addr, m.syms[name], name)
+        # the four Pascal 1.1 offsets point past the fixed bytes, in the page
+        # (TestPascal calls through them)
+        for name in PASCAL:
+            self.assertTrue(0xC317 <= pascal(m, name) <= 0xC3FF, name)
+
+    @openii_only("where OpenII's labels for the Pascal entries are")
+    def test_pascal_offsets_are_the_labels(self):
+        m = Machine()
+        for name in PASCAL:
+            self.assertEqual(pascal(m, name), m.internal(name), name)
 
     def test_irq_and_nmi_vectors_avoid_language_card_space(self):
         # Programs copy $FFFE into LC RAM (TRM87 p.151): the target must be
@@ -64,10 +83,11 @@ class TestC3Page(unittest.TestCase):
             target = m.bus.rom[v - 0xC000] | m.bus.rom[v - 0xC000 + 1] << 8
             self.assertTrue(0xC100 <= target < 0xD000, f"${v:04X} -> ${target:04X}")
 
+    @openii_only("the layout of OpenII's $C800 code")
     def test_c8_code_ends_before_cfff(self):
         m = Machine()
         for n in ("WRAP80", "IRQ80", "IRQEXIT", "AUXMOVE_I", "XFER_I", "RESTATE", "STDSTATE"):
-            self.assertTrue(0xC800 <= m.syms[n] < 0xCFFF, n)
+            self.assertTrue(0xC800 <= m.internal(n) < 0xCFFF, n)
         self.assertEqual(m.bus.rom[0xCFFF - 0xC000], 0x00, "$CFFF is fill: nothing lives there")
 
 
@@ -385,7 +405,7 @@ class TestClearBlank80(unittest.TestCase):
             with self.subTest(invflg=invflg):
                 m = self.setup80(0xFF, 10, 5)
                 m.poke(INVFLG, invflg)
-                r = m.call("PINIT3", a=0x06, x=0xC3, y=0x30, p=0x34, sp=0xFB, max_cycles=2_000_000)
+                r = m.call(pascal(m, "PINIT3"), a=0x06, x=0xC3, y=0x30, p=0x34, sp=0xFB, max_cycles=2_000_000)
                 self.assertEqual(r.outcome, RETURNED)
                 self.assertEqual(m.peek(INVFLG)[0], 0xFF)
                 for row in range(24):
@@ -445,19 +465,19 @@ class TestHoles(unittest.TestCase):
         m = text_machine()
         for h in self.HOLES:
             m.poke(h, 0xFF)
-        r = m.call("PINIT3", x=0xC3, y=0x30, max_cycles=2_000_000)
+        r = m.call(pascal(m, "PINIT3"), x=0xC3, y=0x30, max_cycles=2_000_000)
         self.assertEqual(r.outcome, RETURNED)
         want = {0x047B: 0xFF, 0x04FB: 0x81, 0x057B: 0x00, 0x05FB: 0x00, 0x067B: 0xFF,
                 0x06FB: 0xFF, 0x077B: 0x00, 0x07FB: 0x04, 0x07F8: 0xC3}
         self.assertEqual({h: m.peek(h)[0] for h in want}, want)
-        m.call("PWRITE3", a=0xC1, x=0xC3, y=0x30, max_cycles=2_000_000)
+        m.call(pascal(m, "PWRITE3"), a=0xC1, x=0xC3, y=0x30, max_cycles=2_000_000)
         self.assertEqual({h: m.peek(h)[0] for h in want}, {**want, 0x057B: 0x01},
                          "PWRITE changes only the column")
 
 
 class TestPascal(unittest.TestCase):
     def pcall(self, m, name, a=0):
-        return m.call(name, a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
+        return m.call(pascal(m, name), a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
 
     def test_write_returns_a_zero_with_c_and_z_set(self):
         # basic.corpus.014 answer 7: A $00, X $00, P $37 (N and V clear, C and
@@ -469,7 +489,7 @@ class TestPascal(unittest.TestCase):
             m.bus.kbd_latch = 0xD1          # a key with bit 6 set: soft-switch BITs see it
             for p in (0x24, 0xE7):
                 with self.subTest(ch=ch, p=p):
-                    r = m.call("PWRITE3", a=ch, x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
+                    r = m.call(pascal(m, "PWRITE3"), a=ch, x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
                     self.assertEqual((r.outcome, r.a, r.x), (RETURNED, 0x00, 0x00))
                     self.assertEqual(r.p & 0xC3, 0x03, "N, V clear; Z, C set")
                     self.assertEqual(r.p & 0x0C, p & 0x0C, "D and I as on entry")
@@ -481,7 +501,7 @@ class TestPascal(unittest.TestCase):
         m.bus.kbd_latch = 0xD1
         for p in (0x24, 0xE7):
             with self.subTest(p=p):
-                r = m.call("PINIT3", x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
+                r = m.call(pascal(m, "PINIT3"), x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
                 self.assertEqual((r.outcome, r.a, r.x, r.p & 0xC3), (RETURNED, 0x00, 0x00, 0x03))
         r = self.pcall(m, "PSTAT3", a=2)
         self.assertEqual((r.x, r.p & 0x01), (0x03, 0x00))
@@ -614,7 +634,7 @@ class TestInterrupts(unittest.TestCase):
 
     def machine(self):
         m = text_machine()
-        irq = m.syms["IRQ3"]
+        irq = irq_vector(m)
         for bank in (m.bus.main, m.bus.aux):                 # LC RAM copies of the vector (p.151)
             bank[0xFFFE:0x10000] = bytes([irq & 0xFF, irq >> 8])
         m.bus.lc1_main[:] = bytes(len(m.bus.lc1_main))
@@ -751,7 +771,7 @@ class TestPascalInverse(unittest.TestCase):
     zero page make no difference."""
 
     def pcall(self, m, name, a=0):
-        return m.call(name, a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
+        return m.call(pascal(m, name), a=a, x=0xC3, y=0x30, max_cycles=2_000_000)
 
     def cell(self, m, row, col):
         """The byte at an 80-column cell: even columns aux, odd main."""

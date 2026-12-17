@@ -12,8 +12,9 @@ Needs dist/ (run tools/build.py first; tools/gate.sh does).
 import json
 import unittest
 
+from harness.conformance import openii_only
 from harness.machine import (DEFAULT_SYMS, HOOK_STOP, REPO, RETURNED,
-                             TRAP_UNSUPPORTED, WAITING_FOR_KEY, Machine)
+                             TRAP_UNSUPPORTED, WAITING_FOR_KEY, Machine, image_bytes)
 from harness.machine import fill_trap_addr as machine_fill_trap_addr
 
 WNDLFT, WNDWDTH, WNDTOP, WNDBTM, CH, CV, BASL, BASH = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x28, 0x29
@@ -48,11 +49,29 @@ def booted() -> Machine:
     return m
 
 
+_banner: list[str] = []
+
+
+def banner() -> str:
+    """Row 0 after a cold start, read from the image under test.  Each work
+    prints its own name there, never the reference's text
+    (monitor.fb60.banner.001); OpenII's is pinned in
+    TestReset.test_the_banner_is_openiis."""
+    if not _banner:
+        _banner.append(booted().screen()[0].strip())
+    assert _banner[0], "no banner on row 0 after a cold start"
+    return _banner[0]
+
+
 class TestReset(unittest.TestCase):
+    @openii_only("OpenII's own name; another work prints its own")
+    def test_the_banner_is_openiis(self):
+        self.assertEqual(banner(), "OPENII ROM 1.0")
+
     def test_cold_boot_reaches_prompt_with_banner(self):
         m = booted()
         screen = m.screen()
-        self.assertEqual(screen[0].strip(), "OPENII ROM 1.0", screen[0])   # drawn as $FB60 draws it
+        self.assertTrue(screen[0].strip(), "a banner on row 0")            # drawn as $FB60 draws it
         # no bootable card: BASIC's prompt on row 2 (reset.cold.prompt.001 answer 1)
         self.assertEqual((screen[1].strip(), screen[2][0], m.peek(0x25)[0]), ("", "]", 2))
 
@@ -100,7 +119,7 @@ class TestReset(unittest.TestCase):
         m.hook(0x0900, lambda mm, c: "stop")
         r = m.boot(stop_when_waiting=True)
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
-        self.assertEqual(m.screen()[0].strip(), "OPENII ROM 1.0")
+        self.assertEqual(m.screen()[0].strip(), banner())
 
     def test_open_apple_forces_cold_start(self):
         m = booted()
@@ -266,20 +285,22 @@ class TestSlotScanGoesOn(unittest.TestCase):
                 m, r, _ = self.scan(lo, hi, cursor_row=3)
                 self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
                 rows = [ln.rstrip(" \x7f") for ln in m.screen()]
-                self.assertEqual(rows[0].strip(), "OPENII ROM 1.0", "the screen kept")
+                self.assertEqual(rows[0].strip(), banner(), "the screen kept")
                 self.assertEqual((rows[3], rows[4], rows[5], m.peek(0x25)[0]), ("", "", "]", 5))
-                self.assertEqual(sum(r.count("OPENII") for r in rows), 1, "no banner printed")
+                self.assertEqual(sum(r.count(banner()) for r in rows), 1, "no banner printed")
                 self.assertEqual(m.peek(0x69, 2), self.empty_vartab, "a cold start: the program is gone")
                 io_read = {e.addr for e in m.bus.events if e.kind == "r"}
                 self.assertFalse(io_read & {0xC001, 0xC003, 0xC005}, "page $C0 is not tested: slot 1 is the last")
 
 
 def fill_trap_addr(m: Machine) -> int:
-    """An address in an unused stretch of the image: it traps as a stub does."""
-    return machine_fill_trap_addr((REPO / "dist" / "openii-iie-enhanced.rom").read_bytes(), m.unused)
+    """An address in an unused stretch of the image: it traps as a stub does.
+    From the build's records, so only inside @openii_only tests."""
+    return machine_fill_trap_addr(image_bytes(), m.unused)
 
 
 class TestUnsupportedIsLoud(unittest.TestCase):
+    @openii_only("the build's list of stub entries")
     def test_every_stub_entry_traps(self):
         # None are left (READ and WRITE were the last, monitor.cassette.001);
         # this guards any added later.  The fill tests below cover the trap.
@@ -289,12 +310,14 @@ class TestUnsupportedIsLoud(unittest.TestCase):
             self.assertEqual(r.outcome, TRAP_UNSUPPORTED, name)
             self.assertIn(name, r.detail)
 
+    @openii_only("the build's record of its unused bytes")
     def test_fill_traps(self):
         # Any unused stretch of the image, by the build's record of them.
         m = Machine()
         r = m.call(fill_trap_addr(m))
         self.assertEqual(r.outcome, TRAP_UNSUPPORTED)
 
+    @openii_only("OpenII's own report of an unsupported entry (spec 6.E), at an address from the build's records")
     def test_firmware_reports_unsupported_entry_on_screen(self):
         m = booted()
         addr = fill_trap_addr(m)
@@ -750,7 +773,7 @@ class TestDiskEntries(unittest.TestCase):
         self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 0x83), (RETURNED, 0xC1, 0x66, 0x00, 0x02))
         row0 = m.screen()[0]
         text = row0.strip()
-        self.assertTrue(text.startswith("OPENII"), row0)
+        self.assertEqual(text, banner(), row0)
         self.assertEqual(row0.index(text), (40 - len(text)) // 2, "centred")
         self.assertTrue(all(b & 0x80 for b in m.peek(0x0400 + row0.index(text), len(text))), "normal characters")
         self.assertEqual(m.peek(0x0400 + 0x28 * 2, 40), b"\xC1" * 40, "outside the window kept")
@@ -768,17 +791,20 @@ class TestDiskEntries(unittest.TestCase):
 
 
 class TestProdosSignature(unittest.TestCase):
-    def test_fb09_holds_an_original_signature_meeting_the_rule(self):
-        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
-        sig = rom[0xFB09 - 0xC000:0xFB11 - 0xC000]
-        self.assertEqual(bytes(c & 0x7F for c in sig), b"OpenII[]")
-        self.assertEqual(prodos_signature_sum(sig), 0x75)
+    def test_fb09_holds_a_signature_meeting_the_rule(self):
+        rom = image_bytes()
+        self.assertEqual(prodos_signature_sum(rom[0xFB09 - 0xC000:0xFB11 - 0xC000]), 0x75)
+
+    @openii_only("OpenII's own eight characters; another work writes its own that meet the rule")
+    def test_fb09_holds_openiis_signature(self):
+        rom = image_bytes()
+        self.assertEqual(bytes(c & 0x7F for c in rom[0xFB09 - 0xC000:0xFB11 - 0xC000]), b"OpenII[]")
 
     def test_fb12_holds_the_byte_superbase_tests(self):
         # basic.corpus.029: SuperBase ][ reads $FB12 once and goes to 80
         # columns only for $C2 (answers 1, 3); the owner let this one byte
         # cross (2026-12-14).  The signature before it is untouched.
-        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        rom = image_bytes()
         self.assertEqual(rom[0xFB12 - 0xC000], 0xC2)
         entry = [e for e in json.loads((REPO / "abi/entries.json").read_text())["entries"] if e["addr"] == "FB12"]
         self.assertEqual([(e["bytes"], e["approved"]["by"]) for e in entry], [("C2", "project owner")])
@@ -787,7 +813,7 @@ class TestProdosSignature(unittest.TestCase):
         # basic.corpus.026: neon adds up $F800-$FFFF and takes its
         # exclusive-or; the owner (2026-12-15) had the totals found on
         # OpenII's own image and set last, by three totals entries.
-        rom = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
+        rom = image_bytes()
         ts = [e for e in json.loads((REPO / "abi/entries.json").read_text())["entries"] if e["impl"] == "totals"]
         self.assertEqual(sorted(e["addr"] for e in ts), ["FB3F", "FC65", "FF39"])
         self.assertEqual({(e["totals"]["range"], e["totals"]["sum"], e["totals"]["xor"]) for e in ts},
@@ -797,6 +823,7 @@ class TestProdosSignature(unittest.TestCase):
             s, x = (s + b) & 0xFF, x ^ b
         self.assertEqual((s, x), (0x3E, 0x36))
 
+    @openii_only("OpenII's earlier characters and the rule's arithmetic: no image is read")
     def test_the_signature_before_this_one_met_the_rule_too(self):
         # 'OpenIIz_' until 2026-12-14: the bytes the lab patched into the
         # reference (basic.dos.004 answers 2 and 3).  The same sum is why
@@ -805,6 +832,7 @@ class TestProdosSignature(unittest.TestCase):
         self.assertNotEqual(prodos_signature_sum(bytes(c | 0x80 for c in b"OpenII[_")), 0x75)
         self.assertNotEqual(prodos_signature_sum(bytes(c | 0x80 for c in b"OpenIIz]")), 0x75)
 
+    @openii_only("the rule's arithmetic on OpenII's characters: no image is read")
     def test_rule_fails_on_a_changed_byte_and_ignores_bit_5(self):
         sig = bytes(c | 0x80 for c in b"OpenII[]")
         for i in range(8):

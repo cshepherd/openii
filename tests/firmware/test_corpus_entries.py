@@ -6,6 +6,7 @@ $0800 is the program's own page."""
 
 import unittest
 
+from harness.conformance import openii_only
 from harness.machine import RETURNED, STOPPED_AT, TRAP_UNSUPPORTED, WAITING_FOR_KEY
 
 from .test_basic import Session, word
@@ -1997,6 +1998,7 @@ class TestCorpus019(Entries):
         m.poke(0x28, [base & 0xFF, base >> 8])
         return base
 
+    @openii_only("the titles use nothing $F893 returns (answer 3); that it changes nothing is OpenII's")
     def test_f893_returns(self):
         # answer 3: the titles use nothing it returns; OpenII's returns at
         # once and changes nothing
@@ -3339,14 +3341,18 @@ class TestCorpus023(Entries):
     def test_the_warm_starts_third_byte_is_the_one_the_title_accepts(self):
         # answer 2: exactly one value sends the title on to $D683, and the
         # ticket does not give it.  tools/bytesweep.py found it from the
-        # title alone, on 256 variants of OpenII's own image: $D4.  The
-        # warm start still begins with a call, into that page
+        # title alone, on 256 variants of OpenII's own image: $D4
+        m = self.m
+        self.assertEqual(m.addr("BASIC_WARM"), 0xE003)
+        self.assertEqual(m.bus.rom[0xE005 - 0xC000], 0xD4)
+
+    @openii_only("how OpenII comes by that byte: its warm start begins with a call into page $D4")
+    def test_the_warm_start_begins_with_a_call_into_page_d4(self):
         m = self.m
         rom = lambda a, n: list(m.bus.rom[a - 0xC000:a - 0xC000 + n])
-        self.assertEqual(m.addr("BASIC_WARM"), 0xE003)
         self.assertEqual(rom(0xE003, 3)[::2], [0x20, 0xD4])
-        self.assertEqual(m.addr("WARMSTK") >> 8, 0xD4)
-        self.assertEqual(rom(m.addr("WARMSTK"), 3), [0x4C, 0x83, 0xD6], "a jump to the stack reset, $D683")
+        self.assertEqual(m.internal("WARMSTK") >> 8, 0xD4)
+        self.assertEqual(rom(m.internal("WARMSTK"), 3), [0x4C, 0x83, 0xD6], "a jump to the stack reset, $D683")
 
     def test_the_titles_jump_to_d683(self):
         # answer 4 and the ticket's observed block: jumped to with A $08, X
@@ -4147,6 +4153,7 @@ class TestCarry001(Entries):
                 self.assertEqual(list(m.peek(other, 2)), [0x11, 0x22] if other == 0x36 else [0x33, 0x44])
                 self.assertEqual(m.peek(0x3E)[0], 0x77, "$3E not changed")
 
+    @openii_only("OpenII leaves this form out and traps; the reference prints (answer 2 d)")
     def test_fe98_with_carry_clear_is_not_supported(self):
         # answer 2 (d): output in the form of the Monitor's Verify command,
         # which OpenII does not do: it stops at its trap, never a hook change

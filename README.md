@@ -89,7 +89,7 @@ abi/entries.json        fixed-address ABI: name, address, stub/jump/inline/data
 targets/iie-enhanced.json  image geometry, code regions, vectors, reference identifiers
 src/                    Merlin32 sources (defs, text40, monitor (+ internal-ROM parts), lores, reset, text80 + $C3/$C800 code, inline entries, basic/)
 third_party/BASIC-M6502 Microsoft's source as published, with PROVENANCE.md
-tools/                  build, contracts, smoke, gate, cpu_conformance
+tools/                  build, contracts, conformance, smoke, gate, cpu_conformance
 harness/                65C02 core, IIe bus model, machine runner, MAME adapter + Lua probe
 tests/unit, tests/firmware, tests/contracts, tests/smoke
 docs/                   testing guide, learning log

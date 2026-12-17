@@ -4,6 +4,7 @@ reference).  Rows and columns are counted from 0."""
 
 import unittest
 
+from harness.conformance import openii_only
 from harness.machine import RETURNED
 
 from .test_basic import Session
@@ -121,6 +122,7 @@ class TestWidth(unittest.TestCase):
             got, _ = after(on + "POKE 1275,255: CALL -1223", *before)
             self.assertEqual(got[:8], "00280018", before)
 
+    @openii_only("which values of $04FB besides 0, 1 and 255 give 80 on the reference is not known")
     def test_the_bit_openii_looks_at(self):
         # OpenII's own choice: which values of $04FB besides 0, 1 and 255
         # give 80 on the reference is not known here.  Bit 6: clear in every
@@ -201,7 +203,7 @@ class TestLeftEdge(unittest.TestCase):
 
     def scrolled(self, left, width=40):
         m = lettered(left, width=width, top=2, bottom=10, cv=5)
-        self.assertEqual(m.call("SCROLL", trampoline=0x0300).outcome, RETURNED)
+        self.assertEqual(m.call("MON_FC70", trampoline=0x0300).outcome, RETURNED)
         for r, row in enumerate(cells(m)):
             inside = row[left:left + width]
             self.assertEqual(row[:left] + row[left + width:], [0xC1 + r] * (80 - width), (left, r))
@@ -292,7 +294,7 @@ class TestPastColumn79(unittest.TestCase):
 
     def scrolled(self, left):
         m = lettered(left, width=80, top=2, bottom=10, cv=5)
-        self.assertEqual(m.call("SCROLL", trampoline=0x0300).outcome, RETURNED)
+        self.assertEqual(m.call("MON_FC70", trampoline=0x0300).outcome, RETURNED)
         for r, row in enumerate(cells(m)):
             same = 0xC1 + r
             if 2 <= r <= 9:
@@ -388,7 +390,7 @@ class TestFewRows(unittest.TestCase):
         for r in range(24):
             m.poke(row_base(r), [0xC1 + r] * 40)
         m.poke(0x2A, [0x34, 0x12])
-        self.assertEqual(m.call("SCROLL", trampoline=0x0300).outcome, RETURNED)
+        self.assertEqual(m.call("MON_FC70", trampoline=0x0300).outcome, RETURNED)
         return m, [bytes(m.peek(row_base(r), 40)) for r in range(24)]
 
     def test_one_row(self):

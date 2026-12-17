@@ -4,6 +4,41 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — the firmware tests and contracts as a conformance suite
+
+The aim: a new work can be judged by this repository's checks without
+`src/`. The audit first, on 803bded (727 firmware tests, 199 contracts).
+
+- **Names.** With the harness given only the 256 ABI names, 691 tests ran
+  unchanged and 36 did not: 15 called the Pascal 1.1 entries by OpenII's
+  labels, 8 the scroll by a label where the ABI has MON_FC70, 5 hooked the
+  cassette routines, 4 took the interrupt handler's label, 2 used the
+  build's record of unused bytes, 2 a label's place. The contracts needed
+  nothing: every called entry is an ABI name or four hex digits.
+- **A trap in the old lookup.** A name the symbol table lacked was read as
+  hex, so on another image `FADD`, `FADD1` to `FADD5`, `FADDA`, `FADDC` and
+  `DEF` would have been addresses. Names are now ABI entries or refused.
+- **What changed.** Thirty-two of the 36 use public routes (the Pascal
+  offsets at $C30D-$C310 as Pascal reads them, $FFFE, the cassette's soft
+  switches, MON_FC70); 14 tests are marked `@openii_only` with a reason
+  (the banner's text, the signature's characters, the report of an
+  unsupported entry, the build's stubs, fill and layout, and four
+  behaviours the reference does not share or is not known to).
+  `tools/conformance.py` runs the other 717 with the 199 contracts: 916
+  checks, 36 s at 8 jobs, in the gate.
+- **Shown to fail** on images made from OpenII's own: COUT1 returning at
+  once, 607 of 916; $D000-$F7FF zeroed, 282; an empty image, 0 (two tests
+  passed on it at first: they never read the image, and are now marked); a
+  reset vector into a jump to itself, 0 in 196 s. The first runs counted 891
+  to 897 checks on the broken images, because a failed class fixture drops
+  its tests; each now fails with the fixture's error.
+- **What the audit did not settle.** 207 tests cite no contract or document
+  in their text (347 more only through their class), and 87 of the 199
+  contracts are cited by no firmware test, so their prose answers (about
+  48,000 words) are checked only by the one observed case each carries. An
+  unmarked test is OpenII's reading of a document until it has run on the
+  reference, which is the lab's to do and has not been asked.
+
 ## 2026-12-16 — the 80-column blank follows INVFLG's bit 7 (text80.clear.inverse.002)
 
 The lab's survey of 7c6894d found UCSD Pascal 1.2_3 and Profile1 with their

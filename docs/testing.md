@@ -8,6 +8,7 @@
 | unit + firmware | `python3 -m unittest discover -s tests -t .` | ~3.5 min | CPU and bus model regressions; firmware properties from public docs (every screen cell, every PRBYTE value, the WAIT formula, window-bounded scroll, screen holes untouched, stack balance) |
 | memory layout | `tools/layout.py` (`--check`) | ~1 s | `docs/memory-layout.md` out of step with the build: rerun it after any change that moves or resizes code (the unit tests compare it) |
 | contracts | `tools/contracts.py` | ~40 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
+| conformance | `tools/conformance.py` (`--image FILE`, `-k TEXT`, `--list`, `--json FILE`) | ~40 s at 8 jobs | the contracts and the firmware tests as any image of the ABI is judged: ABI names only, the build's symbol file unread, OpenII's own tests left out. The gate runs it on this build's image; a new work runs it on its own |
 | CPU conformance | `tools/cpu_conformance.py` | ~40 s | the simulator's 65C02 against Klaus Dormann's published suites; the gate runs it only when `harness/cpu65c02.py` changed |
 | smoke | `tools/smoke.py` | ~30 s | scenarios on the simulator **and** MAME; screens must agree between tiers |
 | corpus | `tools/corpus.py scan DIR` then `run --jobs 8 [--resume]` | ~0.35 s an image at 8 jobs (1.5-2 s each) | the user's own disk images (plain, gzip or zip; ShrinkIt not read) booted with the candidate (Disk II, slot 6); outcomes clustered by first unsupported entry, ranked by distinct titles. One title in five is held out by a hash of its name: `run` skips it, `run --held-out` validates on it alone. A held-out title whose failure was looked into is named in `SEEN` with the date and the reason, and runs with the rest from then on. Not in the gate: the images are local. Reference side NOT_RUN (lab role), so no verdict |
@@ -51,6 +52,41 @@ breaks deterministically instead of passing by luck.
   the MAME tier could not run, and the gate records that as **incomplete**.
 - Gate: green / red / incomplete. Only green on a clean tree is releasable.
 
+## Conformance: the same suite for any image
+
+The contracts and the firmware tests are also the project's executable
+description of the interface. `python3 tools/conformance.py --image FILE`
+runs them on any 16 KiB image of $C000-$FFFF and reports how many pass, by
+area, with a VERDICT line (PASS, FAIL, INCOMPLETE or EMPTY). What keeps them
+portable:
+
+- `Machine` resolves ABI names (`abi/entries.json`) and nothing else. An
+  address is an int or `'$XXXX'`; bare hex digits are refused, because
+  `FADD` is a label of this build.
+- A test reaches a routine the ABI does not name the way a program does:
+  the Pascal 1.1 entries through the offsets at $C30D-$C310, the interrupt
+  handler through $FFFE, the cassette through its soft switches, the image's
+  bytes through `image_bytes()`.
+- A test of this build (its labels, stubs, unused bytes, layout) or of a
+  choice that is OpenII's own (its banner, its signature characters, its
+  report of an unsupported entry, behaviour the reference does not share) is
+  marked `@openii_only("why")` (`harness/conformance.py`). Only inside one
+  does `Machine.internal(name)` give a label from `dist/openii.sym.json`.
+  `tools/conformance.py --list` prints each with its reason.
+- Under the tool the symbol file is not read at all, marked tests are
+  skipped before their `setUp`, and every other test gets a record whatever
+  happens: a failed class fixture fails each of its tests, a skip is "not
+  run", a check over `--limit` seconds is a timeout. So the number of checks
+  is the same for every image, and an empty image scores 0.
+
+Two limits. An unmarked test is not thereby known to hold on the reference:
+that is known only where a contract's `reference` block says so, and running
+the suite on the reference would be the lab's work. And the tool keeps the
+clean-room rule only as far as it can: before reading a byte it refuses a
+file in the MAME ROM set's directory, an archive, and any file that is not
+16,384 bytes; it cannot tell a reference image kept elsewhere, so it is run
+only on images written under these rules.
+
 ## Guards that have been proved able to fail
 
 Each checker has a test that hands it a broken input (`tests/unit/test_build.py`,
@@ -92,6 +128,16 @@ the same as one that stopped looking.
   the MAME runner refuses a run that changed an original image; the boot
   stand-in refuses to boot when IORTS is not an RTS (the card cannot find its
   slot).
+
+- The conformance suite's guards (`tests/unit/test_conformance.py`): a
+  label of this build, bare hex and an unknown name are refused as names;
+  `Machine.internal()` fails outside a marked test and for a label the build
+  lacks; `@openii_only` refuses an empty reason; a fail, an error, one
+  failing subtest, a skip, an expected failure, a timeout and a failed class
+  fixture are each not a pass; a filter that matches nothing is EMPTY, exit
+  2; a copy of the image whose COUT1 returns at once fails, with the same
+  number of checks; a file in the ROM set's directory is refused while it is
+  unreadable.
 
 ## Flakes have numbers
 

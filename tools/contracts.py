@@ -149,6 +149,17 @@ def prepare(c: dict) -> Machine:
     return m
 
 
+def entry_addr(m: Machine, entry: str) -> int:
+    """A contract's entry: an ABI name, or four hex digits (with or without
+    '$') for an address the ABI does not name.  No ABI name reads as one
+    (tests/unit/test_conformance.py), and a label of this build is refused."""
+    if entry in m.syms:
+        return m.syms[entry]
+    if re.fullmatch(r"\$?[0-9A-Fa-f]{4}", entry):
+        return int(entry.lstrip("$"), 16)
+    raise ValueError(f"entry {entry!r} is neither an ABI name nor a four-digit address")
+
+
 def execute(m: Machine, c: dict):
     """Run a prepared contract: (result, printed lines or None, entry SP or None)."""
     s, a = c.get("setup", {}), c["assert"]
@@ -169,7 +180,7 @@ def execute(m: Machine, c: dict):
                 return r, None, None
         return m.boot(max_cycles=3_000_000, stop_at=stop, stop_when_waiting=True), None, None
     sp0 = hx(s.get("sp", "FF"))
-    r = m.call(c["entry"], a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
+    r = m.call(entry_addr(m, c["entry"]), a=hx(s.get("a", 0)), x=hx(s.get("x", 0)), y=hx(s.get("y", 0)),
                p=hx(s.get("p", "24")), sp=sp0, max_cycles=int(s.get("max_cycles", 2_000_000)),
                stop_when_waiting=True)
     return r, None, sp0
@@ -208,7 +219,10 @@ def run_one(c: dict) -> dict:
         return {"id": c["id"], "verdict": "ERROR", "why": [str(e)]}
     s = c.get("setup", {})
     a = c["assert"]
-    r, printed, sp0 = execute(m, c)
+    try:
+        r, printed, sp0 = execute(m, c)
+    except ValueError as e:                      # an entry that is no ABI name or address
+        return {"id": c["id"], "verdict": "ERROR", "why": [str(e)]}
 
     measured = {
         "outcome": r.outcome, "a": f"{r.a:02X}", "x": f"{r.x:02X}", "y": f"{r.y:02X}",

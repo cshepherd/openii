@@ -7,6 +7,7 @@ behaviour is OpenII's choice and carries a basic.* contract.
 
 import unittest
 
+from harness.conformance import openii_only
 from harness.machine import RETURNED, WAITING_FOR_KEY, Machine
 
 from .test_firmware import CV, row_base
@@ -1045,6 +1046,7 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertEqual(word(s.m, ERRLIN), 20)
         self.assertEqual(s.out("PRINT PEEK(216) > 127"), ["0"])    # a typed line ends ONERR
 
+    @openii_only("the reference hung on this line (basic.onerr.001 answer 3); OpenII reports the error")
     def test_forced_onerr_in_direct_mode_reports_the_error(self):
         # ONERR applies only while a program runs.  (The reference hung on
         # this line, basic.onerr.001 answer 3; OpenII reports the error.)

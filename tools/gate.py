@@ -8,6 +8,8 @@ Steps (each logs to .gate/<sha>.<step>.log):
   build       tools/build.py
   tests       unit + firmware property tests (includes build fault-injection and reproducibility)
   contracts   tests/contracts against the candidate (UNSUPPORTED is counted, not failed)
+  conformance tools/conformance.py: the contracts and firmware tests as any image of the ABI
+              is judged (ABI names only, the build's symbol file unread)
   cpu         Klaus Dormann's suites, only when harness/cpu65c02.py changed since its last pass
   smoke       tests/smoke on the simulator AND MAME; the two tiers must agree
 
@@ -88,6 +90,9 @@ def run(no_mame: bool) -> int:
     if record("build", *step("build", sha, [PY, "tools/build.py"])):
         record("tests", *step("tests", sha, [PY, "-m", "unittest", "discover", "-s", "tests", "-t", "."]))
         record("contracts", *step("contracts", sha, [PY, "tools/contracts.py"]))
+        # the firmware tests and contracts again as another image is judged:
+        # ABI names only, the build's symbol file unread (exit 3: a check did not run)
+        record("conformance", *step("conformance", sha, [PY, "tools/conformance.py"]), notrun_codes=(3,))
 
         core = hashlib.sha256((REPO / "harness/cpu65c02.py").read_bytes()).hexdigest()[:16]
         stamp = GATE / f"cpu-conformance.{core}.ok"
