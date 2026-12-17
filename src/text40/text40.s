@@ -420,21 +420,23 @@ BELLTONE    LDA   #$0C              ; WAIT: 535 cycles with its JSR
 *@unit
 * ESCKEY: RDCHAR's escape key and its action; C=1 if escape
 * mode continues.  RDCHAR, not the input hook, runs escape mode
-* (text80.esc.end.001 answer 1); with the internal 80-column firmware as the hook ($C305, slot-3 ROM
-* internal) the firmware reads and acts on the key.
-ESCKEY      LDA   KSWH
-            CMP   #$C3
-            BNE   :std
-            LDA   KSWL
-            CMP   #$05
-            BNE   :std
-            BIT   RDC3ROM
+* (text80.esc.end.001 answer 1).  The internal 80-column firmware reads and
+* acts on the key when it read the ESC: b3 of $04FB, which its input sets
+* and its output clears, so the input hook may point into RAM or a DOS
+* (text80.esc.hooked.001 answers 1-3, 5).  With b7 set too (the firmware
+* off: $FF at reset), only while the 80-column display is on (answer 4).
+ESCKEY      LDA   #$08
+            BIT   M80
+            BEQ   :std
+            BPL   :fw
+            BIT   RD80VID
+            BPL   :std
+:fw         BIT   RDC3ROM
             BMI   :std
             JMP   ESC3
 :std        JSR   RDKEY
-            JSR   UPCASE
-            TAY
-            LDX   #$04              ; XESCAPE (moncx.s)
+            TAY                     ; (XESCAPE takes a-z as A-Z)
+            LDX   #$04              ; XESCAPE (text80.s)
             JMP   HCALLX
 
 *@unit

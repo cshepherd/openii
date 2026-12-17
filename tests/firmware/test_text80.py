@@ -190,10 +190,11 @@ class TestControls(unittest.TestCase):
         out(m, b"\x11")                         # ctrl-Q: 40 columns, still active
         self.assertFalse(m.bus.sw.col80)
         self.assertEqual((m.peek(0x21)[0], m.peek(M80)[0]), (40, 1))
-        out(m, "HI")
-        self.assertEqual(m.screen()[0][:2], "HI")
-        out(m, b"\x12")                         # ctrl-R: 80 again
+        out(m, "HI")                            # after the 'A' that turned the firmware on:
+        self.assertEqual(m.screen()[0][:3], "AHI")     # the column is kept (text80.width.002's note)
+        out(m, b"\x12")                         # ctrl-R: 80 again, the text kept (answer 1)
         self.assertTrue(m.bus.sw.col80)
+        self.assertEqual((screen80(m)[0], cursor80(m)), ("AHI", bytes([3, 0])))
         out(m, b"\x15")                         # ctrl-U: quit
         sw = m.bus.sw
         self.assertFalse(sw.col80 or sw.altchar or sw.store80)
@@ -448,7 +449,9 @@ class TestHoles(unittest.TestCase):
         m = activated()                  # a fresh call: the one above never ended
         m.bus.type_keys(b"q")
         r = m.call("BASICIN", a=0xA0, max_cycles=2_000_000)
-        self.assertEqual((r.outcome, m.peek(M80)[0]), (RETURNED, 0x01))
+        self.assertEqual(r.outcome, RETURNED)
+        out(m, "q")                      # read by PEEK, after the echo, it is $01
+        self.assertEqual(m.peek(M80)[0], 0x01)
 
     def test_04fb_after_basic_calls_while_inactive(self):
         # text80.basicin.entry.001: input puts back the value from before ($FF);

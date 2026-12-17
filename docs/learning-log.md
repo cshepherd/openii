@@ -4,6 +4,73 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — issue #3: escape mode behind a DOS, and CHR$(18) (text80.esc.hooked.001, text80.width.002)
+
+The report (GitHub issue 3, on v1.0.1): after PR#3, ESC shows no inverse
+'+', ESC J and K do not move, ESC 4, 8 and ctrl-Q do nothing, and PRINT
+CHR$(18) clears the screen.
+
+- **Not reproduced at a bare prompt, reproduced with the hooks in RAM.**
+  ESCKEY asked whether the input hook was $C305. With $36-$39 pointing at
+  jumps to $C307 and $C305 in page 3, every symptom appeared. A DOS does the
+  same: the lab read the hooks under DOS 3.3 and two BASIC.SYSTEMs, and they
+  hold the DOS's addresses whenever a program looks (answer 5).
+- **The rule, from the lab's cases.** The hooks decide nothing (answers 2,
+  3). With the input hook at the Monitor's own, $04FB reads $01 and escape
+  mode is the Monitor's; with $04FB poked $FF the '+' still shows and only
+  4, 8 and ctrl-Q stop (answer 4). OpenII's reading: the firmware's escape
+  mode runs when bit 3 of $04FB is set, which its key input sets and its
+  output clears; its own three keys need bit 7 clear. That is an inference
+  from eleven cases, not a statement of the lab's. OpenII adds one
+  condition: with bit 7 set the 80-column display must be on, so 40 columns
+  after reset ($04FB $FF) stays the Monitor's, as monitor.rdchar.entry.001
+  measured it with keys through the hook.
+- **The key wait no longer restores $04FB.** It sets bit 3 and leaves it;
+  $F7 becomes $FF at the next key, as the lab saw.
+- **Room.** The $C800 region had 3 bytes free. The Monitor's escape table
+  and search (58 bytes in the same region) are now the firmware's: one
+  table, ordered so that the firmware's own five codes come first, A to D
+  sit at a multiple of four and the arrows come last; the Monitor's entry
+  starts its search below the arrows and passes Y = $FF, which the five
+  refuse. The upper-casing moved there too, which let ESCKEY fit its gap in
+  $F800-$FFFF.
+- **Back to 80 columns keeps the text** (width.002 answers 1 to 5): ctrl-R
+  and ESC 8 lay each row's 40 characters into columns 0 to 39, blank the
+  rest, set the full window and keep the cursor; in 80 columns already they
+  do nothing. Activation (PR#3) still clears. To 40 columns the column is
+  now kept (ESC 4 at the prompt: CH 1; PRINT "XYZ";CHR$(17);: CH 3), and
+  the copy runs with the full window set first.
+- **$04FB after ESC ctrl-D is $29** (answer 6): the controls-off bit moved
+  from bit 1 to bit 5.
+- **Measured and not matched.** (1) After ESC ctrl-Q the reference's cursor
+  is one row down in the same column (CV 4, CH 1 from CV 3); OpenII clears
+  and homes, and what the reference's screen holds then was not asked. (2)
+  The reference's input sets the input hook to the Monitor's when it finds
+  bit 7 of $04FB set (answer 4, and text80.window.002 answers 1 to 3), so
+  there $04FB reads $F7 or $81 after ESC ctrl-Q where OpenII's reads $FF or
+  $89. (3) With the input hook at the Monitor's and 80 columns on, ESC J
+  from CH 0 leaves $057B $4F on the reference and 1 here; and the cell the
+  lab calls "under the cursor" holds $20 there, where OpenII's Monitor
+  cursor sits at CH. (4) While the firmware waits for a key the reference's
+  CH reads 0 and OpenII's the column; no program can see that without an
+  interrupt.
+- **Shown to fail.** `tests/firmware/test_esc80.py` has 30 tests (6 marked
+  as OpenII's own). On the firmware as it was, 15 fail. The other 15 test
+  what did not change or what is new in the mechanism, so each was shown
+  under one change at a time, 19 in all: no bit-7 guard, the Monitor's
+  entry passing Y $00 or searching the arrows, ESCKEY without its
+  80-column test or without bit 3, a key wait that does not set bit 3, the
+  copy back to 80 without the blanking, without the already-80 test, with
+  the old window, or homing the column, ctrl-R or ESC 8 clearing as
+  before, the change to 40 always or never going to column 0 or copying
+  with the old window, controls-off in bit 1 or stopping every control,
+  the arrows' moves one entry off, and TAB as an escape code. Every one
+  of the 30 fails under at least one.
+- **For review.** text80.width.001 answer 2 (the column becomes 0 after a
+  change to 40 columns by a direct call) and width.002's note (the column
+  is kept through PRINT) may be one fact seen from column 0; the lab
+  flagged it.
+
 ## 2026-12-17 — the firmware tests and contracts as a conformance suite
 
 The aim: a new work can be judged by this repository's checks without

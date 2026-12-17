@@ -145,7 +145,9 @@ CHSEEN      EQU   $047B             ; CH as the firmware last left it (BASIC cal
 M80         EQU   $04FB             ; 80-col firmware mode; reset and ESC ctrl-Q $FF,
 *                                     ctrl-U $F7, BASIC $01 ($09 while waiting for a
 *                                     key), Pascal $81.  Active: b0 MouseText off,
-*                                     b1 controls off, b3 waiting (BASIC); Pascal:
+*                                     b5 controls off ($29, text80.esc.hooked.001),
+*                                     b3 the firmware read the last key: set by its
+*                                     input, cleared by its output (ESCKEY); Pascal:
 *                                     b2 inverse, b4 cursor off (basic.corpus.015),
 *                                     b3/b6 GOTOXY x/y pending, b7 Pascal
 COL80       EQU   $057B             ; the cursor's column while the firmware is on

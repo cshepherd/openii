@@ -42,33 +42,8 @@ CMDCXN      EQU   12
             ASC   "LSWR!"
 CMDCOUNT    EQU   23
 
-* XESCAPE: act on the escape code in Y (ESCKEY, text40.s).  C=1 if escape
-* mode continues; X = the code's index ($FF: none).  The actions are the
-* display's, in $F800-$FFFF; none reaches a slot ROM.
-XESCAPE     TYA
-            LDX   #ESCCOUNT-1
-:find       CMP   ESCCHARS,X
-            BEQ   :hit
-            DEX
-            BPL   :find
-            CLC
-            RTS
-:hit        PHX
-            TXA
-            ASL
-            CMP   #ESCSTAY*2        ; I J K M: the moves of D B A C, four
-            BCC   :one              ;   entries back (C set: SBC exact)
-            SBC   #8
-:one        TAX
-            JSR   :go
-            PLX
-            CPX   #ESCSTAY
-            RTS
-:go         JMP   (ESCTAB,X)
-ESCCHARS    ASC   "@EFDBACIJKM"
-ESCCOUNT    EQU   11
-ESCSTAY     EQU   7
-ESCTAB      DA    HOME_I,CLREOL,CLREOP_I,UPLINE,BACKSP,ADVANCE,LINEFEED
+* (XESCAPE, an escape key's action, is in text80.s: one table and one search
+* for the Monitor's escape mode and the 80-column firmware's.)
 
 * ---- the examine/dump/store/arithmetic handler: in A = MODE, C = a number
 * preceded the command (dispatched by CXCMD, monc3.s) ----------------------

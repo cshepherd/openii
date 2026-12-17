@@ -8,9 +8,9 @@
 * through WRAP80 (c8.s), which switches the ROM in around the call.  None of
 * them may call COUT or RDKEY (they ARE those hooks while active).
 *
-* State lives in slot 3's screen holes (defs.s, M80 and below).  Choices the
-* manual leaves open (e.g. what a width change does to the screen: here it
-* clears) carry pending contracts in tests/contracts/text80.*.
+* State lives in slot 3's screen holes (defs.s, M80 and below).  What the
+* manual leaves open (e.g. what a width change does to the screen: the text
+* stays) is in the contracts tests/contracts/text80.*.
 *==============================================================================
 
 F_OUT       EQU   0
@@ -42,11 +42,15 @@ SET80       STA   SET80STORE
             LDA   #80
             BRA   SETWIN
 * SET40: 40 columns with the firmware still active.  Not a clear: each
-* row keeps its first 40 characters, the cursor keeps its row and goes to
-* column 0; ALTCHAR stays (text80.width.001 answers 1, 2).  Columns are
-* copied from the right: main byte y, written at step y, held column 2y+1,
-* which no later (smaller) column needs.
-SET40       LDX   #23
+* row keeps its first 40 characters and the cursor its row; ALTCHAR stays
+* (text80.width.001 answer 1).  The cursor keeps its column too
+* (text80.esc.hooked.001 answer 2, text80.width.002 answer 4 and note);
+* past the 40-column edge it goes to column 0 (OpenII's: not measured).
+* Columns are copied from the right: main byte y, written at step y, held
+* column 2y+1, which no later (smaller) column needs.
+SET40       LDA   #40
+            JSR   WIN               ; the full window first: the cells are
+            LDX   #23               ;   the screen's columns, not a window's
 :row        TXA
             JSR   BASCALC
             LDY   #39
@@ -58,11 +62,39 @@ SET40       LDX   #23
             BPL   :row
             STA   CLR80COL
             STA   CLR80STORE
-            LDA   #40
-            JSR   WIN
+            LDA   CH
+            CMP   #40
+            BCC   SETVT
             STZ   CH
-            STZ   COL80
-            JMP   VTAB_I
+SETVT       JMP   VTAB_I
+* SET80R: ctrl-R and ESC 8: from 40 columns back to 80 with the text kept.
+* Each row's 40 characters go to columns 0-39 (even columns auxiliary, odd
+* main) and columns 40-79 are blanked with $A0; the window is the full 80
+* whatever it was; the cursor keeps its row and column.  In 80 columns
+* already it changes nothing (text80.width.002 answers 1-5).  Columns are
+* copied from the left: main byte y is read at step y, and the stores so
+* far reached main bytes 0 to (y-1)/2 only.
+SET80R      BIT   RD80VID
+            BMI   WINX
+            STA   SET80STORE
+            STA   SET80COL
+            LDA   #80
+            JSR   WIN
+            LDX   #23
+:row        TXA
+            JSR   BASCALC
+            LDY   #0
+:cell       LDA   (BASL),Y          ; main: STORECELL leaves PAGE2 off
+            CPY   #40
+            BCC   :put
+            LDA   #CHR_SPACE
+:put        JSR   STORECELL
+            INY
+            CPY   #80
+            BCC   :cell
+            DEX
+            BPL   :row
+            BRA   SETVT
 SETWIN      JSR   WIN
             JMP   HOME_I
 * WIN: a full window A columns wide.
@@ -71,7 +103,7 @@ WIN         STA   WNDWDTH
             STZ   WNDTOP
             LDA   #24
             STA   WNDBTM
-            RTS
+WINX        RTS
 
 * QUIT80: firmware off: 40 columns, primary character set, hooks to COUT1
 * and KEYIN.  $04FB: $F7 after ctrl-U, $FF after ESC ctrl-Q
@@ -176,7 +208,7 @@ OUT80A      ORA   #$80
 :hit        CPX   #4                ; the first four act even when
             BCC   C80GO             ;   ESC ctrl-D has turned controls off
             LDA   M80               ; (the callers keep A; C stays 1)
-            AND   #$02
+            AND   #$20
             BNE   :none
 C80GO       TXA
             ASL
@@ -219,7 +251,7 @@ C80COUNT    EQU   20
 P80TOP      EQU   28
 P80LOW      EQU   7
 C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
-            DA    SET40,SET80,QUIT80,MTOFF80,MTON80
+            DA    SET40,SET80R,QUIT80,MTOFF80,MTON80
             DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
             DA    SCROLLDN,SCRLVT
             DA    PCURSHOW,PCURHIDE,PCR,SCRLVT,SCROLLDN,PGOTO,BELL1_I,BACKSP,LINEFEED
@@ -259,47 +291,61 @@ IN80K       LDA   #$20              ; inverse space
             SEC                     ;   (text80.esc.end.001 answer 1); C set
             RTS                     ;   (text80.basicin.entry.001 answer 2)
 
-* ESCK80: one key of escape mode, for RDCHAR (through ESC3): the '+'
-* cursor, the key, its action.  C=1 if escape mode continues.
-ESCK80      LDA   #$2B              ; inverse '+'
-            JSR   GETKEY80
-            JSR   UPCASE
-            BRA   ESC80
-
 * GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
+* Sets b3 of $04FB and leaves it: $09 at a prompt (text80.holes.002 answer
+* 2), $FF stays $FF (text80.basicin.entry.001 answer 3).  The next output
+* clears it (OUT80S, FOUT80).  Until then it tells RDCHAR that the firmware
+* read the key, whatever the input hook points at (ESCKEY, text40.s).
 GETKEY80    TAX                     ; the cursor code
             LDY   CH
             JSR   LOADCELL
             PHA                     ; the cell
             TXA
             JSR   STORECELL
-            LDA   M80               ; b3 while waiting ($09 at a prompt,
-            PHA                     ;   text80.holes.002 answer 2), then
-            ORA   #$08              ;   the value from before: $FF stays $FF
-            STA   M80               ;   (text80.basicin.entry.001 answer 3)
+            LDA   #$08
+            TSB   M80
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
 :poll       LDA   KBD
             BPL   :wait
-            PLA
-            STA   M80
             JMP   KEYGOT            ; the cell back, the key (io.s)
 
-* ESC80: act on escape code A.  C=1 if escape mode continues.
+* One table and one search serve both escape modes.
+* XESCAPE (HCALLX $04): the Monitor's own, for ESCKEY (text40.s) when the
+* firmware did not read the key: act on the code in Y.  The firmware's own
+* codes and the arrow keys are no codes there: Y = $FF, and the search
+* starts below the arrows.  The actions are the display's, in $F800-$FFFF.
+XESCAPE     TYA
+            LDY   #$FF
+            LDX   #E80STD-1
+            BRA   ESCUP
+* ESCK80: one key of the firmware's escape mode, for RDCHAR (through ESC3):
+* the '+' cursor, the key, its action.  Y = $04FB: with b7 set (the
+* firmware off, or Pascal's) its own codes do nothing
+* (text80.esc.hooked.001 answer 4).
+ESCK80      LDA   #$2B              ; inverse '+'
+            JSR   GETKEY80
+            LDY   M80
+* ESC80: act on escape code A (a-z as A-Z).  C=1 if escape mode continues.
 ESC80       LDX   #E80COUNT-1
-:find       CMP   E80CHARS,X
+ESCUP       JSR   UPCASE
+ESCFIND     CMP   E80CHARS,X
             BEQ   :hit
             DEX
-            BPL   :find
-            CLC                     ; any other key ends escape mode
+            BPL   ESCFIND
+:none       CLC                     ; any other key ends escape mode
             RTS
-:hit        PHX
+:hit        CPX   #E80OWN           ; one of the firmware's own: not with
+            BCS   :act              ;   Y's b7 set
+            TYA
+            BMI   :none
+:act        PHX
             TXA
-            CPX   #E80STAY          ; a move key: entry (X AND 3) + 1, the
+            CPX   #E80STAY          ; a move key: entry (X AND 3) + 8, the
             BCC   :tab              ;   ESC A-D action it shares
             AND   #$03
-            INC
+            ORA   #$08
 :tab        ASL
             TAX
             JSR   :go
@@ -308,16 +354,22 @@ ESC80       LDX   #E80COUNT-1
             RTS
 :go         JMP   (E80TAB,X)
 
-* Order matters: entries before E80STAY end escape mode; the cursor moves
-* from E80STAY on keep it.
-E80CHARS    ASC   "@ABCDEF"
-            DB    $B4,$B8,$91,$84,$85     ; 4 8 ctrl-Q ctrl-D ctrl-E
-            ASC   "KJMI"                  ; right, left, down, up
+* Order matters.  0-4 are the firmware's own (below E80OWN); A-D sit at a
+* multiple of four for the move keys' sum; entries before E80STAY end
+* escape mode and the moves from E80STAY on keep it; the arrows, last, are
+* the firmware's only (the Monitor's search starts at E80STD-1).
+E80CHARS    DB    $B4,$B8,$91,$84,$85     ; 4 8 ctrl-Q ctrl-D ctrl-E
+            ASC   "@EF"
+            ASC   "ABCD"                  ; right, left, down, up, once
+            ASC   "KJMI"                  ; the same, staying
             DB    $95,$88,$8A,$8B         ; the arrows, the same order
 E80COUNT    EQU   20
+E80STD      EQU   16
+E80OWN      EQU   5
 E80STAY     EQU   12
-E80TAB      DA    HOME_I,ADVANCE,BACKSP,LINEFEED,UPLINE,CLREOL,CLREOP_I
-            DA    SET40,SET80,ESCQ80,CTLOFF80,CTLON80
+E80TAB      DA    SET40,SET80R,ESCQ80,CTLOFF80,CTLON80
+            DA    HOME_I,CLREOL,CLREOP_I
+            DA    ADVANCE,BACKSP,LINEFEED,UPLINE
 
 * ---- Pascal 1.1 entries (Tables 3-9, 3-10, 6-7) --------------------------------
 * In: A.  Out: A, X = error code (0), C for PSTATUS.
@@ -445,8 +497,8 @@ INV80       LDA   #$80
             BRA   M80SET
 MTOFF80     LDA   #$01
             BRA   M80SET
-CTLOFF80    LDA   #$02
-            BRA   M80SET
+CTLOFF80    LDA   #$20              ; b5: $29 at a prompt after ESC ctrl-D
+            BRA   M80SET            ;   (text80.esc.hooked.001 answer 6)
 PGOTO       LDA   #$08
             BRA   M80SET
 PCURHIDE    LDA   #$10              ; b4 (basic.corpus.015 answer 3)
@@ -454,7 +506,7 @@ M80SET      TSB   M80
             RTS
 MTON80      LDA   #$01
             BRA   M80CLR
-CTLON80     LDA   #$02
+CTLON80     LDA   #$20
             BRA   M80CLR
 PCURSHOW    LDA   #$10
 M80CLR      TRB   M80

@@ -3,7 +3,7 @@
  "mode": "basic",
  "status": "measured",
  "source": "GitHub issue 3 (a user's report on OpenII 1.0.1, 2026-12-16), reproduced on commit 3d80079; TRM87 Table 3-6; LAB: text80.esc.end.001 answer 1; the owner asked for the issue to be checked, 2026-12-17",
- "description": "Escape mode with the 80-column firmware on while the input and output hooks point into RAM, as they do under a DOS. The report: after PR#3, ESC does not show the '+' cursor, ESC J and ESC K do not move the cursor, and ESC 4 and ESC ctrl-Q do nothing; ESC @ works. At a bare prompt (hooks $C307/$C305) OpenII does all of these. It fails as reported once the hooks pass through RAM: OpenII's RDCHAR takes the firmware to have the keyboard only when KSW is exactly $C305, and otherwise runs the 40-column escape mode. Here $0300 is JMP $C305 and $0303 is JMP $C307, the hooks are pointed at them after PR#3, and ESC 4 then Return is typed at the prompt. The assert is OpenII's result now: still 80 columns wide ($21 = $50), with the hooks as set.",
+ "description": "Escape mode with the 80-column firmware on while the input and output hooks point into RAM, as they do under a DOS. The report: after PR#3, ESC does not show the '+' cursor, ESC J and ESC K do not move the cursor, and ESC 4 and ESC ctrl-Q do nothing; ESC @ works. At a bare prompt (hooks $C307/$C305) OpenII does all of these. It fails as reported once the hooks pass through RAM: OpenII's RDCHAR takes the firmware to have the keyboard only when KSW is exactly $C305, and otherwise runs the 40-column escape mode. Here $0300 is JMP $C305 and $0303 is JMP $C307, the hooks are pointed at them after PR#3, and ESC 4 then Return is typed at the prompt. The assert was OpenII's result then ($21 = $50); it is now the reference's (answer 2): 40 columns wide ($21 = $28), with the hooks as set.",
  "setup": {
   "lines": [
    "POKE 768,76: POKE 769,5: POKE 770,195: POKE 771,76: POKE 772,7: POKE 773,195",
@@ -15,7 +15,7 @@
  "assert": {
   "outcome": "waits_for_key",
   "mem": {
-   "0021": "50",
+   "0021": "28",
    "0036": "03030003"
   }
  },

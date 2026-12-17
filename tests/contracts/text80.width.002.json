@@ -3,7 +3,7 @@
  "mode": "basic",
  "status": "measured",
  "source": "GitHub issue 3 (a user's report on OpenII 1.0.1, 2026-12-16), reproduced on commit 3d80079; TRM87 Table 3-3b; LAB: text80.width.001 answers 1 and 2; the owner asked for the issue to be checked, 2026-12-17",
- "description": "The change from 40 to 80 columns with text on the screen. text80.width.001 measured the other direction: ctrl-Q keeps each row's first 40 characters, the cursor's row, and column 0. The report: PRINT CHR$(18) after PRINT CHR$(17) changes to 80 columns and clears the screen, and should not clear. OpenII clears and homes on ctrl-R and on ESC 8. Here, after PR#3, a 62-character line is printed, then CHR$(17), then CHR$(18). The assert is OpenII's result now: 80 columns wide and the prompt on row 2 of a cleared screen (CV $02).",
+ "description": "The change from 40 to 80 columns with text on the screen. text80.width.001 measured the other direction: ctrl-Q keeps each row's first 40 characters, the cursor's row, and column 0. The report: PRINT CHR$(18) after PRINT CHR$(17) changes to 80 columns and clears the screen, and should not clear. OpenII clears and homes on ctrl-R and on ESC 8. Here, after PR#3, a 62-character line is printed, then CHR$(17), then CHR$(18). The assert was OpenII's result then (the prompt on row 2 of a cleared screen, CV $02); it is now the reference's (answers 1, 2): 80 columns wide with the screen kept and the prompt on row 10 (CV $0A).",
  "setup": {
   "lines": [
    "PR#3",
@@ -16,7 +16,7 @@
   "outcome": "waits_for_key",
   "mem": {
    "0021": "50",
-   "0025": "02"
+   "0025": "0A"
   }
  },
  "questions": [

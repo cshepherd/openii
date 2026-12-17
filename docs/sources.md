@@ -66,8 +66,13 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
   - The slot-3 screen holes hold OpenII's own state (`src/defs.s`: $04FB mode
     byte, $057B saved cell, $05FB GOTOXY column, $067B/$06FB/$077B call
     results). Contract `text80.holes.001`.
-  - A width change (ctrl-Q/ctrl-R, ESC 4/8) clears the screen. Contract
-    `text80.width.001`.
+  - A width change (ctrl-Q/ctrl-R, ESC 4/8) keeps the text, the cursor's
+    row and its column, as measured (contracts `text80.width.001`,
+    `text80.width.002`). OpenII's own: a column past the 40-column edge
+    becomes 0.
+  - Escape mode is the firmware's when the firmware read the ESC, wherever
+    the hooks point: bit 3 of $04FB, set by its input and cleared by its
+    output. The rule is OpenII's reading of `text80.esc.hooked.001`.
   - The key that ends escape mode is consumed, as in the Monitor's RDCHAR.
     Contract `text80.esc.end.001`.
   - A firmware call made with language-card RAM read switches the ROM in
