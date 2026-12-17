@@ -8,18 +8,18 @@
 *==============================================================================
 
 *@unit
-* OUTPORTX: OUTPORT ($FE95) goes on here: the screen's hook in X and Y,
-* then as $FE8B (src/entries/OUTPORT.s, MON_FE8B.s).  Slot 0 with the
-* 80-column firmware on (b7 of $04FB clear) first leaves 80 columns: PR#0
-* after PR#3 is 40 columns, $04FB $FF and COUT1 before the statement ends
-* (text80.window.002 answer 1).  The test of $04FB is XPR0's, in the
-* internal ROM: this pack has no room for it.
-OUTPORTX    TAY                     ; (HCALLX takes A; XPR0 keeps Y, and
-            LDX   #$2A              ;   leaves X = CSWL: text80.s)
-            JSR   HCALLX
-            TYA
-            LDY   #<COUT1
-            JMP   OUTPA
+* OUTPORTX, PORTY: OUTPORT ($FE95) and $FE8B go on here, the slot in Y
+* (HCALLX takes A).  XOUT and XINP (text80.s) set the hook in the internal
+* ROM, where there is room for what slot 0 means with the 80-column
+* firmware on: PR#0 leaves 80 columns, IN#0 keeps the firmware's input.
+* They leave X = the hook's address and Y its low byte; A and the flags
+* are set again here, as OUTSET sets them (HCALLX takes both).
+OUTPORTX    TAY
+            LDX   #$2A              ; XOUT
+PORTY       JSR   HCALLX
+            LDA   $01,X             ; the hook's high byte
+            BIT   OUTP0+1           ; a $00: Z set, N and V clear, C kept
+            RTS
 
 *@unit
 * BELL: a bell character (ctrl-G) through COUT.

@@ -744,6 +744,28 @@ class TestInterrupts(unittest.TestCase):
         self.assertEqual(m.peek(0x44, 6), bytes([0x10, 0x44, 0x55, 0x66, 0x30 | 0x10 | 0x20 & 0xFF, 0xEC]))
         self.assertFalse(sw.ramwrt, "standard state for the BRK handler")
 
+    @openii_only("a BRK taken on the auxiliary stack: the manual gives the stack protocol for interrupts "
+                 "(TRM87 pp.152-153); what a BRK saves from there is not measured")
+    def test_brk_on_the_auxiliary_stack(self):
+        m = self.machine()
+        m.poke(0x03F0, [0x00, 0x03])                         # BRKV -> the hook
+        m.poke(0x0B00, [0x00, 0x00])                         # BRK at $0B00
+        m.bus.main[0x0044:0x004A] = bytes(6)
+        m.bus.aux[0x0100] = 0xE0                             # main SP, kept by the program
+        sw, cpu = m.bus.sw, m.cpu
+        sw.altzp = True
+        cpu.pc, cpu.a, cpu.x, cpu.y, cpu.p, cpu.sp = 0x0B00, 0x44, 0x55, 0x66, 0x30, 0xC0
+        m.hook(0x0300, lambda mm, c: "stop")
+        r = m.run(20_000)
+        self.assertEqual(r.outcome, "HOOK_STOP")
+        self.assertFalse(sw.altzp, "the main zero page and stack for the BRK handler")
+        # in the main zero page: the address + 2, the state (bit 7: the auxiliary
+        # stack), A X Y P from the auxiliary stack, S after the BRK's pushes less one
+        self.assertEqual(bytes(m.bus.main[0x003A:0x003C]), b"\x02\x0B")
+        self.assertEqual(bytes(m.bus.main[0x0044:0x004A]), bytes([0x80, 0x44, 0x55, 0x66, 0x30, 0xBC]))
+        self.assertEqual((cpu.a, cpu.x, cpu.y), (0x44, 0x55, 0x66))
+        self.assertEqual((m.bus.aux[0x0101], cpu.sp), (0xC0 - 6, 0xE0), "the stack pointers, as for an interrupt")
+
     def test_brk_from_language_card_ram_goes_to_rom_bank_2(self):
         # reset.brk.state.001 answers 2, 4: bank 1 read is $0C, bank 2 $0A;
         # either way the handler goes on with ROM read and bank 2 selected

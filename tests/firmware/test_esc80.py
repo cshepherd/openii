@@ -433,9 +433,8 @@ def switches(m) -> tuple[bool, bool, bool]:
 
 class TestPr0LeavesTheFirmware(unittest.TestCase):
     """text80.window.002 answers 1 to 3 and text80.quit.001 answer 4: PR#0
-    after PR#3.  Not matched: IN#0 alone, and the Monitor's 0 ctrl-K, leave
-    the input hook at $C305 on the reference and set the Monitor's here; and
-    PR#0 with the firmware never started and $04FB poked (answer 4(b))."""
+    after PR#3.  (IN#0 alone, and PR#0 with the firmware never started, are
+    the two classes below.)"""
 
     def test_inside_the_line_and_at_the_next_prompt(self):
         # answer 1: 40 columns, $04FB $FF and COUT1 before the statement
@@ -505,6 +504,76 @@ class TestPr0LeavesTheFirmware(unittest.TestCase):
             self.assertEqual(hooks(s.m), "07c3" + monitors_hooks(s.m)[4:], poke)
         s = prompt("PR#3", "POKE 1275,0")
         self.assertEqual(hooks(s.m), "07c305c3")
+
+
+class TestIn0KeepsTheFirmwaresInput(unittest.TestCase):
+    """text80.window.002 answer 3 and text80.quit.001 answer 4(c), (d): with
+    the firmware on, IN#0 and the Monitor's 0 ctrl-K point the input hook at
+    the firmware's input, $C305, and change nothing else.  (CH at the prompt
+    is not asserted: the firmware's key wait holds the column there.)"""
+
+    def test_in0_alone(self):
+        s = prompt("PR#3", "IN#0" + INSIDE)
+        self.assertEqual(inside(s.m), (0x50, 0x01, True, "07c305c3"))
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), s.m.peek(CV)[0], s.m.peek(0x28, 2).hex(), hooks(s.m)),
+                         ("00500018", 4, "0006", "07c305c3"))
+        self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0x09, 0x01, 0x04), (True, True, True)))
+        r = rows(prompt("PR#3", "IN#0").m, True)        # the screen stays as it was, in 80 columns
+        self.assertEqual(r[r.index("]IN#0"):][:3], ["]IN#0", "", "]"])
+
+    def test_with_the_input_hook_in_ram(self):
+        # answer 4(c): back at the firmware inside the line and at the next prompt
+        read = (": POKE 800,PEEK(33): POKE 801,PEEK(1275): POKE 802,PEEK(49183): POKE 803,PEEK(54): "
+                "POKE 804,PEEK(55): POKE 805,PEEK(56): POKE 806,PEEK(57)")           # clear of the jumps at $0300
+        for name in ("input in RAM", "both in RAM"):
+            s = wide(*HOOKS[name], "IN#0" + read)
+            b = s.m.peek(800, 7)
+            self.assertEqual((b[0], b[1], b[2] & 0x80, b[5:].hex()), (0x50, 0x01, 0x80, "05c3"), name)
+            self.assertEqual((display(s.m), s.m.peek(M80)[0], hooks(s.m)[4:]), ((0x50, True, True), 0x09, "05c3"), name)
+
+    def test_the_monitors_0_ctrl_k_changes_nothing(self):
+        # answer 4(d)
+        s = prompt("PR#3", f'PRINT "{LONG}"', "CALL -151")
+        press(s, b"0\x0b\r")
+        self.assertEqual((display(s.m), hooks(s.m), s.m.peek(M80)[0], rows(s.m, True)[2]),
+                         ((0x50, True, True), "07c305c3", 0x09, LONG))
+
+    def test_in0_after_the_firmware_is_left_is_the_monitors(self):
+        # answer 4(a) and text80.window.002 answer 3: $04FB $FF or $F7
+        for leave in ("PR#0", "PRINT CHR$(21);"):
+            s = prompt("PR#3", leave, "IN#0")
+            self.assertEqual((hooks(s.m), display(s.m)[0]), (monitors_hooks(s.m), 0x28), leave)
+
+
+class TestPr0WithTheFirmwareNeverStarted(unittest.TestCase):
+    """text80.quit.001 answer 4(b): 40 columns from a cold start, a window
+    POKEd (05 14 00 18), then PR#0.  It leaves the window, the hooks, the
+    switches and the screen whatever $04FB holds; $04FB itself stays at $FF
+    and at $57, and $00 becomes $FF.  Not matched, and not asserted: with
+    $00 the reference's 40-column routines also write $057B and $05FB (1 and
+    the row at the prompt before, 0 and the row after the PR#0)."""
+
+    def run_pr0(self, poke):
+        lines = ["POKE 32,5: POKE 33,20"] + ([f"POKE 1275,{poke}"] if poke is not None else [])
+        s = prompt(*lines)
+        was = holes(s.m), rows(s.m, False)[:s.m.peek(CV)[0]]
+        s.type("PR#0")
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), hooks(s.m), switches(s.m)),
+                         ("05140018", monitors_hooks(s.m), (False, False, False)), poke)
+        self.assertEqual(rows(s.m, False)[:len(was[1])], was[1], poke)
+        return was[0], holes(s.m)
+
+    def test_after_a_cold_start(self):
+        was, now = self.run_pr0(None)
+        self.assertEqual((was[1], now), (0xFF, was))
+
+    def test_04fb_57_stays(self):
+        was, now = self.run_pr0(0x57)
+        self.assertEqual((was[1], now), (0x57, was))
+
+    def test_04fb_00_becomes_ff(self):
+        was, now = self.run_pr0(0)
+        self.assertEqual((was[1], now[1]), (0x00, 0xFF))
 
 
 MAIN, AUX = slice(0x0400, 0x0800), slice(0x0400, 0x0800)
@@ -650,13 +719,29 @@ class TestOpeniisOwn(unittest.TestCase):
         y = rows(s.m, False).index("D" + LONG[1:40])
         self.assertGreater(y, 0)
 
-    @openii_only("only slot 0 leaves the firmware, and only when it is on: PR#1 and a PR#0 with $04FB's bit 7 set are not measured")
+    @openii_only("only slot 0 is the firmware's: PR#1 and IN#1 with the firmware on are not measured")
     def test_what_does_not_leave_it(self):
         s = prompt("PR#3")
         self.assertEqual(s.m.call("OUTPORT", a=1, trampoline=0x0310).outcome, "RETURNED")
         self.assertEqual((display(s.m), s.m.peek(M80)[0] & 0x80, hooks(s.m)), ((0x50, True, True), 0, "00c105c3"))
-        s = prompt("POKE 32,5: POKE 33,20: PR#0: POKE 768,PEEK(32): POKE 769,PEEK(33)")    # never on: $04FB $FF
-        self.assertEqual(s.m.peek(0x0300, 2).hex(), "0514")
+        s = prompt("PR#3")
+        self.assertEqual(s.m.call("MON_FE8B", a=1, trampoline=0x0310).outcome, "RETURNED")
+        self.assertEqual((display(s.m), s.m.peek(M80)[0] & 0x80, hooks(s.m)), ((0x50, True, True), 0, "07c300c1"))
+
+    @openii_only("which values of $04FB count as the firmware on is OpenII's reading: bits 7 and 6 clear. "
+                 "IN#0 with $04FB poked is not measured, nor a quit from 40 columns with a window POKEd")
+    def test_the_firmware_on_is_bits_7_and_6_clear(self):
+        for poke, hook in ((0x00, "05c3"), (0x57, None), (0x40, None), (0x80, None), (0x3F, "05c3")):
+            s = prompt("POKE 32,5: POKE 33,20", f"POKE 1275,{poke}: IN#0: POKE 768,PEEK(56): POKE 769,PEEK(57)")
+            self.assertEqual(s.m.peek(0x0300, 2).hex(), hook or monitors_hooks(s.m)[4:], poke)
+            self.assertEqual(s.m.peek(WINDOW, 4).hex(), "05140018", poke)
+        for poke, after in ((0x40, 0x40), (0x80, 0x80), (0x3F, 0xFF)):
+            s = prompt("POKE 32,5: POKE 33,20", f"POKE 1275,{poke}: PR#0: POKE 768,PEEK(1275)")
+            self.assertEqual((s.m.peek(0x0300)[0], s.m.peek(WINDOW, 4).hex()), (after, "05140018"), poke)
+        s = press(prompt("PR#3"), ESC + b"4")               # 40 columns, the firmware on, 80STORE off
+        s.type("POKE 32,5: POKE 33,20")
+        s.type("PR#0")
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), s.m.peek(M80)[0], hooks(s.m)), ("05140018", 0xFF, monitors_hooks(s.m)))
 
     @openii_only("the firmware's cursor does not flash while it waits: sampled over two seconds")
     def test_the_waiting_cursor_is_steady(self):

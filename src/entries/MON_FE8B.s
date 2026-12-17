@@ -3,11 +3,12 @@
 * falling in: $3E := 0, X = $38, Y/A = KEYIN, Z set, N and V clear, C as
 * it came in (monitor.setkbd.entry.001, monitor.carry.001 answer 1).
 * KEYIN and COUT1 are both on page $FD, so the keyboard and the screen
-* take the same way: Y the hook's low byte, then OUTPA (A to $3E) and
-* OUTPZ, whose test of A picks the page-$FD hook ($FE9E with Z set) or the
-* slot's ($FEA1).  OUTPORT ($FE95) comes here too, with its own X and Y.
+* take the same way, XINP and XOUT in the internal ROM (text80.s, through
+* PORTY, io.s): Y the hook's low byte, A to $3E, then OUTPZ, whose test of
+* A picks the page-$FD hook ($FE9E with Z set) or the slot's ($FEA1).  With
+* the 80-column firmware on, slot 0 is the firmware's input instead, $C305
+* (text80.quit.001 answer 4).  Two of the eight bytes are spare.
 * Original OpenII code.
-            LDX   #KSWL
-            LDY   #<KEYIN
-OUTPA       STA   A2L
-            BRA   OUTPZ
+            TAY
+            LDX   #$2C              ; XINP
+            JMP   PORTY

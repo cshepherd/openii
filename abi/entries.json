@@ -2357,7 +2357,7 @@
    "impl": "inline",
    "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11",
    "verify": false,
-   "note": "KSW := the input routine of slot A: $Cn00, or KEYIN for A = 0. MECC Writer, HFSAssembler."
+   "note": "KSW := the input routine of slot A: $Cn00, or KEYIN for A = 0; with the 80-column firmware on, A = 0 gives its input, $C305 (contract text80.quit.001 answer 4). MECC Writer, HFSAssembler."
   },
   {
    "name": "SETVID",

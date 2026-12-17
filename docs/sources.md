@@ -79,14 +79,26 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     the same way, and ESC ctrl-Q cancels the line being typed: a backslash,
     a return and the prompt again (contract `text80.quit.001`). OpenII's
     own: the cancel is RDCHAR handing ctrl-X back to GETLN, and a `PR#0` in
-    the middle of a line keeps the cursor's column. Measured and not
-    matched, for want of room: `IN#0` and the Monitor's `0 ctrl-K` with the
-    firmware on point the input hook at $C305 on the reference and at the
-    Monitor's here; with the firmware never started and $04FB poked, `PR#0`
-    leaves the window alone ($00) or does nothing ($57) on the reference,
-    where OpenII tests bit 7 alone and sets the full window; and the
-    Monitor's own key input with 80 columns on shows a steady cursor at the
-    80-column cell there, and its flashing one at column 0 here.
+    the middle of a line keeps the cursor's column.
+  - `IN#0` and the Monitor's `0 ctrl-K` with the firmware on point the
+    input hook at the firmware's input, $C305, and change nothing else
+    (`text80.window.002` answer 3, `text80.quit.001` answer 4). With the
+    firmware never started, `PR#0` leaves a POKEd window, the hooks and
+    the screen alone whatever $04FB holds; $04FB stays at $FF and at $57,
+    and $00 becomes $FF (answer 4(b)). Every $FE8B and $FE95 goes through
+    one pair of internal-ROM routines for this. OpenII's reading, marked
+    in the tests: the firmware counts as on when bits 7 and 6 of $04FB
+    are both clear (the measured values are $01, $09 and $00 on, $FF and
+    $57 not; which bit of $57 counts was not measured), and a quit
+    converts the screen and sets the full window only while 80STORE is
+    on. Measured and not matched: with $04FB $00 and the firmware never
+    started the reference's 40-column routines also write $057B and
+    $05FB; the Monitor's own key input ($FD1B as the input hook) with 80
+    columns on shows a steady cursor at the 80-column cell there, and its
+    flashing one at column 0 here, for want of 12 bytes in one piece in
+    $F800-$FFFF; and with $04FB poked to $FF while 80 columns are on,
+    which is how that input hook comes about, ESC ctrl-Q leaves $F7 and a
+    backslash under the cursor there and does nothing here.
   - Escape mode is the firmware's when the firmware read the ESC, wherever
     the hooks point: bit 3 of $04FB, set by its input and cleared by its
     output. The rule is OpenII's reading of `text80.esc.hooked.001`.

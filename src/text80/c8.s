@@ -68,25 +68,24 @@ WRAP80      PHA                     ; the function code
             JSR   ROMOUT
             TSX                     ; stack: P, Y, X, code, A' (X is pulled below)
             LDA   $0104,X
-            CMP   #F_IN
-            BEQ   :in
-            PLP
+            DEC                     ; F_IN: input returns Y = CH
+            BNE   :out
+            LDA   CH
+            STA   $0102,X
+:out        PLP
             PLY
             PLX
             PLA                     ; the function code
+            DEC                     ; (C stays the call's)
+            BEQ   :in
             PLA                     ; A': N and Z from it, C the call's
             RTS                     ;   (text80.c3init.entry.001, .basicout)
-:in         LDA   CH                ; input returns Y = CH, N and Z from
-            STA   $0102,X           ;   it, V clear, C set
-            PLP                     ;   (text80.basicin.entry.001 answer 2)
-            PLY
-            PLX
-            PLA                     ; the function code
-            PLA                     ; A'
-            PHY
-            PLY
+:in         PLA                     ; input: N and Z from Y, V clear, C set
+            INY                     ;   (text80.basicin.entry.001 answer 2)
+            DEY
             CLV
             RTS
+            ERR   F_IN-1            ; (the two DECs above)
 :call       JMP   (F80TAB,X)
 
 * The column in and out (inline above, where SYNCIN and SYNCOUT were): the
@@ -138,15 +137,17 @@ IRQ80       PHA
             TSX
             LDA   $0104,X
             AND   #$10
-            BNE   BRK80
-            TYA                     ; IRQ
+            CMP   #$10              ; C: a BRK (kept to the BCS below)
+            TYA
             BPL   :main
             TXA                     ; auxiliary stack in use: its pointer to
             STA   $0101             ;   aux $0101, the main one from aux $0100
             LDX   $0100             ;   (TRM87 pp.152-153)
             STA   SETSTDZP
             TXS
-:main       JSR   STDSTATE
+            TAX                     ; X = the frame base still (for BRK80)
+:main       BCS   BRK80
+            JSR   STDSTATE          ; IRQ
             PHY                     ; the state, on the main stack
             LDA   #>IRQRET3         ; a frame for the user's RTI
             PHA
@@ -170,17 +171,10 @@ IRQEXIT     PLY
             PLA
             RTI
 
-* BRK80: X = frame base, Y = memory state.  Save the break where the manual
-* says (Table 6-9), then report a BRK in ROM or go through BRKV ($3F0).
-BRK80       TYA
-            BPL   :main
-            TXA
-            STA   $0101
-            LDX   $0100
-            STA   SETSTDZP
-            TXS
-            TAX
-:main       JSR   STDSTATE
+* BRK80: X = frame base, Y = memory state, the main stack in use (IRQ80).
+* Save the break where the manual says (Table 6-9), then report a BRK in ROM
+* or go through BRKV ($3F0).
+BRK80       JSR   STDSTATE
             STY   MEMST
             STX   SAVES             ; the frame base, while copying
             LDY   #5
@@ -191,11 +185,9 @@ BRK80       TYA
             BIT   MEMST             ; page 1 byte X of the interrupted
             BPL   :std              ;   stack's bank (MEMST bit 7)
             STA   SETALTZP
-            LDA   $0100,X
-            STA   SETSTDZP
-            BRA   :got
 :std        LDA   $0100,X
-:got        LDX   KDEST80,Y
+            STA   SETSTDZP          ; (again, when it was the main one)
+            LDX   KDEST80,Y
             STA   PCL,X
             DEY
             BPL   :copy
@@ -243,12 +235,10 @@ MSTATE      LDA   #0
             ORA   #$10
 :n4         BIT   RDLCRAM
             BPL   :n0
-            ORA   #$08
+            ORA   #$0C              ; RAM read, and bank 1
             BIT   RDLCBNK2
-            BPL   :bank1
-            ORA   #$02
-            BRA   :n0
-:bank1      ORA   #$04
+            BPL   :n0
+            EOR   #$06              ; bank 2: bit 1 in place of bit 2
 :n0         BIT   RDCXROM
             BPL   :done
             ORA   #$01
@@ -284,17 +274,16 @@ RESTATE     TYA
             AND   #$06              ;   takes it
             JSR   ROMOUT
             TYA
-            AND   #$10
-            BEQ   :r
-            STA   WRAUXRAM
-:r          TYA
-            AND   #$20
-            BEQ   :p
-            STA   RDAUXRAM
-:p          TYA
-            AND   #$40
-            BEQ   :done
+            ASL
+            ASL                     ; C: bit 6, then 5, then 4
+            BCC   :r
             STA   HISCR
+:r          ASL
+            BCC   :w
+            STA   RDAUXRAM
+:w          ASL
+            BCC   :done
+            STA   WRAUXRAM
 :done       RTS
 
 * ---- auxiliary memory (TRM87 ch. 4) -------------------------------------------

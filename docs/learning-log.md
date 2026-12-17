@@ -4,6 +4,93 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — IN#0 keeps the firmware's input; PR#0 with $04FB poked (two of the four left)
+
+Issue #3's reply listed two known differences; the entry below lists four
+measured points not matched. Two are matched now, two are not, and the
+reasons are different from "no room" this time.
+
+- **Matched: IN#0 with the firmware on** (text80.window.002 answer 3,
+  text80.quit.001 answer 4c, 4d). $38-$39 are 05 C3 inside the line and at
+  the next prompt, 80 columns stay, and the Monitor's 0 ctrl-K does the
+  same. Every $FE8B and $FE95 now goes through the internal ROM (XINP and
+  XOUT, HCALLX $2C and $2A): they pick the hook's bytes and jump back to
+  OUTPZ or OUTSET in $F800-$FFFF, which the caller came through, so it is
+  readable. $FE8B's eight fixed bytes hold six; the pack's unit is 12
+  bytes as before. SETKBD is LDA #0 falling into $FE8B, so it follows.
+- **Matched: PR#0 with the firmware never started** (answer 4b). A POKEd
+  window, the hooks and the screen are left whatever $04FB holds; $04FB
+  stays at $FF and at $57, and $00 becomes $FF.
+- **Two readings, OpenII's own and marked so in the tests.**
+  1. "The firmware is on" is bits 7 and 6 of $04FB both clear. Measured:
+     $01, $09 and $00 count as on, $FF and $57 do not. $57 has bits 6, 4,
+     2, 1 and 0; bit 2 is set by ctrl-O in 80 columns (inverse) and bit 0
+     is MouseText, so neither can mean "off"; bit 6 is the one OpenII's
+     own code never sets outside Pascal's GOTOXY. Bit 4 or bit 1 would
+     fit as well.
+  2. A quit converts the screen and sets the full window only while
+     80STORE is on. That fits the never-started case (window left), ESC
+     ctrl-Q with 80COL alone switched off (it does set the width:
+     esc.hooked answer 4) and every quit from 80 columns. It also changes
+     one unmeasured case: a quit from the firmware's 40 columns (after
+     ESC 4) with a window POKEd leaves the window now, where it set the
+     full one before.
+  Not measured at all: IN#0 with $04FB poked and the firmware never
+  started. With $00 OpenII points the hook at $C305, as its reading says.
+- **Room, with nothing dropped:** 37 bytes out of the $C800 code, none of
+  it a change in behaviour. The interrupt and BRK paths shared a
+  13-byte switch from the auxiliary stack; one copy stays, and C carries
+  "a BRK" across it (12). BRK's frame copy read page 1 in two branches;
+  it selects the main page again after either (5). The state byte's
+  language-card bits: ORA #$0C then EOR #$06 for bank 2 (4). RESTATE
+  takes bits 6, 5 and 4 by shifts (4). The wrapper's input and output
+  tails are one, split at the end (2). Pascal's GOTOXY subtracts its bias
+  once (4). The mode-bit setters fall through BIT-absolute skips (6).
+  And 2 bytes in the full $C400 region for the second table entry: the
+  banner's ORA #$80, which did nothing (ASC "..." already sets bit 7).
+  $C800 has 5 bytes free again; $F800-$FFFF has 23 (2 more: the spare
+  bytes in $FE8B's slot).
+- **Still not matched, and why.**
+  1. The Monitor's own key input with 80 columns on (answer 6). It needs
+     a test of the display and a jump in the key wait: 12 bytes in one
+     unit in $F800-$FFFF. Tried: the packer cannot place the units any
+     more ("14 bytes fits no gap; largest gap left 13"), with 23 bytes
+     free in 13 pieces of at most 4. It also needs about 14 in $C800.
+     With IN#0 matched, the state is reached only by storing $FD1B in the
+     input hook with 80 columns on, or through 2.
+  2. $04FB poked to $FF with 80 columns on (answer 5): ESC ctrl-Q leaves
+     $F7 and a backslash under the cursor. What happens inside is not
+     known from the answer, so there is nothing to build but a copy of
+     its symptoms.
+  3. With $04FB $00 and the firmware never started, the reference's
+     40-column routines write $057B and $05FB.
+- **Room that is there for the next one.** The Monitor's ctrl-P and
+  ctrl-K (CXPRIN, moncx.s) store $Cn00 themselves for slots 1 to 7 and
+  call SETVID or SETKBD for 0. Calling $FE95 or $FE8B for every slot
+  would do the same in 12 bytes less, at the price of $3E taking the slot
+  number. Not done: nothing needs the room yet.
+- **Shown to fail:** 35 single changes, each caught. Fifteen in the new
+  code (IN#0 always the Monitor's, the firmware's for any slot, blind to
+  bit 7 or to bit 6, the wrong low or high byte; PR#0 blind to bit 6 or
+  7; the slot lost across the cut; the quit converting with 80STORE off,
+  or never; the returned A, the flags, $3E; $FE8B setting the output
+  hook) and twenty in the compacted code. Two of the twenty were caught
+  by nothing at first: a BRK taken while the auxiliary stack is in use
+  had no test, before the change or after it. It has one now
+  (test_brk_on_the_auxiliary_stack, OpenII's own: the manual gives the
+  protocol for interrupts and no measurement covers BRK there), which
+  passes on the code as it was and fails with either change. A first run
+  also reported six uncaught because it ran the wrong module for the
+  interrupt code: check which module holds a path's tests before reading
+  a zero. The build's own self-test for a local label defined twice
+  planted a second `:main` in the BRK handler, which no longer has a
+  first; it plants `:copy` now.
+- **A question worth a ticket, if the owner wants one:** PR#0 and IN#0
+  after POKE 1275 with one bit at a time ($40, $10, $04, $02, $80), the
+  firmware never started; PR#0 after ESC 4 with a window POKEd; and what
+  a Return typed after ESC ctrl-Q does when $04FB was poked to $FF. No
+  contract is written for it.
+
 ## 2026-12-17 — text80.quit.001 answered: ESC ctrl-Q cancels the line; what is left
 
 The ticket came back the same day (six answers, owner-reviewed, imported).

@@ -157,9 +157,9 @@ class TestBuildChecksFail(unittest.TestCase):
         # Merlin32 takes the first definition for every reference, silently
         # (BRK80's copy loop once branched back to the handler's own :main).
         self.assertEqual(build.lint_sources(self.tmp / "src"), [])
-        self.edit("src/text80/c8.s", ":std        LDA   $0100,X", ":main       LDA   $0100,X")
+        self.edit("src/text80/c8.s", ":std        LDA   $0100,X", ":copy       LDA   $0100,X")
         errs = build.lint_sources(self.tmp / "src")
-        self.assertTrue(any("c8.s" in e and ":main" in e and "twice" in e for e in errs), errs)
+        self.assertTrue(any("c8.s" in e and ":copy" in e and "twice" in e for e in errs), errs)
 
     def test_undeclared_zero_page_is_refused(self):
         self.edit("src/text80/text80.s", "PCURTOG     LDA   #$10", "PCURTOG     STA   $D7")

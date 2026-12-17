@@ -3,7 +3,7 @@
 * byte (basic.disks.001 answer 4), Z set, N and V clear, C as it came in
 * (monitor.outport.entry.001, monitor.setvid.entry.001, monitor.carry.001
 * answer 1).  SETVID ($FE93) is LDA #0 falling in; SETKBD and $FE8B
-* share its way from OUTPA (MON_FE8B.s).  Clobbers A, X, Y.
+* share its way (PORTY, io.s).  Clobbers A, X, Y.
 *
 * Three addresses inside it are entered too.  $FE9E, Z set: hook := Y, $FD,
 * A = $FD, Y kept; $FE9E with Z clear, or $FEA1 whatever the flags:
@@ -14,7 +14,8 @@
 * at the BRK at $FE9A, reported as $FE9A.  All keep X and C and return Z
 * set, N and V clear (the measured returns), so the tail sets the flags
 * with a BIT, which leaves C alone.  OUTPORT's own path, which steps over
-* $FE98, sets X and Y at OUTPORTX (io.s), then joins $FE8B's at OUTPA.  Original OpenII code.
+* $FE98, goes by OUTPORTX (io.s) to XOUT (text80.s), which sets X and Y
+* and comes back to OUTPZ.  Original OpenII code.
             JMP   OUTPORTX
             ERR   *-$FE98           ; $FE98
             BCS   OUTPN

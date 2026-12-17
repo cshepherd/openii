@@ -39,27 +39,56 @@ ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.0
 SET80       STA   SETALTCHAR
             JSR   ON80
             JMP   HOME_I
-* XPR0 (HCALLX $2A), QUITD: the display's part of leaving the firmware:
-* $04FB with b7 set (A), the primary character set, then SET40's 40
-* columns, text and cursor kept, as PR#0 was measured (text80.window.002
-* answers 1 to 3; auxiliary memory is left as it was).  Every OUTPORT comes
-* to XPR0 (io.s), which acts for slot 0 with the firmware on (b7 of $04FB
-* clear); OUTPORT then sets its own hook, and the input hook follows at the
-* next key (IN80).  Not measured: the cursor when PR#0 comes in the middle
-* of a line in 80 columns; OpenII keeps it where it is, as every width
-* change does.
-XPR0        TYA                     ; Y = the slot, and is kept: 0 again
-            BNE   :x                ;   after SET40
+* XINP, XOUT (HCALLX $2C, $2A): every $FE8B and $FE95 comes here (PORTY,
+* io.s), Y = the slot, and the hook is set as the Monitor's code sets it
+* (OUTPZ, OUTSET: src/entries/OUTPORT.s; the caller came through the ROM,
+* so it is readable).  Slot 0 with the firmware on is the firmware's:
+* - PR#0 leaves the firmware first: 40 columns, $04FB $FF and COUT1 before
+*   the statement ends (text80.window.002 answers 1 to 3); the input hook
+*   follows at the next key (IN80).  Not measured: the cursor when PR#0
+*   comes in the middle of a line in 80 columns; OpenII keeps it where it
+*   is, as every width change does.
+* - IN#0 points the input hook at the firmware's input, $C305, and nothing
+*   else changes (text80.window.002 answer 3, text80.quit.001 answer 4).
+* "On" is b7 and b6 of $04FB both clear, OpenII's reading of four values:
+* $01 and $09 are on, $00 is taken as on, $FF and $57 are not
+* (text80.quit.001 answer 4; which bit of $57 counts was not measured).
+XINP        LDX   #KSWL
+            TYA
+            BNE   :std
             BIT   M80
-            BMI   :x
+            BMI   :std
+            BVS   :std
+            LDY   #<BASICIN
+            LDA   #>BASICIN
+            JMP   OUTSET
+:std        LDY   #<KEYIN
+XPGO        STA   A2L
+            JMP   OUTPZ
+XOUT        TYA
+            BNE   :go
+            BIT   M80
+            BMI   :go
+            BVS   :go
             JSR   CURCOL            ; in 80 columns the column is $057B and
             STA   CH                ;   CH was left 0: the cursor stays put
             LDA   #$FF
             JSR   QUITD
-:x          LDX   #CSWL             ; (for OUTPORTX, which has no room)
-            RTS
+            TYA                     ; the slot, 0 (QUITD leaves Y = 0)
+:go         LDX   #CSWL
+            LDY   #<COUT1
+            BRA   XPGO
+* QUITD: the display's part of leaving the firmware: $04FB with b7 set (A),
+* the primary character set, then SET40's 40 columns, text and cursor
+* kept (auxiliary memory is left as it was).  With 80STORE off there are
+* 40 columns already and nothing is converted: the window stays as it is
+* (text80.quit.001 answer 4: the firmware never started, $04FB poked to
+* $00, PR#0 leaves a POKEd window alone; after ESC 4 the window is the full
+* one already).  Y is 0 afterwards if it was (XOUT).
 QUITD       STA   M80
             STA   CLRALTCHAR
+            BIT   RD80STORE
+            BPL   SETRTS
 * SET40: 40 columns with the firmware still active.  Not a clear: each
 * row keeps its first 40 characters and the cursor its row; ALTCHAR stays
 * (text80.width.001 answer 1).  The cursor keeps its column too
@@ -79,7 +108,7 @@ SET40       LDA   #40
             BPL   :cell
             DEX
             BPL   :row
-            INY                     ; Y = 0 (for XPR0)
+            INY                     ; Y = 0 (for XOUT)
             STA   CLR80COL
             STA   CLR80STORE
             LDA   CH
@@ -454,27 +483,24 @@ PDONE       LDA   #0
 
 PWRITE1     ORA   #$80
             TAY
+            SEC
+            SBC   #$A0              ; X: a GOTOXY coordinate (biased by 32)
+            TAX
             LDA   M80
             AND   #$48              ; b3 x pending, b6 y pending
             BEQ   :normal
             AND   #$08
             BEQ   :gety
-            TYA                     ; GOTOXY column (biased by 32)
-            SEC
-            SBC   #$A0
-            STA   GOTOX
+            STX   GOTOX
             LDA   M80
             EOR   #$48              ; x done, y next
             STA   M80
             RTS
 :gety       LDA   #$48
             TRB   M80
-            TYA
-            SEC
-            SBC   #$A0
-            CMP   #24
+            CPX   #24
             BCS   :done
-            STA   CV
+            STX   CV
             LDA   GOTOX
             CMP   WNDWDTH
             BCS   :done
@@ -512,20 +538,20 @@ NORM80      LDA   #$80
 INV80       LDA   #$80
             TRB   INVFLG
             LDA   #$04
-            BRA   M80SET
-MTOFF80     LDA   #$01
-            BRA   M80SET
+            DB    $2C               ; BIT abs, here and below: steps over the
+MTOFF80     LDA   #$01              ;   next LDA (BIT $01A9, $20A9, $08A9,
+            DB    $2C               ;   $10A9: RAM)
 CTLOFF80    LDA   #$20              ; b5: $29 at a prompt after ESC ctrl-D
-            BRA   M80SET            ;   (text80.esc.hooked.001 answer 6)
+            DB    $2C               ;   (text80.esc.hooked.001 answer 6)
 PGOTO       LDA   #$08
-            BRA   M80SET
+            DB    $2C
 PCURHIDE    LDA   #$10              ; b4 (basic.corpus.015 answer 3)
 M80SET      TSB   M80
             RTS
 MTON80      LDA   #$01
-            BRA   M80CLR
+            DB    $2C
 CTLON80     LDA   #$20
-            BRA   M80CLR
+            DB    $2C
 PCURSHOW    LDA   #$10
 M80CLR      TRB   M80
             RTS

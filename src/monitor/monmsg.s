@@ -46,8 +46,7 @@ REGNAMES    ASC   "AXYPS"
 BANLEN      EQU   MSG_UNSUP-MSG_BANNER-1
 XBANNER     JSR   HOME_I
             LDX   #BANLEN-1
-:put        LDA   MSG_BANNER,X
-            ORA   #$80
+:put        LDA   MSG_BANNER,X      ; (bit 7 is set in the text: ASC "...")
             STA   {$0400+{40-BANLEN}/2},X
             DEX
             BPL   :put
