@@ -1,7 +1,7 @@
 {
  "id": "text80.width.002",
  "mode": "basic",
- "status": "pending_reference_measurement",
+ "status": "measured",
  "source": "GitHub issue 3 (a user's report on OpenII 1.0.1, 2026-12-16), reproduced on commit 3d80079; TRM87 Table 3-3b; LAB: text80.width.001 answers 1 and 2; the owner asked for the issue to be checked, 2026-12-17",
  "description": "The change from 40 to 80 columns with text on the screen. text80.width.001 measured the other direction: ctrl-Q keeps each row's first 40 characters, the cursor's row, and column 0. The report: PRINT CHR$(18) after PRINT CHR$(17) changes to 80 columns and clears the screen, and should not clear. OpenII clears and homes on ctrl-R and on ESC 8. Here, after PR#3, a 62-character line is printed, then CHR$(17), then CHR$(18). The assert is OpenII's result now: 80 columns wide and the prompt on row 2 of a cleared screen (CV $02).",
  "setup": {
@@ -25,5 +25,26 @@
   "CHR$(18) when the display is already 80 columns wide, and CHR$(17) when it is already 40: does either change the screen, the cursor or the window?",
   "ESC 8 and ESC 4 typed at the prompt: the same as CHR$(18) and CHR$(17) for the screen, the cursor and the window, or how they differ.",
   "CHR$(18) with the window changed while in 40 columns (POKE 32,5: POKE 33,20 before it): $20-$23 afterwards."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0021": "50",
+    "0025": "0A"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Not cleared. After CHR$(18) every row shows the text it had in 40 columns in columns 0-39, in order, and columns 40-79 are blank: row 1 holds the first 40 characters of the PRINT line's echo, row 2 the line's first 40 characters (A to Z, 0 to 9, then ABCD), and the rows below are kept too. In memory, row 2's 80-column cells hold those 40 characters with the even columns (A, C, E ...) in auxiliary memory and the odd columns (B, D, F ...) in main memory, in the first 20 bytes of each bank's row; the other 20 bytes of each are $A0. The 22 characters that CHR$(17) dropped do not come back.",
+   "2": "Read on the same line, right after CHR$(18): CV 10 (the row the cursor was on), CH 0, $057B 0, $05FB 10, from column 0. From column 3 (PRINT \"XYZ\";CHR$(18);: POKE ...), CV 10, CH 0, $057B 3 and $05FB 10: the column is kept in $057B and CH reads 0. At the next prompt (setup): CV 10, CH 0, $057B 1, $05FB 10; $20-$23 = 00 50 00 18; 80COL, 80STORE and ALTCHARSET on; $04FB $09.",
+   "3": "Neither changes anything. PRINT CHR$(18) in 80 columns, and PRINT CHR$(17) in 40 columns after an earlier CHR$(17), each left the screen, CV, CH, $057B, $05FB, the window, the switches and $04FB exactly as a PRINT \"\" in the same place did (only the echoed line differs), and the cursor values read on the same line matched too.",
+   "4": "The same for the screen and the window, and they keep the cursor where it is. ESC 4 at the prompt (no Return) keeps each row's first 40 characters in 40 columns, as CHR$(17) does, with WNDWDTH $28 and 80COL and 80STORE off, and leaves the cursor on the prompt row at column 1 (CV 4, CH 1, $057B 1). ESC 8 then restores 80 columns (WNDWDTH $50, 80COL and 80STORE on) with the rows' text in columns 0-39 and the screen not cleared, the cursor still at row 4, column 1. ESC 8 after PRINT CHR$(17) likewise keeps the screen and leaves CH 1, $057B 1 on the prompt row.",
+   "5": "$20-$23 = 00 50 00 18: the full 80-column window. Before CHR$(18), the window was 05 14 00 18 in 40 columns; the same with the POKEs and CHR$(18) on one line or on separate lines."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-17",
+  "notes": "Every answer comes from lines typed at the keyboard after a cold start; values were read while BASIC waited for the next key, and 'on the same line' with POKEs of PEEK(37), PEEK(36), PEEK(1403) and PEEK(1531) into $0300-$0303 right after the PRINT. observed's CV $0A follows from the setup's lines and their echo (the prompt comes three rows below each command's echo here). This contract's assert ($25 = $02, a cleared screen) is OpenII's result. FOR REVIEW, a related point: text80.width.001 answer 2 reported the column becoming 0 after a 40-column change by a direct call to $C307 with A $91. Through PRINT, PRINT \"XYZ\";CHR$(17); left CH 3 and $057B 3, column kept."
+ }
 }
