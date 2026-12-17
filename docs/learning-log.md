@@ -4,6 +4,81 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — text80.quit.001 answered: ESC ctrl-Q cancels the line; what is left
+
+The ticket came back the same day (six answers, owner-reviewed, imported).
+The assert is the reference's now: the full window, CH 1, CV 7, the
+Monitor's hooks, $04FB $FF.
+
+- **Right before the answer came:** both quits keep each row's first 40
+  characters and leave auxiliary memory alone; the full window comes back,
+  from a window too; ctrl-U in every measured case (the values at the next
+  prompt, both hooks inside the line, the column kept); the Monitor's
+  0 ctrl-P is PR#0; PR#0 with the input hook in RAM.
+- **Wrong: ESC ctrl-Q also cancels the line** (answers 1 and 3). A
+  backslash at the cursor, a return, the prompt again; on row 23 the
+  40-column screen scrolls and auxiliary memory does not. OpenII printed
+  nothing, so its prompt was a row higher than the reference's. The lab
+  describes what GETLN's own ctrl-X does, so that is how it is built:
+  ESC ctrl-Q's action ends with A = ctrl-X, the firmware's wrapper hands A
+  back, and RDCHAR returns it instead of reading the next key (its BRA
+  became CMP, BNE: two bytes, which the pack in $F800-$FFFF took). No
+  other escape code may end with that A, so the no-match exit returns the
+  search index: ESC ctrl-X is consumed like any unknown key. The
+  mechanism is OpenII's and marked so; the screen, cursor and holes are
+  tested as measured.
+- **A second unmarked assumption.** test_escape_4_8_and_quit asserted
+  that the key after ESC ctrl-Q comes straight through; the conformance
+  report lists it among the tests the reference fails. Like the Pascal
+  edge test in the entry below, it cited nothing. Both were in the
+  report's list before anyone looked: the list is worth reading test by
+  test, not only as a count.
+- **Measured and not matched**, and why:
+  1. IN#0 with the firmware on, and the Monitor's 0 ctrl-K, set the input
+     hook to $C305 (answer 4c, 4d; window.002 answer 3). Here they set the
+     Monitor's. It needs a test of $04FB on the way through $FE8B, in a
+     pack that has 21 bytes in pieces of at most 4, and a table entry in
+     the $C400 region, which is full.
+  2. PR#0 with the firmware never started (answer 4b): with $04FB poked
+     to $57 the reference changes nothing; with $00 it sets $FF, $057B 0
+     and $05FB the row, and leaves the window. OpenII tests bit 7 alone
+     and sets the full window in both. Which bits decide is not known
+     from two values, and ESC ctrl-Q with 80COL switched off does set the
+     width (esc.hooked answer 4), so "leave the window in 40 columns" is
+     not the rule either. Also from that answer: with $04FB $00 the
+     reference's 40-column output writes $057B and $05FB; OpenII's does
+     not.
+  3. $04FB poked to $FF with 80 columns still on (answer 5): ESC ctrl-Q
+     leaves $F7 and a backslash under the cursor without moving it, and
+     the next ESC shows no '+'. OpenII consumes the key and changes
+     nothing.
+  4. The Monitor's own key input with 80 columns on (answer 6): a steady
+     inverse space at the 80-column cell, and $057B following CH after
+     ESC J or B. OpenII's Monitor cursor flashes at column 0. It needs
+     room in $F800-$FFFF as well.
+  None of the four is reached by typing at a prompt with the firmware on
+  in the ordinary way; 1 is the nearest to a program's reach.
+- **Room now:** $C800-$CFFE 5 free, $C400 0, $F800-$FFFF 21.
+- **Shown to fail.** 12 tests new or changed (9 for the lab's answers, 2
+  marked OpenII's own, and the old quit test cut back to what was
+  measured), and two more for answer 4 that pass before and after (PR#0
+  with the hooks in RAM, the Monitor's 0 ctrl-P): both fail when PR#0
+  never leaves the firmware and when the input hook is never handed
+  back. On the firmware of the commit before, 7 fail. Then one
+  change at a time, 10 in all: ESC ctrl-Q not handing ctrl-X back, RDCHAR
+  not taking it, an unknown key handed back, ESC ctrl-Q leaving $F7, the
+  quits leaving both hooks or only the input hook, the alternate
+  character set kept, the rows blanked, the column not kept, the old
+  window during the copy. Each test fails under at least one, and each
+  change fails at least one test. One of these runs stopped early: its
+  search text had gone stale when the code it names changed, and the
+  script refuses a pattern that does not match exactly once.
+- **Harness note.** A program that polls the keyboard more than 64 times
+  (a FOR loop of 30 PRINTs in 80 columns does) is taken as waiting for a
+  key, so Session.type returned with the loop half run and the test of
+  the bottom row first measured the wrong screen. The test now reaches
+  row 23 with VTAB and checks the cursor cell before it starts.
+
 ## 2026-12-17 — leaving the 80-column firmware: PR#0, the input hook, the quits (text80.window.002, text80.quit.001 asked)
 
 Issue 3 stays open until the 80-column firmware does what earlier tickets

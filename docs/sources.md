@@ -75,12 +75,18 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     Monitor's output hook before the statement ends; the input hook is the
     Monitor's from the next key, because the firmware's input hands it back
     when it finds bit 7 of $04FB set (contract `text80.window.002`,
-    `text80.esc.hooked.001` answer 4). OpenII's own until
-    `text80.quit.001` is answered: ESC ctrl-Q and ctrl-U keep the text the
-    same way, the Monitor's `0 ctrl-P` is `PR#0`, and a `PR#0` in the middle
-    of a line keeps the cursor's column. Not matched: `IN#0` alone with the
-    firmware on leaves the input hook in the $C3 page on the reference and
-    sets the Monitor's here.
+    `text80.esc.hooked.001` answer 4). ESC ctrl-Q and ctrl-U keep the text
+    the same way, and ESC ctrl-Q cancels the line being typed: a backslash,
+    a return and the prompt again (contract `text80.quit.001`). OpenII's
+    own: the cancel is RDCHAR handing ctrl-X back to GETLN, and a `PR#0` in
+    the middle of a line keeps the cursor's column. Measured and not
+    matched, for want of room: `IN#0` and the Monitor's `0 ctrl-K` with the
+    firmware on point the input hook at $C305 on the reference and at the
+    Monitor's here; with the firmware never started and $04FB poked, `PR#0`
+    leaves the window alone ($00) or does nothing ($57) on the reference,
+    where OpenII tests bit 7 alone and sets the full window; and the
+    Monitor's own key input with 80 columns on shows a steady cursor at the
+    80-column cell there, and its flashing one at column 0 here.
   - Escape mode is the firmware's when the firmware read the ESC, wherever
     the hooks point: bit 3 of $04FB, set by its input and cleared by its
     output. The rule is OpenII's reading of `text80.esc.hooked.001`.

@@ -134,8 +134,10 @@ ESCQ80      LDA   #$FF
             DB    $2C               ; BIT abs: steps over the LDA
 QUIT80      LDA   #$F7
             JSR   QUITD
-            JMP   SETVK             ; SETVID, SETKBD (reset.s); $04FB has b7
+            JSR   SETVK             ; SETVID, SETKBD (reset.s); $04FB has b7
 *                                     set by now: OUTPORT does not come back
+            LDA   #CHR_CANCEL       ; ESC ctrl-Q: RDCHAR hands ctrl-X to its
+            RTS                     ;   caller (io.s); nothing to ctrl-U
 
 * ---- output (BASICOUT) -------------------------------------------------------
 
@@ -353,8 +355,9 @@ ESCFIND     CMP   E80CHARS,X
             BEQ   :hit
             DEX
             BPL   ESCFIND
-:none       CLC                     ; any other key ends escape mode
-            RTS
+:none       TXA                     ; any other key ends escape mode, and is
+            CLC                     ;   not handed back: A = ctrl-X is ESC
+            RTS                     ;   ctrl-Q's alone (RDCHAR, io.s)
 :hit        CPX   #E80OWN           ; one of the firmware's own: not with
             BCS   :act              ;   Y's b7 set
             TYA

@@ -295,10 +295,20 @@ class TestInput(unittest.TestCase):
         m.bus.type_keys(b"\x1b8z")
         m.call("RDCHAR", max_cycles=2_000_000)
         self.assertTrue(m.bus.sw.col80)
-        m.bus.type_keys(b"\x1b\x11q")
-        r = m.call("RDCHAR", max_cycles=2_000_000)
-        self.assertEqual(r.a, 0xF1, "after ESC ctrl-Q the key comes through KEYIN")
+        m.bus.type_keys(b"\x1b\x11")
+        m.call("RDCHAR", max_cycles=2_000_000)
+        self.assertFalse(m.bus.sw.col80)
         self.assertEqual(m.peek(M80)[0], 0xFF)                 # text80.holes.002 answer 2
+
+    @openii_only("how ESC ctrl-Q cancels GETLN's line (text80.quit.001 answer 1) is OpenII's: RDCHAR returns ctrl-X")
+    def test_escape_ctrl_q_hands_back_ctrl_x(self):
+        m = activated()
+        m.bus.type_keys(b"\x1b\x11q")
+        self.assertEqual(m.call("RDCHAR", max_cycles=2_000_000).a, 0x98)
+        self.assertEqual(m.call("RDCHAR", max_cycles=2_000_000).a, 0xF1, "the next key comes through KEYIN")
+        m = activated()
+        m.bus.type_keys(b"\x1b\x18q")                           # ESC ctrl-X: consumed, as any unknown key
+        self.assertEqual(m.call("RDCHAR", max_cycles=2_000_000).a, 0xF1)
 
     def test_escape_ctrl_d_disables_controls(self):
         m = activated()

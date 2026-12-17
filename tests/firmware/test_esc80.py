@@ -1,9 +1,10 @@
 """Escape mode with the 80-column firmware on, wherever the hooks point
 (text80.esc.hooked.001), the change from 40 columns back to 80
-(text80.width.002), and leaving the firmware with PR#0 (text80.window.002
-answers 1 to 3).  The first two were measured on the reference for GitHub
-issue 3: with a DOS loaded, or the hooks pointing at jumps in RAM, escape
-mode did nothing and CHR$(18) cleared the screen.
+(text80.width.002), and leaving the firmware: with PR#0 (text80.window.002
+answers 1 to 3), ESC ctrl-Q and ctrl-U (text80.quit.001).  The first two
+were measured on the reference for GitHub issue 3: with a DOS loaded, or
+the hooks pointing at jumps in RAM, escape mode did nothing and CHR$(18)
+cleared the screen.
 
 Every line is typed at the ']' prompt after a cold start, as the lab typed
 them.  Rows and columns are counted from 0.  Values the lab read "at the
@@ -431,9 +432,10 @@ def switches(m) -> tuple[bool, bool, bool]:
 
 
 class TestPr0LeavesTheFirmware(unittest.TestCase):
-    """text80.window.002 answers 1 to 3: PR#0 after PR#3.  (IN#0 alone, which
-    answer 3 found to change nothing, is not matched: OpenII's sets the input
-    hook to the Monitor's.)"""
+    """text80.window.002 answers 1 to 3 and text80.quit.001 answer 4: PR#0
+    after PR#3.  Not matched: IN#0 alone, and the Monitor's 0 ctrl-K, leave
+    the input hook at $C305 on the reference and set the Monitor's here; and
+    PR#0 with the firmware never started and $04FB poked (answer 4(b))."""
 
     def test_inside_the_line_and_at_the_next_prompt(self):
         # answer 1: 40 columns, $04FB $FF and COUT1 before the statement
@@ -476,6 +478,25 @@ class TestPr0LeavesTheFirmware(unittest.TestCase):
                          ("002800180106", "0007", monitors_hooks(s.m)))
         self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0xFF, 0x00, 0x05), (False, False, False)))
 
+    def test_with_the_hooks_in_ram(self):
+        # text80.quit.001 answer 4(a): the same; inside the line the input
+        # hook is still the one in RAM, at the next prompt the Monitor's
+        read = (": POKE 800,PEEK(33): POKE 801,PEEK(1275): POKE 802,PEEK(49183): POKE 803,PEEK(54): "
+                "POKE 804,PEEK(55): POKE 805,PEEK(56): POKE 806,PEEK(57)")           # clear of the jumps at $0300
+        for name in ("both in RAM", "input in RAM"):
+            s = wide(*HOOKS[name], "PR#0" + read)
+            b = s.m.peek(800, 7)
+            self.assertEqual((b[0], b[1], b[2] & 0x80, b[3:].hex()), (0x28, 0xFF, 0, "f0fd0003"), name)
+            self.assertEqual((s.m.peek(WINDOW, 4).hex(), hooks(s.m), s.m.peek(M80)[0], switches(s.m)),
+                             ("00280018", monitors_hooks(s.m), 0xFF, (False, False, False)), name)
+
+    def test_the_monitors_0_ctrl_p_is_pr0(self):
+        # text80.quit.001 answer 4(d)
+        s = prompt("PR#3", f'PRINT "{LONG}"', "CALL -151")
+        press(s, b"0\x10\r")
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), hooks(s.m), s.m.peek(M80)[0], switches(s.m), rows(s.m, False)[2]),
+                         ("00280018", monitors_hooks(s.m), 0xFF, (False, False, False), LONG[:40]))
+
     def test_the_input_hook_goes_back_at_the_next_key(self):
         # text80.esc.hooked.001 answer 4: $04FB poked $FF, $F7 or $81: at the
         # next prompt $38-$39 are 1B FD and the output hook is kept
@@ -486,15 +507,140 @@ class TestPr0LeavesTheFirmware(unittest.TestCase):
         self.assertEqual(hooks(s.m), "07c305c3")
 
 
+MAIN, AUX = slice(0x0400, 0x0800), slice(0x0400, 0x0800)
+BACKSLASH = 0xDC
+
+
+class TestEscCtrlQAndCtrlU(unittest.TestCase):
+    """text80.quit.001 answers 1 to 3: both keep each row's first 40
+    characters and leave auxiliary memory alone; ESC ctrl-Q also cancels the
+    line (a backslash at the cursor, the prompt again on the next row)."""
+
+    def long_line(self, *more):
+        s = prompt("PR#3", f'PRINT "{LONG}"', *more)
+        return s, bytes(s.m.bus.aux[AUX])
+
+    def test_esc_ctrl_q_after_a_long_line(self):
+        # answer 1: the prompt was on row 4
+        s, aux = self.long_line()
+        press(s, ESC + b"\x11")
+        r = rows(s.m, False)
+        self.assertEqual(r[:5], ["", f']PRINT "{LONG}"'[:40], LONG[:40], "", "]\\"])
+        self.assertEqual((r[5][:1], r[6:]), ("]", [""] * 18))
+        self.assertEqual(bytes(s.m.bus.aux[AUX]), aux, "auxiliary memory is unchanged on every row")
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), s.m.peek(0x28, 2).hex(), s.m.peek(0x32)[0]),
+                         ("002800180105", "8006", 0xFF))
+        self.assertEqual((holes(s.m), switches(s.m), hooks(s.m)),
+                         ((0x01, 0xFF, 0x01, 0x04), (False, False, False), monitors_hooks(s.m)))
+
+    def test_the_new_prompt_is_the_monitors(self):
+        # answer 1: the cell at row 5, column 1 flashes between $FF and $A0; X
+        # lands there; X and Return is a syntax error (the line was cancelled)
+        s, _ = self.long_line()
+        press(s, ESC + b"\x11")
+        seen = set()
+        for _ in range(60):
+            s.m.run(50_000, stop_when_waiting=False)
+            seen.add(s.m.bus.main[row_base(5) + 1])
+        self.assertEqual(seen, {0xFF, 0xA0})
+        press(s, b"X")
+        self.assertEqual((s.m.bus.main[row_base(5) + 1], s.m.peek(CH)[0]), (0xD8, 2))
+        press(s, b"\r")
+        self.assertIn("?SYNTAX ERROR", rows(s.m, False))
+
+    def test_esc_ctrl_q_then_return(self):
+        # the contract's own lines: CV 7, CH 1
+        s, _ = self.long_line()
+        press(s, ESC + b"\x11\r")
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), hooks(s.m), s.m.peek(M80)[0]),
+                         ("002800180107", monitors_hooks(s.m), 0xFF))
+
+    def test_esc_ctrl_q_on_the_bottom_row(self):
+        # answer 1: the backslash on row 23, then the 40-column screen scrolls
+        # and the prompt is on row 23; auxiliary memory keeps its rows
+        s = prompt("PR#3", f'PRINT "{LONG}"', "VTAB 23")
+        self.assertEqual((at(s.m), under(s.m)), ((1, 23), INVERSE_SPACE))
+        aux = bytes(s.m.bus.aux[AUX])
+        was = rows(s.m, True)
+        self.assertEqual(was[2:5], [LONG, "", "]VTAB 23"])
+        press(s, ESC + b"\x11")
+        r = rows(s.m, False)
+        self.assertEqual((r[:22], r[22], r[23][:1]), ([w[:40] for w in was[1:23]], "]\\", "]"))
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0]), (1, 23))
+        self.assertEqual(bytes(s.m.bus.aux[AUX]), aux)
+
+    def test_ctrl_u_keeps_the_screen_and_prints_nothing(self):
+        # answer 2
+        s, aux = self.long_line("PRINT CHR$(21)")
+        r = rows(s.m, False)
+        self.assertEqual(r[:7], ["", f']PRINT "{LONG}"'[:40], LONG[:40], "", "]PRINT CHR$(21)", "", ""])
+        self.assertEqual((r[7][:1], r[8:]), ("]", [""] * 16))
+        for row in (r for r in range(24) if r != 4):        # row 4 took the typed line, in 80 columns
+            b = row_base(row)
+            self.assertEqual(bytes(s.m.bus.aux[b:b + 40]), aux[b - 0x0400:b - 0x0400 + 40], row)
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), s.m.peek(0x28, 2).hex()), ("002800180107", "8007"))
+        self.assertEqual((holes(s.m), switches(s.m), hooks(s.m)),
+                         ((0x00, 0xF7, 0x00, 0x05), (False, False, False), monitors_hooks(s.m)))
+
+    def test_ctrl_u_inside_the_line(self):
+        # answer 2: both hooks are changed inside the line, unlike after PR#0
+        s = prompt("PR#3", "PRINT CHR$(21)" + INSIDE + ": POKE 775,PEEK(36)")
+        self.assertEqual(inside(s.m), (0x28, 0xF7, False, monitors_hooks(s.m)))
+        self.assertEqual(s.m.peek(0x0307)[0], 0)
+
+    def test_ctrl_u_keeps_the_column(self):
+        # answer 2: CH reads 3 on the same line; XYZ stays in columns 0 to 2
+        # of main memory and the row's 80-column even cells (X, Z) in
+        # auxiliary memory; $057B and $047B read 3 at the next prompt
+        s = prompt("PR#3", 'PRINT "XYZ";CHR$(21);: POKE 768,PEEK(36): POKE 769,PEEK(37)')
+        ch, cv = s.m.peek(0x0300, 2)
+        self.assertEqual(ch, 3)
+        b = row_base(cv)
+        self.assertEqual((bytes(s.m.bus.main[b:b + 4]), bytes(s.m.bus.aux[b:b + 3])),
+                         (b"\xd8\xd9\xda\xa0", b"\xd8\xda\xa0"))
+        self.assertEqual((s.m.peek(COL80)[0], s.m.peek(0x047B)[0], s.m.peek(M80)[0]), (3, 3, 0xF7))
+
+    def test_from_40_columns_with_the_firmware_on(self):
+        # answer 3: after ESC 4 the screen is unchanged; ALTCHARSET goes off
+        s, _ = self.long_line()
+        press(s, ESC + b"4")
+        self.assertTrue(s.m.bus.sw.altchar)
+        press(s, ESC + b"\x11")
+        r = rows(s.m, False)
+        self.assertEqual((r[1:5], r[5][:1]), ([f']PRINT "{LONG}"'[:40], LONG[:40], "", "]\\"], "]"))
+        self.assertEqual((s.m.peek(WINDOW, 6).hex(), s.m.peek(M80)[0], hooks(s.m), switches(s.m)),
+                         ("002800180105", 0xFF, monitors_hooks(s.m), (False, False, False)))
+        s, _ = self.long_line()
+        press(s, ESC + b"4\r")
+        s.type("PRINT CHR$(21)")
+        self.assertEqual((rows(s.m, False)[2], s.m.peek(WINDOW, 6).hex(), s.m.peek(M80)[0]),
+                         (LONG[:40], "002800180109", 0xF7))
+
+    def test_from_a_window(self):
+        # answer 3: the window POKEd to 10, 30, 2, 20: the prompt on row 6 at
+        # screen column 10.  The full window comes back; every row shows its
+        # first 40 characters, in the window or not; the backslash goes to
+        # screen column 1 of row 6 and the prompt to row 7, column 0
+        window = "POKE 32,10: POKE 33,30: POKE 34,2: POKE 35,20"
+        s, _ = self.long_line(window)
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), s.m.peek(CV)[0], rows(s.m, True)[6]), ("0a1e0214", 6, " " * 10 + "]"))
+        press(s, ESC + b"\x11")
+        r = rows(s.m, False)
+        self.assertEqual((r[2], r[6], r[7][:1]), (LONG[:40], " \\" + " " * 8 + "]", "]"))
+        self.assertEqual(s.m.peek(WINDOW, 6).hex(), "002800180107")
+        s, _ = self.long_line(window, "PRINT CHR$(21)")
+        self.assertEqual((rows(s.m, False)[2], s.m.peek(WINDOW, 6).hex()), (LONG[:40], "002800180109"))
+
+
 class TestOpeniisOwn(unittest.TestCase):
-    @openii_only("after ESC ctrl-Q and ctrl-U OpenII keeps the text as PR#0 does: the reference's screen is asked in text80.quit.001")
-    def test_the_two_quits_keep_the_text(self):
-        for quit in (lambda s: press(s, ESC + b"\x11"), lambda s: s.type("PRINT CHR$(21)")):
-            s = prompt("PR#3", f'PRINT "{LONG}"')
-            quit(s)
-            self.assertEqual(rows(s.m, False)[1:3], [f']PRINT "{LONG}"'[:40], LONG[:40]])
-            self.assertEqual((s.m.peek(WINDOW, 4).hex(), switches(s.m), hooks(s.m)),
-                             ("00280018", (False, False, False), monitors_hooks(s.m)))
+    @openii_only("an unknown key after ESC is consumed even when it is ctrl-X: only ESC ctrl-Q hands ctrl-X back (measured for other keys, text80.esc.end.001)")
+    def test_esc_ctrl_x_does_not_cancel_the_line(self):
+        s = prompt("PR#3")
+        was = at(s.m), rows(s.m, True)
+        press(s, ESC + b"\x18")
+        self.assertEqual((at(s.m), rows(s.m, True)), was)
+        press(s, b"X")
+        self.assertEqual(at(s.m), (2, was[0][1]))
 
     @openii_only("PR#0 in the middle of a line in 80 columns keeps the cursor where it is: not measured")
     def test_pr0_in_the_middle_of_a_line(self):
@@ -511,12 +657,6 @@ class TestOpeniisOwn(unittest.TestCase):
         self.assertEqual((display(s.m), s.m.peek(M80)[0] & 0x80, hooks(s.m)), ((0x50, True, True), 0, "00c105c3"))
         s = prompt("POKE 32,5: POKE 33,20: PR#0: POKE 768,PEEK(32): POKE 769,PEEK(33)")    # never on: $04FB $FF
         self.assertEqual(s.m.peek(0x0300, 2).hex(), "0514")
-
-    @openii_only("the Monitor's 0 ctrl-P is PR#0: asked in text80.quit.001")
-    def test_the_monitors_ctrl_p(self):
-        s = prompt("PR#3", f'PRINT "{LONG}"', "CALL -151")
-        press(s, b"0\x10\r")
-        self.assertEqual((display(s.m), s.m.peek(M80)[0], rows(s.m, False)[2]), ((0x28, False, False), 0xFF, LONG[:40]))
 
     @openii_only("the firmware's cursor does not flash while it waits: sampled over two seconds")
     def test_the_waiting_cursor_is_steady(self):

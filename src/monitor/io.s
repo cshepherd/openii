@@ -281,6 +281,9 @@ UPCASE      CMP   #$E1
 * key, which ends it and is discarded.  X is kept across escape mode:
 * GETLN's buffer index (monitor.getln.edit.001 answer 2, ESC K Return then
 * Ctrl-U stores from index 0; ESCKEY's table search changes X).
+* One escape code hands a key back: the 80-column firmware's ESC ctrl-Q
+* ends with A = ctrl-X, which cancels GETLN's line (backslash, return, the
+* prompt again: text80.quit.001 answer 1).  No other code ends with it.
 RDCHAR_I    JSR   RDKEY
             CMP   #CHR_ESC
             BNE   :done
@@ -288,7 +291,8 @@ RDCHAR_I    JSR   RDKEY
             JSR   ESCKEY
             PLX                     ; (C, escape mode on, survives)
             BCS   :esc
-            BRA   RDCHAR_I
+            CMP   #CHR_CANCEL
+            BNE   RDCHAR_I
 :done       CLV                     ; V clear (monitor.rdchar.entry.001)
             RTS
 
