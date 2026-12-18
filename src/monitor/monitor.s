@@ -55,14 +55,23 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             TXA
             BMI   MONBAD
             LDA   MODE
-            JSR   MONGO
-            STA   MODE
+            JSR   MONGO             ; (the new mode is in MODE)
             LDY   MONIDX
             LDA   INBUF-1,Y
             CMP   #CHR_CR
             BNE   MONITEM
             BRA   MONPR
-* OpenII: HCALLX and MONLINE here, so GETHEX falls on $FFA7.
+* The commands before CMDCXN (moncx.s CMDCHARS) are handled in the internal
+* ROM (monc3.s CXCMD, which takes MODE and stores the new one itself); C
+* passes through: the test keeps it for the handlers.  The others: A = MODE.
+MONGO       PHP
+            CPX   #CMDCXN*2
+            BCS   MONTAB
+            PLP
+            TXA
+            TAY
+            LDX   #$12              ; CXCMD: on into HCALLX
+* OpenII: MONGO and HCALLX here, so GETHEX falls on $FFA7.
 * HCALLX: call internal-ROM routine X (an even index into CXTAB, cxcall.s)
 * with the internal $C100-$CFFF ROM switched in, then put INTCXROM back as
 * the caller had it (TRM87 Table 4-7: RDCXROM bit 7, SETINTCX, SETSLOTCX).
@@ -77,10 +86,6 @@ HCALLX      LDA   RDCXROM
             BMI   :keep
             STA   SETSLOTCX
 :keep       RTS
-MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
-*                                     each line (basic.hgr.cursor.001 answer 3)
-            JSR   GETLN
-            BRA   MONRUN
 * GETHEX ($FFA7): hex digits at INBUF,Y into A2, the last four counting (the
 * Monitor's own reader, MGETNUM0); A2 is $0000 when there are none.  Returns
 * Y one past the character it stopped at, X = $01 if there was a digit,
@@ -92,25 +97,17 @@ GETHEX      LDX   #$26              ; MGETNUM0 (cxcall.s): C = a digit came
             ROL
             TAX
             RTS
-* The commands before CMDCXN (moncx.s CMDCHARS) are handled in the internal
-* ROM (monc3.s CXCMD); A = MODE and C pass through, the new mode comes
-* back in A.  The test keeps C for the handlers.
-MONGO       PHP
-            CPX   #CMDCXN*2
-            BCS   MONTAB
-            PLP
-            TXA
-            TAY
-            LDX   #$12
-            JSR   HCALLX
-            LDA   MODE
-            RTS
+MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
+*                                     each line (basic.hgr.cursor.001 answer 3)
+            JSR   GETLN
+            BRA   MONRUN
 MONBAD      JSR   BELL_I
             BRA   MONPR
 MONTAB      PLP
             JSR   MONJMP            ; every handler in CMDTAB that returns
-            LDA   #M_NONE           ;   leaves no mode
+            STZ   MODE              ;   leaves no mode (M_NONE)
             RTS
+            ERR   M_NONE
 *@unit
 MONJMP      JMP   (CMDTAB-CMDCXN-CMDCXN,X)
 
@@ -201,8 +198,11 @@ XPRXD       STA   SETSLOTCX
 * XLDA1, XSTA3: the byte at A1, and A stored at A3, for code in the internal
 * ROM, with the slot ROMs in, so that $C100-$CFFF are the slots' as the
 * Monitor's user sees them.  Keep A (XLDA1: the byte, flags from it).
-XLDA1       STA   SETSLOTCX
-            LDA   (A1L)
+* XLDA1 leaves Y = 0 (its callers, the examine and search commands, keep
+* nothing there); XLDA1Y: the byte at (A1L),Y, for S (search.s).
+XLDA1       LDY   #$00
+XLDA1Y      STA   SETSLOTCX
+            LDA   (A1L),Y
             BRA   XINTCX
 XSTA3       STA   SETSLOTCX
             STA   (A3L)
@@ -229,12 +229,6 @@ CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
 :none       TAX
             SEC
             JMP   CASSGO
-
-*@unit
-* XLDA1Y: the byte at (A1L),Y as XLDA1 reads A1's, for S (search.s).
-XLDA1Y      STA   SETSLOTCX
-            LDA   (A1L),Y
-            JMP   XINTCX
 
 *@unit
 * !: the mini-assembler (monitor.miniasm.001): a prompt '!' and a line at

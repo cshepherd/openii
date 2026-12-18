@@ -13,13 +13,13 @@
 * ROM, where there is room for what slot 0 means with the 80-column
 * firmware on: PR#0 leaves 80 columns, IN#0 keeps the firmware's input.
 * They leave X = the hook's address and Y its low byte; A and the flags
-* are set again here, as OUTSET sets them (HCALLX takes both).
+* are set again by OUTSET (HCALLX takes both), which stores the same two
+* bytes once more.
 OUTPORTX    TAY
             LDX   #$2A              ; XOUT
 PORTY       JSR   HCALLX
             LDA   $01,X             ; the hook's high byte
-            BIT   OUTP0+1           ; a $00: Z set, N and V clear, C kept
-            RTS
+            JMP   OUTSET
 
 *@unit
 * BELL: a bell character (ctrl-G) through COUT.
@@ -250,10 +250,14 @@ KEYGOT      PLA                     ; A stays in the cell; Y = CH
 * carries out of RNDL, about a quarter of a second (C=0).  Stirs RNDL/RNDH.
 * KEYWAITF: the same with $FF, the cursor's block (KEYIN is then the 26
 * bytes from $FD1B to RDCHAR).
-KEYWAITF    LDA   #$FF
-KEYWAIT     LDY   CH
-            JSR   STORECELL
-            LDY   #64
+KEYWAITF    BIT   RD80VID
+            BPL   KEYOWN
+            BIT   RDC3ROM           ; (OpenII: a card's ROM at $C300 is not
+            BPL   KEYWIDE           ;   the firmware: the cursor stays here)
+KEYOWN      LDA   #$FF
+KEYWAIT     LDY   CH                ; (40 columns only: the cell is main
+            STA   (BASL),Y          ;   memory's)
+KEYPOLL     LDY   #64               ; (text80.s: the wait alone)
 :wait       INC   RNDL
             BNE   :poll
             INC   RNDH
@@ -261,10 +265,16 @@ KEYWAIT     LDY   CH
             BEQ   :half
 :poll       LDA   KBD
             BPL   :wait
-            SEC
-            RTS
-:half       CLC
-            RTS
+:half       CPY   #1                ; C: a key (Y is 1 to 64), clear at the
+            RTS                     ;   end of the count (0)
+* KEYWIDE: KEYIN on the 80-column display is the firmware's (KIN80,
+* text80.s): its cursor is in the cell the firmware's column names, which
+* this code cannot reach by CH.  KEYIN's return address goes; the cell's
+* character, pushed by KEYIN, is the A that WRAP80 finds on the stack.
+KEYWIDE     PLA
+            PLA
+            LDA   #F_KEYIN
+            JMP   C3WRAP
 
 *@unit
 * UPCASE: a-z (bit 7 set) to A-Z.  Other codes unchanged.
@@ -317,10 +327,10 @@ RDCHAR_I    JSR   RDKEY
 GETLNZ_I    JSR   CROUT_I
 GETLN_I     LDA   PROMPT
             JSR   COUT
-GETLN1_I    LDX   #0
-            BEQ   GETLNX            ; always
-            DB    $00               ; (spare)
-GLBACK      DEX                     ; left arrow: back one
+GETLN1_I    LDX   #$01              ; (through GLLEFT's test: X 0 at GETLNX)
+GLLEFT      TXA                     ; left arrow: from index 0 it cancels,
+            BEQ   GLREDO            ;   no backslash; else back one
+            DEX
 * GETLNX ($FD75): the same from buffer index X, with no prompt
 * (monitor.fd75.getln.001).  Integer BASIC reads its lines here
 * (reset.f8only.001 answer 7).
@@ -351,11 +361,7 @@ GLREST      LDA   INBUF,X           ; (the hook need not keep A)
             BNE   GETLNX
 GLBSL       LDA   #"\"             ; ctrl-X, or the 256th character: cancel
             JSR   COUT
-GLREDO      JSR   CROUT_I
-            BRA   GETLN_I
-GLLEFT      TXA
-            BNE   GLBACK
-            BEQ   GLREDO            ; from index 0 it cancels, no backslash
+GLREDO      BRA   GETLNZ_I          ; a return, then the prompt again
 GLDONE      JSR   CROUT1_I          ; the rest of the row, then Return
             CPY   #$00              ; N, Z from Y; C clear
             CLC

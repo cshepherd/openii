@@ -17,6 +17,7 @@
 * into INSCODE (0 undefined, 1 implied or accumulator).
 * INSDSC: the core; the opcode is in INSOP (HCALLX changes A).  Leaves X =
 * the INSTAB nibble, the mode's number.
+INSDSA      STA   INSOP             ; (from the internal ROM: A = the opcode)
 INSDSC      LDA   INSOP
             LSR
             TAY
@@ -27,12 +28,11 @@ INSDSC      LDA   INSOP
             LSR
             LSR
 :even       AND   #$0F
-            TAY
             TAX                     ; X: the mode's number, for L (disasm.s)
             BNE   :def
             LDA   #$80              ; undefined
             STA   INSOP
-:def        LDA   INSCODE,Y
+:def        LDA   INSCODE,X
             STA   INSMODE
             AND   #$03
             STA   INSLEN

@@ -4,6 +4,79 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — The Monitor's key input in 80 columns; ESC ctrl-Q with bit 7 set
+
+The entry below left two measured points "not matched for want of 12 bytes
+in one piece in $F800-$FFFF". Both are matched now, and nothing was dropped
+to do it.
+
+- **Matched: the Monitor's key input on the 80-column display**
+  (text80.quit.001 answer 6). KEYIN ($FD1B) tests the 80-column switch and
+  hands over to the firmware (function 0, KIN80): the cursor is the cell's
+  inverse form, steady, in the cell $057B names; CH is left alone while it
+  waits and reads 0 after the key; $04FB is not touched, so escape mode
+  stays the Monitor's and moves by CH. That is why ESC J at a prompt goes to
+  column 79 of the row above and ESC K to column 1: all eleven measured
+  rows of CH, $057B and CV are asserted.
+- **Matched: ESC ctrl-Q with bit 7 of $04FB set** (answer 5). After POKE
+  1275,255 with 80 columns on the firmware's escape mode still answers the
+  ESC; of its own codes only ESC ctrl-Q acts: $FF becomes $F7 ($89 $81), a
+  backslash is left under the cursor, nothing else moves. After that the
+  ESC is the Monitor's.
+- **Matched on the way** (text80.esc.hooked.001 answer 2, text80.window.002
+  answer 3): CH reads 0 while the firmware waits for a key on the 80-column
+  display; its escape moves change $057B and leave CH 0; ESC 8, acted on or
+  not, leaves CH the column. Before, CH was the column during every wait.
+- **A bug only the new test found.** ESC ctrl-Q's new tail ended `CLC` /
+  `JMP STORECELL`, and STORECELL sets the carry on the 80-column display:
+  escape mode went on, the next ESC ended it and the J after it was typed
+  as a letter. Every byte the first test read was right ($F7, the
+  backslash, the cursor); the test that pressed two more keys was not.
+  Lesson: a state that says "escape mode is now X" needs a key pressed in
+  it, not a look at the bytes.
+- **Room.** HEAD had 23 bytes free in $F800-$FFF9 in 13 gaps, the largest 4;
+  the branch needs 12 in one unit (17 with the guard below). An exact
+  search over the packer's units and gaps (42 units, 37 gaps after the
+  pinned ones) showed that with 20 bytes free no placement existed at all,
+  so a better search would not have helped: bytes had to come out of the
+  pinned units, where they join a neighbouring gap. They came from GETLN
+  (8: GETLN1 enters through the left arrow's test, a cancelled line goes
+  back through GETLNZ), the Monitor's command loop (8: the dispatch falls
+  into HCALLX, and CXCMD stores the mode itself), XLDA1 and XLDA1Y as one
+  unit (6), and four single bytes. Now 32 free with the new code in.
+  The firmware's side cost 18 bytes in $C800 and was paid there first
+  (WRAP80's tail, ROMOUT, CXPRIN, one control table for BASIC and Pascal,
+  an index table for the escape codes); then two reviews of the internal
+  ROM and of $F800, by agents told not to change behaviour, found about 130
+  bytes more. Only what was needed was applied, each change checked
+  against its callers: the mini-assembler (20), the lister (9), the tape
+  length loop (7), the dump (3), the search (2). Free now: c1 7, cx 10,
+  c8 22, c3 0.
+- **OpenII's own, marked in the tests.** The Monitor's 80-column cursor is
+  the inverse form whatever the cell holds (a space and a backslash were
+  measured). $047B after ESC 8 is the column. With a card's ROM switched in
+  at $C300 (SLOTC3ROM) KEYIN keeps its own cursor: the firmware cannot be
+  reached there, and a program that turns 80COL on for double hi-res with
+  such a card would otherwise jump into the card.
+- **Fail-checks.** 42 source mutations, one at a time, each with the tests
+  and contracts that should catch it. Six were caught by nothing at first,
+  and each has a test now: the Monitor's own ESC ctrl-Q leaving a
+  backslash too (two ways), ESC E and ESC F swapped (no test told the two
+  clears apart, in either escape mode), the mini-assembler's caret for an
+  operand with no number, S over a range that begins with the dot, and a
+  command of the Monitor's table leaving its mode behind. The last four are
+  older than this change; the compaction touched their code, so they had
+  to be shown. Run one after the other the mutations took over two minutes
+  each; the tree copied five times without its git data builds to the same
+  image, and the five copies ran them in parallel.
+- **Still measured and not matched.** (1) With $04FB $00 and the firmware
+  never started, the reference's 40-column routines write $057B and $05FB
+  (text80.quit.001 answer 4b): which routines, and when, is not measured.
+  (2) With 80COL switched off by a POKE while the firmware is on, ESC J and
+  ESC K move $057B and leave CH 1 there; here CH moves too
+  (text80.esc.hooked.001 answer 4; not listed before, found on reading the
+  answer again). Both need one more measurement before code.
+
 ## 2026-12-17 — IN#0 keeps the firmware's input; PR#0 with $04FB poked (two of the four left)
 
 Issue #3's reply listed two known differences; the entry below lists four

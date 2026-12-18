@@ -14,22 +14,22 @@
 SRCHC
             BCC   :one              ; no number: A1 alone
             LDA   MODE
-            CMP   #M_DOT            ; after a dot: the range
-            BEQ   :scan
-            CMP   #M_LTDOT          ; M_LTDOT, M_DOTOPEN
+            CMP   #M_LTDOT          ; M_LTDOT, M_DOTOPEN: the range
             BCS   :scan
+            DEC                     ; M_DOT (1), after a dot: the range
+            BEQ   :scan
             JSR   A2TOA1
 :one        LDA   A1L
             STA   A2L
             LDA   A1H
             STA   A2H
-:scan       JSR   XLDA1
-            CMP   A4L
+:scan       LDY   #$00
+:cmp        JSR   XLDA1Y            ; A1's byte, then the next one
+            CMP   A4L,Y
             BNE   :next
-            LDY   #$01
-            JSR   XLDA1Y
-            CMP   A4H
-            BNE   :next
+            INY
+            CPY   #$02
+            BNE   :cmp
             LDX   #A1L              ; a CR, "AAAA-"
             JSR   XCRXD
 :next       JSR   NXTA1

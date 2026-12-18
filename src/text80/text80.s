@@ -13,16 +13,17 @@
 * stays) is in the contracts tests/contracts/text80.*.
 *==============================================================================
 
-F_OUT       EQU   0
+F_KEYIN     EQU   0                 ; the Monitor's key wait on the 80-column
+*                                     display (KEYWIDE, io.s)
 F_IN        EQU   1
-F_INIT      EQU   2
-F_PINIT     EQU   $83
-F_PREAD     EQU   $84
-F_PWRITE    EQU   $85
-F_PSTATUS   EQU   $86
-F_ESC       EQU   7                 ; RDCHAR's escape key (ESC3)
+F_ESC       EQU   2                 ; RDCHAR's escape key (ESC3)
+F_INIT      EQU   3                 ; below it: the three that wait for a key
+F_PINIT     EQU   $84               ;   (WRAP80 leaves CH alone for those)
+F_PREAD     EQU   $85
+F_PWRITE    EQU   $86
+F_PSTATUS   EQU   $87
 
-F80TAB      DA    OUT80,IN80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80,ESCK80
+F80TAB      DA    KIN80,IN80,ESCK80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80
 
 * ACT80: firmware on, hooks to BASICIN/BASICOUT, 80 columns.
 ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.001)
@@ -196,7 +197,6 @@ FOUT80      PHX
             LDA   #$08              ; OUT80: b3 of $04FB off
             TRB   M80
             LDA   $0104,X
-            LDX   #F_OUT*2          ; X as WRAP80 leaves it for the call
             JSR   OUT80A
             PHP                     ; the call's C and V
             LDA   CH                ; SYNCOUT
@@ -229,13 +229,13 @@ INIT80      PHA
             JSR   ACT80
             PLA
             BNE   OUT80S
-            PLA                     ; IN80 uses A (40 columns)
+            PLA                     ; IN80 uses A (40 columns) and Y, the
+            LDY   CH                ;   column (0 after ACT80's clear)
             JMP   IN80
 
-* OUT80: A through the firmware.  Returns A unchanged.
+* OUT80S: the A on the stack through the firmware.  Returns it unchanged.
 * BASIC output clears b3 of $04FB first: $FF (reset, ESC ctrl-Q) becomes
 * $F7, an active $01 stays (text80.basicout.entry.001 answer 3).
-OUT80       PHA
 OUT80S      LDA   #$08
             TRB   M80
             PLA
@@ -253,10 +253,13 @@ OUT80A      ORA   #$80
             DEX
             BPL   :find
 :none       RTS                     ; not a control the firmware knows
-:hit        CPX   #4                ; the first four act even when
-            BCC   C80GO             ;   ESC ctrl-D has turned controls off
-            LDA   M80               ; (the callers keep A; C stays 1)
-            AND   #$20
+:hit        TXA                     ; the return (entry 0) and the last
+            BEQ   C80GO             ;   three act even when ESC ctrl-D has
+            CPX   #C80COUNT-3       ;   turned controls off
+            BCS   C80GO
+            LDA   #$20
+            BIT   M80
+            SEC                     ; (the callers keep A; C stays 1)
             BNE   :none
 C80GO       TXA
             ASL
@@ -285,24 +288,29 @@ SCRCODE     BIT   INVFLG
 :done       RTS
 
 * The controls of both rule sets, one table.  BASIC output searches entries
-* 19 down to 0; Pascal's PWRITE 28 down to P80LOW, so it meets its own
+* 19 down to 0; Pascal's PWRITE P80TOP down to P80LOW, so it meets its own
 * entries first (its CR, and ctrl-V/W the other way round) and never the
 * BASIC-only ones.  Index 0 stays $8D: an unknown control's C is from the
-* compare with it.
-C80CHARS    DB    $8D,$8A,$88,$87                     ; 0-3: act even when off
-            DB    $91,$92,$95                         ; 4-6: BASIC only
-            DB    $98,$9B                             ; 7-8: both (basic.corpus.015 answer 3)
-            DB    $8B,$8C,$8E,$8F,$99,$9A,$9C,$9D,$9F ; 9-17: both
-            DB    $96,$97                             ; 18-19: BASIC's
-            DB    $85,$86,$8D,$96,$97,$9E,$87,$88,$8A ; 20-28: Pascal's
+* compare with it.  The escape codes' actions follow (E80MAP names them
+* all by their entry here); no character reaches those three.
+C80CHARS    DB    $8D                                 ; 0: BASIC's return
+            DB    $91,$92,$95                         ; 1-3: BASIC only
+            DB    $96,$97                             ; 4-5: BASIC's
+            DB    $98,$9B                             ; 6-7: both (basic.corpus.015 answer 3)
+            DB    $8B,$8C,$8E,$8F,$99,$9A,$9C,$9D,$9F ; 8-16: both
+            DB    $8A,$88,$87                         ; 17-19: both; act even when off
+            DB    $85,$86,$8D,$96,$97,$9E             ; 20-25: Pascal's
 C80COUNT    EQU   20
-P80TOP      EQU   28
-P80LOW      EQU   7
-C80TAB      DA    CR80,LINEFEED,BACKSP,BELL1_I
-            DA    SET40,SET80R,QUIT80,MTOFF80,MTON80
-            DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
+P80TOP      EQU   25
+P80LOW      EQU   6
+C80TAB      DA    CR80
+            DA    SET40,SET80R,QUIT80
             DA    SCROLLDN,SCRLVT
-            DA    PCURSHOW,PCURHIDE,PCR,SCRLVT,SCROLLDN,PGOTO,BELL1_I,BACKSP,LINEFEED
+            DA    MTOFF80,MTON80
+            DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
+            DA    LINEFEED,BACKSP,BELL1_I
+            DA    PCURSHOW,PCURHIDE,PCR,SCRLVT,SCROLLDN,PGOTO
+            DA    ESCQ80,CTLOFF80,CTLON80             ; 26-28: escape codes only
 
 * CR80: return; a ctrl-S waiting at the keyboard stops output until the next
 * key (Table 3-3b).  A ctrl-C that ends the stop stays for the program.
@@ -320,10 +328,7 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
 :cr         JMP   NEWLINE
 
 * (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
-* the M80 bits: M80SET, M80CLR below)
-HOMECUR     STZ   CH
-            LDA   WNDTOP
-            JMP   TABV  
+* the M80 bits: M80SET, M80CLR below; HOMECUR is in the $C3 page, c3page.s)
 
 * ---- input (BASICIN) ---------------------------------------------------------
 
@@ -332,10 +337,10 @@ HOMECUR     STZ   CH
 * 7 set.  Stirs RNDL/RNDH while waiting, like KEYIN.
 IN80        BIT   M80               ; the firmware off (b7 of $04FB set: PR#0
             BPL   :on               ;   was given, or a program came here):
-            LDY   #<KEYIN           ;   the Monitor's input from the next key
-            STY   KSWL              ;   on (text80.window.002 answer 1,
-            LDY   #>KEYIN           ;   text80.esc.hooked.001 answer 4); this
-            STY   KSWH              ;   key is still read here
+            LDX   #<KEYIN           ;   the Monitor's input from the next key
+            STX   KSWL              ;   on (text80.window.002 answer 1,
+            LDX   #>KEYIN           ;   text80.esc.hooked.001 answer 4); this
+            STX   KSWH              ;   key is still read here (Y: the column)
 :on         BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
             BMI   IN80K             ;   is in the cell; A is its character
             LDY   CH
@@ -345,35 +350,59 @@ IN80K       LDA   #$20              ; inverse space
             SEC                     ;   (text80.esc.end.001 answer 1); C set
             RTS                     ;   (text80.basicin.entry.001 answer 2)
 
-* GETKEY80: show cursor code A at CH, wait for a key, restore the cell.
+* GETKEY80: show cursor code A in the cursor's cell, column Y (as WRAP80
+* gives it), wait for a key, restore the cell.  On the 80-column display CH
+* is not touched while it waits: 0 at a prompt (text80.window.002 answer 3,
+* text80.esc.hooked.001 answer 2).  Afterwards CH is the column, as inside
+* every other call, for the escape actions and for the column out.
 * Sets b3 of $04FB and leaves it: $09 at a prompt (text80.holes.002 answer
 * 2), $FF stays $FF (text80.basicin.entry.001 answer 3).  The next output
 * clears it (OUT80S, FOUT80).  Until then it tells RDCHAR that the firmware
 * read the key, whatever the input hook points at (ESCKEY, text40.s).
 GETKEY80    TAX                     ; the cursor code
-            LDY   CH
             JSR   LOADCELL
             PHA                     ; the cell
             LDA   #$08
             TSB   M80
-:wait       TXA                     ; the code into the cell, steady, and
-            JSR   KEYWAIT           ;   the Monitor's wait (io.s): C=1 a key
+            TXA
+GETWAIT     JSR   STORECELL         ; the code into the cell, steady
+            PHY
+:wait       JSR   KEYPOLL           ; the Monitor's wait (io.s): C=1 a key
             BCC   :wait
+            PLY
+            STY   CH
             JMP   KEYGOT            ; the cell back, the key (io.s)
+
+* KIN80: the Monitor's key input (KEYIN, $FD1B) on the 80-column display,
+* where its own cursor would be in the wrong cell (text80.quit.001 answer
+* 6): the cursor's cell ($057B, after a CH the Monitor's escape moves
+* changed: WRAP80) shows in its inverse form, steady; CH is as it was while
+* it waits and 0 after the key.  $04FB is not touched: b3 stays clear and
+* escape mode stays the Monitor's own (text80.esc.hooked.001 answer 3).
+* (The inverse form is PCTOG's; the measured cells held a space and a
+* backslash, $20 and $1C.)
+KIN80       JSR   LOADCELL
+            PHA                     ; the cell
+            JSR   PCINV             ; its inverse form
+            BRA   GETWAIT
 
 * One table and one search serve both escape modes.
 * XESCAPE (HCALLX $04): the Monitor's own, for ESCKEY (text40.s) when the
 * firmware did not read the key: act on the code in Y.  The firmware's own
-* codes and the arrow keys are no codes there: Y = $FF, and the search
-* starts below the arrows.  The actions are the display's, in $F800-$FFFF.
+* codes and the arrow keys are no codes there: the search starts below the
+* arrows, and Y = $F7 stands for $04FB, bit 7 set (its own codes do
+* nothing) and bit 3 clear (ESC ctrl-Q neither: ESCK80's alone).  The
+* actions are the display's, in $F800-$FFFF.
 XESCAPE     TYA
-            LDY   #$FF
+            LDY   #$F7              ; (b7 set, b3 clear: not ESCK80's)
             LDX   #E80STD-1
             BRA   ESCUP
 * ESCK80: one key of the firmware's escape mode, for RDCHAR (through ESC3):
-* the '+' cursor, the key, its action.  Y = $04FB: with b7 set (the
-* firmware off, or Pascal's) its own codes do nothing
-* (text80.esc.hooked.001 answer 4).
+* the '+' cursor, the key, its action.  Y = $04FB, b3 set by the key wait:
+* with b7 set (the firmware off, or Pascal's) its own codes do nothing
+* (text80.esc.hooked.001 answer 4), but for ESC ctrl-Q, which clears b3
+* ($FF becomes $F7, $89 $81) and leaves a backslash in the cursor's cell,
+* the cursor where it was and the line as it was (text80.quit.001 answer 5).
 ESCK80      LDA   #$2B              ; inverse '+'
             JSR   GETKEY80
             LDY   M80
@@ -390,25 +419,30 @@ ESCFIND     CMP   E80CHARS,X
 :hit        CPX   #E80OWN           ; one of the firmware's own: not with
             BCS   :act              ;   Y's b7 set
             TYA
-            BMI   :none
+            BPL   :act
+            CPX   #2                ; ESC ctrl-Q
+            BNE   :none
+            AND   #$08
+            BEQ   :none             ; (the Monitor's escape: XESCAPE's Y)
+            TRB   M80               ; b3 clear: $FF becomes $F7
+            LDA   #$DC              ; the backslash
+            LDY   CH
+            JSR   STORECELL
+            CLC                     ; escape mode ends (STORECELL sets C on
+            RTS                     ;   the 80-column display)
 :act        PHX
-            TXA
-            CPX   #E80STAY          ; a move key: entry (X AND 3) + 8, the
-            BCC   :tab              ;   ESC A-D action it shares
-            AND   #$03
-            ORA   #$08
-:tab        ASL
+            LDA   E80MAP,X          ; its action, an entry of C80TAB
             TAX
-            JSR   :go
+            JSR   C80GO
             PLX
             CPX   #E80STAY          ; C=1: a cursor move, escape mode stays
             RTS
-:go         JMP   (E80TAB,X)
 
-* Order matters.  0-4 are the firmware's own (below E80OWN); A-D sit at a
-* multiple of four for the move keys' sum; entries before E80STAY end
-* escape mode and the moves from E80STAY on keep it; the arrows, last, are
-* the firmware's only (the Monitor's search starts at E80STD-1).
+* Order matters.  0-4 are the firmware's own (below E80OWN; the column out
+* knows ESC 8 as 1, WRAP80, and ESC80 ESC ctrl-Q as 2); entries before
+* E80STAY end escape mode and the moves from E80STAY on keep it; the
+* arrows, last, are the firmware's only (the Monitor's search starts at
+* E80STD-1).
 E80CHARS    DB    $B4,$B8,$91,$84,$85     ; 4 8 ctrl-Q ctrl-D ctrl-E
             ASC   "@EF"
             ASC   "ABCD"                  ; right, left, down, up, once
@@ -418,9 +452,11 @@ E80COUNT    EQU   20
 E80STD      EQU   16
 E80OWN      EQU   5
 E80STAY     EQU   12
-E80TAB      DA    SET40,SET80R,ESCQ80,CTLOFF80,CTLON80
-            DA    HOME_I,CLREOL,CLREOP_I
-            DA    ADVANCE,BACKSP,LINEFEED,UPLINE
+E80MAP      DB    1,2,26,27,28            ; SET40 SET80R ESCQ80 CTLOFF80 CTLON80
+            DB    9,15,8                  ; HOME_I CLREOL CLREOP_I
+            DB    14,18,17,16             ; ADVANCE BACKSP LINEFEED UPLINE
+            DB    14,18,17,16
+            DB    14,18,17,16
 
 * ---- Pascal 1.1 entries (Tables 3-9, 3-10, 6-7) --------------------------------
 * In: A.  Out: A, X = error code (0), C for PSTATUS.
@@ -571,7 +607,7 @@ PCURTOG     LDA   #$10
 * $00-$1F/$C0-$DF and $40-$5F/$80-$9F by bits 7 and 6.
 PCTOG       LDY   CH
             JSR   LOADCELL
-            BIT   #$20
+PCINV       BIT   #$20              ; (KIN80: A, and the cell in column Y)
             BNE   :b7
             EOR   #$40
 :b7         EOR   #$80

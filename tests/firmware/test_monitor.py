@@ -10,6 +10,7 @@ import unittest
 from harness.machine import (HOOK_STOP, RETURNED, TRAP_UNSUPPORTED,
                              WAITING_FOR_KEY, Machine)
 
+from harness.conformance import openii_only
 from .test_firmware import CH, CV, INVFLG, row_base, text_machine
 
 SAVEA = 0x45
@@ -107,6 +108,14 @@ class TestStoreMoveVerify(unittest.TestCase):
         self.m.poke(0x300, [1, 2, 3, 4])
         type_line(self.m, "400<300.303M")
         self.assertEqual(self.m.peek(0x400, 4), bytes([1, 2, 3, 4]))
+
+    @openii_only("after a command of the table the mode is none again: a number after it on the line is opened, "
+                 "not stored (not measured)")
+    def test_a_number_after_g_is_opened_not_stored(self):
+        self.m.poke(0x320, [0x77])
+        type_line(self.m, "300:60 300G 320")              # store an RTS, run it, then look at $0320
+        self.assertEqual(after(self.m, "300:60 300G 320")[:2], ["0320- 77", "*"])
+        self.assertEqual(self.m.peek(0x300, 2)[:1], b"\x60")
 
     def test_move_into_its_own_source_replicates(self):
         # The documented pattern fill: dest = source + 1 copies the first byte on.
@@ -277,6 +286,15 @@ class TestSearch(unittest.TestCase):
         out = after(m, "310.31CS")
         self.assertEqual(out[:5], ["", "0310-", "0317-", "0319-", "031C-"])
         self.assertEqual(lines(m)[m.peek(CV)[0]], "*", "the prompt right below the last row")
+
+    @openii_only('a range that begins with the dot ("V<.A2S") goes on from A1: not measured')
+    def test_a_range_from_the_dot(self):
+        m = monitor()
+        type_line(m, "310:11 22 33 44 00 FF 22 11 44 33")
+        type_line(m, "30E")
+        type_line(m, "2211<.31FS")
+        self.assertEqual(after(m, "2211<.31FS")[:3], ["", "0310-", "*"])
+        self.assertEqual(m.peek(0x3C, 2), b"\x20\x03")
 
     def test_a1_s_checks_one_address(self):
         m = monitor()
@@ -836,6 +854,13 @@ class TestMiniAssembler(unittest.TestCase):
         self.assertEqual(self.caret(m, " BNE 0385"), 9, "+128: out of reach")
         self.assertEqual(self.caret(m, " BNE 0287"), 9, "-129: out of reach")
         self.assertEqual(m.peek(0x3A, 2), b"\x06\x03")
+
+    @openii_only("an operand with no number in it: the caret where the number should start (not measured)")
+    def test_the_caret_with_no_number(self):
+        m, _ = self.mini("300:LDA #01", " LDA Q", " LDA #", " INX")
+        self.assertEqual(self.caret(m, " LDA Q"), 6)
+        self.assertEqual(self.caret(m, " LDA #"), 7)
+        self.assertEqual(m.peek(0x0300, 4), b"\xA9\x01\xE8\x55")
 
     def test_address_alone_moves_the_address(self):
         m, _ = self.mini("310:", " RTS")

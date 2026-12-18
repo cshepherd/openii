@@ -155,6 +155,23 @@ class TestEscapeWithTheHooksAnywhere(unittest.TestCase):
             self.assertEqual((at(s.m), display(s.m), hooks(s.m), rows(s.m, True)), was)
             self.assertEqual(under(s.m), INVERSE_SPACE)
 
+    def test_ch_reads_0_while_it_waits_but_after_esc_8(self):
+        # answer 2: "from the prompt at CH 0, $057B 1"; the moves change
+        # $057B and CH stays 0; ESC 8 leaves CH 1 and $057B 1
+        for _, start in self.each():
+            s = start()
+            self.assertEqual((s.m.peek(CH)[0], at(s.m)[0]), (0, 1))
+            press(s, ESC)
+            self.assertEqual((s.m.peek(CH)[0], at(s.m)[0]), (0, 1))
+            for key, x in ((b"J", 0), (b"K", 2), (b"I", 1), (b"M", 1), (b"A", 2), (b"B", 0), (b"C", 1), (b"D", 1),
+                           (b"E", 1), (b"F", 1), (b"@", 0), (b"K ", 2)):
+                s = press(start(), ESC + key)
+                self.assertEqual((s.m.peek(CH)[0], at(s.m)[0]), (0, x), key)
+            s = press(start(), ESC + b"8")
+            self.assertEqual((s.m.peek(CH)[0], at(s.m)[0]), (1, 1))
+            press(s, b"X")                      # and the next character goes where the cursor is
+            self.assertEqual((rows(s.m, True)[at(s.m)[1]], s.m.peek(CH)[0], at(s.m)[0]), ("]X", 0, 2))
+
     def test_esc_4_gives_40_columns_and_keeps_the_hooks(self):
         # answer 2: WNDWDTH $28, 80COL and 80STORE off, CH 1, $057B 1, the row kept
         for _, start in self.each():
@@ -195,8 +212,8 @@ class TestEscapeWithTheHooksAnywhere(unittest.TestCase):
 
 class TestTheMonitorsInputHook(unittest.TestCase):
     """Answer 3: with the input hook at the Monitor's keyboard input and the
-    output left with the firmware, escape mode is the Monitor's own.  ($057B
-    after ESC J there, $4F on the reference, is not matched: it stays 1.)"""
+    output left with the firmware, escape mode is the Monitor's own.  (Its
+    cursor, and $057B after each key, are in TestTheMonitorsKeyInputIn80Columns.)"""
 
     def start(self) -> Session:
         return wide(MONITOR_INPUT)
@@ -234,12 +251,146 @@ class TestTheMonitorsInputHook(unittest.TestCase):
         self.assertEqual(set(cells(s.m, True)[1:80]), {0xA0})
 
 
+class TestTheMonitorsKeyInputIn80Columns(unittest.TestCase):
+    """text80.quit.001 answer 6: the Monitor's keyboard input ($FD1B) as the
+    input hook with 80 columns on.  Its cursor is in the 80-column cursor's
+    cell, steady; escape mode is the Monitor's own, whose moves go by CH,
+    which reads 0 after every key: left goes to column 79 of the row above,
+    right to column 1."""
+
+    def start(self) -> Session:
+        s = wide(MONITOR_INPUT)
+        self.assertEqual((s.m.peek(CH)[0], at(s.m), s.m.peek(M80)[0], hooks(s.m)[4:]), (0, (1, 3), 0x01, "1bfd"))
+        return s
+
+    def test_the_cursor_is_in_the_80_column_cell_and_steady(self):
+        s = self.start()
+        self.assertEqual(s.m.bus.main[0x0580], INVERSE_SPACE)        # row 3, column 1
+        text = bytes(s.m.bus.main[0x0400:0x0800]), bytes(s.m.bus.aux[0x0400:0x0800])
+        for _ in range(40):                                          # two seconds
+            s.m.run(50_000, stop_when_waiting=False)
+            self.assertEqual((bytes(s.m.bus.main[0x0400:0x0800]), bytes(s.m.bus.aux[0x0400:0x0800])), text)
+        self.assertEqual(text[1][0x0580 - 0x0400], 0xDD)             # column 0, the prompt, untouched
+
+    def test_ch_057b_and_cv_after_each_key(self):
+        for key, want in {b"I": (0, 1, 2), b"J": (0x4F, 0x4F, 2), b"K": (1, 1, 3), b"M": (0, 1, 4),
+                          b"A": (1, 1, 3), b"B": (0x4F, 0x4F, 2), b"C": (0, 1, 4), b"D": (0, 1, 2),
+                          b"E": (0, 1, 3), b"F": (0, 1, 3), b"@": (0, 0, 0)}.items():
+            s = press(self.start(), ESC + key)
+            self.assertEqual((s.m.peek(CH)[0],) + at(s.m), want, key)
+            self.assertEqual((under(s.m), s.m.peek(M80)[0]), (INVERSE_SPACE, 0x01), key)
+            self.assertNotIn(0xFF, cells(s.m, True), key)            # no 40-column cursor anywhere
+
+    def test_the_cursors_cell_moves_with_them(self):
+        for key in (b"J", b"B"):
+            s = press(self.start(), ESC + key)
+            self.assertEqual((s.m.bus.main[0x0527], s.m.bus.main[0x0580]), (INVERSE_SPACE, 0xA0), key)   # row 2, column 79
+        s = press(self.start(), ESC + b"@")
+        self.assertEqual(s.m.bus.aux[0x0400], INVERSE_SPACE)                                            # row 0, column 0
+        self.assertEqual(set(cells(s.m, True)[1:]), {0xA0})
+
+    def test_a_key_after_esc_j_is_not_entered(self):
+        s = press(self.start(), ESC + b"JX")
+        self.assertNotIn(0xD8, cells(s.m, True))
+        self.assertEqual(((s.m.peek(CH)[0],) + at(s.m), s.m.bus.main[0x0527]), ((0, 0x4F, 2), INVERSE_SPACE))
+
+    def test_esc_shows_no_plus(self):
+        s = press(self.start(), ESC)
+        self.assertEqual((under(s.m), s.m.peek(M80)[0]), (INVERSE_SPACE, 0x01))
+
+
+class TestEscEAndEscF(unittest.TestCase):
+    """The manual's two clears (TRM87, the escape codes): ESC E from the
+    cursor to the end of its line, ESC F from the cursor to the end of the
+    window.  The Monitor's own escape mode in 40 columns and the firmware's
+    in 80: one table serves both."""
+
+    TEXT = 'PRINT "ABCDEF": PRINT "GHIJKL"'
+
+    def over_the_b(self, start):
+        s = start()
+        wide_ = display(s.m)[0] == 0x50
+        up = s.m.peek(CV)[0] - rows(s.m, wide_).index("ABCDEF")
+        press(s, ESC + b"I" * up)                 # I stays in escape mode: column 1 of that row
+        return s, wide_, s.m.peek(CV)[0]
+
+    def test_e_clears_the_line_and_f_the_rows_below_too(self):
+        for name, start in (("40 columns", lambda: prompt(self.TEXT)), ("80 columns", lambda: wide(self.TEXT))):
+            with self.subTest(name):
+                s, w, y = self.over_the_b(start)
+                press(s, b"E")
+                r = rows(s.m, w)
+                self.assertEqual((r[y][:1], "B" in r[y], r[y + 1], [x for x in r[y + 2:] if x.strip()]),
+                                 ("A", False, "GHIJKL", ["]"]))
+                s, w, y = self.over_the_b(start)
+                press(s, b"F")
+                r = rows(s.m, w)
+                self.assertEqual((r[y][:1], "B" in r[y], [x for x in r[y + 1:] if x.strip()]), ("A", False, []))
+
+
+class TestEscCtrlQWithBit7Set(unittest.TestCase):
+    """text80.quit.001 answer 5: $04FB poked to $FF (or $F7) with 80 columns
+    on.  The next prompt reads $FF and the input hook is the Monitor's; the
+    firmware's escape mode still answers, and of its own codes only ESC
+    ctrl-Q does anything: $04FB becomes $F7 and a backslash is left in the
+    cursor's cell.  After that escape mode is the Monitor's own."""
+
+    def each(self):
+        for poke in (255, 247):
+            with self.subTest(poke=poke):
+                yield lambda poke=poke: wide(f"POKE 1275,{poke}")
+
+    def test_04fb_stays_ff_after_every_other_key(self):
+        for start in self.each():
+            s = start()
+            y = s.m.peek(CV)[0]
+            self.assertEqual((s.m.peek(M80)[0], hooks(s.m), s.m.peek(CH)[0], at(s.m)), (0xFF, "07c31bfd", 0, (1, y)))
+            for key, ch, x in ((b"4", 0, 1), (b"8", 1, 1), (b"A", 0, 2), (b"E", 0, 1), (b"\x04", 0, 1),
+                               (b"J ", 0, 0), (b"X", 0, 1)):
+                s = press(start(), ESC + key)
+                self.assertEqual((s.m.peek(M80)[0], display(s.m), s.m.peek(CH)[0], at(s.m)),
+                                 (0xFF, (0x50, True, True), ch, (x, y)), key)
+
+    def test_esc_ctrl_q_leaves_f7_and_a_backslash_under_the_cursor(self):
+        for start in self.each():
+            s = start()
+            y, was = s.m.peek(CV)[0], hooks(s.m)
+            cell = row_base(y)                                        # column 1 of the prompt row: main memory
+            press(s, ESC + b"\x11")
+            self.assertEqual((s.m.peek(M80)[0], display(s.m), hooks(s.m)), (0xF7, (0x50, True, True), was))
+            self.assertEqual((s.m.peek(CH)[0], at(s.m)), (0, (1, y)))
+            self.assertEqual((s.m.bus.aux[cell], s.m.bus.main[cell]), (0xDD, 0x1C))   # ']', an inverse backslash
+            for _ in range(40):                                       # it does not change while waiting
+                s.m.run(50_000, stop_when_waiting=False)
+                self.assertEqual(s.m.bus.main[cell], 0x1C)
+
+    def test_then_escape_mode_is_the_monitors(self):
+        for start in self.each():
+            s = start()
+            y = s.m.peek(CV)[0]
+            cell = row_base(y)
+            press(s, ESC + b"\x11")
+            press(s, ESC)                                             # no '+': the same cell keeps $1C
+            self.assertNotIn(PLUS, cells(s.m, True))
+            self.assertEqual((s.m.bus.main[cell], s.m.peek(M80)[0]), (0x1C, 0xF7))
+            press(s, b"J")                                            # CH and $057B to $4F on the row above
+            self.assertEqual(((s.m.peek(CH)[0],) + at(s.m), s.m.peek(M80)[0]), ((0x4F, 0x4F, y - 1), 0xF7))
+            self.assertEqual((s.m.bus.main[row_base(y - 1) + 39], s.m.bus.main[cell]), (INVERSE_SPACE, BACKSLASH))
+            press(s, b" ")
+            self.assertEqual((s.m.peek(M80)[0], s.m.bus.main[cell]), (0xF7, BACKSLASH))
+
+    def test_poked_to_81(self):
+        # text80.esc.hooked.001 answer 4: $89 at the prompt, $81 after ESC ctrl-Q
+        s = wide("POKE 1275,129")
+        self.assertEqual(s.m.peek(M80)[0], 0x89)
+        press(s, ESC + b"\x11")
+        self.assertEqual((s.m.peek(M80)[0], display(s.m)), (0x81, (0x50, True, True)))
+
+
 class TestTheModeByteFromOutside(unittest.TestCase):
     """Answer 4: what $04FB and the 80-column switch change.  (The input
-    hook's way back to the Monitor's is in TestPr0LeavesTheFirmware.)  Not
-    matched, and not asserted: after ESC ctrl-Q with bit 7 set the
-    reference's $04FB reads $F7 or $81, bit 3 clear, where OpenII's reads
-    $FF or $89; asked in text80.quit.001."""
+    hook's way back to the Monitor's is in TestPr0LeavesTheFirmware; ESC
+    ctrl-Q with bit 7 set is in TestEscCtrlQWithBit7Set.)"""
 
     def test_bit_7_set_only_the_firmwares_own_keys_stop(self):
         for poke, waiting in ((255, 0xFF), (247, 0xFF), (129, 0x89)):
@@ -509,14 +660,13 @@ class TestPr0LeavesTheFirmware(unittest.TestCase):
 class TestIn0KeepsTheFirmwaresInput(unittest.TestCase):
     """text80.window.002 answer 3 and text80.quit.001 answer 4(c), (d): with
     the firmware on, IN#0 and the Monitor's 0 ctrl-K point the input hook at
-    the firmware's input, $C305, and change nothing else.  (CH at the prompt
-    is not asserted: the firmware's key wait holds the column there.)"""
+    the firmware's input, $C305, and change nothing else."""
 
     def test_in0_alone(self):
         s = prompt("PR#3", "IN#0" + INSIDE)
         self.assertEqual(inside(s.m), (0x50, 0x01, True, "07c305c3"))
-        self.assertEqual((s.m.peek(WINDOW, 4).hex(), s.m.peek(CV)[0], s.m.peek(0x28, 2).hex(), hooks(s.m)),
-                         ("00500018", 4, "0006", "07c305c3"))
+        self.assertEqual((s.m.peek(WINDOW, 4).hex(), s.m.peek(CH)[0], s.m.peek(CV)[0], s.m.peek(0x28, 2).hex(), hooks(s.m)),
+                         ("00500018", 0, 4, "0006", "07c305c3"))
         self.assertEqual((holes(s.m), switches(s.m)), ((0x00, 0x09, 0x01, 0x04), (True, True, True)))
         r = rows(prompt("PR#3", "IN#0").m, True)        # the screen stays as it was, in 80 columns
         self.assertEqual(r[r.index("]IN#0"):][:3], ["]IN#0", "", "]"])
@@ -778,6 +928,44 @@ class TestOpeniisOwn(unittest.TestCase):
             self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0]), was, key)
             s = press(wide(), ESC + key)         # the firmware's: a move, staying
             self.assertEqual(under(s.m), PLUS, key)
+
+    @openii_only("$047B after the firmware's ESC 8 is the column, as CH is: only CH and $057B were measured there")
+    def test_047b_after_esc_8(self):
+        s = press(wide(), ESC + b"8")
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(0x047B)[0], at(s.m)[0]), (1, 1, 1))
+
+    @openii_only("the Monitor's cursor in 80 columns is the cell's inverse form whatever it holds: "
+                 "measured over a space and a backslash only (text80.quit.001 answers 5, 6)")
+    def test_the_monitors_80_column_cursor_over_a_letter(self):
+        for typed, cursor in ((b"A", 0x01), (b"b", 0x62), (b"5", 0x35)):
+            s = press(wide(MONITOR_INPUT), typed + ESC + b"K")          # right from CH 0: over column 1
+            self.assertEqual(((s.m.peek(CH)[0],) + at(s.m), s.m.bus.main[0x0580]), ((1, 1, 3), cursor), typed)
+            press(s, b"C")                                              # down a row: the character comes back
+            self.assertEqual((at(s.m), s.m.bus.main[0x0580]), ((1, 4), typed[0] | 0x80), typed)
+
+    @openii_only("with a card's ROM switched in at $C300 the Monitor's key input keeps its own cursor in 80 columns: "
+                 "the firmware is not reachable there, and nothing is measured")
+    def test_keyin_with_a_slot_3_cards_rom_in(self):
+        s = wide()
+        s.m.bus.sw.slotc3rom = True
+        s.m.bus.type_keys(b"Q")
+        r = s.m.call("KEYIN", a=0xA0, trampoline=0x0310, max_cycles=2_000_000)
+        self.assertEqual((r.outcome, r.a, s.m.bus.sw.slotc3rom), ("RETURNED", 0xD1, True))
+
+    @openii_only("ESC ctrl-Q is no code of the Monitor's own escape mode, in 40 columns or with its key input in 80: not measured")
+    def test_esc_ctrl_q_is_the_firmwares_only(self):
+        s = prompt()                                 # 40 columns, the firmware never on
+        was = s.m.peek(CH)[0], s.m.peek(CV)[0], s.m.peek(M80)[0], hooks(s.m), cells(s.m, False).count(BACKSLASH)
+        press(s, ESC + b"\x11")
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0], s.m.peek(M80)[0], hooks(s.m), cells(s.m, False).count(BACKSLASH)), was)
+        s = wide(MONITOR_INPUT)                      # 80 columns, $04FB $01, the Monitor's key input
+        was = cells(s.m, True), s.m.peek(M80)[0], at(s.m), display(s.m), hooks(s.m)
+        press(s, ESC + b"\x11")
+        self.assertEqual((cells(s.m, True), s.m.peek(M80)[0], at(s.m), display(s.m), hooks(s.m)), was)
+        s = press(wide("POKE 1275,255"), ESC + b"\x11")   # $F7 now, the Monitor's escape mode: a second one
+        was = cells(s.m, True), s.m.peek(M80)[0], at(s.m), display(s.m), hooks(s.m)
+        press(s, ESC + b"\x11")
+        self.assertEqual((cells(s.m, True), s.m.peek(M80)[0], at(s.m), display(s.m), hooks(s.m)), was)
 
     @openii_only("after reset ($04FB $FF, 40 columns) escape mode is the Monitor's, its keys through the input hook")
     def test_40_columns_after_reset_is_the_monitors(self):

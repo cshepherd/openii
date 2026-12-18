@@ -375,13 +375,12 @@ PUTCTRL     ORA   #$80
             BEQ   NEWLINE
             CMP   #CHR_LF
             BEQ   LINEFEED
+            CMP   #CHR_BELL
+            BEQ   :bell
             CMP   #CHR_BS
-            BNE   :bell
+            BNE   PUTRTS            ; (C is the same from either compare)
             JMP   BACKSP            ; ($FC10)
-:bell       CMP   #CHR_BELL
-            BNE   :rts
-            JMP   BELL1_I           ; ($FBE2)
-:rts        RTS
+:bell       JMP   BELL1_I           ; ($FBE2)
 
 * NEWLINE: column 0 of the next line, scrolling at the window bottom.
 NEWLINE     STZ   CH
@@ -398,7 +397,7 @@ LFCHK       LDA   CV
 SCRLVT      JSR   SCROLL
             JSR   VTAB_I
             SEC
-            RTS
+PUTRTS      RTS
 LFVTAB      JMP   VTAB_I
 
 * (UPLINE and BACKSP, the cursor up and left, are at $FC1A and $FC10.)

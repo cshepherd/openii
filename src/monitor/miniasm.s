@@ -29,6 +29,8 @@
 *==============================================================================
 
 * MINIC: the line in INBUF.  C=1 if it is empty (the mini-assembler ends).
+* The instruction at INBUF,Y is assembled at PCL/PCH in line (:ins on);
+* a line that is not stored ends at :cy with the caret's index in Y.
 MINIC       LDY   #0
             LDA   INBUF
             CMP   #CHR_CR
@@ -44,32 +46,7 @@ MINIC       LDY   #0
             LDA   A2H
             STA   PCH
             INY
-:ins        JSR   MASM
-            BCC   :err
-            JSR   XSPC3             ; as the reference shows it (answer 3):
-*                                     three spaces, up two rows, then L's
-            DEC   CV                ;   row over the typed line (its CR
-            DEC   CV                ;   first)
-            LDA   #1
-            JSR   LISTN
-            LDA   INSLEN
-            BNE   :done
-            JSR   XSPC3             ; no operand: three spaces more
-            BRA   :done
-:err0       LDA   #0
-:err        TAX                     ; spaces to the caret's column (the
-            INX                     ;   prompt is column 0), '^', the bell
-            JSR   XSPC
-            LDA   #"^"
-            JSR   XCOUT
-            LDA   #CHR_BELL
-            JSR   XCOUT
-:done       CLC
-:rts        RTS
-
-* MASM: assemble the instruction at INBUF,Y at PCL/PCH.  C=1 stored;
-* C=0 not, A = the caret's index.
-MASM        JSR   MSKIP
+:ins        JSR   MSKIP
             CMP   #CHR_CR
             BEQ   :cy               ; no mnemonic
             STY   A1L
@@ -101,16 +78,25 @@ MASM        JSR   MSKIP
             INY
 :num        JSR   MGETNUM
             BCS   :got
-:cy         TYA                     ; no number: the caret after it
+            DB    $2C               ; no number: the caret after it (steps
+*                                     over the LDY: BIT $00A0, RAM)
+:err0       LDY   #0                ; no "addr:": the caret at the start
+:cy         TYA                     ; not stored: spaces to the caret's
+            TAX                     ;   column (the prompt is column 0),
+            INX                     ;   '^', the bell
+            JSR   XSPC
+            LDA   #"^"
+            JSR   XCOUT
+            LDA   #CHR_BELL
+            JSR   XCOUT
             CLC
-            RTS
+:rts        RTS
 :imp        STX   A3H
 :got        STY   A3L
             STZ   A4H
             STZ   A1H
 :op         LDA   A1H
-            STA   INSOP
-            JSR   INSDSC            ; X: its mode (0 undefined)
+            JSR   INSDSA            ; X: its mode (0 undefined)
             LDA   OPPRE,X
             CMP   A3H
             BNE   :nx
@@ -138,11 +124,10 @@ MASM        JSR   MSKIP
             INY
             CPY   A4L
             BCC   :mc
-            LDA   INSLEN            ; one operand byte: a branch, or a
-            LSR                     ;   value below $100
+            LDA   INSMODE           ; its bit 0: one operand byte (INSLEN's):
+            LSR                     ;   a branch, or a value below $100
             BCC   :st
-            LDA   INSMODE
-            CMP   #$9D              ; relative (INSCODE)
+            CMP   #$4E              ; relative ($9D, INSCODE) halved
             BEQ   :rel
             LDA   A2H
             BEQ   :st
@@ -151,39 +136,44 @@ MASM        JSR   MSKIP
             LDY   A3L               ; none fitted
             LDA   A4H
             BEQ   :cy               ; no form: after the number
-:sc         LDA   INBUF,Y           ; else the last character
+            DEY                     ; else the last character: the one
+:sc         LDA   INBUF+1,Y         ;   before the CR
             CMP   #CHR_CR
-            BEQ   :lst
+            BEQ   :cy
             INY
             BRA   :sc
-:lst        DEY
-            BRA   :cy
 :rel        CLC                     ; the offset: target - PC - 2
             LDA   A2L
             SBC   PCL
             TAX
             LDA   A2H
-            SBC   PCH               ; A:X = target - PC - 1
-            CPX   #1                ; less one more
-            SBC   #0
-            DEX
-            CPX   #$80              ; in reach: high byte $00 with bit 7
-            ADC   #0                ;   clear, $FF with it set
+            SBC   PCH               ; A:X = target - PC - 1: the offset + 1
+            CPX   #$81              ; in reach: high byte $00 with X up to
+            ADC   #0                ;   $80, $FF with X from $81
             BNE   :nx
+            DEX                     ; the offset
             STX   A2L
 :st         LDY   INSLEN            ; opcode, operand: A1H, A2L, A2H
 :s          LDA   A1H,Y
             STA   (PCL),Y
             DEY
             BPL   :s
-            SEC
+            JSR   XSPC3             ; stored.  As the reference shows it
+*                                     (answer 3): three spaces, up two
+            DEC   CV                ;   rows, then L's row over the typed
+            DEC   CV                ;   line (its CR first)
+            LDA   #1
+            JSR   LISTN
+            LDA   INSLEN
+            BNE   :done
+            JSR   XSPC3             ; no operand: three spaces more
+:done       CLC
             RTS
 
 * MSKIP: Y past spaces in INBUF; A = the character there.  Here since
 * basic.corpus.001's $FB36 needed its room in $F800.
+MSKIPN      INY
 MSKIP       LDA   INBUF,Y
             CMP   #CHR_SPACE
-            BNE   :r
-            INY
-            BRA   MSKIP
-:r          RTS
+            BEQ   MSKIPN
+            RTS

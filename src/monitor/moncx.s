@@ -106,28 +106,23 @@ ICMD_END
             BRA   :none
 
 * CXPRIN: ctrl-P (X = 26) / ctrl-K (X = 28): output / input to slot n, the
-* number's low three bits (none: 0).  Slot n hooks $Cn00; slot 0 is the
-* built-in output (SETVID) or input (SETKBD).  Returns A = M_NONE.
+* number's low three bits (none: 0), by $FE95 or $FE8B: slot n hooks $Cn00,
+* slot 0 the screen or the keyboard (or what the 80-column firmware makes
+* of slot 0: XOUT, XINP in text80.s).  $3E takes the slot number, as from
+* any call of those two.  Returns A = M_NONE.
 CXPRIN      LDY   #0
             BCC   :have
             LDA   A2L
             AND   #$07
             TAY
 :have       TXA
-            AND   #$04
-            LSR
-            TAX                     ; 0 output (CSW), 2 input (KSW)
+            AND   #$04              ; ctrl-K
+            BNE   :in
             TYA
-            BEQ   :zero
-            ORA   #$C0
-            STA   CSWH,X
-            STZ   CSWL,X
+            JSR   OUTPORT
             BRA   :done
-:zero       TXA
-            BNE   :kbd
-            JSR   SETVID
-            BRA   :done
-:kbd        JSR   SETKBD
+:in         TYA
+            JSR   MON_FE8B
 :done       LDA   #M_NONE
             RTS
 
@@ -147,9 +142,8 @@ XDUMPTO     LDA   A1L
             LDA   A1L
             AND   #$07
             BNE   :byte
-:addr       JSR   XNEWOUT
-            LDX   #A1L
-            JSR   XPRXD
+:addr       JSR   XSHOWA1           ; a fresh line, "AAAA-", " XX"
+            BRA   XDUMPTO
 :byte       JSR   XPRBA1
             BRA   XDUMPTO
 :done       LDA   A1L

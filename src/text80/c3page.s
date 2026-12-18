@@ -17,24 +17,29 @@ C3MAIN      PHA
 :init       LDA   #F_INIT           ;   ends with V clear)
 C3WRAP      JMP   WRAP80
 
-* Pascal 1.1 entries: $C300 + the offsets at $C30D-$C310.
-PINIT3      PHA
-            LDA   #F_PINIT
-            BRA   C3WRAP
-PREAD3      PHA
-            LDA   #F_PREAD
-            BRA   C3WRAP
-PWRITE3     PHA
-            LDA   #F_PWRITE
-            BRA   C3WRAP
-PSTAT3      PHA
-            LDA   #F_PSTATUS
+* Pascal 1.1 entries: $C300 + the offsets at $C30D-$C310, and ESC3: RDCHAR's
+* escape key while the firmware has the keyboard.  The function code goes
+* through X, which none of them keeps: a Pascal call returns its own X, and
+* RDCHAR saves its X around ESCKEY.  Each $2C steps over the next LDX (BIT
+* of a RAM address: $85A2 to $87A2, $02A2).
+PINIT3      LDX   #F_PINIT
+            DB    $2C
+PREAD3      LDX   #F_PREAD
+            DB    $2C
+PWRITE3     LDX   #F_PWRITE
+            DB    $2C
+PSTAT3      LDX   #F_PSTATUS
+            DB    $2C
+ESC3        LDX   #F_ESC
+            PHA
+            TXA
             BRA   C3WRAP
 
-* ESC3: RDCHAR's escape key while the firmware has the keyboard.
-ESC3        PHA
-            LDA   #F_ESC
-            BRA   C3WRAP
+* HOMECUR: the firmware's ctrl-Y, the cursor to the window's top left
+* (C80TAB, text80.s; here for the room).
+HOMECUR     STZ   CH
+            LDA   WNDTOP
+            JMP   TABV
 
 * IRQ3: the CPU's IRQ/BRK vector.  The enhanced IIe's vector points into the
 * $C3 page (TRM87 p.156) because programs copy $FFFE into language-card RAM

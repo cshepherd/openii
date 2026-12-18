@@ -20,22 +20,19 @@ LISTN       PHA
             JSR   XCRXD
             JSR   XSPC3
             JSR   XLDPC0            ; the opcode, as the user's memory has it
-            STA   INSOP
-            JSR   INSDSC            ; INSLEN, INSMODE; X = the mode's number
+            JSR   INSDSA            ; INSLEN, INSMODE; X = the mode's number
             PHX                     ; (INSDSC leaves Y = 0)
-:byte       CPY   INSLEN            ; the bytes field: 3 x (two digits and
-            BEQ   :hex              ;   a space, or three spaces), then 3
-            BCS   :none             ;   more spaces: 12 columns
-:hex        JSR   XLDPC
+:byte       JSR   XLDPC             ; the bytes: two digits and a space each
             JSR   XHEX
             LDX   #1
-            DB    $2C               ; (skips the LDX: BIT $03A2, RAM)
-:none       LDX   #3
             JSR   XSPC
+            CPY   INSLEN
             INY
-            CPY   #3
             BCC   :byte
-            JSR   XSPC3
+:pad        JSR   XSPC3             ; three spaces for each byte there is
+            INY                     ;   not, and three more: 12 columns
+            CPY   #4
+            BCC   :pad
             JSR   MNOF              ; the mnemonic ($80, ???, if undefined)
             LDY   #3
 :mn         LDA   MNTXT,X
@@ -54,16 +51,16 @@ LISTN       PHA
             JSR   XCOUT
 :dol        LDA   #$A4              ; '$'
             JSR   XCOUT
+            LDY   INSLEN            ; (1 for a branch)
             CPX   #12
             BEQ   :rel
-            LDY   INSLEN
 :val        JSR   XLDPC             ; the operand, high byte first
             JSR   XHEX
             DEY
             BNE   :val
             BRA   :suf
-:rel        LDY   #1                ; target = PC + 2 + the signed offset:
-            JSR   XLDPC             ;   Y the high byte
+:rel        JSR   XLDPC             ; target = PC + 2 + the signed offset:
+*                                     Y the high byte
             LDY   PCH
             CMP   #$80
             BCC   :fwd
@@ -95,6 +92,5 @@ LISTN       PHA
 :pc         PLA
             DEC
             BEQ   :done
-            PHA
-            JMP   :row
+            JMP   LISTN             ; (its PHA)
 :done       RTS

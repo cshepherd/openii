@@ -43,19 +43,16 @@ TAPEC       STY   TSTMT
             BCS   TARRAY
 * SAVE and LOAD: the program, from TXTTAB.  C is set from here on: PRGEND
 * is not below TXTTAB.
-            LDA   TXTTAB
-            STA   LOWTR
-            STA   ARYPNT
+            LDX   #$FE              ; both bytes, low first: zero page,X wraps
             SEC
-            LDA   PRGEND
-            SBC   TXTTAB
-            STA   LINNUM
-            LDA   {TXTTAB+$01}
-            STA   {LOWTR+$01}
-            STA   {ARYPNT+$01}
-            LDA   {PRGEND+$01}
-            SBC   {TXTTAB+$01}
-            STA   {LINNUM+$01}
+:len        LDA   {TXTTAB+$02},X
+            STA   {LOWTR+$02},X
+            STA   {ARYPNT+$02},X
+            LDA   {PRGEND+$02},X
+            SBC   {TXTTAB+$02},X
+            STA   {LINNUM+$02},X
+            INX
+            BNE   :len
             LDY   #5                ; the first record's lead (answers 1, 2)
             BIT   TSTMT
             BPL   TWREC

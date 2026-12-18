@@ -93,12 +93,21 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     converts the screen and sets the full window only while 80STORE is
     on. Measured and not matched: with $04FB $00 and the firmware never
     started the reference's 40-column routines also write $057B and
-    $05FB; the Monitor's own key input ($FD1B as the input hook) with 80
-    columns on shows a steady cursor at the 80-column cell there, and its
-    flashing one at column 0 here, for want of 12 bytes in one piece in
-    $F800-$FFFF; and with $04FB poked to $FF while 80 columns are on,
-    which is how that input hook comes about, ESC ctrl-Q leaves $F7 and a
-    backslash under the cursor there and does nothing here.
+    $05FB (which of them, and when, is not measured).
+  - The Monitor's own key input ($FD1B as the input hook) on the
+    80-column display is the firmware's: a steady cursor, the cell's
+    inverse form, in the 80-column cursor's cell; CH reads 0 after every
+    key and escape mode stays the Monitor's, moving by CH (contract
+    `text80.quit.001` answer 6). That hook comes about when $04FB is
+    poked to $FF or $F7 with 80 columns on: the firmware's escape mode
+    still answers there, and of its own codes only ESC ctrl-Q acts,
+    leaving $F7 and a backslash under the cursor (answer 5). While the
+    firmware waits for a key on the 80-column display CH reads 0, the
+    column being $057B's; after ESC 8 it reads the column
+    (`text80.esc.hooked.001` answer 2). OpenII's own, marked in the
+    tests: the inverse form whatever the cell holds (a space and a
+    backslash were measured), $047B after ESC 8, and with a card's ROM
+    switched in at $C300 the Monitor's key input keeps its own cursor.
   - Escape mode is the firmware's when the firmware read the ESC, wherever
     the hooks point: bit 3 of $04FB, set by its input and cleared by its
     output. The rule is OpenII's reading of `text80.esc.hooked.001`.

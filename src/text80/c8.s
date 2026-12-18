@@ -37,21 +37,33 @@ WRAP80      PHA                     ; the function code
 :col        CMP   WNDWDTH
             BCC   :set
             LDA   #$00
-:set        STA   CH
-            PLA
+:set        TAY                     ; Y: the column, for the key waits
+            BIT   RD80VID
+            BPL   :ch               ; 40 columns: CH is the column
+            STA   COL80
+            CPX   #F_INIT*2         ; a key wait there: CH stays as it is
+            BCC   :wait             ;   while it waits (GETKEY80, KIN80)
+:ch         STA   CH
+:wait       PLA
             JSR   :call
             PHP                     ; stack: X', A', P', language-card code,
             PHA                     ;   Y, X, code, A
             PHX
             LDA   CH                ; the column out (below)
             STA   COL80
+            LDA   CV
+            STA   ROW80
+            TXA                     ; X'
+            TSX                     ; (X is pulled below)
+            LDY   $0107,X           ; the function code
             BIT   RD80VID
             BPL   :keep             ; 40 columns: CH keeps the column
-            STZ   CH
-:keep       LDA   CV
-            STA   ROW80
-            TSX
-            LDA   $0107,X
+            CPY   #F_ESC            ; and after the firmware's ESC 8 (X' 1:
+            BNE   :zero             ;   E80CHARS), acted on or not
+            DEC                     ;   (text80.esc.hooked.001 answer 2,
+            BEQ   :keep             ;   text80.quit.001 answer 5)
+:zero       STZ   CH
+:keep       TYA
             BMI   :pout
             LDA   CH                ; BASIC: CHSEEN
             STA   CHSEEN
@@ -66,13 +78,7 @@ WRAP80      PHA                     ; the function code
             PLA                     ; the language-card code (keeps C)
             PHP
             JSR   ROMOUT
-            TSX                     ; stack: P, Y, X, code, A' (X is pulled below)
-            LDA   $0104,X
-            DEC                     ; F_IN: input returns Y = CH
-            BNE   :out
-            LDA   CH
-            STA   $0102,X
-:out        PLP
+            PLP                     ; stack: P, Y, X, code, A'
             PLY
             PLX
             PLA                     ; the function code
@@ -80,12 +86,11 @@ WRAP80      PHA                     ; the function code
             BEQ   :in
             PLA                     ; A': N and Z from it, C the call's
             RTS                     ;   (text80.c3init.entry.001, .basicout)
-:in         PLA                     ; input: N and Z from Y, V clear, C set
-            INY                     ;   (text80.basicin.entry.001 answer 2)
-            DEY
-            CLV
+:in         PLA                     ; input returns Y = CH: N and Z from Y,
+            LDY   CH                ;   V clear, C set
+            CLV                     ;   (text80.basicin.entry.001 answer 2)
             RTS
-            ERR   F_IN-1            ; (the two DECs above)
+            ERR   F_IN-1            ; (the DEC above)
 :call       JMP   (F80TAB,X)
 
 * The column in and out (inline above, where SYNCIN and SYNCOUT were): the
@@ -115,15 +120,14 @@ ROMIN       LDA   #0
 * ROMOUT: undo ROMIN (A = its code).  The write-enable state cannot be read
 * back; RAM is restored readable AND writable.  Contract text80.lcstate.
 * Clobbers A and X; keeps Y (RESTATE relies on it).
-ROMOUT      LSR                     ; 0, 1 (bank 2), 2 (bank 1)
-            TAX
+ROMOUT      ASL                     ; 0, 8 (bank 2), 16 (bank 1): the two
+            ASL                     ;   switches are 8 apart
             BEQ   :none
-            LDA   :sw-1,X
             TAX
-            BIT   $C000,X           ; twice: RAM read and write-enabled
-            BIT   $C000,X
+            BIT   LCRAMWBK2-8,X     ; twice: RAM read and write-enabled
+            BIT   LCRAMWBK2-8,X
 :none       RTS
-:sw         DB    <LCRAMWBK2,<LCRAMWBK1
+            ERR   LCRAMWBK1-LCRAMWBK2-8
 
 * ---- interrupts ---------------------------------------------------------------
 * Frame on the interrupted stack after IRQ80's pushes (S = frame base):
