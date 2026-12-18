@@ -4,6 +4,23 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — before 1.0.4: both comparisons clean
+
+- **The lab's 46-disk set** on 99ca238 (`basic.disks.003`): 45 of 46 give
+  the reference's capture at 25 s, the 46th differs only in the flashing
+  cursor's phase; the eight cursor-phase differences of 676dd9e are gone.
+  Ctrl-Reset at the four BASIC prompts is the same on both machines.
+- **The 1,429 development images at 30 s**, v1.0.3 against 99ca238: 92
+  failing and 91, none failing here that ran on v1.0.3. The first pass
+  said 81: the corpus classifier still looked for the BRK line's old two
+  blanks, so 52 titles stopped at a BRK were counted as the Monitor's
+  prompt or as running. A fix that made the ROM print what the reference
+  prints broke a tool that read OpenII's old output; the tool's test had
+  only the old form. Both forms are recognised now (3a95cdb).
+- **201 images show another screen at some sample** with the same outcome;
+  51 only at 5 s, 94 the same again by 30 s. Every boot is about 11 ms
+  longer since the reset's bell waits, as BELL1 does.
+
 ## 2026-12-18 — open.differences.002: the reset's bell, and an ONERR bug
 
 - **The reset's bell** is BELL1 with its wait, before the jump through
