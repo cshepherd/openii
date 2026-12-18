@@ -4,6 +4,38 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — the comparison with the answers, as a tool
+
+The script of the entry below lived in the scratch directory, where a
+reboot would have taken it. It is `tools/answers.py` now.
+
+- **What it judges:** for each contract whose answers follow the per-entry
+  template, the bytes written below $0800 (a value that ends differently, a
+  byte changed here that the answer does not list), the stack's working
+  space, S while a key is waited for, the switches afterwards. Cycles are
+  printed and not judged. 40 differences in 26 contracts on this build.
+- **A recorded list, held by a test.** `tests/answers-known.json` has those
+  40; a unit test fails when one comes, goes or changes, so a matched point
+  cannot stay on the list in docs/sources.md unnoticed.
+- **A ruling while it was being written** (owner, 2026-12-18): stack use
+  inside the entries, and the Monitor's key wait running with INTCXROM on,
+  stay as known inconsistencies for now; it is not certain they affect
+  compatibility or what a user perceives. S at that wait is read as part
+  of the first. 27 of the 40 are of those kinds. The list records them by
+  contract and without figures, so a compaction that moves a routine's
+  stack use by a byte does not fail the suite, and an entry that starts or
+  stops differing still does. That leaves 13 to match: $2A, the BRK
+  handler's scratch bytes, and the three screen holes $C305 writes.
+- **Strict about the template.** One answer (C3INIT's) lists its writes in
+  prose. A lenient parser would have read half of it and reported the other
+  half as bytes OpenII alone writes; the first run of the scratch script did
+  just that. A list with one item out of form is refused whole and counted.
+- **Fail-checks:** 18 tests, eight of them failing cases made by changing
+  one statement of a real answer. 14 one-line breaks of the tool itself, in
+  a scratch copy: all caught.
+- **Still open:** the 155 contracts whose answers are free prose. No script
+  reads those.
+
 ## 2026-12-18 — the per-entry answers compared value by value; the bell's wait
 
 The entry below ends on a lesson: the list of differences is complete only

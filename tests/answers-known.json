@@ -1,0 +1,94 @@
+{
+ "monitor.bell.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.brkdef.entry.001": {
+  "RDCXROM": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "S": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "value $002A": "reference $20, here $0A",
+  "value $002E": "reference $82, here $00",
+  "value $002F": "reference $02, here $FF",
+  "value $0035": "reference $00, here $05",
+  "value $0040": "reference $45, here $00",
+  "value $0041": "reference $00, here $FF"
+ },
+ "monitor.cleolz.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.clreol.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "value $002A": "reference $A5, here $0A"
+ },
+ "monitor.clrscr.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.clrtop.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.cr.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.crout1.entry.001": {
+  "value $002A": "reference $A5, here $0A"
+ },
+ "monitor.getln.entry.001": {
+  "value $002A": "reference $03, here $0A"
+ },
+ "monitor.getlnz.entry.001": {
+  "value $002A": "reference $03, here $0A"
+ },
+ "monitor.init.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.lf.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.oldrst.entry.001": {
+  "RDCXROM": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "S": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.prblnk.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.prerr.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.prhex.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.prntyx.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.rdchar.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.setgr.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.settxt.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.tabv.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.write.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "text80.auxmove.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "text80.basicin.entry.001": {
+  "extra $047B": "not written by the reference, here $FF>$00",
+  "extra $057B": "not written by the reference, here $FF>$00",
+  "extra $05FB": "not written by the reference, here $FF>$00",
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "text80.c3init.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "text80.xfer.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ }
+}

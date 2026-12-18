@@ -9,6 +9,7 @@
 | memory layout | `tools/layout.py` (`--check`) | ~1 s | `docs/memory-layout.md` out of step with the build: rerun it after any change that moves or resizes code (the unit tests compare it) |
 | contracts | `tools/contracts.py` | ~40 s | spec-section-8 contracts: property assertions now, reference observations when research supplies them |
 | conformance | `tools/conformance.py` (`--image FILE`, `-k TEXT`, `--list`, `--json FILE`) | ~40 s at 8 jobs | the contracts and the firmware tests as any image of the ABI is judged: ABI names only, the build's symbol file unread, OpenII's own tests left out. The gate runs it on this build's image; a new work runs it on its own |
+| answers | `tools/answers.py` (`--check`, `--cycles`, `--update`) | ~10 s | the prose of the per-entry contracts' answers, which the contract runner does not read: every byte written below $0800, the stack's working space, S while a key is waited for, the switches afterwards. Differences are compared with the recorded list, `tests/answers-known.json` (a unit test does the same), so one that comes, goes or changes is seen. Stack use, S at the key wait and INTCXROM during it are left by a ruling (docs/sources.md): recorded by contract, without figures. |
 | CPU conformance | `tools/cpu_conformance.py` | ~40 s | the simulator's 65C02 against Klaus Dormann's published suites; the gate runs it only when `harness/cpu65c02.py` changed |
 | smoke | `tools/smoke.py` | ~30 s | scenarios on the simulator **and** MAME; screens must agree between tiers |
 | corpus | `tools/corpus.py scan DIR` then `run --jobs 8 [--resume]` | ~0.35 s an image at 8 jobs (1.5-2 s each) | the user's own disk images (plain, gzip or zip; ShrinkIt not read) booted with the candidate (Disk II, slot 6); outcomes clustered by first unsupported entry, ranked by distinct titles. One title in five is held out by a hash of its name: `run` skips it, `run --held-out` validates on it alone. A held-out title whose failure was looked into is named in `SEEN` with the date and the reason, and runs with the rest from then on. Not in the gate: the images are local. Reference side NOT_RUN (lab role), so no verdict |
@@ -130,6 +131,15 @@ the same as one that stopped looking.
   the MAME runner refuses a run that changed an original image; the boot
   stand-in refuses to boot when IORTS is not an RTS (the card cannot find its
   slot).
+
+- The answers' guards (`tests/unit/test_answers.py`): each kind of
+  difference is produced from a contract that has none by changing one
+  statement of its answer (a value, a byte left off the list, the working
+  space, a switch, S while waiting); a list with one item in prose is
+  refused whole, not half read; the run is entered as the lab entered it
+  (S $F0, the lab's values before the call) without overwriting the
+  setup's own bytes; and a difference that comes, goes or changes against
+  the recorded list is reported.
 
 - The conformance suite's guards (`tests/unit/test_conformance.py`): a
   label of this build, bare hex and an unknown name are refused as names;

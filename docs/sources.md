@@ -208,11 +208,6 @@ Checked on the build of 2026-12-18:
 - **GETLN on the 80-column display returns N set** (P $B4, Y $28;
   `monitor.getln.edit.001` answer 3d). OpenII returns N clear, as in 40
   columns. No answer says where N comes from: a question for the lab.
-- **S while the Monitor waits for a key at its prompt** is $E4 on the
-  reference, 12 below the caller's $F0, after $FF59 and after $FA59
-  (`monitor.oldrst.entry.001` answer 2, `monitor.brkdef.entry.001` answer
-  2). Here it is $E5, 11 below, read at the keyboard. Found on 2026-12-18:
-  no test had asserted it and no comment named it.
 - **$FF70 (CALL -144): G reaches its target with S 4 below the entry's**
   (FIREORGN: $F6, then $F2; `basic.corpus.025` answer 5). Here S is 6
   below. A NEXT after it fails either way, as the answer says.
@@ -242,14 +237,6 @@ contracts on the build and comparing every byte written below $0800, the
 stack's working space and the switches that its answers give (the runner
 compares only the registers and bytes a ticket's `observed` holds):
 
-- **INTCXROM while the Monitor waits for a key.** RDCXROM reads 1 on the
-  reference at the prompt after $FF59, after $FA59 and after a warm reset
-  (`monitor.oldrst.entry.001` answers 1 and 4, `monitor.brkdef.entry.001`
-  answer 4, `reset.warm.basic.001` answer 6), and inside GETLN the wait
-  lies between a write of $C007 and one of $C006
-  (`monitor.getln.entry.001` answer 4). Here the wait runs with the slot
-  ROMs in and it reads 0. Whether the S above is the same thing is not
-  known.
 - **$2A after CLREOL and CLEOLZ** holds the caller's Y on the reference:
   $A5 after CLREOL and CROUT1, $03 after GETLN and GETLNZ (answer 3 of
   each entry's contract). Here $2A is not written.
@@ -263,21 +250,19 @@ compares only the registers and bytes a ticket's `observed` holds):
   written as well.
 - **$35 after READ** is $3A on the reference and $2C here
   (`monitor.cassette.001` answer 4).
-- **The stack's working space.** 41 entries have the bytes used below the
-  return address measured. 18 are equal here; 12 use more (BRKDEF 18
-  against 15, PRERR 17 against 6, $C305 14 against 5, $C300 30 against 10,
-  WRITE 13 against 9, PRNTYX 11 against 8, PRBLNK 8 against 5, PRHEX 6
-  against 3, INIT and SETTXT 8 against 6, BELL 7 against 6, XFER 5 against
-  3) and 11 fewer (CLRSCR and CLRTOP 4 against 9, RDCHAR 5 against 9,
-  CLEOLZ 0 and CLREOL 2 against 5, AUXMOVE 1 against 4, OLDRST 14 against
-  16, CR, LF, TABV 5 against 6, SETGR 10 against 11).
 - **From a warm reset to the prompt's first keyboard read** takes 117,003
   cycles on the reference with one bell in it (`reset.warm.basic.001`
   answer 7) and 125,603 here. Whether the reset's bell has BELL1's wait
   before the tone is not settled by that figure; here it has none.
 
 That pass covered the per-entry contracts only. The answers of the other
-155 contracts have not been compared value by value.
+155 contracts have not been compared value by value. It is a tool now,
+`tools/answers.py`, and what it finds is recorded in
+`tests/answers-known.json`, which a unit test holds the build to: when a
+point above is matched, or a change brings a new one, that test fails until
+this list and the recorded one (`tools/answers.py --update`) say so. The
+two kinds left by the ruling of 2026-12-18 (below) are recorded there by
+contract and without figures.
 
 Withheld by the lab, or left by a ruling:
 
@@ -289,6 +274,24 @@ Withheld by the lab, or left by a ruling:
   (`basic.corpus.019` answer 3, struck in revision). **RND's first seed**
   (`basic.corpus.018` answer 6, struck in revision). **$04FB's other
   values** for the window's width (`text80.window.001`).
+- **Stack use inside the entries** (owner, 2026-12-18: a known
+  inconsistency for now; it is not certain to affect compatibility or
+  what a user perceives). 41 entries have the bytes used below the return
+  address measured; 18 are equal here, 12 use more (the most: $C300 30
+  against 10, PRERR 17 against 6, $C305 14 against 5) and 11 fewer. S
+  while the Monitor waits for a key at its prompt is $E4 on the reference
+  and $E5 here (`monitor.oldrst.entry.001` answer 2,
+  `monitor.brkdef.entry.001` answer 2): read as part of the same ruling,
+  being stack use at that wait. The figures are `tools/answers.py`'s
+  output; `tests/answers-known.json` records which contracts differ.
+- **INTCXROM while the Monitor waits for a key** (owner, 2026-12-18, the
+  same ruling). RDCXROM reads 1 on the reference at the prompt after
+  $FF59, after $FA59 and after a warm reset (`monitor.oldrst.entry.001`
+  answers 1 and 4, `monitor.brkdef.entry.001` answer 4,
+  `reset.warm.basic.001` answer 6), and inside GETLN the wait lies between
+  a write of $C007 and one of $C006 (`monitor.getln.entry.001` answer 4).
+  Here the wait runs with the slot ROMs in and it reads 0. Matching it
+  would move the Monitor's key wait into the internal ROM.
 - **$F9A9** is not served (owner, 2026-12-14). **Snapshot cracks** that
   resume in the middle of a routine are not fixed (owner, 2026-12-15).
   PopEye's 263 jumps into the middle of BASIC's routines are not followed
