@@ -255,7 +255,7 @@ matched by it (below the list), and the BRK report's reading confirmed:
   reference and $FFFF here. The high byte is the typed line's; the low
   byte is CURLIN's power-on $FF here. Whether the reference's cold start
   writes $75, or its handler takes CURLIN from $F6-$F7 (power-on $FF00
-  too), is not determined.
+  too), is not determined: asked in `open.differences.002` question 2.
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the
@@ -298,7 +298,7 @@ the measured Z of TABV, CR and LF needs. Left:
   reference's bell sits (in the reset before the jump through SOFTEV, or
   in BASIC's warm start between its carriage return and the prompt) is
   not determined, and BASIC's warm start prints its own carriage return
-  here: a question for the lab before a change. The switch accesses
+  here: asked in `open.differences.002` question 1. The switch accesses
   differ too: the reference reads LORES, PAGE1 and TEXT, sets INTCXROM
   and SLOTCXROM four times over, reads RD80VID, RDPAGE2 and RD80STORE,
   turns 80STORE on and off around PAGE2 and PAGE1, reads both buttons and
