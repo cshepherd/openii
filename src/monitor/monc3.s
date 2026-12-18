@@ -94,13 +94,3 @@ ICMD_DOT    BCC   ICMDMODE
 :src        JSR   A2TOA1
             TYA
             RTS
-
-* XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
-* keeps Y.  Here since basic.corpus.001's $FB36 needed its room in $F800.
-* XSPC3: three.
-XSPC3       LDX   #3
-XSPC        LDA   #$A0
-            JSR   XCOUT
-            DEX
-            BNE   XSPC
-            RTS

@@ -93,7 +93,12 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     converts the screen and sets the full window only while 80STORE is
     on. Measured and not matched: with $04FB $00 and the firmware never
     started the reference's 40-column routines also write $057B and
-    $05FB (which of them, and when, is not measured).
+    $05FB (which of them, and when, is not measured); and with the
+    80-column display switched off by POKE 49164,0 while the firmware is
+    on, ESC J and ESC K move $057B and leave CH 1 there, where CH moves
+    with it here (`text80.esc.hooked.001` answer 4: which cell the cursor
+    and the next character then go to is not measured). These two are
+    the measured points known not to match; a new one goes in this list.
   - The Monitor's own key input ($FD1B as the input hook) on the
     80-column display is the firmware's: a steady cursor, the cell's
     inverse form, in the 80-column cursor's cell; CH reads 0 after every
@@ -108,6 +113,12 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     tests: the inverse form whatever the cell holds (a space and a
     backslash were measured), $047B after ESC 8, and with a card's ROM
     switched in at $C300 the Monitor's key input keeps its own cursor.
+  - Pascal's status and read entries touch the keyboard and nothing else,
+    so the caller's flags come back where the answer does not set them:
+    V from status, V and C from read, and status request 1 returns the
+    flags of a BIT on the keyboard; status takes the measured 19 and 29
+    cycles (contract `basic.corpus.014` answer 7). OpenII's own, marked in
+    the tests: neither writes a screen hole, $07F8 included (not measured).
   - Escape mode is the firmware's when the firmware read the ESC, wherever
     the hooks point: bit 3 of $04FB, set by its input and cleared by its
     output. The rule is OpenII's reading of `text80.esc.hooked.001`.

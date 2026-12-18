@@ -150,7 +150,11 @@ class TestControls(unittest.TestCase):
         out(m, "HELLO\rWORLD")
         out(m, b"\x19")                         # ctrl-Y: home, no clear
         self.assertEqual(m.peek(CH, 2), b"\x00\x00")
+        self.assertEqual(m.peek(0x057B)[0], 0x00, "the column is $057B's in 80 columns: CH reads 0 anyway")
         self.assertEqual(screen80(m)[:2], ["AHELLO", "WORLD"])
+        out(m, "X")                             # and the next character goes there
+        self.assertEqual(screen80(m)[:2], ["XHELLO", "WORLD"])
+        out(m, b"\x19")
         out(m, b"\x1a")                         # ctrl-Z: clear the line
         self.assertEqual(screen80(m)[:2], ["", "WORLD"])
         out(m, b"\x0c")                         # ctrl-L: clear and home
@@ -518,6 +522,69 @@ class TestPascal(unittest.TestCase):
                 self.assertEqual((r.outcome, r.a, r.x, r.p & 0xC3), (RETURNED, 0x00, 0x00, 0x03))
         r = self.pcall(m, "PSTAT3", a=2)
         self.assertEqual((r.x, r.p & 0x01), (0x03, 0x00))
+
+    def test_status_request_0_keeps_the_callers_v(self):
+        # basic.corpus.014 answer 7: A $00, X $00, C set, P $37; with P $E7 on
+        # entry $77 (V kept).  19 cycles from the call to the return.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        m.bus.kbd_latch = 0xD1          # a key with bit 6 set, read before: no soft-switch BIT may show in V
+        for p, want in ((0x24, 0x37), (0xE7, 0x77)):
+            with self.subTest(p=p):
+                r = m.call(pascal(m, "PSTAT3"), a=0, x=0xC3, y=0x30, p=p)
+                self.assertEqual((r.outcome, r.a, r.x, r.p & 0xCF, r.cycles), (RETURNED, 0x00, 0x00, want & 0xCF, 19))
+
+    def test_status_request_1_gives_the_keys_flags(self):
+        # answer 7: no key waiting: A $01, X $00, C clear (P $34), 29 cycles.
+        # A key waiting: C set, and N, V and Z as well (P $F7 for 'Z').
+        # Request 2: X $03, P $34.
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        m.bus.kbd_latch = 0x8D          # a Return, read before (the strobe is clear)
+        r = m.call(pascal(m, "PSTAT3"), a=1, x=0xC3, y=0x30)
+        self.assertEqual((r.outcome, r.a, r.x, r.p & 0xCF, r.cycles), (RETURNED, 0x01, 0x00, 0x34 & 0xCF, 29))
+        r = m.call(pascal(m, "PSTAT3"), a=2, x=0xC3, y=0x30)
+        self.assertEqual((r.x, r.p & 0xCF), (0x03, 0x34 & 0xCF))
+        m.bus.type_keys(b"Z")
+        r = m.call(pascal(m, "PSTAT3"), a=1, x=0xC3, y=0x30)
+        self.assertEqual((r.x, r.p & 0xCF), (0x00, 0xF7 & 0xCF))
+        self.assertTrue(m.bus.kbd_strobe, "the key is still waiting")
+
+    def test_read_keeps_the_callers_v_and_c(self):
+        # answer 7: the key with bit 7 clear ('Q' gave $51), X $00, Y unchanged;
+        # N and Z clear; V and C as on entry (P $34 from $24, $75 from $E7)
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        for p, want in ((0x24, 0x34), (0xE7, 0x75)):
+            with self.subTest(p=p):
+                m.bus.type_keys(b"Q")
+                r = m.call(pascal(m, "PREAD3"), x=0xC3, y=0x30, p=p, max_cycles=2_000_000)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, r.p & 0xCF), (RETURNED, 0x51, 0x00, 0x30, want & 0xCF))
+                self.assertFalse(m.bus.kbd_strobe, "the key is taken")
+
+    @openii_only("with no key waiting, status request 1 returns N, V and Z as a BIT of the keyboard leaves them: OpenII's "
+                 "reading of the measured P $34 (which key was read last there is not known; a Return gives $34)")
+    def test_status_request_1_with_no_key_shows_the_last_key(self):
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        m.bus.kbd_latch = 0xD1          # a 'Q' read before: bit 6 set, bit 0 set
+        r = m.call(pascal(m, "PSTAT3"), a=1, x=0xC3, y=0x30)
+        self.assertEqual((r.a, r.x, r.p & 0xC3), (0x01, 0x00, 0x40))
+
+    @openii_only("Pascal's status and read write no screen hole, $07F8 included, and leave CH: not measured "
+                 "(status takes 19 cycles on the reference: there is no time for more)")
+    def test_status_and_read_leave_the_holes(self):
+        m = text_machine()
+        self.pcall(m, "PINIT3")
+        holes = (0x047B, 0x04FB, 0x057B, 0x05FB, 0x067B, 0x06FB, 0x077B, 0x07FB, 0x07F8, 0x0024)
+        m.poke(0x07F8, 0xC6)            # another card's
+        m.poke(0x0024, 0x05)
+        was = [m.peek(h)[0] for h in holes]
+        self.pcall(m, "PSTAT3", a=0)
+        self.pcall(m, "PSTAT3", a=1)
+        m.bus.type_keys(b"Q")
+        self.assertEqual(self.pcall(m, "PREAD3").a, 0x51)
+        self.assertEqual([m.peek(h)[0] for h in holes], was)
 
     def test_init_write_gotoxy_read_status(self):
         m = text_machine()

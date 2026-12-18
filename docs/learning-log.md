@@ -4,6 +4,44 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-17 — Pascal's status and read keep the caller's flags
+
+A comment in text80.s said "status and read leave V to the soft-switch BITs,
+where the reference keeps the caller's: not matched". Reading
+basic.corpus.014 answer 7 again showed three differences, not one, and all
+three had been measured since that ticket came in:
+
+- status request 0: V as the caller had it ($77 from P $E7);
+- status request 1 with a key waiting: N, V and Z set for 'Z' (P $F7), the
+  flags of a BIT on the keyboard with A $01; OpenII returned N and Z from A;
+- read: V *and C* as on entry ($75 from $E7); OpenII returned C clear.
+
+They came from one cause: the four Pascal entries shared WRAP80, whose
+soft-switch BITs, column compare and final PLA decide the flags. Init and
+write set every flag themselves, so only the two that do not were wrong.
+
+- **The fix is less code, not more.** Status and read no longer go through
+  WRAP80. Status is eleven instructions in the $C3 page; read is a loop in
+  $C800 behind a JMP, clearing the strobe with a write so that V is not
+  touched. The answer's cycle counts settled the shape: 19 cycles for
+  request 0 and 29 for request 1 leave 7 and 17 after the caller's JSR and
+  the RTS, which is TAX and a taken branch for the first and no room at
+  all for a wrapper in either. Both figures are met exactly and asserted.
+- **What changes that was never measured** (marked `@openii_only`): the two
+  entries write no screen hole now, $07F8 and CH included, and no longer
+  switch the language card for the call. With 19 cycles the reference
+  cannot be writing holes in status; for read nothing says either way.
+- **Room:** the $C3 page needed 14 bytes: HOMECUR went back to $C800 and
+  XSPC moved there from monc3.s. Free now: c1 7, c3 4, cx 10, c8 27.
+- **Fail-checks:** the new tests fail on the code before (five of them).
+  Twelve mutations: eleven caught, and one by nothing: ctrl-Y not setting
+  the column. Its test read CH, which is 0 on the 80-column display
+  whatever the column is; it reads $057B now and prints a character there.
+- **Lesson:** "not matched" notes in comments rot. This one named one flag
+  and hid two more behind it; the list in docs/sources.md did not have it
+  at all. A measured difference belongs in one list, with the answer's
+  number, and that list is read again whenever a ticket is.
+
 ## 2026-12-17 — The Monitor's key input in 80 columns; ESC ctrl-Q with bit 7 set
 
 The entry below left two measured points "not matched for want of 12 bytes

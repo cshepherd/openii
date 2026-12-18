@@ -162,6 +162,16 @@ XPRBA1      LDA   #CHR_SPACE
             JSR   XLDA1
             JMP   XHEX
 
+* XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
+* keeps Y.  In the internal ROM since basic.corpus.001's $FB36 needed its
+* room in $F800.  XSPC3: three.
+XSPC3       LDX   #3
+XSPC        LDA   #$A0
+            JSR   XCOUT
+            DEX
+            BNE   XSPC
+            RTS
+
 * XPUTMSG: the zero-terminated message at MSGS+Y (PUTMSG, io.s; the text is
 * in monmsg.s).  Here for the room CLEOWC needed in $C400 (cleowc.s).
 XPUTMSG     LDA   MSGS,Y

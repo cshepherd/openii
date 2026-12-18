@@ -18,28 +18,42 @@ C3MAIN      PHA
 C3WRAP      JMP   WRAP80
 
 * Pascal 1.1 entries: $C300 + the offsets at $C30D-$C310, and ESC3: RDCHAR's
-* escape key while the firmware has the keyboard.  The function code goes
-* through X, which none of them keeps: a Pascal call returns its own X, and
-* RDCHAR saves its X around ESCKEY.  Each $2C steps over the next LDX (BIT
-* of a RAM address: $85A2 to $87A2, $02A2).
+* escape key while the firmware has the keyboard.  Init, write and ESC3 go
+* through WRAP80; the function code goes through X, which none of them
+* keeps: a Pascal call returns its own X, and RDCHAR saves its X around
+* ESCKEY.  Each $2C steps over the next LDX (BIT of a RAM address: $85A2,
+* $02A2).
 PINIT3      LDX   #F_PINIT
             DB    $2C
-PREAD3      LDX   #F_PREAD
-            DB    $2C
 PWRITE3     LDX   #F_PWRITE
-            DB    $2C
-PSTAT3      LDX   #F_PSTATUS
             DB    $2C
 ESC3        LDX   #F_ESC
             PHA
             TXA
             BRA   C3WRAP
 
-* HOMECUR: the firmware's ctrl-Y, the cursor to the window's top left
-* (C80TAB, text80.s; here for the room).
-HOMECUR     STZ   CH
-            LDA   WNDTOP
-            JMP   TABV
+* Pascal's status and read do not go through WRAP80: they touch the keyboard
+* and nothing else, and the caller's flags come back where the answer does
+* not set them (basic.corpus.014 answer 7).
+* PSTAT3: request A.  0, ready for output?  Always: A $00, X $00, C and Z
+* set, N clear, V the caller's.  1, a key waiting?  C says; A $01, X $00;
+* N, V and Z are those of BIT on the keyboard with A $01 (all three set for
+* a waiting 'Z', as measured).  Any other: X $03, C clear, N and Z clear, V
+* the caller's.  With the caller's JSR request 0 takes 19 cycles and request
+* 1 with no key 29, the reference's figures.
+PSTAT3      TAX
+            BEQ   :yes
+            DEX
+            BNE   :bad
+            BIT   KBD
+            BPL   :no
+:yes        SEC
+            RTS
+:bad        LDX   #3
+:no         CLC
+            RTS
+
+PREAD3      JMP   PREAD80           ; (text80.s)
 
 * IRQ3: the CPU's IRQ/BRK vector.  The enhanced IIe's vector points into the
 * $C3 page (TRM87 p.156) because programs copy $FFFE into language-card RAM

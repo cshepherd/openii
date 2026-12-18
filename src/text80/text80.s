@@ -19,11 +19,10 @@ F_IN        EQU   1
 F_ESC       EQU   2                 ; RDCHAR's escape key (ESC3)
 F_INIT      EQU   3                 ; below it: the three that wait for a key
 F_PINIT     EQU   $84               ;   (WRAP80 leaves CH alone for those)
-F_PREAD     EQU   $85
-F_PWRITE    EQU   $86
-F_PSTATUS   EQU   $87
+F_PWRITE    EQU   $85               ; (Pascal's read and status are not
+*                                     WRAP80's: c3page.s)
 
-F80TAB      DA    KIN80,IN80,ESCK80,INIT80,PINIT80,PREAD80,PWRITE80,PSTAT80
+F80TAB      DA    KIN80,IN80,ESCK80,INIT80,PINIT80,PWRITE80
 
 * ACT80: firmware on, hooks to BASICIN/BASICOUT, 80 columns.
 ACT80       LDA   #$01              ; active, MouseText off: $01 (text80.holes.001)
@@ -328,7 +327,12 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
 :cr         JMP   NEWLINE
 
 * (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
-* the M80 bits: M80SET, M80CLR below; HOMECUR is in the $C3 page, c3page.s)
+* the M80 bits: M80SET, M80CLR below)
+
+* HOMECUR: the firmware's ctrl-Y, the cursor to the window's top left.
+HOMECUR     STZ   CH
+            LDA   WNDTOP
+            JMP   TABV
 
 * ---- input (BASICIN) ---------------------------------------------------------
 
@@ -474,32 +478,21 @@ PINIT80     LDA   #$91              ; Pascal, the cursor off (not on the
             LDA   #$05              ; shows it and leaves $81, $32 $FF; A
             BRA   PWRITE80          ;   $00, X $00, C and Z set, V clear
 
-* PREAD: a key, bit 7 clear.
-PREAD80     LDA   KBD
-            BPL   PREAD80
-            BIT   KBDSTRB
+* PREAD (from PREAD3 in the $C3 page, not through WRAP80): a key, bit 7
+* clear, X $00; N and Z from the key; V, C and Y as the caller had them
+* (basic.corpus.014 answer 7).  The strobe is cleared by a write: a BIT
+* would change V.  (Pascal's status is whole in the $C3 page: PSTAT3.)
+PREAD80     LDX   #0
+:wait       LDA   KBD
+            BPL   :wait
+            STA   KBDSTRB
             AND   #$7F
-            LDX   #0
-            RTS
-
-* PSTATUS: A=0 "ready for output?" (always), A=1 "input waiting?".
-PSTAT80     LDX   #0
-            CMP   #1
-            BCC   :yes              ; 0
-            BNE   :bad
-            BIT   KBD
-            BPL   :no
-:yes        SEC
-            RTS
-:bad        LDX   #3
-:no         CLC                     ; basic.corpus.014 answer 7
             RTS
 
 * PWRITE: A through the Pascal screen rules; normal or inverse is bit 2 of
 * $04FB, never $32's own value.  Init and write return A $00,
 * X $00, C and Z set, V clear (basic.corpus.014 answer 7; WRAP80 takes N
-* and Z from A).  Status and read leave V to the soft-switch BITs, where the
-* reference keeps the caller's: not matched.
+* and Z from A).
 PWRITE80    PHA
             LDY   #$FF              ; $32 := $FF, or $7F while bit 2 of
             LDA   #$04              ;   $04FB (inverse) is set, every call
