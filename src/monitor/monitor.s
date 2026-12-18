@@ -147,7 +147,7 @@ CMD_LIST
 :cont       LDX   #$10
 CMDHC       JMP   HCALLX
 * S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
-CMD_SRCH    LDX   #$20
+CMD_SRCH    LDX   #$1E
             BRA   CMDHC
 
 *@unit
@@ -221,8 +221,8 @@ XINTCX      STA   SETINTCX
 * on.  Called as the reference's Monitor calls them: X = 1 after a number,
 * 0 with none, and C set (monitor.cassette.cmd.001 answers 1, 3, 5).
 CMD_WRITE   LDX   #$1C              ; CASSW
-            DB    $2C               ; (skips the LDX: BIT $1EA2, RAM)
-CMD_READ    LDX   #$1E              ; CASSR
+            DB    $2C               ; (skips the LDX: BIT $20A2, RAM)
+CMD_READ    LDX   #$20              ; CASSR
             LDA   #$00              ; the lead count, CASSGO's Y: 1 after a
             ROL                     ;   number, 0 with none
             TAY

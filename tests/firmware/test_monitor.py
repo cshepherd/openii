@@ -175,7 +175,9 @@ class TestGoAndRegisters(unittest.TestCase):
         # BRK at $0302: the saved and shown address is BRK + 2 (reset.brk.save.001 answer 1),
         # after a carriage return also at column 0 (monitor.brkdef.entry.001 answer 1)
         self.assertEqual(out[0], "", out)
-        self.assertTrue(out[1].startswith("0304-") and "A=42" in out[1], out)
+        # four blanks, the registers from column 9 (reset.brk.state.001 answer 1:
+        # '0305-    A=FF X=00 Y=FF P=30 S=E8'; basic.corpus.013 answer 1)
+        self.assertRegex(out[1], r"^0304-    A=42 X=[0-9A-F]{2} Y=[0-9A-F]{2} P=[0-9A-F]{2} S=[0-9A-F]{2}$", out)
         self.assertEqual(self.m.peek(0x3A, 2), b"\x04\x03", "PCL/PCH")
         self.assertEqual(self.m.peek(SAVEA), b"\x42")
 
@@ -608,11 +610,60 @@ class TestNewEntries(unittest.TestCase):
         self.assertTrue(all(ln == " " * 40 for ln in lines[6:]))
         self.assertEqual(m.peek(CH, 2), bytes([10, 5]), "the cursor stays")
 
+    def test_home_and_clreop_return_y_0_and_basl(self):
+        # monitor.clreop.cursor.001 answer 1 (A $80, the low byte of row 5's
+        # base, Y $00, X kept, also with A $33 and Y $77 on entry);
+        # monitor.home.window.001 answer 1 (A $00, Y $00, X kept)
+        m = text_machine(fill=0xAE, ch=10, cv=5)
+        r = m.call("CLREOP", a=0x33, x=0x5A, y=0x77)
+        self.assertEqual((r.a, r.x, r.y, m.peek(CH, 2)), (0x80, 0x5A, 0x00, bytes([10, 5])))
+        r = m.call("HOME", a=0x33, x=0x5A, y=0x77)
+        self.assertEqual((r.a, r.x, r.y, m.peek(CH, 2)), (0x00, 0x5A, 0x00, bytes([0, 0])))
+
     def test_crout1_clears_then_returns(self):
         m = text_machine(fill=0xAE, ch=10, cv=5)
         m.call("CROUT1")
         self.assertEqual(m.screen()[5], "." * 10 + " " * 30)
         self.assertEqual(m.peek(CH, 2), bytes([0, 6]))
+
+    def test_2a_takes_the_y_clreol_and_cleolz_are_called_with(self):
+        # answer 3 of monitor.clreol.entry.001, monitor.cleolz.entry.001 and
+        # monitor.crout1.entry.001: $2A $0A>$A5 with Y $A5 at $FC9C and at
+        # $FD8B, $0A>$0A (written) with Y $0A at $FC9E
+        for entry, y, ch, seed in (("CLREOL", 0xA5, 10, 0x0A), ("CROUT1", 0xA5, 10, 0x0A),
+                                   ("CLEOLZ", 0x0A, 0, 0x77)):
+            with self.subTest(entry=entry, y=y):
+                m = text_machine(fill=0xAE, ch=ch, cv=5)
+                m.poke(0x2A, seed)
+                m.call(entry, x=0x5A, y=y)
+                self.assertEqual(m.peek(0x2A)[0], y)
+
+    @openii_only("the reading of three measured values: $2A is the caller's Y, whatever it is")
+    def test_2a_for_values_not_measured(self):
+        for entry, y in (("CLREOL", 0x00), ("CLEOLZ", 0x27), ("CLEOLZ", 0xFF), ("CROUT1", 0x12)):
+            with self.subTest(entry=entry, y=y):
+                m = text_machine(fill=0xAE, ch=10, cv=5)
+                m.poke(0x2A, 0x77)
+                m.call(entry, x=0x5A, y=y)
+                self.assertEqual(m.peek(0x2A)[0], y)
+        m = text_machine()
+        m.poke(0x33, 0xBE)
+        m.bus.type_keys(b"ABCDE\r")
+        m.call("GETLN", max_cycles=3_000_000)
+        self.assertEqual(m.peek(0x2A)[0], 6, "the Return's column")
+
+    def test_2a_after_a_line_is_the_column_of_the_return(self):
+        # monitor.getln.entry.001 and monitor.getlnz.entry.001 answer 3:
+        # $2A $0A>$03 after '>AB' and Return (the Return's CLREOL has the
+        # cursor's column in Y)
+        for entry in ("GETLN", "GETLNZ"):
+            with self.subTest(entry=entry):
+                m = text_machine()
+                m.poke(0x33, 0xBE)
+                m.poke(0x2A, 0x0A)
+                m.bus.type_keys(b"AB\r")
+                m.call(entry, max_cycles=3_000_000)
+                self.assertEqual(m.peek(0x2A)[0], 3)
 
     def test_vtabz_takes_a(self):
         m = text_machine()
@@ -682,6 +733,52 @@ class TestNewEntries(unittest.TestCase):
         at = [e.cycle - c0 for e in m.bus.events if e.addr == 0xC030]
         self.assertEqual((len(at), {b - a for a, b in zip(at, at[1:])}), (192, {546}))
         self.assertEqual((at[0], r.cycles - at[-1], r.cycles), (11664, 14, 115964))
+
+    def brkdef(self, pc: int, **regs) -> Machine:
+        m = text_machine()
+        m.poke(0x3A, [pc & 0xFF, pc >> 8])
+        m.poke(0x45, [0xFF, 0x00, 0xFF, 0x00, 0xFF])
+        for addr, old in ((0x2A, 0x0A), (0x2E, 0x00), (0x2F, 0xFF), (0x35, 0x28), (0x40, 0x00), (0x41, 0xFF)):
+            m.poke(addr, old)                    # as the lab's machine had them
+        m.bus.events.clear()
+        r = m.call("BRKDEF", sp=0xF0, max_cycles=3_000_000, stop_when_waiting=True, **regs)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        return m
+
+    def test_brkdef_the_line_and_the_scratch_bytes(self):
+        # monitor.brkdef.entry.001 answers 1-3, entered by a JSR with the
+        # lab's power-up memory in $3A-$3B ($00 $FF) and $45-$49: a return,
+        # 'FF00-    A=FF X=00 Y=FF P=00 S=FF' in columns 0-32 of row 1, one
+        # bell, a return and '*'; it leaves $2A $20, $2E $82, $2F $02, $35
+        # $00 and $40-$41 $45 $00
+        m = self.brkdef(0xFF00, a=0x42, x=0x17, y=0x05)
+        rows = [row.rstrip() for row in m.screen(hide_cursor=True)]
+        self.assertEqual(rows[:3], ["", "FF00-    A=FF X=00 Y=FF P=00 S=FF", "*"])
+        self.assertEqual(len([e for e in m.bus.events if e.addr == 0xC030]), 192, "one bell")
+        self.assertEqual([m.peek(a)[0] for a in (0x2A, 0x2E, 0x2F, 0x35, 0x40, 0x41)],
+                         [0x20, 0x82, 0x02, 0x00, 0x45, 0x00])
+        self.assertEqual((m.peek(0x33)[0], m.peek(CH, 2)), (0xAA, bytes([1, 2])))
+
+    @openii_only("the reading of that one measurement: the scratch bytes are $F88E's for the opcode at the address shown")
+    def test_brkdef_decodes_the_instruction_it_shows(self):
+        for op in (0xA9, 0x4C, 0x60, 0xB1, 0xFF):
+            with self.subTest(op=f"{op:02X}"):
+                ref = text_machine()
+                ref.call("MON_F88E", a=op)
+                m = text_machine()
+                m.poke(0x0300, [op, 0x12, 0x34])
+                m = self.brkdef_at(m, 0x0300)
+                self.assertEqual(m.peek(0x2A)[0], ref.peek(0x2A)[0])
+                self.assertEqual(m.peek(0x2E, 2), ref.peek(0x2E, 2))
+                self.assertEqual((m.peek(0x35)[0], m.peek(0x40, 2)), (0x00, b"\x45\x00"))
+                self.assertTrue(m.screen(hide_cursor=True)[1].startswith("0300-    A=FF X=00"))
+
+    def brkdef_at(self, m: Machine, pc: int) -> Machine:
+        m.poke(0x3A, [pc & 0xFF, pc >> 8])
+        m.poke(0x45, [0xFF, 0x00, 0xFF, 0x00, 0xFF])
+        r = m.call("BRKDEF", y=0x05, sp=0xF0, max_cycles=3_000_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        return m
 
     def test_oldrst_one_bell_then_the_monitor(self):
         # monitor.oldrst.entry.001 answers 1, 2 and 4: normal video, the

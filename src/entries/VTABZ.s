@@ -3,7 +3,7 @@
 * byte read at $C015; in every title's call it was $00 (basic.corpus.014
 * answer 3).  A = BASL low, X and Y kept.
             PHP
-            JSR   BASCALW
+VTABP       JSR   BASCALW           ; (HOME, CLREOP, SETWND: P already pushed)
             PLP
             BIT   VTZERO
 VTRTS       RTS                     ; ($FC10's and $FC1A's branches end here)

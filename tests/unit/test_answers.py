@@ -1,8 +1,8 @@
 """tools/answers.py, shown to fail (docs/testing.md).
 
 The tool holds the build to the prose of the per-entry contracts' answers:
-bytes written, the stack's working space, S while a key is waited for, the
-switches afterwards.  Here its reading of the template is checked, each kind
+bytes written, the cells of text page 1, the stack's working space, S while
+a key is waited for, the switches afterwards.  Here its reading of the template is checked, each kind
 of difference is produced from a contract that has none by changing what
 its answer states, and the recorded list is shown to notice a difference
 that comes, goes or changes.
@@ -55,6 +55,32 @@ class TestTemplate(unittest.TestCase):
         self.assertEqual((st.writes, st.stack), (None, 10))
         self.assertIn("text80.c3init.entry.001", SURVEY[2])
 
+    def test_cells(self):
+        at = answers.AT
+        cells = answers.parse_cells(
+            "zero page: none; text page 1: row 1 columns 0-11: '0302-33 (55)' (normal video) (was $A0); "
+            "row 2 columns 0-1: $AA/$FF (was $A0); row 5 column 5: $AD (was $A0); row 0 columns 10-39: $A0 (was $A0); "
+            "the stack page below the return address as working space: $01E9-$01EE")
+        self.assertEqual(len(cells), 12 + 2 + 1 + 30)
+        self.assertEqual([cells[at[1, c]] for c in range(12)], [ord(ch) | 0x80 for ch in "0302-33 (55)"])
+        self.assertEqual((cells[at[2, 0]], cells[at[2, 1]], cells[at[5, 5]], cells[at[0, 10]], cells[at[0, 39]]),
+                         (0xAA, 0xFF, 0xAD, 0xA0, 0xA0))
+        self.assertEqual((at[0, 0], at[5, 5], at[23, 39]), (0x0400, 0x0685, 0x07F7))
+        whole = answers.parse_cells("zero page: none; text page 1: rows 0-19 all 40 columns: $00 (row 0: was $A0, "
+                                    "except $C1 at column 0; row 20: was $A0; otherwise was $A0)")
+        self.assertEqual((len(whole), set(whole.values()), at[19, 39] in whole, at[20, 0] in whole),
+                         (800, {0x00}, True, False))
+        self.assertEqual(answers.parse_cells("zero page: none; text page 1: none"), {})
+
+    def test_cells_in_prose_or_miscounted_are_not_read(self):
+        for text in ("every visible cell of main and auxiliary page 1 written",
+                     "row 0 columns 0-3: 'ERR' (normal video) (was $A0)",      # three characters for four cells
+                     "row 2 columns 0-2: $AA/$FF (was $A0)",
+                     "row 24 column 0: $A0 (was $A0)",
+                     "row 0 columns 0-2: 'ERR' (inverse video) (was $A0)"):
+            self.assertIsNone(answers.parse_cells("zero page: none; text page 1: " + text), text)
+        self.assertIsNone(answers.stated(contract("text80.c3init.entry.001")).cells)
+
     def test_what_a_contract_states(self):
         st = answers.stated(contract(CLEAN))
         self.assertEqual((st.writes, st.stack, st.cycles),
@@ -78,7 +104,7 @@ class TestTheRun(unittest.TestCase):
         # ($2A held $0A there; this harness's fill leaves $00)
         c = contract("monitor.clreol.entry.001")
         seen = answers.run(c, answers.stated(c))
-        self.assertEqual((seen.before[0x2A], seen.stack), (0x0A, 2))
+        self.assertEqual((seen.before[0x2A], seen.s, seen.waiting), (0x0A, 0xF0, False))
         self.assertNotIn("sp", c["setup"], "the contract itself is not changed")
 
     def test_the_setups_own_bytes_are_not_overwritten(self):
@@ -109,6 +135,31 @@ class TestEachKindOfDifference(unittest.TestCase):
         # $26 is written with the value it had: leaving it out of the list is no difference
         self.assertEqual(restated(CLEAN, " $26 (GBASL) $00>$00 (2 writes),", ""), {})
 
+    def test_text(self):
+        self.assertEqual(restated(CLEAN, "row 2 columns 2-10: $D0", "row 2 columns 2-10: $D1"),
+                         {"text row 2": "columns 2-10: reference 'QQQQQQQQQ', here 'PPPPPPPPP'"})
+        self.assertEqual(restated(CLEAN, "row 2 columns 2-10: $D0", "row 2 columns 2-10: $00"),
+                         {"text row 2": "columns 2-10: reference " + "/".join(["$00"] * 9) + ", here 'PPPPPPPPP'"})
+
+    def test_extra_text(self):
+        self.assertEqual(restated(CLEAN, "row 2 columns 2-10: $D0", "row 2 columns 2-9: $D0"),
+                         {"extra text row 2": "columns 10: not written by the reference, here 'P'"})
+        self.assertEqual(restated(CLEAN, "row 2 columns 2-10: $D0 (was $A0)", "none"),
+                         {"extra text row 2": "columns 2-10: not written by the reference, here 'PPPPPPPPP'"})
+
+    def test_extra_text_needs_a_changed_cell(self):
+        # CLREOL writes $A0 over $A0 in row 0: leaving the cells out of the answer is no difference
+        got = restated("monitor.clreol.entry.001", "row 0 columns 10-39: $A0 (was $A0)", "none")
+        self.assertEqual([k for k in got if "text" in k], [])
+
+    def test_the_screen_of_a_contract_that_waits(self):
+        # the BRK report's line was two blanks short until this was compared
+        # (monitor.brkdef.entry.001 answer 3): a line one column out is seen
+        got = restated("monitor.brkdef.entry.001", "columns 0-32: 'FF00-    A=FF X=00 Y=FF P=00 S=FF'",
+                       "columns 0-32: 'FF00-     A=FF X=00 Y=FF P=00 S=F'")
+        self.assertEqual(got["text row 1"], "columns 0-32: reference 'FF00-     A=FF X=00 Y=FF P=00 S=F', "
+                                            "here 'FF00-    A=FF X=00 Y=FF P=00 S=FF'")
+
     def test_stack(self):
         self.assertEqual(restated(CLEAN, "$01E9-$01EE", "$01E7-$01EE"), {"stack": "reference 8 bytes, here 6"})
 
@@ -138,14 +189,20 @@ class TestTheRecordedList(unittest.TestCase):
         self.assertEqual(answers.against(self.known, answers.recorded(SURVEY[0])), [])
 
     def test_one_that_comes_goes_or_changes_is_reported(self):
-        now = copy.deepcopy(self.known)
-        now.setdefault(CLEAN, {})["value $002E"] = "reference $F0, here $0F"
-        del now["monitor.clreol.entry.001"]["value $002A"]
-        now["monitor.brkdef.entry.001"]["value $0035"] = "reference $00, here $06"
-        self.assertEqual(answers.against(self.known, now), [
-            f"new: {CLEAN} value $002E: reference $F0, here $0F",
-            "gone (matched now?): monitor.clreol.entry.001 value $002A: was reference $A5, here $0A",
-            "changed: monitor.brkdef.entry.001 value $0035: was reference $00, here $05; now reference $00, here $06"])
+        # (made-up lists: the recorded one holds only the kinds left by a ruling now)
+        known = {"a.entry.001": {"value $002A": "reference $A5, here $0A", "value $0035": "reference $00, here $05"},
+                 "c.entry.001": {"text row 1": "columns 0-2: reference 'ERR', here 'ER '"}}
+        now = copy.deepcopy(known)
+        now["b.entry.001"] = {"value $002E": "reference $F0, here $0F"}
+        del now["a.entry.001"]["value $002A"]
+        now["a.entry.001"]["value $0035"] = "reference $00, here $06"
+        del now["c.entry.001"]
+        self.assertEqual(answers.against(known, now), [
+            "new: b.entry.001 value $002E: reference $F0, here $0F",
+            "gone (matched now?): a.entry.001 value $002A: was reference $A5, here $0A",
+            "gone (matched now?): c.entry.001 text row 1: was columns 0-2: reference 'ERR', here 'ER '",
+            "changed: a.entry.001 value $0035: was reference $00, here $05; now reference $00, here $06"])
+        self.assertEqual(answers.against(known, known), [])
 
     def test_the_kinds_left_by_a_ruling_are_recorded_without_figures(self):
         # owner, 2026-12-18: stack use, S at the key wait and INTCXROM during
@@ -165,7 +222,9 @@ class TestTheRecordedList(unittest.TestCase):
             self.assertTrue(any(kind in kinds for kinds in SURVEY[0].values()), kind)
 
     def test_the_list_is_not_empty_by_accident(self):
-        self.assertGreater(sum(map(len, self.known.values())), 20)
+        # the kinds left by the ruling are there, so a tool that finds nothing fails here
+        for kind in answers.LEFT:
+            self.assertTrue(any(kind in kinds for kinds in self.known.values()), kind)
         self.assertGreater(len(SURVEY[1]), 40, "cycles are read from the answers too")
 
 

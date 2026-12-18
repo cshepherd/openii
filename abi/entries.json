@@ -1646,7 +1646,7 @@
    "target": "INSLEN_I",
    "source": "LAB: contract basic.disks.001 answer 4 and basic.hires.002 answer 5, reference-measured, owner-reviewed tickets 2026-12-10",
    "verify": false,
-   "note": "An opcode in A: $2F := its length less one. Make402 reads only $2F (basic.hires.002 answer 5); the reference also writes $2E and $2A, which OpenII leaves alone."
+   "note": "An opcode in A: $2F := its length less one. Make402 reads only $2F (basic.hires.002 answer 5); $2E and $2A are written too (monitor.f88e.insds.001)."
   },
   {
    "name": "MON_F893",

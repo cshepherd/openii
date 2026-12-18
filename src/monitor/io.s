@@ -101,17 +101,21 @@ PRBL2_I     LDA   #CHR_SPACE
 * PRERR: "ERR" and the bell.  Preserves X, Y (monitor.prerr.entry.001).
 PRERR_I     PHX
             PHY
-            LDX   #MSG_ERR-MSGS
+            LDY   #MSG_ERR-MSGS
             JSR   PUTMSG
             PLY
             PLX
             JMP   BELL_I
 
 *@unit
-* PUTMSG: COUT the zero-terminated message at MSGS+X (moncx.s XPUTMSG).
-PUTMSG      TXA
-            TAY
-            LDX   #$14
+* PUTMSG: COUT the zero-terminated message at MSGS+Y (moncx.s XPUTMSG).
+PUTMSG      LDX   #$14
+            JMP   HCALLX
+
+*@unit
+* PRREGS: the BRK report's registers, "A=.. X=.. Y=.. P=.. S=.." from the
+* register save area, and A3 := that area (monmsg.s XREGS).
+PRREGS      LDX   #$16
             JMP   HCALLX
 
 *@unit
@@ -126,12 +130,6 @@ PRXDASH     LDA   $01,X
             JSR   PRBYTE_I
             LDA   #"-"
             JMP   COUT
-
-*@unit
-* PRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area.
-*   (moncx.s XPRREGS)
-PRREGS      LDX   #$16
-            JMP   HCALLX
 
 *@unit
 * IOSAVE: A, X, Y, P and S (IOSAVE's own, the return address on top) to

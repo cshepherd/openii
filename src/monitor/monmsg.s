@@ -16,14 +16,16 @@ XINVCMD     JSR   SETINV
 XNORMCMD    JSR   SETNORM
             BRA   XNONE
 XREGCMD     JSR   NEWOUT
-            JSR   XPRREGS
+* XREGS (CXTAB $16, the BRK report's): the registers shown and A3 := SAVEA
+* ($40-$41 $45 $00 after $FA59: monitor.brkdef.entry.001 answer 3).
+XREGS       JSR   XPRREGS
             LDA   #<SAVEA
             STA   A3L
             STZ   A3H
 XNONE       LDA   #M_NONE
             RTS
 
-* XPRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area (PRREGS).
+* XPRREGS: "A=.. X=.. Y=.. P=.. S=.." from the register save area.
 XPRREGS     LDX   #0
 :reg        LDA   REGNAMES,X
             JSR   XCOUT

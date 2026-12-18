@@ -53,12 +53,19 @@ WRAP80      PHA                     ; the function code
             PHP                     ; stack: X', A', P', CH as it came,
             PHA                     ;   language-card code, Y, X, code, A
             PHX
-            JSR   HOLES             ; the column and row out (keeps A, X, C)
             TXA                     ; X'
             TSX                     ; (X is pulled below)
             LDY   $0108,X           ; the function code (C: still the call's)
             DEY
-            BEQ   :key              ; F_IN
+            BNE   :sync
+            BIT   M80               ; F_IN with the firmware off (b7 of $04FB):
+            BMI   :old              ;   no column or row out: $047B, $057B,
+*                                       $05FB and CH are as they came
+*                                       (text80.basicin.entry.001 answer 3)
+:sync       PHY
+            JSR   HOLES             ; the column and row out (keeps A, X, C)
+            PLY                     ; (Z: F_IN)
+            BEQ   :key
             DEY
             BNE   :std
             BCS   :old              ; F_ESC.  A move: escape mode stays on

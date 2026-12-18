@@ -4,6 +4,67 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — the tool's 13 points matched; the BRK line was two blanks short
+
+The 13 differences `tools/answers.py` left outside the owner's ruling are
+matched, and a fourteenth it could not see until it read the screen.
+
+- **$2A after CLREOL and CLEOLZ** is the Y they were called with (three
+  measured values). Two `STY $2A` in the entries' 12 inline bytes, which
+  held a call and a transfer that moved into a shared routine (CLRCUR,
+  falling into CLEOLZ past an `LDY #0`): one byte more in all. GETLN's
+  $03 came out right without being aimed at, which is the best sign the
+  reading is the reference's.
+- **$C305 with the firmware off** sent the column and the row out to
+  three screen holes; the reference writes none of them. WRAP80 tests the
+  function and bit 7 of $04FB before the holes are written: 9 bytes in a
+  space with none free. They came from moving MSKIP (9 bytes, the
+  mini-assembler's) from $C800 to $C400: code reached through HCALLX runs
+  with the whole internal ROM in, so it can live in any of its regions.
+  A first version moved the input hook's return there too and saved three
+  bytes; five measured tests failed, since the hook goes back before the
+  key is waited for, not after.
+- **The tool did not read the screen**, on the ground that the tests do.
+  They did not: the BRK report's test asked for '0304-' and 'A=42' on one
+  line. With the text cells compared (48 contracts, about 2,000 stated
+  cells) one row differed: the reference prints four blanks between the
+  address and the registers and OpenII printed two. 91 measured lines in
+  three tickets have four; one line in `basic.disks.001` answer 6 has
+  two, which is where the two came from. That one is taken to be the
+  lab's transcription; the exact columns are in
+  `monitor.brkdef.entry.001` answer 3.
+- **The BRK report's scratch bytes.** $2E $82, $2F $02 and $2A $20 are
+  what $F88E leaves for a $20, and the line's first eight columns are a
+  row of L's. So the report is read as decoding the instruction at the
+  address it shows; Y is 0 from there, which gives the measured $35; and
+  the registers' routine sets $40-$41 to the save area. The measurement
+  had $3A-$3B at $FF00, so the three bytes are the reference's own
+  instruction there. OpenII's $FF00 is the operand of READ's `LDX`: the
+  cassette read's number in the internal call table, swapped with the
+  search's to make it $20. That is a byte arranged to equal one the
+  reference is inferred to have, from a measurement and not from the ROM;
+  it is written down in docs/sources.md as such, and it is the owner's to
+  undo.
+- **Room.** The report grew by 5 bytes at a pinned address, and the
+  packer found no place for the rest: 36 gaps, 42 units, 25 bytes free
+  and every large gap filled exactly. A size-only solver in the scratch
+  directory (bin completion, under a second) said which of the
+  compactions on file would let it pack: the HOME and SETWND ending in
+  VTABZ's (7 bytes), and nothing smaller. Asking the solver before
+  building saved a 14-second failed search per try. INIT and SETTXT now
+  use the stack as the reference does, by the way.
+- **Recorded list:** 25 differences in 21 contracts, all of the two kinds
+  the ruling leaves. Unit tests 25 (were 19).
+- **Fail-checks.** 24 one-line breaks of the firmware changes in scratch
+  copies: 20 caught at once, one refused by the build. Three survived and
+  each got a test: HOME's Y on return was asserted by its contract and by
+  no firmware test; which bit of $04FB the new gate reads is not measured
+  ($FF and $F7 have both), so it is pinned as OpenII's own; and the R
+  command was covered all along, by a module the run had left out. 25
+  breaks of the tool: all caught.
+- **Not done here:** the answers of the other 155 contracts are still
+  read by nobody but a person.
+
 ## 2026-12-18 — the comparison with the answers, as a tool
 
 The script of the entry below lived in the scratch directory, where a

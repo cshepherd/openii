@@ -490,6 +490,58 @@ class TestHoles(unittest.TestCase):
         r = m.call("BASICOUT", a=0xC1, y=0xA5, max_cycles=200_000)
         self.assertEqual((r.outcome, m.peek(M80)[0], r.y), (RETURNED, 0xF7, 0xA5))
 
+    def test_input_while_inactive_sends_no_column_or_row_out(self):
+        # text80.basicin.entry.001 answer 3: with $04FB $FF, $C305 writes
+        # $067B, $04FB and $07F8 of the screen holes and no other, so $047B,
+        # $057B and $05FB keep their $FF.  text80.basicout.entry.001 answer
+        # 3: $C307 does write them ($01, $01, $00).
+        seen = (0x047B, 0x057B, 0x05FB, 0x067B, 0x07F8)
+        m = text_machine()
+        for h in (M80, 0x047B, 0x057B, 0x05FB, 0x067B):
+            m.poke(h, 0xFF)
+        m.bus.type_keys(b"Q")
+        r = m.call("BASICIN", x=0x5A, y=0xA5, max_cycles=2_000_000)
+        self.assertEqual((r.outcome, r.a, r.x), (RETURNED, 0xD1, 0x5A))
+        self.assertEqual([m.peek(h)[0] for h in seen], [0xFF, 0xFF, 0xFF, 0x00, 0xC3])
+        self.assertEqual(m.peek(0x24, 2), bytes([0, 0]), "CH and CV as they came")
+        m = text_machine()
+        for h in (M80, 0x047B, 0x057B, 0x05FB, 0x067B):
+            m.poke(h, 0xFF)
+        r = m.call("BASICOUT", a=0xC1, x=0x5A, y=0xA5, max_cycles=200_000)
+        self.assertEqual(r.outcome, RETURNED)
+        self.assertEqual([m.peek(h)[0] for h in seen], [0x01, 0x01, 0x00, 0xC1, 0xC3])
+
+    @openii_only("the same answer read for other values: CH and the three holes come back as they went in")
+    def test_input_while_inactive_with_other_columns(self):
+        for ch, seen, col, row in ((5, 5, 9, 3), (7, 2, 0x4F, 0x17), (0, 0, 0, 0)):
+            with self.subTest(ch=ch, seen=seen, col=col):
+                m = text_machine(ch=ch, cv=2)
+                m.poke(M80, 0xFF)
+                m.poke(0x047B, seen)
+                m.poke(0x057B, col)
+                m.poke(0x05FB, row)
+                m.bus.type_keys(b"Q")
+                r = m.call("BASICIN", max_cycles=2_000_000)
+                self.assertEqual((r.outcome, r.a), (RETURNED, 0xD1))
+                self.assertEqual((m.peek(0x24)[0], m.peek(0x047B)[0], m.peek(0x057B)[0], m.peek(0x05FB)[0]),
+                                 (ch, seen, col, row))
+
+    @openii_only("which bit of $04FB says the firmware is off for input is not measured ($FF and $F7 have both "
+                 "bits 7 and 6): bit 7 here, for the hook's return and for the holes alike")
+    def test_input_while_inactive_is_bit_7(self):
+        for m80, off in ((0x81, True), (0xF7, True), (0x41, False), (0x01, False)):
+            with self.subTest(m80=f"{m80:02X}"):
+                m = text_machine(ch=5, cv=2)
+                m.poke(M80, m80)
+                m.poke(0x38, [0x05, 0xC3])
+                m.poke(0x047B, 0x55)
+                m.poke(0x057B, 0x66)
+                m.bus.type_keys(b"Q")
+                r = m.call("BASICIN", max_cycles=2_000_000)
+                self.assertEqual((r.outcome, r.a), (RETURNED, 0xD1))
+                self.assertEqual(m.peek(0x38, 2) == b"\x1B\xFD", off, "the hook back at the Monitor's")
+                self.assertEqual((m.peek(0x047B)[0], m.peek(0x057B)[0]) == (0x55, 0x66), off, "the holes left")
+
     def test_pascal_init_and_write(self):
         m = text_machine()
         for h in self.HOLES:

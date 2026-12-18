@@ -3,7 +3,7 @@
 * Returns A = $87, X = 0, Y = $3A, C set, N and Z clear.
             TXA
             TAY
-            LDX   #$1E              ; CASSR
+            LDX   #$20              ; CASSR.  ($FF00 is this $20: reset.s BRKRPT)
 CASSGO      JSR   HCALLX            ; C: the check failed; X = 0, Y = $2C/$3A
             BCC   :bell
             JSR   PRERR_I           ; "ERR" and the bell

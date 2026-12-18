@@ -35,3 +35,12 @@ SRCHC
 :next       JSR   NXTA1
             BCC   :scan
             RTS
+
+* MSKIP: Y past spaces in INBUF; A = the character there (the
+* mini-assembler's, miniasm.s).  Here for the room WRAP80 needed in $C800
+* (text80.basicin.entry.001); both spaces are in sight whenever either runs.
+MSKIPN      INY
+MSKIP       LDA   INBUF,Y
+            CMP   #CHR_SPACE
+            BEQ   MSKIPN
+            RTS

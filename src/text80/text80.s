@@ -343,7 +343,8 @@ IN80        BIT   M80               ; the firmware off (b7 of $04FB set: PR#0
             LDX   #<KEYIN           ;   the Monitor's input from the next key
             STX   KSWL              ;   on (text80.window.002 answer 1,
             LDX   #>KEYIN           ;   text80.esc.hooked.001 answer 4); this
-            STX   KSWH              ;   key is still read here (Y: the column)
+            STX   KSWH              ;   key is still read here (Y: the column),
+*                                       and WRAP80 sends no column or row out
 :on         BIT   RD80VID           ; 40 columns: RDKEY's flashing cursor
             BMI   IN80K             ;   is in the cell at CH, which need not
             PHY                     ;   be the firmware's column; A is its

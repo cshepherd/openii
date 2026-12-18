@@ -69,6 +69,26 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
   (`monitor.cout1.print.001` answer 2: 116,055 cycles; 116,033 here).
   OpenII's own, marked in the tests: the 80-column firmware's ctrl-G is the
   same bell (its timing was not measured).
+- The BRK report ($FA59) prints 'AAAA-    A=.. X=.. Y=.. P=.. S=..', the
+  registers from column 9, and leaves $2A $20, $2E $82, $2F $02, $35 $00
+  and $40-$41 $45 $00 in the one setup measured, where $3A-$3B held $FF00
+  (`monitor.brkdef.entry.001` answers 1 and 3). OpenII's reading, marked in
+  the tests: the line starts as a row of L does, the three bytes are what
+  $F88E leaves for the opcode at the address shown, and Y is 0 from there
+  on. That reading makes the opcode at the reference's $FF00 a $20. Here
+  $FF00 is the operand of READ's `LDX`, the number of the cassette read in
+  the internal call table, and that number is $20 for this reason
+  (`src/monitor/cxcall.s`). $FF00 is not an entry: nothing is served
+  there. No answer says what the reference leaves for another address; a
+  question for the lab if it matters.
+- $2A after CLREOL and CLEOLZ is the Y they were called with (answer 3 of
+  `monitor.clreol.entry.001`, `monitor.cleolz.entry.001`,
+  `monitor.crout1.entry.001`, `monitor.getln.entry.001`: three values of
+  Y). OpenII's reading for every other value, marked in the tests.
+- $C305 with the firmware off ($04FB bit 7) reads the key and sends no
+  column or row out: $047B, $057B and $05FB stay
+  (`text80.basicin.entry.001` answer 3, one setup). OpenII's own for other
+  columns: CH comes back as it went in.
 - **80-column firmware (M3).** The manual gives behaviour, not layout, so:
   - The slot-3 screen holes hold OpenII's own state (`src/defs.s`: $04FB mode
     byte, $057B saved cell, $05FB GOTOXY column, $067B/$06FB/$077B call
@@ -234,20 +254,13 @@ Checked on the build of 2026-12-18:
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the
-stack's working space and the switches that its answers give (the runner
-compares only the registers and bytes a ticket's `observed` holds):
+cells of text page 1, the stack's working space and the switches that its
+answers give (the runner compares only the registers and bytes a ticket's
+`observed` holds). Four of the points it found are matched since and have
+left the list: $2A after CLREOL and CLEOLZ, the screen holes $C305 wrote
+with the firmware off, the BRK report's line (two blanks short of the
+reference's four) and its scratch bytes. Left:
 
-- **$2A after CLREOL and CLEOLZ** holds the caller's Y on the reference:
-  $A5 after CLREOL and CROUT1, $03 after GETLN and GETLNZ (answer 3 of
-  each entry's contract). Here $2A is not written.
-- **The default BRK handler's scratch bytes.** After $FA59 the reference
-  leaves $2E $82, $2F $02, $40-$41 $45 $00, $2A $20 and $35 $00
-  (`monitor.brkdef.entry.001` answer 3). Here only $35 is written, and it
-  ends $05.
-- **$C305 with the firmware off** ($04FB $FF): the reference writes $067B,
-  $07F8 and the input hook and no other screen hole
-  (`text80.basicin.entry.001` answer 3). Here $047B, $057B and $05FB are
-  written as well.
 - **$35 after READ** is $3A on the reference and $2C here
   (`monitor.cassette.001` answer 4).
 - **From a warm reset to the prompt's first keyboard read** takes 117,003
@@ -261,8 +274,10 @@ That pass covered the per-entry contracts only. The answers of the other
 `tests/answers-known.json`, which a unit test holds the build to: when a
 point above is matched, or a change brings a new one, that test fails until
 this list and the recorded one (`tools/answers.py --update`) say so. The
-two kinds left by the ruling of 2026-12-18 (below) are recorded there by
-contract and without figures.
+recorded list now holds only the two kinds left by the ruling of 2026-12-18
+(below), by contract and without figures. (The two points above are in
+answers the tool does not read: free prose, and a contract that is not a
+per-entry one.)
 
 Withheld by the lab, or left by a ruling:
 
@@ -277,7 +292,7 @@ Withheld by the lab, or left by a ruling:
 - **Stack use inside the entries** (owner, 2026-12-18: a known
   inconsistency for now; it is not certain to affect compatibility or
   what a user perceives). 41 entries have the bytes used below the return
-  address measured; 18 are equal here, 12 use more (the most: $C300 30
+  address measured; 20 are equal here, 10 use more (the most: $C300 30
   against 10, PRERR 17 against 6, $C305 14 against 5) and 11 fewer. S
   while the Monitor waits for a key at its prompt is $E4 on the reference
   and $E5 here (`monitor.oldrst.entry.001` answer 2,

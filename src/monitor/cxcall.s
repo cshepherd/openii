@@ -16,12 +16,14 @@ CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
             DA    LISTC                 ; $10: the Monitor's L (disasm.s)
             DA    CXCMD                 ; $12: Monitor command handlers (moncx.s)
             DA    XPUTMSG               ; $14: PUTMSG
-            DA    XPRREGS               ; $16: PRREGS
+            DA    XREGS                 ; $16: the BRK report's registers (monmsg.s)
             DA    XBANNER               ; $18: $FB60's banner
             DA    CXITEM                ; $1A: the Monitor's next command
             DA    CASSW                 ; $1C: WRITE (cassette.s)
-            DA    CASSR                 ; $1E: READ (cassette.s)
-            DA    SRCHC                 ; $20: the Monitor's S (search.s)
+            DA    SRCHC                 ; $1E: the Monitor's S (search.s)
+            DA    CASSR                 ; $20: READ (cassette.s); the number is the byte
+*                                         at $FF00 (READ.s), which the BRK report decodes
+*                                         in monitor.brkdef.entry.001: keep it $20
             DA    TAPEC                 ; $22: BASIC's tape statements (tape.s)
             DA    MINIC                 ; $24: a line of the Monitor's '!' (miniasm.s)
             DA    MGETNUM0              ; $26: hex digits into A2, $0000 first (monc3.s; GETHEX)

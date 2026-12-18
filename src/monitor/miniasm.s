@@ -170,10 +170,5 @@ MINIC       LDY   #0
 :done       CLC
             RTS
 
-* MSKIP: Y past spaces in INBUF; A = the character there.  Here since
-* basic.corpus.001's $FB36 needed its room in $F800.
-MSKIPN      INY
-MSKIP       LDA   INBUF,Y
-            CMP   #CHR_SPACE
-            BEQ   MSKIPN
-            RTS
+* (MSKIP, which skips the spaces in INBUF, is in search.s: $C400 had the
+* room when WRAP80 needed it here.)

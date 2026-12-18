@@ -103,9 +103,9 @@ SETWW       STA   WNDWDTH
             LDA   #24
             STA   WNDBTM
             DEC
-            JSR   TABV              ; CV 23
-            LDY   BASH
-            JMP   PLPZ
+            STA   CV                ; CV 23
+            LDY   #$07              ; (row 23's BASH, whatever WNDLFT is)
+            JMP   VTABP
 
 *@unit
 * FULLWB ($FB51): the window's width 40 (whatever the display) and bottom
@@ -121,6 +121,12 @@ COLDVEC     DA    BRKDEF
             DA    BASIC_WARM
 
 *@unit
+* CLRCUR: blank from the cursor's column (CLREOL and CLREOP): CLEOLZ from
+* CLRCOL's column, COL80 on the 80-column display (text80.cursor.002
+* answer 1).
+CLRCUR      JSR   CLRCOL
+            TAY
+            DB    $2C               ; (skips the LDY: BIT $00A0, zero page)
 * CLRROW0: blank the row BASL points at (the scrolls, CLREOP's rows, and
 * text80.s's ctrl-Q): CLEOLZ from column 0.
 CLRROW0     LDY   #0
@@ -155,7 +161,7 @@ CLRLEND     CLC                     ; 40 columns: Y = WNDWDTH; Z set, C clear
 
 *@unit
 * CLREOLX: CLREOL's ending (from CLR80, $FCA1): the same with C set.
-CLREOLX     JSR   CLEOLZ_I
+CLREOLX     JSR   CLRCUR
             SEC
             RTS
 
@@ -219,15 +225,14 @@ HOME_I      PHP
             LDA   COL80
             STA   CH
             JSR   ROWCV
+            TYA                     ; (ROWCV leaves Y = CV)
             BRA   VTABAY
 * CLREOP: blank from the cursor to the end of the window.  The cursor stays.
 * Preserves X; returns as HOME.
 CLREOP_I    PHP
 CLREOPP     LDA   CV
             PHA
-            JSR   CLRCOL            ; COL80 on the 80-column display
-            TAY                     ;   (text80.cursor.002 answer 1)
-            JSR   CLEOLZ_I
+            JSR   CLRCUR
 :row        INC   CV
             LDA   CV
             CMP   WNDBTM
@@ -237,16 +242,12 @@ CLREOPP     LDA   CV
             BRA   :row
 :done       PLA
             STA   CV
-* VTABAY: BASL for CV, then A = BASL's low byte and Y = 0, as CLREOP and
-* HOME return (monitor.clreop.cursor.001, monitor.home.window.001).
-VTABAY      JSR   VTAB_I
-            LDY   #0
-            LDA   BASL
-* PLPZ: P as the caller pushed it, then Z set, N and V clear: BIT of a $00
-* byte leaves C, D and I alone (SETWND's way out too).
-PLPZ        PLP
-            BIT   OUTP0+1
-            RTS
+* VTABAY: BASL for CV (in A), then A = BASL's low byte and Y = 0, as CLREOP
+* and HOME return (monitor.clreop.cursor.001, monitor.home.window.001), in
+* VTABZ's ending ($FC24, VTABZ.s): P as the caller pushed it, then Z set, N
+* and V clear, C, D and I left alone (SETWND's way out too).
+VTABAY      LDY   #0
+            JMP   VTABP
 
 
 * SCROLL is at $FC70 (src/entries/MON_FC70.s).

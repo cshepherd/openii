@@ -120,7 +120,7 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
             PLA
             JSR   TABV  
             JSR   NEWOUT
-            LDX   #MSG_UNSUP-MSGS
+            LDY   #MSG_UNSUP-MSGS
             JSR   PUTMSG
             LDA   PCL               ; the BRK's address: PCL/PCH less 2
             SEC
@@ -136,10 +136,19 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
 *@unit
 * BRKRPT: what the default BRKV ($FA59, entry BRKDEF) does: a carriage
 * return, the break address and the registers on one line, a bell, then
-* the Monitor (monitor.brkdef.entry.001 answer 1).
+* the Monitor (monitor.brkdef.entry.001 answer 1).  The line is
+* 'AAAA-    A=.. X=.. Y=.. P=.. S=..', the registers from column 9 (answer
+* 3's cells; reset.brk.state.001 answer 1; basic.corpus.013).  The scratch
+* bytes of answer 3: $2A, $2E and $2F as $F88E leaves them for the opcode at
+* the address shown (OpenII's reading of one measurement: the line starts
+* as a row of L does, and with $3A-$3B at $FF00 the three bytes are those
+* of a $20, which is what READ.s keeps at $FF00); Y = 0 from there on, so
+* $35 ends $00; $40-$41 at the register save area (monmsg.s).
 BRKRPT_I    JSR   CROUT_I
             JSR   PRPCDASH
-            LDX   #2
+            LDA   (PCL)             ; the opcode there, as the user sees it
+            JSR   INSLEN_I          ; ($F88E; Y = 0)
+            LDX   #4
             JSR   PRBL2_I
             JSR   PRREGS
             JMP   OLDBELL           ; the bell, the Monitor (OLDRST)
