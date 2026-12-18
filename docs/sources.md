@@ -228,9 +228,6 @@ Checked on the build of 2026-12-18:
 - **GETLN on the 80-column display returns N set** (P $B4, Y $28;
   `monitor.getln.edit.001` answer 3d). OpenII returns N clear, as in 40
   columns. No answer says where N comes from: a question for the lab.
-- **$FF70 (CALL -144): G reaches its target with S 4 below the entry's**
-  (FIREORGN: $F6, then $F2; `basic.corpus.025` answer 5). Here S is 6
-  below. A NEXT after it fails either way, as the answer says.
 - **$F830 also sets $07F8 to $00** (`basic.corpus.035` answer 6); here it
   clears the screen and leaves $07F8. The byte at $F830 is VLINE's branch
   offset and VLINE's 461 cycles are matched (`monitor.lores.002` answer 2),
@@ -259,10 +256,14 @@ answers give (the runner compares only the registers and bytes a ticket's
 `observed` holds). Four of the points it found are matched since and have
 left the list: $2A after CLREOL and CLEOLZ, the screen holes $C305 wrote
 with the firmware off, the BRK report's line (two blanks short of the
-reference's four) and its scratch bytes. Left:
+reference's four) and its scratch bytes. A fifth was no difference: $35
+after READ is $3A here as on the reference (`monitor.cassette.001` answer
+4); the $2C first listed came from running that contract's own entry,
+which is WRITE, against the answer's account of READ. And one of the
+older points is matched: through $FF70 (CALL -144) G reaches its target
+with S 4 below the entry's (FIREORGN: $F6, then $F2; `basic.corpus.025`
+answer 5), where it was 6 below. Left:
 
-- **$35 after READ** is $3A on the reference and $2C here
-  (`monitor.cassette.001` answer 4).
 - **From a warm reset to the prompt's first keyboard read** takes 117,003
   cycles on the reference with one bell in it (`reset.warm.basic.001`
   answer 7) and 125,603 here. Whether the reset's bell has BELL1's wait
@@ -275,9 +276,8 @@ That pass covered the per-entry contracts only. The answers of the other
 point above is matched, or a change brings a new one, that test fails until
 this list and the recorded one (`tools/answers.py --update`) say so. The
 recorded list now holds only the two kinds left by the ruling of 2026-12-18
-(below), by contract and without figures. (The two points above are in
-answers the tool does not read: free prose, and a contract that is not a
-per-entry one.)
+(below), by contract and without figures. (The point above is in an answer
+the tool does not read: the contract is not a per-entry one.)
 
 Withheld by the lab, or left by a ruling:
 

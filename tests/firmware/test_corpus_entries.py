@@ -3894,6 +3894,30 @@ class TestCorpus025(Entries):
             "RUN")
         self.assertEqual([ln.strip() for ln in out if ln.strip()], ["SAME LINE", "161 178 195"])
 
+    def test_ff70_g_reaches_its_target_with_s_4_below_the_entrys(self):
+        # answer 5: FIREORGN's call has S $F6 at $FF70's first instruction
+        # and BASIC goes on from D823G with S $F2
+        m = self.m
+        m.poke(0x1000, [0xBA, 0x8E, 0x00, 0x03, 0x60])           # TSX: STX $0300: RTS
+        m.poke(0x0200, [c | 0x80 for c in b"1000G\r"])
+        r = self.call("MON_FF70", sp=0xF0, max_cycles=3_000_000)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertEqual(m.peek(0x0300)[0], 0xEE - 4, "the entry's S is $EE")
+
+    def test_ff70_from_basic_goes_on_with_s_4_below_the_entrys(self):
+        # answer 5: "S is 4 lower than before the CALL" (FIREORGN: $F6 in
+        # $FF70, $F2 where BASIC goes on).  A routine called before and
+        # after stores the S it is entered with: 6 apart, the 4 and the
+        # CALL's own return address, which stays too
+        out = self.s.out(
+            "NEW",
+            '10 A$ = "N D823G": FOR I = 1 TO LEN (A$): POKE 511 + I, ASC ( MID$ (A$,I,1)) + 128: NEXT',
+            "12 POKE 768,186: POKE 769,142: POKE 770,16: POKE 771,3: POKE 772,96",
+            "14 CALL 768: S = PEEK (784)",
+            "15 CALL -144: CALL 768: PRINT S - PEEK (784)",
+            "RUN")
+        self.assertEqual([ln.strip() for ln in out if ln.strip()], ["6"])
+
 
 def fac025(v: float) -> list[int]:
     """$9D-$A2 for v: exponent, four mantissa bytes (top bit set), sign."""

@@ -346,7 +346,8 @@ class TestPlacement(unittest.TestCase):
             build.pack(self.units(7, 7, 6), [(0, 9), (100, 109)])
 
     def test_size_order_search_gives_up_after_its_step_limit(self):
-        with mock.patch.object(build, "PACK_SEARCH_STEPS", 3), mock.patch.object(build, "PACK_TIER_STEPS", 0):
+        with mock.patch.object(build, "PACK_SEARCH_STEPS", 3), mock.patch.object(build, "PACK_TIER_STEPS", 0), \
+                mock.patch.object(build, "PACK_BIN_STEPS", 0):
             with self.assertRaisesRegex(build.BuildError, "fits no gap"):
                 build.pack(self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)])
 
@@ -379,7 +380,7 @@ class TestPlacement(unittest.TestCase):
         self.assertIsNone(build.pack_fill(units, gaps))
         with mock.patch.object(build, "PACK_SEARCH_STEPS", 20_000):
             self.assertIsNone(build.pack_search(units, gaps))
-            with mock.patch.object(build, "PACK_TIER_STEPS", 0):
+            with mock.patch.object(build, "PACK_TIER_STEPS", 0), mock.patch.object(build, "PACK_BIN_STEPS", 0):
                 with self.assertRaisesRegex(build.BuildError, "fits no gap"):
                     build.pack(units, gaps)
             placed = build.pack(units, gaps)
@@ -402,11 +403,60 @@ class TestPlacement(unittest.TestCase):
     def test_a_unit_of_no_bytes_is_placed_by_every_fallback(self):
         # (an EQU-only unit; filling once left it over, as it adds to no sum)
         units, gaps = self.units(5, 5, 4, 3, 3, 0), [(0, 5), (100, 106), (200, 207)]
-        for fallback in (build.pack_tiers, build.pack_search, build.pack):
+        for fallback in (build.pack_tiers, build.pack_bins, build.pack_search, build.pack):
             with self.subTest(fallback=fallback.__name__):
                 self.assert_packed(fallback(units, gaps), units, gaps)
         units, gaps = self.units(6, 5, 5, 5, 0), [(0, 9), (100, 110)]
         self.assert_packed(build.pack_fill(units, gaps), units, gaps)
+
+    # Pack 0 on 2026-12-18, when the mini-assembler's unit lost two bytes:
+    # its gaps in address order and its units, largest first.  32 bytes to
+    # spare, 19 of them in gaps of 1 and 2 that no unit fits.
+    P0_GAPS = [2, 12, 2, 155, 262, 67, 48, 1, 11, 2, 1, 2, 27, 29, 12, 4, 20, 19, 7, 5, 50, 5, 30, 21, 16, 12,
+               12, 28, 2, 9, 14, 41, 28, 11, 7, 52]
+    P0_UNITS = [75, 61, 56, 52, 51, 47, 46, 41, 40, 37, 37, 31, 30, 27, 27, 27, 22, 22, 20, 19, 19, 17, 17, 15,
+                14, 14, 13, 13, 11, 11, 11, 11, 10, 9, 8, 7, 6, 5, 5, 5, 5]
+
+    def p0(self):
+        gaps = [(0x1000 * i, 0x1000 * i + size - 1) for i, size in enumerate(self.P0_GAPS)]
+        return self.units(*self.P0_UNITS), gaps
+
+    def test_size_order_fills_the_gaps_again_going_back_over_its_choices(self):
+        # Filling strands a unit, the tiers spend their budget, and the
+        # search over all 41 its own (13 s for two million steps; 20,000
+        # here).  pack_bins packs it at once.
+        units, gaps = self.p0()
+        self.assertIsNone(build.pack_fill(units, gaps))
+        self.assertIsNone(build.pack_tiers(units, gaps))
+        with mock.patch.object(build, "PACK_SEARCH_STEPS", 20_000):
+            self.assertIsNone(build.pack_search(units, gaps))
+            with mock.patch.object(build, "PACK_BIN_STEPS", 0):
+                with self.assertRaisesRegex(build.BuildError, "fits no gap"):
+                    build.pack(units, gaps)
+            placed = build.pack(units, gaps)
+            self.assertEqual(placed, build.pack(units, gaps), "and the same each time")
+        self.assert_packed(placed, units, gaps)
+        self.assert_packed(build.pack_bins(units, gaps), units, gaps)
+
+    def test_bins_stop_at_their_budget(self):
+        units, gaps = self.p0()
+        with mock.patch.object(build, "PACK_BIN_STEPS", 40):
+            self.assertIsNone(build.pack_bins(units, gaps))
+
+    def test_bins_need_room_that_is_there(self):
+        # 20 bytes into two gaps of 10, but no two of 7, 7, 6 share one
+        self.assertIsNone(build.pack_bins(self.units(7, 7, 6), [(0, 9), (100, 109)]))
+        # 28 bytes into 10, 10 and 8, but only one 7 has a 3 to fill its 10
+        self.assertIsNone(build.pack_bins(self.units(7, 7, 7, 3, 2, 2), [(0, 9), (100, 109), (200, 207)]))
+        # more bytes than room
+        self.assertIsNone(build.pack_bins(self.units(7, 6), [(0, 9), (100, 101)]))
+        # 20 bytes into 6, 7, 8: pack_fill gives the 6 its fullest set, 3+3,
+        # and stops with a unit over; here the 6 gets a 5 instead
+        units, gaps = self.units(5, 5, 4, 3, 3), [(0, 5), (100, 106), (200, 207)]
+        self.assertIsNone(build.pack_fill(units, gaps))
+        placed = build.pack_bins(units, gaps)
+        self.assert_packed(placed, units, gaps)
+        self.assertEqual({lo: [u.size for u in us] for lo, us in placed.items()}, {0: [5], 100: [4, 3], 200: [5, 3]})
 
     def test_source_order_overflow_is_refused(self):
         with self.assertRaisesRegex(build.BuildError, "fits no gap"):

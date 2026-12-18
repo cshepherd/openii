@@ -13,7 +13,7 @@
 
 SRCHC
             BCC   :one              ; no number: A1 alone
-            LDA   MODE
+            TYA                     ; the mode, from MONTAB (monitor.s)
             CMP   #M_LTDOT          ; M_LTDOT, M_DOTOPEN: the range
             BCS   :scan
             DEC                     ; M_DOT (1), after a dot: the range

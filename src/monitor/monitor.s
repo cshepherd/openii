@@ -103,13 +103,15 @@ MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
             BRA   MONRUN
 MONBAD      JSR   BELL_I
             BRA   MONPR
+* The handlers in CMDTAB leave no mode (M_NONE): it is cleared before they
+* run, and they get it in Y as well.  They are entered by a jump and return
+* to MONITEM, so G's target runs with S 4 below MONRUN's entry (two return
+* addresses: basic.corpus.025 answer 5, FIREORGN's $F6 and $F2).
 MONTAB      PLP
-            JSR   MONJMP            ; every handler in CMDTAB that returns
-            STZ   MODE              ;   leaves no mode (M_NONE)
-            RTS
+            TAY
+            STZ   MODE
+            JMP   (CMDTAB-CMDCXN-CMDCXN,X)
             ERR   M_NONE
-*@unit
-MONJMP      JMP   (CMDTAB-CMDCXN-CMDCXN,X)
 
 *@unit
 * A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).
@@ -121,8 +123,9 @@ A2TOA1      LDA   A2L
             STA   A3H
             RTS
 
-* ---- handlers: in A = MODE, C = a number preceded the command; those in
-* CMDTAB that return come back to MONITEM's M_NONE ---------------------------
+* ---- handlers: in A and Y = MODE as it was (MODE itself is M_NONE by now),
+* C = a number preceded the command; those in CMDTAB that return come back
+* to MONITEM -------------------------------------------------------------------
 
 *@unit
 CMD_GO
@@ -146,7 +149,8 @@ CMD_LIST
             STA   PCH
 :cont       LDX   #$10
 CMDHC       JMP   HCALLX
-* S: the search, SRCHC (search.s), through HCALLX: it reads MODE and C.
+* S: the search, SRCHC (search.s), through HCALLX: it takes Y (the mode)
+* and C.
 CMD_SRCH    LDX   #$1E
             BRA   CMDHC
 
@@ -239,9 +243,7 @@ CMD_MINI    LDA   #"!"
             LDX   #$24
             JSR   HCALLX
             BCC   :line
-            PLA                     ; MONITEM's two calls
-            PLA
-            PLA
+            PLA                     ; MONITEM's call
             PLA
             JMP   MON_I
 

@@ -306,6 +306,15 @@ class TestSearch(unittest.TestCase):
         self.assertEqual(after(m, "312S")[1], "0312-")
         self.assertEqual(m.peek(0x3C, 2), b"\x13\x03")
 
+    @openii_only("an S late on its line, after N: not measured. It is the mode that makes a range, not the place")
+    def test_a1_s_late_on_a_line_checks_one_address(self):
+        m = monitor()
+        m.poke(0x42, [0x00, 0xFF])
+        type_line(m, "310:00 FF 00 FF")
+        type_line(m, "N N N 312S")
+        self.assertEqual(after(m, "N N N 312S")[:3], ["", "0312-", "*"])
+        self.assertEqual(m.peek(0x3C, 2), b"\x13\x03")
+
 
 class TestList(unittest.TestCase):
     """L (monitor.list.disasm.001): 20 rows; address, bytes from column 8,

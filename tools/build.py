@@ -337,10 +337,11 @@ def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]
     least room in (the lowest such gap on a tie).  When that strands a unit
     (the room is there, but in pieces), pack_fill fills the gaps smallest
     first; if that strands one too, pack_tiers searches over the largest
-    units and fills the rest; and last a backtracking search over all of
-    them in the same order (best fit tried first, one gap per distinct room
-    left) finds a fit if there is one within PACK_SEARCH_STEPS.
-    Deterministic each way."""
+    units and fills the rest; then pack_bins fills the gaps smallest first
+    again, going back over its choices; and last a backtracking search over
+    all the units in the same order (best fit tried first, one gap per
+    distinct room left) finds a fit if there is one within
+    PACK_SEARCH_STEPS.  Deterministic each way."""
     order = sorted(units, key=lambda u: (-u.size, u.name))
     room = [[lo, hi, lo] for lo, hi in gaps]          # next free, end, gap start
     placed: dict[int, list[Unit]] = {}
@@ -350,6 +351,8 @@ def pack(units: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]
             got = pack_fill(order, gaps)
             if got is None:
                 got = pack_tiers(order, gaps)
+            if got is None:
+                got = pack_bins(order, gaps)
             if got is None:
                 got = pack_search(order, gaps)
             if got is not None:
@@ -469,6 +472,92 @@ def pack_tiers(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list
         if fills >= PACK_TIER_FILLS or steps >= PACK_TIER_STEPS:
             break
     return None
+
+
+PACK_BIN_STEPS = 500_000
+
+
+def pack_bins(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:
+    """pack()'s third fallback: the gaps smallest first, each given a set of
+    the units still unplaced, the fullest sets first, that leaves unused no
+    more of it than the bytes still to spare; when the later gaps cannot
+    take the rest, the next set is tried.  Sets of the same sizes count
+    once, and a gap reached again with the same sizes left is not searched
+    again.  None when there is no fit, or after PACK_BIN_STEPS choices.
+    pack_fill makes the same first choices and never goes back on one;
+    pack_tiers and pack_search choose a gap for each unit and spend their
+    budgets when many small gaps must each come out nearly full
+    (2026-12-18: pack 0 with 36 gaps, 41 units and 32 bytes to spare, 19
+    of them in gaps no unit fits, which none of the three packs:
+    tests/unit/test_build.py has the sizes)."""
+    units = [u for u in order if u.size]
+    empty = [u for u in order if not u.size]
+    bins = sorted(gaps, key=lambda g: (g[1] - g[0], g[0]))
+    caps = [hi - lo + 1 for lo, hi in bins]
+    sizes = tuple(u.size for u in units)                 # (largest first)
+    dead: set[tuple[int, tuple[int, ...]]] = set()
+    steps = 0
+
+    def fill(b: int, left: tuple[int, ...], spare: int) -> list[tuple[int, ...]] | None:
+        """The sizes for each gap from b on, or None."""
+        if not left:
+            return []
+        if b == len(caps) or (b, left) in dead:
+            return None
+        after = [0] * (len(left) + 1)                    # the sizes from i on, summed
+        for i in range(len(left) - 1, -1, -1):
+            after[i] = after[i + 1] + left[i]
+
+        def choose(i: int, room: int, chosen: list[int]) -> list[tuple[int, ...]] | None:
+            nonlocal steps
+            steps += 1
+            if steps > PACK_BIN_STEPS:
+                return None
+            prev = 0
+            for j in range(i, len(left)):
+                if room - after[j] > spare:              # all of the rest would leave too much
+                    break
+                s = left[j]
+                if s == prev or s > room:
+                    continue
+                prev = s
+                chosen.append(j)
+                got = choose(j + 1, room - s, chosen)
+                if got is not None:
+                    return got
+                chosen.pop()
+            if room <= spare:
+                rest = fill(b + 1, tuple(s for k, s in enumerate(left) if k not in chosen), spare - room)
+                if rest is not None:
+                    return [tuple(left[k] for k in chosen)] + rest
+            return None
+
+        got = choose(0, caps[b], [])
+        if got is None and steps <= PACK_BIN_STEPS:
+            dead.add((b, left))
+        return got
+
+    spare = sum(caps) - sum(sizes)
+    if spare < 0:
+        return None
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(limit, 2 * (len(units) + len(caps)) + 100))
+    try:
+        got = fill(0, sizes, spare)
+    finally:
+        sys.setrecursionlimit(limit)
+    if got is None:
+        return None
+    placed: dict[int, list[Unit]] = {}
+    for (lo, _), took in zip(bins, got):
+        for size in took:
+            u = next(u for u in units if u.size == size)
+            units.remove(u)
+            placed.setdefault(lo, []).append(u)
+    if empty:
+        first = min(placed) if placed else min(lo for lo, _ in gaps)
+        placed[first] = empty + placed.get(first, [])
+    return placed
 
 
 def pack_search(order: list[Unit], gaps: list[tuple[int, int]]) -> dict[int, list[Unit]] | None:

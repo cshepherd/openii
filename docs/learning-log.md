@@ -4,6 +4,45 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — G's target two bytes higher on the stack; a fourth packing fallback
+
+- **$FF70's S.** Through CALL -144 the reference's G reaches its target
+  with S 4 below the entry's (`basic.corpus.025` answer 5); OpenII was 6
+  below: the line's loop called a dispatcher, which called the handler
+  through a three-byte jump of its own, which called the target. The
+  handlers in the table are now entered by a jump: the mode is cleared
+  before them and not after, and the one handler that read it from
+  memory, the search, gets it in Y. Six bytes fewer (the jump's unit, and
+  two of the mini-assembler's four pulls, which dropped a call that is no
+  longer there). From BASIC the stack is 6 lower after the CALL, not 4:
+  the answer's "4 lower than before the CALL" counts from inside $FF70,
+  as FIREORGN's two figures show, and the CALL's own return address
+  stays as well. The first test written took the sentence at its word and
+  was wrong by those 2.
+- **What is not known:** S when G is typed at the prompt. No answer gives
+  it; here it follows from the same code.
+- **The packer.** Two bytes saved in one unit and pack 0 no longer
+  packed: 32 bytes to spare, 19 of them in gaps of 1 and 2 bytes, and
+  none of the three fallbacks found the fit (13 s for the last one to
+  give up). A scratch solver from the BRK work had said for days which
+  changes would pack; it is now `pack_bins` in `tools/build.py`: the gaps
+  smallest first, each given a set of units, fullest first, going back
+  when the rest cannot be placed, and never searching a gap twice with
+  the same sizes left. It packs this case at once and says no to 258
+  variants that do not fit in 0.02 s each. It is not the whole answer:
+  pack 1's case of 2026-12-13 is beyond its budget, and `pack_tiers`
+  still does that one. The committed source builds to the same image with
+  it.
+- **Fail-checks:** five breaks of the dispatch. Three caught at once; one
+  refused by the build; one survived (the search given no mode in Y: the
+  place on the line happened to serve as a mode in every test) and got a
+  test, marked as OpenII's own since no answer has an S late on a line.
+  Seven breaks of `pack_bins`: six caught; the seventh (units left when
+  the gaps run out taken as a fit) cannot happen, since the bytes to
+  spare are counted down gap by gap, so it changes nothing.
+- **$35 after READ, corrected below**, was a reading error of mine and
+  never a difference.
+
 ## 2026-12-18 — the tool's 13 points matched; the BRK line was two blanks short
 
 The 13 differences `tools/answers.py` left outside the owner's ruling are
@@ -64,6 +103,12 @@ matched, and a fourteenth it could not see until it read the screen.
   breaks of the tool: all caught.
 - **Not done here:** the answers of the other 155 contracts are still
   read by nobody but a person.
+- **One listed point was never a difference.** "$35 after READ is $3A on
+  the reference and $2C here" came from the hand reading of
+  `monitor.cassette.001`: its entry is WRITE, its answer 4 describes READ,
+  and the two were compared with each other. A real READ leaves $3A here
+  too; the round-trip test asserts it now. Free prose read by hand was
+  the weak part of that pass, as this shows from the other side.
 
 ## 2026-12-18 — the comparison with the answers, as a tool
 

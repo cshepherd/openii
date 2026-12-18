@@ -139,6 +139,7 @@ class TestWrite(unittest.TestCase):
         self.assertNotIn("ERR", m.screen(hide_cursor=True)[0], "the check agrees")
         self.assertEqual((m.cpu.a, m.cpu.x, m.cpu.y), (0x87, 0x00, 0x3A))
         self.assertEqual(m.cpu.p & (FLAG_C | FLAG_Z | FLAG_N), FLAG_C)
+        self.assertEqual(m.peek(0x35)[0], 0x3A, "YSAV1, from the bell (answer 4: $35 $28 to $3A)")
 
 
 class TestRead(unittest.TestCase):
