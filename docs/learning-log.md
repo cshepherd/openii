@@ -4,6 +4,24 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — open.differences.002: the reset's bell, and an ONERR bug
+
+- **The reset's bell** is BELL1 with its wait, before the jump through
+  SOFTEV; the scroll is BASIC's, after it. I had read the last ticket's
+  quiet stretch as the scroll ("nothing else is long enough"), and the
+  lab's own reading, a wait, was right: the scroll is not in the reset at
+  all. And 117,003, the figure in `reset.warm.basic.001` answer 7 called
+  the prompt's first keyboard read, is a read before the scroll. The fix
+  is one operand: JSR BELL1 for JSR BELL1_I.
+- **ONERR's handler sets CURLIN from $F6-$F7.** The answer explained a
+  byte ($DA's $00); the consequence is a real bug here. GOTO compares
+  the target's high byte with CURLIN's to decide whether to search from
+  the start, so with CURLIN left at the erring line a handler numbered
+  below the ONERR, in a higher 256-block than the erring line, was never
+  found, and the UNDEF'D STATEMENT error went to the handler again,
+  forever. The three byte-pair copies are one loop now, 1 byte more.
+  Found by asking about a byte in a pathological case.
+
 ## 2026-12-18 — open.differences.001: five of the open points matched
 
 - **The ticket** (`open.differences.001`, seven answers) and a reissue of

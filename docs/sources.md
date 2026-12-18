@@ -250,12 +250,6 @@ matched by it (below the list), and the BRK report's reading confirmed:
   or more gone would let it pack. Its non-zero results, the FAC's
   mantissa and $AB, $AD-$AE are withheld (the reference's constants), as
   is the rule for its ?OVERFLOW ERROR.
-- **ONERR's loop after a cold start** (the forced line with no ONERR run
-  before; `open.differences.001` answer 7a): $DA-$DB hold $FF00 on the
-  reference and $FFFF here. The high byte is the typed line's; the low
-  byte is CURLIN's power-on $FF here. Whether the reference's cold start
-  writes $75, or its handler takes CURLIN from $F6-$F7 (power-on $FF00
-  too), is not determined: asked in `open.differences.002` question 2.
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the
@@ -283,26 +277,25 @@ handler as $F4-$F5 stand (answer 7: the hang after a cold start, the
 handler line run when an ONERR has run before, the plain message when
 the POKE is a line of its own). The contract runner now starts each call
 with the keyboard latch at $8D, the Return that ran the lab's code, which
-the measured Z of TABV, CR and LF needs. Left:
+the measured Z of TABV, CR and LF needs. And by `open.differences.002`:
+the warm reset sounds BELL1 with its wait, the tone's first toggle about
+12,400 cycles after the reset and the jump through SOFTEV at about
+116,750 (reference 12,581 and 116,924); the screen's scroll belongs to
+BASIC's warm start, after the jump, here as there (answer 1). And the
+ONERR handler sets CURLIN to ONERR's own line before its GOTO (answer
+2), which also mends a hang here: a handler line numbered below the
+ONERR statement, in a higher block of 256 than the erring line, was
+searched for from the ONERR line onward and never found. Left:
 
-- **From a warm reset to the prompt's first keyboard read** takes 117,003
-  cycles on the reference (`reset.warm.basic.001` answer 7) and 125,603
-  here, and the order differs (`open.differences.001` answer 1). On the
-  reference its switch accesses end at cycle 871, nothing touches I/O for
-  11,710 cycles, the tone runs (192 toggles, 546 apart, the first at
-  12,581) and the prompt reads the keyboard 136 cycles after the last.
-  The screen moves up a row in the reset, and the only stretch long
-  enough for that is the quiet one before the tone, so the reference
-  scrolls first and sounds the bell after. Here the tone starts at
-  cycle 1,286 and the scroll, about 19,000 cycles, follows it. Where the
-  reference's bell sits (in the reset before the jump through SOFTEV, or
-  in BASIC's warm start between its carriage return and the prompt) is
-  not determined, and BASIC's warm start prints its own carriage return
-  here: asked in `open.differences.002` question 1. The switch accesses
-  differ too: the reference reads LORES, PAGE1 and TEXT, sets INTCXROM
-  and SLOTCXROM four times over, reads RD80VID, RDPAGE2 and RD80STORE,
-  turns 80STORE on and off around PAGE2 and PAGE1, reads both buttons and
-  $CFFF; OpenII writes the even switches $C00E-$C000 and its own sequence.
+- **The warm reset's switch accesses** (`open.differences.001` answer 1,
+  `open.differences.002` answer 1): the reference reads LORES, PAGE1 and
+  TEXT, sets INTCXROM and SLOTCXROM four times over, reads RD80VID,
+  RDPAGE2 and RD80STORE, turns 80STORE on and off around PAGE2 and PAGE1,
+  reads both buttons and $CFFF; OpenII writes the even switches
+  $C00E-$C000 and its own sequence. Its bell and the jump through SOFTEV
+  are matched (below). BASIC's warm start on the reference reads RD80VID
+  and the keyboard ($C000) before its carriage return's scroll; OpenII's
+  does neither.
 
 That pass covered the per-entry contracts only. The answers of the other
 155 contracts have not been compared value by value. It is a tool now,

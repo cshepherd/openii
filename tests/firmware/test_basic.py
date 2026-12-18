@@ -1063,6 +1063,18 @@ class TestReferenceMeasured(unittest.TestCase):
         s.type("POKE 216,128")
         self.assertEqual(s.out("X=1/0"), ["", "?DIVISION BY ZERO ERROR"])
 
+    def test_onerr_goto_searches_from_the_onerr_line(self):
+        # open.differences.002 answer 2: the handler takes CURLIN from
+        # $F6-$F7, ONERR's own line, so GOTO 500 from line 1000 searches
+        # from the start; from the erring line 10 it would search on from
+        # line 1000 and never find 500.  $DA-$DB still say 10
+        s = self.s
+        for ln in ("5 GOTO 1000", "10 X = 1/0", "20 END",
+                   '500 PRINT "HANDLED ";PEEK(222);" ";PEEK(218)+256*PEEK(219): END',
+                   "1000 ONERR GOTO 500", "1010 GOTO 10"):
+            s.type(ln)
+        self.assertEqual(s.out("RUN"), ["HANDLED 133 10"])
+
     def test_forced_onerr_after_a_cold_start_hangs(self):
         # answer 7 (a): no ONERR statement has run; $F4-$F5 hold the
         # power-on $FF00, so the handler takes ROM as program text, errs
@@ -1073,6 +1085,9 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertEqual(m.run(20_000_000, stop_when_waiting=True).outcome, TIMEOUT)
         self.assertEqual(list(m.peek(0xF4, 2)), [0x00, 0xFF])
         self.assertEqual(m.peek(ERRNUM)[0], 90, "UNDEF'D STATEMENT")
+        # open.differences.002 answer 2(c): $DA-$DB and CURLIN are $F6-$F7's
+        # power-on $FF00, CURLIN's line being ONERR's
+        self.assertEqual((list(m.peek(ERRLIN, 2)), list(m.peek(0x75, 2))), ([0x00, 0xFF], [0x00, 0xFF]))
         self.assertNotIn("ERROR", "".join(m.screen()))
 
     def test_cold_start_jumps_in_page_zero(self):                  # basic.start.001 answers 4-5

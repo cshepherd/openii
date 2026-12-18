@@ -112,14 +112,15 @@ ONERRR      RTS
 * at $DA-$DB (p.135) and the statement's start for RESUME, puts the stack
 * back to the erring statement's depth, and runs the ONERR's GOTO.
 ONERRH      STX   ERRNUM
-            LDA   CURLIN
-            STA   ERRLIN
-            LDA   {CURLIN+$01}
-            STA   {ERRLIN+$01}
-            LDA   OLDTXT
-            STA   ERRPOS
-            LDA   {OLDTXT+$01}
-            STA   {ERRPOS+$01}
+            LDX   #$01              ; $DA-$DB := CURLIN, $DC-$DD := OLDTXT,
+:copy       LDA   CURLIN,X          ;   then CURLIN := ONERR's own line, so
+            STA   ERRLIN,X          ;   that its GOTO searches as from that
+            LDA   OLDTXT,X          ;   line (open.differences.002 answer 2)
+            STA   ERRPOS,X
+            LDA   ONERRL,X
+            STA   CURLIN,X
+            DEX
+            BPL   :copy
             LDX   ERRSTK
             TXS
             LDX   #TEMPST           ; string temporaries free again

@@ -38,7 +38,10 @@ RESET_I     CLD
             BIT   KBDSTRB
             BIT   CLRROM            ; peripheral $C800 ROMs off
             JSR   INITIO            ; cursor at the bottom (p.93): SETTXT
-            JSR   BELL1_I
+            JSR   BELL1             ; with its wait: the tone's first toggle
+*                                     12,581 cycles after the reset, before
+*                                     the jump through SOFTEV (open.differences
+*                                     .002 answer 1)
             BIT   BUTN0             ; open-apple held: force a cold start
             BMI   COLD
             LDA   SOFTEV+1

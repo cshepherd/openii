@@ -91,6 +91,25 @@ class TestReset(unittest.TestCase):
         self.assertEqual(r.outcome, HOOK_STOP)
         self.assertEqual(m.peek(0x0400), b"\xC1", "warm reset does not clear the screen")
 
+    def test_warm_reset_sounds_bell1_before_the_jump(self):
+        # open.differences.002 answer 1: with SOFTEV in RAM, 192 toggles of
+        # $C030 546 apart, the first 12,581 cycles after the reset (BELL1's
+        # silence first), all before the routine is entered at 116,924;
+        # the screen not moved.  Here within a few hundred cycles of those
+        m = booted()
+        m.poke(0x03F2, [0x00, 0x09, 0x09 ^ 0xA5])
+        m.hook(0x0900, lambda mm, c: "stop")
+        m.poke(0x0400, 0xC1)
+        m.bus.events.clear()
+        t0 = m.cpu.cycles
+        self.assertEqual(m.boot(max_cycles=200_000).outcome, HOOK_STOP)
+        tone = [e.cycle - t0 for e in m.bus.events if e.addr == 0xC030]
+        self.assertEqual(len(tone), 192)
+        self.assertEqual({b - a for a, b in zip(tone, tone[1:])}, {546})
+        self.assertLess(abs(tone[0] - 12_581), 400, tone[0])
+        self.assertLess(abs(m.cpu.cycles - t0 - 116_924), 400, m.cpu.cycles - t0)
+        self.assertEqual(m.peek(0x0400), b"\xC1")
+
     def test_ctrl_reset_after_the_no_card_start_goes_to_basic(self):  # reset.warm.basic.001
         m = booted()
         self.assertEqual(m.peek(0x03F2, 3), bytes([0x03, 0xE0, 0xE0 ^ 0xA5]), "BASIC's warm start, valid")
