@@ -380,7 +380,9 @@ PUTCTRL     ORA   #$80
             CMP   #CHR_BS
             BNE   PUTRTS            ; (C is the same from either compare)
             JMP   BACKSP            ; ($FC10)
-:bell       JMP   BELL1_I           ; ($FBE2)
+:bell       JMP   BELL1             ; ($FBDD: COUT1's bell has BELL1's wait
+*                                     before the tone, 116055 cycles in
+*                                     all: monitor.cout1.print.001 answer 2)
 
 * NEWLINE: column 0 of the next line, scrolling at the window bottom.
 NEWLINE     STZ   CH
@@ -403,11 +405,13 @@ LFVTAB      JMP   VTAB_I
 * (UPLINE and BACKSP, the cursor up and left, are at $FC1A and $FC10.)
 
 *@unit
-* BELL1: about a tenth of a second of 1 kHz tone: BELLTONE for 192.
+* BELL1's tone: about a tenth of a second of 1 kHz: BELLTONE for 192.
 * Preserves X; returns Y = 0, Z and C set (WAIT's carry), A the last
-* speaker read (monitor.bell1.entry.001).  Placed at $FBE2, so BELLTONE is
-* at $FBE4 (CALL -1052): Y toggles of the speaker 546 cycles apart (256 for
-* Y = 0), returning N and V clear too (basic.corpus.025 answer 5).
+* speaker read (monitor.bell1.entry.001).  Placed at $FBE2, so BELL1's own
+* five bytes at $FBDD (src/entries/BELL1.s: the wait before the tone) fall
+* into it, and BELLTONE is at $FBE4 (CALL -1052): Y toggles of the speaker
+* 546 cycles apart (256 for Y = 0), returning N and V clear too
+* (basic.corpus.025 answer 5).
 BELL1_I     LDY   #$C0
 BELLTONE    LDA   #$0C              ; WAIT: 535 cycles with its JSR
             JSR   WAIT

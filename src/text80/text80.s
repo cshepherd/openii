@@ -305,7 +305,8 @@ C80TAB      DA    CR80
             DA    SCROLLDN,SCRLVT
             DA    MTOFF80,MTON80
             DA    CLREOP_I,HOME_I,NORM80,INV80,HOMECUR,CLRROW0,ADVANCE,CLREOL,UPLINE
-            DA    LINEFEED,BACKSP,BELL1_I
+            DA    LINEFEED,BACKSP,BELL1           ; (the bell as COUT1's: OpenII's
+*                                                     own, not measured here)
             DA    PCURSHOW,PCURHIDE,PCR,SCRLVT,SCROLLDN,PGOTO
             DA    ESCQ80,CTLOFF80,CTLON80             ; 26-28: escape codes only
 

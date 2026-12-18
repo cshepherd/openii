@@ -440,13 +440,21 @@ class TestCOUT(unittest.TestCase):
         self.assertEqual(bytes(m.bus.main[0x0400:0x0800]), before)
 
     def test_bell_toggles_the_speaker(self):
-        m = text_machine()
-        m.bus.events.clear()
-        r = m.call("BELL", max_cycles=2_000_000)
-        self.assertEqual(r.outcome, RETURNED)
-        clicks = [e for e in m.bus.events if e.addr == 0xC030]
-        self.assertGreater(len(clicks), 50)
-        self.assertLess(r.cycles, 200_000, "about a tenth of a second at 1.02 MHz")
+        # the bell through COUT1 is BELL1's: its wait, then 192 speaker
+        # accesses 546 cycles apart; 116055 cycles for COUT1 with $87
+        # (monitor.cout1.print.001 answer 2) and 116066 for $FF3A
+        # (monitor.bell.entry.001 answer 6).  The totals are within 25 cycles
+        # here, not equal.
+        for entry, a, measured in (("COUT1", 0x87, 116055), ("BELL", 0x00, 116066)):
+            m = text_machine()
+            m.bus.events.clear()
+            c0 = m.cpu.cycles
+            r = m.call(entry, a=a, max_cycles=2_000_000)
+            self.assertEqual(r.outcome, RETURNED)
+            at = [e.cycle - c0 for e in m.bus.events if e.addr == 0xC030]
+            self.assertEqual((len(at), {b - a for a, b in zip(at, at[1:])}), (192, {546}), entry)
+            self.assertGreater(at[0], 11664, f"{entry}: BELL1's wait comes before the tone")
+            self.assertLess(abs(r.cycles - measured), 25, (entry, r.cycles))
 
 
 class TestScreenRoutines(unittest.TestCase):

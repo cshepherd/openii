@@ -1928,9 +1928,11 @@
    "name": "BELL1",
    "addr": "FBDD",
    "kind": "call",
-   "impl": "jump",
-   "source": "REF82 p.217; TRM87 p.220",
-   "verify": false
+   "impl": "inline",
+   "falls_into": "MON_FBE2",
+   "source": "REF82 p.217; TRM87 p.220; LAB: contract monitor.bell1.entry.001 answer 1, reference-measured",
+   "verify": false,
+   "note": "The bell: a wait of 11,119 cycles, then $FBE2's tone (192 speaker accesses 546 cycles apart); 115,964 cycles in all. X kept, Y $00, Z and C set."
   },
   {
    "name": "MON_FBE2",

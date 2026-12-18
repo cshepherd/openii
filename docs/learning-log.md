@@ -4,6 +4,69 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — the per-entry answers compared value by value; the bell's wait
+
+The entry below ends on a lesson: the list of differences is complete only
+against the answers themselves. This is the first part of that pass.
+
+**What the runner never compared.** tools/contracts.py holds a candidate to
+a ticket's `observed` block: registers, flags and a few bytes. The 943
+answers are prose, and nothing reads them. A cross-reference of the tests,
+the sources and docs/sources.md showed 81 of the 203 contracts named in no
+firmware test, and answers no test cites in 98 more. Citation is not
+assertion, but it gave the scale.
+
+**The 48 per-entry contracts share a template**, so they could be compared
+by a script: every byte written below $0800 with its value before and after,
+the stack's working space, the soft switches afterwards, the cycles. The
+script (scratch, not in the repository) pokes the lab's starting values,
+enters with the lab's S, runs the contract's own setup on the build and
+compares. First run, two false alarms from the comparison itself: the
+harness entered with S $FF where the lab used $F0, and zero page started
+from a different state than the lab's machine had after its own start-up.
+Both were fixed before any result was believed.
+
+**Found, all measured, none listed before** (now in docs/sources.md):
+
+- the Monitor waits for a key with INTCXROM on (RDCXROM 1); here off;
+- $2A holds the caller's Y after CLREOL and CLEOLZ; not written here;
+- six scratch bytes after the default BRK handler;
+- $C305 with the firmware off writes three screen holes here that the
+  reference leaves;
+- $35 after READ;
+- the stack's working space: 18 of 41 entries equal, 12 deeper here, 11
+  shallower;
+- the bell (below).
+
+**Matched: the bell's wait.** BELL1 took 104,848 cycles here and 115,964 on
+the reference, with the first speaker access at 11,664 where OpenII's came at
+548 (monitor.bell1.entry.001 answer 1). $FBE2 was measured without it
+(basic.corpus.003 answer 4: about 102,000). WAIT's public formula gives
+11,117 cycles for A = $40, and LDA #$40 / JSR WAIT is five bytes: exactly the
+room between $FBDD and $FBE2, where the build had a three-byte jump and two
+dead bytes. With that, BELL1 is 115,964 cycles, first access at 11,664, last
+14 before the return: all three equal. COUT1's ctrl-G goes through $FBDD
+(116,033 against 116,055 measured). The fix cost two bytes that nothing
+else could have used. OpenII's own: the 80-column firmware's ctrl-G is the
+same bell. Left open: the reset's bell has no wait here; the one figure
+there (117,003 cycles from the reset to the first keyboard read, against
+125,603 here) does not say.
+
+**Fail-checks.** Six one-line changes to the bell, all caught: the wait
+halved, the wait one step longer, COUT1's and the firmware's bell without
+it, the tone one toggle short, the half period longer.
+
+**Why the bell hid.** Its test asserted "more than 50 toggles in under
+200,000 cycles". That passes for almost any bell. The measurement had been
+in the repository since the entry contracts came in; the assertion was
+written before it and never tightened. Lesson: when an answer arrives, the
+loose test that predates it has to be rewritten from the answer, not left
+passing.
+
+**Not done.** The other 155 contracts' answers are free prose and were not
+compared. Tests: 3 new or tightened (1086). Free: c1 7, c3 4, cx 10, c8 0;
+$F800-$FFF9 25.
+
 ## 2026-12-18 — one list of differences; the column when CH and $057B disagree (text80.column.001)
 
 **A count that was not a list.** The reply drafted for issue 3 and a

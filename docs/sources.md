@@ -62,6 +62,13 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
   destination byte).
 - `L`, `S`, `W`, `R` and `!` print `?UNSUPPORTED MONITOR COMMAND`, ring the
   bell and drop the rest of the line, so they never silently succeed (spec 6.E).
+- The bell is BELL1 ($FBDD): a wait of 11,119 cycles (WAIT with $40), then
+  192 speaker accesses 546 cycles apart, 115,964 cycles in all
+  (`monitor.bell1.entry.001` answer 1). $FBE2 is the tone without the wait
+  (`basic.corpus.003` answer 4). COUT1's ctrl-G is BELL1
+  (`monitor.cout1.print.001` answer 2: 116,055 cycles; 116,033 here).
+  OpenII's own, marked in the tests: the 80-column firmware's ctrl-G is the
+  same bell (its timing was not measured).
 - **80-column firmware (M3).** The manual gives behaviour, not layout, so:
   - The slot-3 screen holes hold OpenII's own state (`src/defs.s`: $04FB mode
     byte, $057B saved cell, $05FB GOTOXY column, $067B/$06FB/$077B call
@@ -229,6 +236,48 @@ Checked on the build of 2026-12-18:
   `basic.corpus.016` answer 2).
 - **ONERR forced on at the prompt** (POKE 216,128: X=1/0) hangs on the
   reference (`basic.onerr.001` answer 3); OpenII reports the error.
+
+Found on 2026-12-18 by running the setup of each of the 48 per-entry
+contracts on the build and comparing every byte written below $0800, the
+stack's working space and the switches that its answers give (the runner
+compares only the registers and bytes a ticket's `observed` holds):
+
+- **INTCXROM while the Monitor waits for a key.** RDCXROM reads 1 on the
+  reference at the prompt after $FF59, after $FA59 and after a warm reset
+  (`monitor.oldrst.entry.001` answers 1 and 4, `monitor.brkdef.entry.001`
+  answer 4, `reset.warm.basic.001` answer 6), and inside GETLN the wait
+  lies between a write of $C007 and one of $C006
+  (`monitor.getln.entry.001` answer 4). Here the wait runs with the slot
+  ROMs in and it reads 0. Whether the S above is the same thing is not
+  known.
+- **$2A after CLREOL and CLEOLZ** holds the caller's Y on the reference:
+  $A5 after CLREOL and CROUT1, $03 after GETLN and GETLNZ (answer 3 of
+  each entry's contract). Here $2A is not written.
+- **The default BRK handler's scratch bytes.** After $FA59 the reference
+  leaves $2E $82, $2F $02, $40-$41 $45 $00, $2A $20 and $35 $00
+  (`monitor.brkdef.entry.001` answer 3). Here only $35 is written, and it
+  ends $05.
+- **$C305 with the firmware off** ($04FB $FF): the reference writes $067B,
+  $07F8 and the input hook and no other screen hole
+  (`text80.basicin.entry.001` answer 3). Here $047B, $057B and $05FB are
+  written as well.
+- **$35 after READ** is $3A on the reference and $2C here
+  (`monitor.cassette.001` answer 4).
+- **The stack's working space.** 41 entries have the bytes used below the
+  return address measured. 18 are equal here; 12 use more (BRKDEF 18
+  against 15, PRERR 17 against 6, $C305 14 against 5, $C300 30 against 10,
+  WRITE 13 against 9, PRNTYX 11 against 8, PRBLNK 8 against 5, PRHEX 6
+  against 3, INIT and SETTXT 8 against 6, BELL 7 against 6, XFER 5 against
+  3) and 11 fewer (CLRSCR and CLRTOP 4 against 9, RDCHAR 5 against 9,
+  CLEOLZ 0 and CLREOL 2 against 5, AUXMOVE 1 against 4, OLDRST 14 against
+  16, CR, LF, TABV 5 against 6, SETGR 10 against 11).
+- **From a warm reset to the prompt's first keyboard read** takes 117,003
+  cycles on the reference with one bell in it (`reset.warm.basic.001`
+  answer 7) and 125,603 here. Whether the reset's bell has BELL1's wait
+  before the tone is not settled by that figure; here it has none.
+
+That pass covered the per-entry contracts only. The answers of the other
+155 contracts have not been compared value by value.
 
 Withheld by the lab, or left by a ruling:
 

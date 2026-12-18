@@ -671,6 +671,18 @@ class TestNewEntries(unittest.TestCase):
         r = text_machine().call("BELL1", x=0x5A, y=0xA5, max_cycles=500_000)
         self.assertEqual((r.outcome, r.x, r.y, r.p & 0x83), (RETURNED, 0x5A, 0x00, 0x03))
 
+    def test_bell1_waits_then_sounds(self):
+        # monitor.bell1.entry.001 answer 1: 192 speaker accesses 546 cycles
+        # apart, the first 11664 cycles after the call starts and the last 14
+        # before the return: 115964 cycles in all
+        m = text_machine()
+        m.bus.events.clear()
+        c0 = m.cpu.cycles
+        r = m.call("BELL1", x=0x5A, y=0xA5, max_cycles=500_000)
+        at = [e.cycle - c0 for e in m.bus.events if e.addr == 0xC030]
+        self.assertEqual((len(at), {b - a for a, b in zip(at, at[1:])}), (192, {546}))
+        self.assertEqual((at[0], r.cycles - at[-1], r.cycles), (11664, 14, 115964))
+
     def test_oldrst_one_bell_then_the_monitor(self):
         # monitor.oldrst.entry.001 answers 1, 2 and 4: normal video, the
         # Monitor's hooks and the full window; one bell (192 reads of $C030),

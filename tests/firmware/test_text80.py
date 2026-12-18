@@ -145,6 +145,18 @@ class TestActivation(unittest.TestCase):
 
 
 class TestControls(unittest.TestCase):
+    @openii_only("the 80-column firmware's ctrl-G is COUT1's bell, BELL1's wait before the tone included: "
+                 "the bell's timing was measured through COUT1 and at $FBDD and $FBE2, not here")
+    def test_the_bell_is_cout1s(self):
+        m = activated()
+        m.bus.events.clear()
+        c0 = m.cpu.cycles
+        out(m, b"\x07")
+        at = [e.cycle - c0 for e in m.bus.events if e.addr == 0xC030]
+        self.assertEqual((len(at), {b - a for a, b in zip(at, at[1:])}), (192, {546}))
+        self.assertGreater(at[0], 11664)
+        self.assertEqual((screen80(m)[0], m.peek(0x057B)[0]), ("A", 1), "nothing printed, the cursor where it was")
+
     def test_clear_home_and_line_controls(self):
         m = activated()
         out(m, "HELLO\rWORLD")
