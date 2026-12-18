@@ -24,8 +24,8 @@ COLDST      LDX   #$FF
             BPL   :vec
             STA   JMPER             ; A = $4C, JMP
             STA   USRPOK            ; $0A: USR (AS p.45)
-            LDA   #<FCERR           ; no USR routine yet
-            LDY   #>FCERR
+            LDA   #<BAS_E199        ; no USR routine yet: ?ILLEGAL QUANTITY,
+            LDY   #>BAS_E199        ;   by $E199 (basic.start.001 answer 5)
             STA   {USRPOK+$01}
             STY   {USRPOK+$02}
             LDX   #{{RNDX+$04}-CHRGET}

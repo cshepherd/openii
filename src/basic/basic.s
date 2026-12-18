@@ -3059,9 +3059,10 @@ LOPFDA      STX   LOWTR
             BNE   LOPFDV
             CPX   STREND
             BEQ   NOTFDD                 ; A FINE THING! NO ARRAY!.
-LOPFDV      LDY   #$00
-            LDA   (LOWTR),Y
-            INY
+* OpenII: LDA (LOWTR) and LDY #1: a byte and two cycles less than the
+* LDY #0, LDA (LOWTR),Y, INY that stood here.  The byte puts FCERR on $E199.
+LOPFDV      LDA   (LOWTR)
+            LDY   #$01
             CMP   VARNAM                 ; COMPARE HIGH ORDERS.
             BNE   NMARY1                 ; NO WAY IS IT THIS. GET OUT OF HERE.
             LDA   {VARNAM+$01}
@@ -3070,6 +3071,11 @@ LOPFDV      LDY   #$00
 NMARY1      INY
             JSR   ARYNXT
             BCC   LOPFDA                 ; ALWAYS BRANCHES.
+* OpenII: FCERR is $E199, where the cold start's USR jump at $0A-$0C goes
+* (basic.start.001 answer 5; entry BAS_E199).  So it stands before ARYNXT,
+* and BSERR after it, with a branch where it skipped FCERR's LDX.
+FCERR       LDX   #ERRFC                 ; TOO BIG. "FUNCTION CALL" ERROR.
+ERRGO3      JMP   ERROR
 * OpenII: ARYNXT: the next array's address in X (low), A (high): LOWTR plus
 * the length at (LOWTR),Y; Y + 1.  Shared with apple.s's array walk.
 ARYNXT      LDA   (LOWTR),Y              ; GET LENGTH.
@@ -3081,9 +3087,7 @@ ARYNXT      LDA   (LOWTR),Y              ; GET LENGTH.
             ADC   {LOWTR+$01}
             RTS
 BSERR       LDX   #ERRBS                 ; GET BAD SUB ERROR NUMBER.
-            DB    $2C                    ; SKIP2: BIT opcode skips
-FCERR       LDX   #ERRFC                 ; TOO BIG. "FUNCTION CALL" ERROR.
-ERRGO3      JMP   ERROR
+            BRA   ERRGO3
 GOTARY      LDX   #ERRDD                 ; PERHAPS A "RE-DIMENSION" ERROR
             LDA   DIMFLG                 ; TEST THE DIMFLG
             BNE   ERRGO3

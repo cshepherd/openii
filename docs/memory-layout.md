@@ -149,7 +149,7 @@ The table is `CXTAB` in `src/monitor/cxcall.s`.
 
 ## Fixed entries
 
-256 entries at documented addresses (`abi/entries.json`, which gives each one's
+257 entries at documented addresses (`abi/entries.json`, which gives each one's
 source). "inline": the code starts there; "JMP": a jump to the routine; "placed": the
 routine's unit itself starts there, in place of the jump; "data": bytes.
 12 are marked verify: the address or behaviour still needs reference confirmation.
@@ -220,6 +220,7 @@ routine's unit itself starts there, in place of the jump; "data": bytes.
 | $E105 | `BAS_E105` | call | placed `INTEVL` |  | LAB: contract basic.corpus.001 answers 1 and 2, reference-measured, owner-reviewed ticket 2026-12-12 |
 | $E108 | `BAS_E108` | call | placed `POSIN2` |  | LAB: contract basic.corpus.030 answer 1, reference-measured, owner-reviewed ticket 2026-12-15 |
 | $E10C | `USR_AYINT` | call | placed `AYINT` |  | Applesoft manual p.45 |
+| $E199 | `BAS_E199` | nonreturning | placed `FCERR` |  | LAB: contract basic.start.001 answer 5, reference-measured, owner-reviewed ticket 2026-12-09 |
 | $E2F2 | `USR_GIVAYF` | call | placed `GIVAYF` |  | Applesoft manual p.45; LAB: basic.hires.002 answer 5 (Make402 calls it; sets $11 to 0) |
 | $E301 | `BAS_E301` | call | placed `SNGFLT` |  | LAB: contract basic.hires.002 answer 5, reference-measured, owner-reviewed ticket 2026-12-10 |
 | $E306 | `BAS_E306` | call | placed `ERRDIR` |  | LAB: contract basic.corpus.031 answer 2, reference-measured, owner-reviewed ticket 2026-12-15 |

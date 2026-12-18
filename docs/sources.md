@@ -231,18 +231,25 @@ Checked on the build of 2026-12-18:
 - **$F830 also sets $07F8 to $00** (`basic.corpus.035` answer 6); here it
   clears the screen and leaves $07F8. The byte at $F830 is VLINE's branch
   offset and VLINE's 461 cycles are matched (`monitor.lores.002` answer 2),
-  so the write needs a three-byte instruction there and two pinned pieces:
-  about 10 bytes of $F800-$FFFF. KUNGFU does not depend on it.
+  so the write needs a three-byte instruction there and two pinned pieces.
+  Worked out on 2026-12-18: the offset $6D (ADC abs, VLLOOP at $F89E)
+  runs on at $F833; CLRSCR begins with a jump to a five-byte piece at
+  $FA4C, and those bytes read from $F833 are a jump to a five-byte piece
+  at $F9FA that clears $07F8. It assembles, and pack 0 does not pack with
+  it: not in any of the 27 placements the bytes allow, nor with every
+  compaction on file applied; only with a unit of 17 bytes or more gone.
+  So it waits for room. KUNGFU does not depend on it.
 - **ROT=:** the reference uses ROT in full, modulo 64: eight directions at
   SCALE 1, finer at larger SCALE, each move a staircase
   (`basic.hires.rot.001` answers 1-5). OpenII turns by quarters only.
 - **$FC22 and $FC24 (VTAB, VTABZ):** N and V on return are bits 7 and 6 of
   the byte read at $C015, Z follows a rule measured only in part
   (`basic.corpus.014` answer 3). OpenII returns Z set, N and V clear, which
-  is what every title's call got.
-- **USR's jump at $0A-$0C** goes to $E199 on the reference
-  (`basic.start.001` answer 5); here to OpenII's own error entry, and
-  $E199 is not an entry (ComputerCrosswords enters it).
+  is what every title's call got. N and V could be had with a read of
+  $C015 and a `BIT #0` after it, but the ending is shared with HOME,
+  CLREOP and SETWND, whose own N and V are not known to come from there,
+  and Z's rule (a mask of $06 for row 10 and none for row 11) is not
+  determined: questions for the lab before code.
 - **$F000:** only the one call measured is matched; the FAC's other bytes,
   ARG and the scratch bytes are not (`basic.corpus.014` answer 1,
   `basic.corpus.016` answer 2).
@@ -262,7 +269,9 @@ after READ is $3A here as on the reference (`monitor.cassette.001` answer
 which is WRITE, against the answer's account of READ. And one of the
 older points is matched: through $FF70 (CALL -144) G reaches its target
 with S 4 below the entry's (FIREORGN: $F6, then $F2; `basic.corpus.025`
-answer 5), where it was 6 below. Left:
+answer 5), where it was 6 below. And another: the cold start's USR jump
+at $0A-$0C goes to $E199, which raises ?ILLEGAL QUANTITY ERROR
+(`basic.start.001` answer 5; entry `BAS_E199`). Left:
 
 - **From a warm reset to the prompt's first keyboard read** takes 117,003
   cycles on the reference with one bell in it (`reset.warm.basic.001`

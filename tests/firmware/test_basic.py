@@ -759,6 +759,7 @@ class TestManualExamples(unittest.TestCase):
     def test_arrays(self):
         self.check([("X(10)=3: PRINT X(10)", "3"),                              # p.58: 0-10
                     ("Y(11)=1", "?BAD SUBSCRIPT ERROR"),
+                    ("DIM V(3): U(1)=1: T(1)=2: PRINT V(4)", "?BAD SUBSCRIPT ERROR"),
                     ("Z(1)=1: DIM Z(100)", "?REDIM'D ARRAY ERROR"),
                     ("DIM W(2,2): W(1,1,1)=1", "?BAD SUBSCRIPT ERROR"),
                     ("V(-1)=1", "?ILLEGAL QUANTITY ERROR")])                    # p.115
@@ -1058,6 +1059,17 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertEqual(s.out("CALL 0"), [])                      # the prompt, program kept
         self.assertEqual(s.out("RUN"), ["5"])
         self.assertEqual(s.out("PRINT USR(1)"), ["", "?ILLEGAL QUANTITY ERROR"])
+        self.assertEqual(bytes(s.m.peek(0x0A, 3)), b"\x4C\x99\xE1", "USR's jump goes to $E199 (answer 5)")
+        self.assertEqual(s.out("CALL 57753"), ["", "?ILLEGAL QUANTITY ERROR"], "and $E199 is that error")
+
+    def test_a_cold_start_writes_usrs_jump_again(self):            # basic.start.001 answer 5
+        s = self.s
+        s.type("POKE 10,96: POKE 11,0: POKE 12,0")
+        s.m.bus.type_keys(b"CALL -151\r")
+        s.m.run(5_000_000, stop_when_waiting=True)
+        s.m.bus.type_keys(b"\x02\r")                              # ctrl-B: the cold start
+        s.m.run(30_000_000, stop_when_waiting=True)
+        self.assertEqual(bytes(s.m.peek(0x0A, 3)), b"\x4C\x99\xE1")
 
 
 class TestDosEntries(unittest.TestCase):

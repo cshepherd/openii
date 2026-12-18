@@ -4,6 +4,37 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — USR's jump goes to $E199; $F830 worked out and found not to fit
+
+- **$E199.** The cold start's jump at $0A-$0C goes there on the reference
+  and PRINT USR(1) gives ?ILLEGAL QUANTITY ERROR (`basic.start.001`
+  answer 5). Here it went to the error's own address, $E1A9, in the
+  middle of the array code's 649-byte unit, which three entries pin. An
+  entry of its own at $E199 would have cut that unit loose (the build
+  then had a 400-byte unit and no gap for it). Instead the error's two
+  instructions moved up 16 bytes inside the unit: they and the routine
+  that steps to the next array changed places, BAD SUBSCRIPT reaches the
+  jump by a branch where it skipped an LDX, and the byte that cost came
+  out of the search (`LDA (LOWTR)`, `LDY #1` for three instructions). No
+  bytes, two cycles fewer an array looked at. The log of 2026-12-12 had
+  this down as "needs the group laid out again"; it needed 20 lines.
+- **ComputerCrosswords does not enter $E199 on the reference**
+  (`basic.corpus.006` answer 1 lists what it enters). It did here only
+  while something before it went wrong, so the entry is for USR and for
+  programs that jump to the error by its address.
+- **$F830's write of $07F8** has a design now and no room. The branch
+  offset at $F830 can be $6D, ADC abs, which runs on at $F833, and
+  CLRSCR's first instruction can be a jump whose bytes read from $F833
+  are another jump, to a piece that clears $07F8. Ten bytes in two
+  pinned pieces. Pack 0 does not pack with them in any of 27 placements,
+  nor with every compaction on file; it would with 17 bytes more gone.
+  In docs/sources.md, with the list.
+- **VTAB's flags** want the lab before code: N and V could be read from
+  $C015, but the ending is shared with HOME, CLREOP and SETWND, and Z's
+  rule is known for two rows only.
+- **Fail-checks:** five breaks of the $E199 change, all caught (one new
+  array case added first: a third array found past two others).
+
 ## 2026-12-18 — G's target two bytes higher on the stack; a fourth packing fallback
 
 - **$FF70's S.** Through CALL -144 the reference's G reaches its target

@@ -589,6 +589,16 @@
    "note": "Finds or creates the variable named at the current character (CHRGOT); VARNAM, VARPNT, LOWTR set; TXTPTR after the name; returns A/Y = VARPNT, X 0, P $34. Home Filer demo, Transitions 2, ManagingForSuccessPeopleManagement2."
   },
   {
+   "name": "BAS_E199",
+   "addr": "E199",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "FCERR",
+   "source": "LAB: contract basic.start.001 answer 5, reference-measured, owner-reviewed ticket 2026-12-09",
+   "verify": false,
+   "note": "Where the cold start's USR jump at $0A-$0C goes: ?ILLEGAL QUANTITY ERROR; never returns."
+  },
+  {
    "name": "BASIC_COLD",
    "addr": "E000",
    "kind": "nonreturning",
