@@ -1695,8 +1695,12 @@ CHZRTS      RTS                          ; RETURN TO CALLER.
 * answer 1: the middle of a longer calculation, depending on much of zero
 * page).  This matches the one call measured, Blitzkrieg's from $0220
 * (basic.corpus.016 answer 2): it returns, with the FAC zero (exponent
-* $00), A, X and Y $00, Z set, N and C clear.  The FAC's other bytes, ARG
-* and the scratch bytes the reference leaves are not reproduced.
+* $00), A, X and Y $00, Z set, N and C clear.  open.differences.001 answer 4
+* gives the reference's whole zero result (for FAC - ARG from -1 to
+* 0.999): also $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear.
+* That takes 15 bytes here, and pack 1 has no room for the 7 more
+* (docs/sources.md); its non-zero results and the FAC's mantissa are
+* withheld.
 ZFAC0       STZ   FAC
             LDA   #$00
             TAX

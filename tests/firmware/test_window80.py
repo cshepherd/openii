@@ -423,11 +423,12 @@ class TestCost(unittest.TestCase):
         home = m.call("HOME", trampoline=0x0300).cycles
         m = text_machine(cv=23)
         scroll = m.call("COUT1", a=0x8D, trampoline=0x0300).cycles
-        # 19,059 and 18,594.  With the clear's loop across a page boundary,
+        # 19,333 and 18,594 (HOME 19,059 before its rows' VTAB took N, V
+        # and Z from $C015, 2026-12-18).  With the clear's loop across a page boundary,
         # where the packer once put it, the clear takes 20,096: a branch
         # that crosses a page costs a cycle more, 960 times here.  A scroll
         # that works out two row addresses a row takes 20,641.
-        self.assertLess(home, 19_300)
+        self.assertLess(home, 19_500)
         self.assertLess(scroll, 18_800)
 
 

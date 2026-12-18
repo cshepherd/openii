@@ -58,6 +58,7 @@ OUTCOMES = {"waits_for_key": WAITING_FOR_KEY, "hook_stop": HOOK_STOP, "runs_on":
             "stopped_at": STOPPED_AT, "returned": RETURNED}
 STATUSES = {"pending_reference_measurement", "measured", "property_only"}
 LOW_RAM_FIRMWARE_OK = range(0x0100, 0x0300)   # stack page and input buffer
+LAB_LATCH = 0x8D                              # the Return that ran the lab's code
 
 
 def hx(v) -> int:
@@ -119,6 +120,11 @@ def prepare(c: dict) -> Machine:
         m.call("VTAB")
     for addr, data in s.get("mem", {}).items():
         m.poke(hx(addr), bytes.fromhex(data))
+    # The lab calls an entry from its own code at the BASIC prompt, run by a
+    # line typed there: the keyboard latch holds that Return, and $C015's
+    # low seven bits, which VTABZ's and others' flags follow, are $0D
+    # (open.differences.001 answer 3)
+    m.bus.kbd_latch = LAB_LATCH
     if "keys" in s and not s.get("warm_reset"):     # warm_reset: typed at the prompt
         m.bus.type_keys(s["keys"])
     for slot, kind in s.get("slot_rom", {}).items():

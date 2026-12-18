@@ -132,7 +132,7 @@ CMD_GO
             BCC   :go
             JSR   A2TOA1
 :go         JSR   GOCALL
-            JMP   IOSAVE_I
+            JMP   IOSAVE
 *@unit
 * OpenII: GOCALL a unit of its own (CMD_GO's 17 bytes split, for packing).
 GOCALL      JSR   IOREST_I

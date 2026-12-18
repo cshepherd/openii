@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import json
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from harness import mame
@@ -418,6 +419,16 @@ class TestContractRunner(unittest.TestCase):
 
     def test_shipped_contract_passes(self):
         self.assertEqual(self.contracts.run_one(self.base)["verdict"], "PASS")
+
+    def test_calls_run_with_the_labs_keyboard_latch(self):
+        # $C015's low bits are the latch's, and VTABZ's Z follows them AND Y
+        # (open.differences.001 answer 3): with no Return in the latch the
+        # measured Z clear of TABV is not met
+        c = json.loads((REPO / "tests/contracts/monitor.tabv.entry.001.json").read_text())
+        self.assertEqual(self.contracts.run_one(c)["verdict"], "PASS")
+        self.assertEqual(self.contracts.prepare(c).bus.kbd_latch, 0x8D)
+        with mock.patch.object(self.contracts, "LAB_LATCH", 0x00):
+            self.assertEqual(self.contracts.run_one(c)["verdict"], "FAIL")
 
     def test_wrong_property_fails(self):
         c = copy.deepcopy(self.base)

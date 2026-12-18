@@ -19,10 +19,16 @@
  "monitor.clrtop.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
- "monitor.cr.entry.001": {
+ "monitor.crout.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
- "monitor.lf.entry.001": {
+ "monitor.crout1.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.getln.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "monitor.getlnz.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "monitor.oldrst.entry.001": {
@@ -46,9 +52,6 @@
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "monitor.setgr.entry.001": {
-  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
- },
- "monitor.tabv.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "monitor.write.entry.001": {

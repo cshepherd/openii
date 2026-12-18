@@ -131,20 +131,7 @@ PRXDASH     LDA   $01,X
             LDA   #"-"
             JMP   COUT
 
-*@unit
-* IOSAVE: A, X, Y, P and S (IOSAVE's own, the return address on top) to
-* the register save area; CLD.  Returns A = the saved P, X = the saved S,
-* Y kept (monitor.iosave.regs.001 answers 1-3).
-IOSAVE_I    STA   SAVEA
-            STX   SAVEX
-            STY   SAVEY
-            PHP
-            PLA
-            STA   SAVEP
-            TSX
-            STX   SAVES
-            CLD
-            RTS
+* (IOSAVE, $FF4A, is inline: src/entries/IOSAVE.s.)
 
 *@unit
 * IOREST: A, X, Y and P from the register save area.
@@ -331,8 +318,11 @@ RDCHAR_I    JSR   RDKEY
 *   ctrl-X       echoed, then backslash, return, prompt again from index 0
 *   a bell after each character stored at $F8 or above; the 256th cancels.
 * Return clears the rest of the row (answer 4) and ends the line: X at it,
-* A = $8D, Y = the cleared row's end (the window's width in 40 columns) and
-* N, Z, C clear (answer 3).
+* A = $8D, Y = the cleared row's end (the window's width in 40 columns), and
+* the flags as the carriage return's output left them: N and Z from Y and C
+* set after a scroll on the 40-column display, N and Z from A ($8D) under
+* the 80-column firmware (monitor.getln.edit.001 answer 3;
+* open.differences.001 answer 2).
 * The unit runs from GETLNZ at $FD67 to past NEWOUT, laid around the
 * entries inside it: GETLNX at $FD75, CROUT1 at $FD8B and CROUT at $FD8E.
 * GETLNZ ($FD67): a return, then GETLN.  GETLN ($FD6A): COUT the prompt,
@@ -375,10 +365,7 @@ GLREST      LDA   INBUF,X           ; (the hook need not keep A)
 GLBSL       LDA   #"\"             ; ctrl-X, or the 256th character: cancel
             JSR   COUT
 GLREDO      BRA   GETLNZ_I          ; a return, then the prompt again
-GLDONE      JSR   CROUT1_I          ; the rest of the row, then Return
-            CPY   #$00              ; N, Z from Y; C clear
-            CLC
-            RTS
+GLDONE      JMP   CROUT1_I          ; the rest of the row, then Return
 * GLPICK: right arrow: the screen byte under the cursor, stored and echoed
 * as it is, so each cell keeps its video (normal, inverse or flashing;
 * monitor.getln.pick.001 answers 1-5; 80 columns: COL80's cell).

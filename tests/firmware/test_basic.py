@@ -8,7 +8,8 @@ behaviour is OpenII's choice and carries a basic.* contract.
 import unittest
 
 from harness.conformance import openii_only
-from harness.machine import RETURNED, WAITING_FOR_KEY, Machine
+from harness.iie import REFERENCE_RAM
+from harness.machine import RETURNED, TIMEOUT, WAITING_FOR_KEY, Machine
 
 from .test_firmware import CV, row_base
 
@@ -1048,10 +1049,31 @@ class TestReferenceMeasured(unittest.TestCase):
         self.assertEqual(s.out("PRINT PEEK(216) > 127"), ["0"])    # a typed line ends ONERR
 
     @openii_only("the reference hung on this line (basic.onerr.001 answer 3); OpenII reports the error")
-    def test_forced_onerr_in_direct_mode_reports_the_error(self):
-        # ONERR applies only while a program runs.  (The reference hung on
-        # this line, basic.onerr.001 answer 3; OpenII reports the error.)
-        self.assertEqual(self.s.out("POKE 216,128: X=1/0"), ["", "?DIVISION BY ZERO ERROR"])
+    def test_forced_onerr_in_direct_mode_goes_to_the_handler(self):
+        # open.differences.001 answer 7 (basic.onerr.001 answer 3): forced
+        # on in the typed line, the error goes to ONERR's GOTO as $F4-$F5
+        # left it.  (b) a program's ONERR GOTO 100 has run: line 100 runs,
+        # then the prompt; (d) the POKE on a line of its own: a typed line
+        # turns the flag off, so the plain message
+        s = self.s
+        for ln in ("10 ONERR GOTO 100", "20 END", '100 PRINT "HANDLER ";PEEK(222): END', "RUN"):
+            s.type(ln)
+        self.assertEqual(s.out("POKE 216,128: X=1/0"), ["HANDLER 133"])
+        self.assertEqual(list(s.m.peek(ERRLIN, 2)), [0x14, 0xFF], "line 20's low byte, a typed line's $FF")
+        s.type("POKE 216,128")
+        self.assertEqual(s.out("X=1/0"), ["", "?DIVISION BY ZERO ERROR"])
+
+    def test_forced_onerr_after_a_cold_start_hangs(self):
+        # answer 7 (a): no ONERR statement has run; $F4-$F5 hold the
+        # power-on $FF00, so the handler takes ROM as program text, errs
+        # with UNDEF'D STATEMENT and goes round: no message, no prompt
+        m = Machine(ram_fill=REFERENCE_RAM)
+        self.assertEqual(m.boot(max_cycles=3_000_000, stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+        m.bus.type_keys(b"POKE 216,128: X=1/0\r")
+        self.assertEqual(m.run(20_000_000, stop_when_waiting=True).outcome, TIMEOUT)
+        self.assertEqual(list(m.peek(0xF4, 2)), [0x00, 0xFF])
+        self.assertEqual(m.peek(ERRNUM)[0], 90, "UNDEF'D STATEMENT")
+        self.assertNotIn("ERROR", "".join(m.screen()))
 
     def test_cold_start_jumps_in_page_zero(self):                  # basic.start.001 answers 4-5
         s = self.s

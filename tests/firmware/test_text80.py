@@ -948,6 +948,32 @@ class TestMonitorIn80(unittest.TestCase):
         self.assertIn("0300- 00 01 02 03 04 05 06 07", s)
         self.assertIn("*300.307", s)
 
+    def getln(self, m, line: bytes, cv: int):
+        m.poke(CV, [cv])
+        m.bus.type_keys(line + b"\r")
+        r = m.call("GETLN", max_cycles=6_000_000)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r
+
+    def test_getln_returns_the_carriage_returns_flags(self):
+        # open.differences.001 answer 2: A $8D, X the line's length.  Under
+        # the firmware Y $28 and P $B4: N and Z as A ($8D) gives them, the
+        # firmware's output returning them so; with the window narrowed to
+        # 40, Y $14.  On the 40-column display Y $28, P $34, and $35 where
+        # the carriage return scrolled (row 23)
+        for line in (b"", b"A", b"ABCDEFG", b"X" * 39, b"X" * 41, b"ABC\x08\x08"):
+            with self.subTest(line=line, display=80):
+                r = self.getln(activated(), line, 5)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), (0x8D, len(line.rstrip(b"\x08")) - line.count(b"\x08"), 0x28, 0xB4))
+            for cv, p in ((5, 0x34), (23, 0x35)):
+                with self.subTest(line=line, display=40, cv=cv):
+                    m = text_machine()
+                    r = self.getln(m, line, cv)
+                    self.assertEqual((r.a, r.y, r.p | 0x10), (0x8D, 0x28, p))
+        m = activated()
+        m.poke(0x21, [40])
+        self.assertEqual((lambda r: (r.y, r.p | 0x10))(self.getln(m, b"AB", 5)), (0x14, 0xB4))
+
 
 if __name__ == "__main__":
     unittest.main()

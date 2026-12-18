@@ -2463,9 +2463,10 @@
    "name": "IOSAVE",
    "addr": "FF4A",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "REF82 p.219; TRM87",
-   "verify": false
+   "verify": false,
+   "falls_into": "IORTS"
   },
   {
    "name": "IORTS",

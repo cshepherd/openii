@@ -1683,6 +1683,7 @@ class TestCorpus014(Entries):
     def test_fbfd_wraps_at_the_window_edge(self):
         # answer 4: CH 39 of 40 wraps to row 6, A $00; CH 19 of 20 at WNDLFT 5, A $05.
         m = self.m
+        m.bus.kbd_latch = 0x8D          # as in TestLf002: Z clear says the byte shared a bit with Y
         for left, width, want in ((0, 40, 0x00), (5, 20, 0x05)):
             with self.subTest(left=left):
                 self.window(left, width, ch=width - 1)
@@ -1695,6 +1696,7 @@ class TestCorpus014(Entries):
     def test_fbfd_controls(self):
         # answer 4: $80-$9F are controls, not stored; Y = the character.
         m = self.m
+        m.bus.kbd_latch = 0x8D          # as in TestLf002
         base = self.window(ch=5)
         r = self.call("MON_FBFD", a=0x8D)
         self.assertEqual((r.a, r.y, r.p & 0xC3, m.peek(0x24)[0], m.peek(0x25)[0]), (0x00, 0x8D, 0x00, 0, 6))
@@ -1962,12 +1964,13 @@ class TestCorpus014(Entries):
                 self.assertEqual(self.sent(), bytes(c | 0x80 for c in text.encode()))
                 self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (ord(text[-1]), 0x00, len(text), 0x03))
 
-    def test_vtab_entries_return_z_set(self):
+    def test_vtab_entries_return_basl_and_keep_c(self):
         # answer 3: $FC24 takes the row in A (bits 0-4), $FC22 from CV; BASL :=
-        # the row's address + WNDLFT, A = BASL low; X, Y and CV unchanged.  Flags:
-        # N, V and Z from a floating-bus byte; Z set with N and V clear matches
-        # every title's call.  C, D and I unchanged.
+        # the row's address + WNDLFT, A = BASL low; X, Y and CV unchanged.
+        # C, D and I unchanged.  With $C015's byte $00, as in every title's
+        # call, Z is set and N and V clear (open.differences.001 answer 3)
         m = self.m
+        m.bus.kbd_latch = 0x00
         rows = {0: 0x400, 1: 0x480, 7: 0x780, 8: 0x428, 12: 0x628, 23: 0x7D0, 24: 0x478, 31: 0x7F8,
                 0x80: 0x400, 0xFF: 0x7F8}
         for left in (0, 5, 40):
@@ -1984,6 +1987,54 @@ class TestCorpus014(Entries):
                             self.assertEqual(word(m, 0x28), want)
                             self.assertEqual((r.a, r.x, r.y), (want & 0xFF, 0x07, 0x99))
                             self.assertEqual(r.p & 0xCF, (p & 0x0D) | 0x02, "Z set, N V clear, C D I kept")
+
+    def c015(self, byte):
+        """$C015 reads `byte`: bit 7 is INTCXROM, bits 0-6 the keyboard latch's."""
+        self.m.bus.kbd_latch = byte & 0x7F
+        self.m.bus.kbd_strobe = False
+        self.m.bus.sw.intcxrom = bool(byte & 0x80)
+
+    def test_vtab_flags_follow_the_c015_byte_and_y(self):
+        # open.differences.001 answer 3: N and V are bits 7 and 6 of the
+        # byte read at $C015; Z is set exactly when that byte AND Y is zero
+        # (Y returned unchanged).  TABV the same.  Not the row, WNDLFT, A,
+        # X or P: basic.corpus.014's A $0A calls had Y $06, its A $0B ones $00
+        m = self.m
+        for byte in (0x00, 0x01, 0x02, 0x04, 0x06, 0x08, 0x0D, 0x40, 0x7F):
+            for y in (0x00, 0x01, 0x02, 0x04, 0x06, 0x0D, 0xFF):
+                for entry in ("VTABZ", "VTAB", "TABV"):
+                    with self.subTest(byte=f"{byte:02X}", y=f"{y:02X}", entry=entry):
+                        self.c015(byte)
+                        m.poke(0x25, [3])
+                        r = self.call(entry, a=0x0A, x=0x07, y=y, p=0x25)
+                        z = 0x02 if not byte & y else 0x00
+                        self.assertEqual(r.y, y)
+                        self.assertEqual(r.p & 0xC3, (byte & 0xC0) | z | 0x01, "N V from the byte, Z its AND with Y, C kept")
+
+    def test_cout1_carriage_return_takes_v_from_the_c015_byte(self):
+        # answer 3: COUT1 printing a carriage return: V is bit 6 of the
+        # byte; N and Z are as Y gives them, whatever the byte
+        m = self.m
+        for byte in (0x00, 0x40, 0x80, 0xFF):
+            for y, nz in ((0x00, 0x02), (0xFF, 0x80)):
+                with self.subTest(byte=f"{byte:02X}", y=y):
+                    self.c015(byte)
+                    m.poke(0x25, [5])
+                    r = self.call("COUT1", a=0x8D, y=y)
+                    self.assertEqual(r.p & 0xC2, (byte & 0x40) | nz)
+
+    def test_window_entries_take_n_and_v_from_the_c015_byte_z_set(self):
+        # answer 3: HOME, CLREOP, INIT and SETTXT: N and V bits 7 and 6 of
+        # the byte, Z set whatever bits the Y they return ($00 for HOME and
+        # CLREOP, $07 for INIT and SETTXT) shares with it
+        m = self.m
+        for byte in (0x00, 0x0D, 0x40, 0x7F):
+            for entry, y_out in (("HOME", 0x00), ("CLREOP", 0x00), ("INIT", 0x07), ("SETTXT", 0x07)):
+                for y in (0x00, 0xFF):
+                    with self.subTest(byte=f"{byte:02X}", entry=entry, y=y):
+                        self.c015(byte)
+                        r = self.call(entry, a=0x00, x=y, y=y, p=0x24)
+                        self.assertEqual((r.y, r.p & 0xC2), (y_out, (byte & 0xC0) | 0x02))
 
 
 class TestCorpus019(Entries):
@@ -2563,6 +2614,14 @@ class TestLf002(Entries):
     $0400; row r holds the letter 'A' + r in columns 0, 20 and 39."""
 
     BLANK = bytes([0xA0] * 40)
+
+    def setUp(self):
+        super().setUp()
+        # Z on return follows $C015's byte AND Y (open.differences.001
+        # answer 3).  The lab's Z clear with Y $A5 and with Y $28 says its
+        # byte shared bits with both, as $0D does: the keyboard latch's low
+        # bits after the Return that ran its code
+        self.m.bus.kbd_latch = 0x8D
 
     @staticmethod
     def base(row):

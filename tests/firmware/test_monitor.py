@@ -697,11 +697,12 @@ class TestNewEntries(unittest.TestCase):
 
     def test_iosave_iorest_round_trip(self):
         m = text_machine()
-        r = m.call("IOSAVE", a=0x11, x=0x22, y=0x33, p=0xE5, sp=0xE0)
+        r = m.call("IOSAVE", a=0x11, x=0x22, y=0x33, p=0xED, sp=0xE0)
         # S saved is IOSAVE's own (the return address on top); A = P, X = S on
-        # return, Y kept (monitor.iosave.regs.001 answers 1-3)
-        self.assertEqual(m.peek(SAVEA, 5), bytes([0x11, 0x22, 0x33, 0xE5 | 0x30, 0xDE]))
-        self.assertEqual((r.a, r.x, r.y), (0xE5 | 0x30, 0xDE, 0x33))
+        # return, Y kept (monitor.iosave.regs.001 answers 1-3); entered with
+        # D set, it saves D set and returns with it clear
+        self.assertEqual(m.peek(SAVEA, 5), bytes([0x11, 0x22, 0x33, 0xED | 0x30, 0xDE]))
+        self.assertEqual((r.a, r.x, r.y), (0xED | 0x30, 0xDE, 0x33))
         self.assertFalse(r.p & 0x08, "CLD")
         r = m.call("IOREST", a=0, x=0, y=0, p=0x24)
         self.assertEqual((r.a, r.x, r.y), (0x11, 0x22, 0x33))
@@ -768,19 +769,22 @@ class TestNewEntries(unittest.TestCase):
                          [0x20, 0x82, 0x02, 0x00, 0x45, 0x00])
         self.assertEqual((m.peek(0x33)[0], m.peek(CH, 2)), (0xAA, bytes([1, 2])))
 
-    @openii_only("the reading of that one measurement: the scratch bytes are $F88E's for the opcode at the address shown")
     def test_brkdef_decodes_the_instruction_it_shows(self):
-        for op in (0xA9, 0x4C, 0x60, 0xB1, 0xFF):
-            with self.subTest(op=f"{op:02X}"):
-                ref = text_machine()
-                ref.call("MON_F88E", a=op)
+        # open.differences.001 answer 5: $3A-$3B = $0300 and these bytes
+        # there; $2A, $2E, $2F as $F88E leaves them for the first; the
+        # row the same for all
+        for code, want in (([0xEA], (0xEA, 0x00, 0x00)), ([0xA9, 0x01], (0xA9, 0x21, 0x01)),
+                           ([0x20, 0x00, 0x03], (0x20, 0x82, 0x02)), ([0x00], (0x00, 0x00, 0x00)),
+                           ([0xFF], (0x80, 0x00, 0x00)), ([0xB1, 0x3C], (0xB1, 0x4D, 0x01)),
+                           ([0x6C, 0x00, 0x03], (0x6C, 0x4A, 0x02))):
+            with self.subTest(code=bytes(code).hex()):
                 m = text_machine()
-                m.poke(0x0300, [op, 0x12, 0x34])
+                m.poke(0x0300, code)
                 m = self.brkdef_at(m, 0x0300)
-                self.assertEqual(m.peek(0x2A)[0], ref.peek(0x2A)[0])
-                self.assertEqual(m.peek(0x2E, 2), ref.peek(0x2E, 2))
+                self.assertEqual(tuple(m.peek(a)[0] for a in (0x2A, 0x2E, 0x2F)), want)
                 self.assertEqual((m.peek(0x35)[0], m.peek(0x40, 2)), (0x00, b"\x45\x00"))
-                self.assertTrue(m.screen(hide_cursor=True)[1].startswith("0300-    A=FF X=00"))
+                rows = [row.rstrip() for row in m.screen(hide_cursor=True)]
+                self.assertEqual(rows[1:3], ["0300-    A=FF X=00 Y=FF P=00 S=FF", "*"])
 
     def brkdef_at(self, m: Machine, pc: int) -> Machine:
         m.poke(0x3A, [pc & 0xFF, pc >> 8])

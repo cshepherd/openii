@@ -4,6 +4,45 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — open.differences.001: five of the open points matched
+
+- **The ticket** (`open.differences.001`, seven answers) and a reissue of
+  `basic.disks.001` (answer 6's line has four blanks after all: a copying
+  error in the 12-10 ticket) imported with the owner's yes.
+- **ONERR.** OpenII sent an error to the ONERR line only while a program
+  ran; that test is gone (5 bytes). The forced line now hangs after a cold
+  start, runs the handler when an ONERR has run before, and gives the
+  plain message when the POKE is a line of its own, as measured.
+- **VTAB's flags.** Z is set when the $C015 byte AND Y is zero, N and V
+  are its bits 7 and 6. That explains basic.corpus.014's puzzle (Z clear
+  for row 10, set for row 11): those calls had Y $06 and $00. VTABZ's
+  ending now does `TYA / BIT RDCXROM`; SETWND enters it with A $00, so its
+  Z is always set, as measured for HOME, CLREOP, INIT and SETTXT. It cost
+  4 bytes in pack 0, which had none to give; IOSAVE written on its own
+  entry, falling into IORTS's RTS (P11 of the compaction list), gave 4.
+- **A harness fact the flags exposed.** $C015's low bits are the keyboard
+  latch's, so a test's flags now depend on the last key. The lab's calls
+  run from a typed line, the latch holding $8D; four measured contracts
+  (CR, LF, TABV) and three tests only pass with that. The contract runner
+  now starts each call with the latch at $8D (`LAB_LATCH`, with a unit
+  test that fails at $00), and the tests that mirror those contracts set
+  it; the VTAB test sets $00, the value every title's call had.
+- **GETLN's N in 80 columns** came from the carriage return's output: the
+  firmware returns N and Z from A. GETLN now ends with a jump to CROUT1
+  instead of setting its own flags (4 bytes less), which also gives the
+  measured C set after a scroll in 40 columns.
+- **The BRK report** decodes the instruction at the address it shows: the
+  seven opcodes asked for gave $F88E's bytes. The test that was OpenII's
+  own is now a measured one.
+- **$F000's zero result** in full is 15 bytes; pack 1 has 32 spare in
+  pieces and does not pack with 7 more (only with a 35-byte unit gone).
+  Three shorter forms tried (18, 16, 15 bytes, and a split into a 5-byte
+  jump and a 13-byte unit), none packed. Left on the list.
+- **The warm reset's order** is now known from its I/O: the reference
+  scrolls in a quiet stretch before the tone and reads the keyboard 136
+  cycles after it; OpenII sounds the tone first and scrolls after. Where
+  the reference's bell sits is not determined, so no change yet.
+
 ## 2026-12-18 — USR's jump goes to $E199; $F830 worked out and found not to fit
 
 - **$E199.** The cold start's jump at $0A-$0C goes there on the reference

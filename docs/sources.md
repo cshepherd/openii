@@ -224,13 +224,10 @@ meant ($04FB $00 with the firmware never started, and 80COL switched off
 with the firmware on) left it that way, by contract `text80.column.001`.
 
 Checked on the build of 2026-12-18. Contract `open.differences.001`, of the
-same day, asks the lab what the answers do not determine for GETLN's N,
-the VTAB flags, $F000, the ONERR hang and the reset's timing below, and
-two points on the BRK report's line:
+same day, answered what the earlier answers did not determine; GETLN's N
+in 80 columns, the flags of VTAB and its kin, and the forced ONERR are
+matched by it (below the list), and the BRK report's reading confirmed:
 
-- **GETLN on the 80-column display returns N set** (P $B4, Y $28;
-  `monitor.getln.edit.001` answer 3d). OpenII returns N clear, as in 40
-  columns. No answer says where N comes from: a question for the lab.
 - **$F830 also sets $07F8 to $00** (`basic.corpus.035` answer 6); here it
   clears the screen and leaves $07F8. The byte at $F830 is VLINE's branch
   offset and VLINE's 461 cycles are matched (`monitor.lores.002` answer 2),
@@ -245,23 +242,20 @@ two points on the BRK report's line:
 - **ROT=:** the reference uses ROT in full, modulo 64: eight directions at
   SCALE 1, finer at larger SCALE, each move a staircase
   (`basic.hires.rot.001` answers 1-5). OpenII turns by quarters only.
-- **$FC22 and $FC24 (VTAB, VTABZ):** N and V on return are bits 7 and 6 of
-  the byte read at $C015, Z follows a rule measured only in part
-  (`basic.corpus.014` answer 3). OpenII returns Z set, N and V clear, which
-  is what every title's call got. N and V could be had with a read of
-  $C015 and a `BIT #0` after it, but the ending is shared with HOME,
-  CLREOP and SETWND, whose own N and V are not known to come from there,
-  and Z's rule (a mask of $06 for row 10 and none for row 11) is not
-  determined: questions for the lab before code.
-- **$F000:** only the one call measured is matched; the FAC's other bytes,
-  ARG and the scratch bytes are not (`basic.corpus.014` answer 1,
-  `basic.corpus.016` answer 2).
-- **ONERR forced on at the prompt** (POKE 216,128: X=1/0) hangs on the
-  reference (`basic.onerr.001` answer 3); OpenII reports the error,
-  because it sends an error to the ONERR line only while a program runs.
-  Without that test a scratch build hangs the same way after a cold
-  start, and runs the handler line when a program's ONERR GOTO has run
-  before: that second case is not measured, and is asked.
+- **$F000:** the zero result is matched only in what the one call
+  measured shows (the FAC zero, A, X, Y and the flags). The reference
+  also leaves $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear
+  (`open.differences.001` answer 4). That is 15 bytes here against 8, and
+  pack 1 (32 bytes spare, in pieces) has no room: only a unit of 35 bytes
+  or more gone would let it pack. Its non-zero results, the FAC's
+  mantissa and $AB, $AD-$AE are withheld (the reference's constants), as
+  is the rule for its ?OVERFLOW ERROR.
+- **ONERR's loop after a cold start** (the forced line with no ONERR run
+  before; `open.differences.001` answer 7a): $DA-$DB hold $FF00 on the
+  reference and $FFFF here. The high byte is the typed line's; the low
+  byte is CURLIN's power-on $FF here. Whether the reference's cold start
+  writes $75, or its handler takes CURLIN from $F6-$F7 (power-on $FF00
+  too), is not determined.
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the
@@ -278,12 +272,37 @@ older points is matched: through $FF70 (CALL -144) G reaches its target
 with S 4 below the entry's (FIREORGN: $F6, then $F2; `basic.corpus.025`
 answer 5), where it was 6 below. And another: the cold start's USR jump
 at $0A-$0C goes to $E199, which raises ?ILLEGAL QUANTITY ERROR
-(`basic.start.001` answer 5; entry `BAS_E199`). Left:
+(`basic.start.001` answer 5; entry `BAS_E199`). And, by
+`open.differences.001`: GETLN returns the flags of its carriage return's
+output (N set from $8D under the 80-column firmware, C set after a scroll
+on the 40-column display; answer 2); VTABZ, VTAB and TABV return N and V
+from the byte read at $C015 and Z set when that byte AND Y is zero, and
+HOME, CLREOP, SETWND, INIT and SETTXT N and V from it with Z set (answer
+3); COUT1's carriage return V from it; and the forced ONERR goes to the
+handler as $F4-$F5 stand (answer 7: the hang after a cold start, the
+handler line run when an ONERR has run before, the plain message when
+the POKE is a line of its own). The contract runner now starts each call
+with the keyboard latch at $8D, the Return that ran the lab's code, which
+the measured Z of TABV, CR and LF needs. Left:
 
 - **From a warm reset to the prompt's first keyboard read** takes 117,003
-  cycles on the reference with one bell in it (`reset.warm.basic.001`
-  answer 7) and 125,603 here. Whether the reset's bell has BELL1's wait
-  before the tone is not settled by that figure; here it has none.
+  cycles on the reference (`reset.warm.basic.001` answer 7) and 125,603
+  here, and the order differs (`open.differences.001` answer 1). On the
+  reference its switch accesses end at cycle 871, nothing touches I/O for
+  11,710 cycles, the tone runs (192 toggles, 546 apart, the first at
+  12,581) and the prompt reads the keyboard 136 cycles after the last.
+  The screen moves up a row in the reset, and the only stretch long
+  enough for that is the quiet one before the tone, so the reference
+  scrolls first and sounds the bell after. Here the tone starts at
+  cycle 1,286 and the scroll, about 19,000 cycles, follows it. Where the
+  reference's bell sits (in the reset before the jump through SOFTEV, or
+  in BASIC's warm start between its carriage return and the prompt) is
+  not determined, and BASIC's warm start prints its own carriage return
+  here: a question for the lab before a change. The switch accesses
+  differ too: the reference reads LORES, PAGE1 and TEXT, sets INTCXROM
+  and SLOTCXROM four times over, reads RD80VID, RDPAGE2 and RD80STORE,
+  turns 80STORE on and off around PAGE2 and PAGE1, reads both buttons and
+  $CFFF; OpenII writes the even switches $C00E-$C000 and its own sequence.
 
 That pass covered the per-entry contracts only. The answers of the other
 155 contracts have not been compared value by value. It is a tool now,
@@ -293,7 +312,10 @@ point above is matched, or a change brings a new one, that test fails until
 this list and the recorded one (`tools/answers.py --update`) say so. The
 recorded list now holds only the two kinds left by the ruling of 2026-12-18
 (below), by contract and without figures. (The point above is in an answer
-the tool does not read: the contract is not a per-entry one.)
+the tool does not read: the contract is not a per-entry one.)  Which
+contracts differ in stack use moved with the change to VTABZ: CR, LF and
+TABV now use the reference's figure, and CROUT, CROUT1, GETLN and GETLNZ
+use one byte more than it.
 
 Withheld by the lab, or left by a ruling:
 

@@ -18,16 +18,10 @@
 *==============================================================================
 
 *@unit
-* TABV ($FB5B, inline: src/entries/TABV.s) is A -> CV, then VTAB_I.
-* VTAB_I: BASL/BASH := base of row CV, the window's left edge added.
-* Preserves X, Y.  Returns A = BASL, with N, Z and C clear: the last step
-* is BASH's (monitor.vtab.entry.001, .vtabz, .tabv, .cr, .lf).  (The VTAB
-* entry is inline: LDA CV falling into VTABZ.)
-VTAB_I      LDA   CV
-            JSR   BASCALW
-            LSR   BASH              ; $04-$07 out and back:
-            ROL   BASH              ;   N, Z and C clear
-            RTS
+* TABV ($FB5B, inline: src/entries/TABV.s) is A -> CV, then VTAB_I: the
+* VTAB entry, $FC22 (VTAB.s), LDA CV and on into VTABZ: BASL/BASH := base
+* of row CV, the window's left edge added; X and Y kept, A = BASL, the
+* flags as VTABZ.s says.
 
 *@unit
 * BASCALW: BASL/BASH := the base of row A plus WNDLFT, or plus half of it
@@ -105,7 +99,10 @@ SETWW       STA   WNDWDTH
             DEC
             STA   CV                ; CV 23
             LDY   #$07              ; (row 23's BASH, whatever WNDLFT is)
-            JMP   VTABP
+            JSR   BASCALW
+            PLP
+            LDA   #0                ; N and V from $C015's byte, Z set
+            JMP   VTBIT             ;   (open.differences.001 answer 3)
 
 *@unit
 * FULLWB ($FB51): the window's width 40 (whatever the display) and bottom
@@ -244,8 +241,8 @@ CLREOPP     LDA   CV
             STA   CV
 * VTABAY: BASL for CV (in A), then A = BASL's low byte and Y = 0, as CLREOP
 * and HOME return (monitor.clreop.cursor.001, monitor.home.window.001), in
-* VTABZ's ending ($FC24, VTABZ.s): P as the caller pushed it, then Z set, N
-* and V clear, C, D and I left alone (SETWND's way out too).
+* VTABZ's ending ($FC24, VTABZ.s): P as the caller pushed it; with Y 0, Z
+* set and N and V from $C015's byte; C, D and I left alone.
 VTABAY      LDY   #0
             JMP   VTABP
 
