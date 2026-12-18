@@ -1,7 +1,9 @@
 """Escape mode with the 80-column firmware on, wherever the hooks point
 (text80.esc.hooked.001), the change from 40 columns back to 80
 (text80.width.002), and leaving the firmware: with PR#0 (text80.window.002
-answers 1 to 3), ESC ctrl-Q and ctrl-U (text80.quit.001).  The first two
+answers 1 to 3), ESC ctrl-Q and ctrl-U (text80.quit.001), and the column
+when the firmware is on and the display is not 80 columns, or the firmware
+was never started and $04FB says it was (text80.column.001).  The first two
 were measured on the reference for GitHub issue 3: with a DOS loaded, or
 the hooks pointing at jumps in RAM, escape mode did nothing and CHR$(18)
 cleared the screen.
@@ -95,6 +97,16 @@ def rows(m, cols80: bool) -> list[str]:
     return [ln.rstrip() for ln in m.bus.text_lines(cols80=cols80)]
 
 
+def main_cell(m, col: int) -> int:
+    """Main memory's cell in column col of the cursor's row: a 40-column display's."""
+    return m.bus.main[row_base(m.peek(CV)[0]) + col]
+
+
+def column_bytes(m) -> tuple[int, int, int]:
+    """CH, $057B, $047B."""
+    return m.peek(CH)[0], m.peek(COL80)[0], m.peek(0x047B)[0]
+
+
 def cells(m, cols80: bool) -> list[int]:
     """Every visible cell (no screen holes)."""
     return [c for row in m.bus.text_cells(1, cols80) for c in row]
@@ -127,7 +139,9 @@ class TestEscapeWithTheHooksAnywhere(unittest.TestCase):
                 press(s, ESC + key)
                 self.assertEqual((at(s.m), under(s.m)), ((x + dx, y + dy), PLUS), key)
                 press(s, b" ")              # ends escape mode, and is not entered
-                self.assertEqual((at(s.m), under(s.m), s.m.peek(M80)[0]), ((x + dx, y + dy), INVERSE_SPACE, 0x09), key)
+                self.assertEqual((at(s.m), s.m.peek(M80)[0]), ((x + dx, y + dy), 0x09), key)
+                if key != b"J":             # (J: over the ']', TestOpeniisOwn)
+                    self.assertEqual(under(s.m), INVERSE_SPACE, key)
 
     def test_a_b_c_d_move_once(self):
         for _, start in self.each():
@@ -135,7 +149,9 @@ class TestEscapeWithTheHooksAnywhere(unittest.TestCase):
                 s = start()
                 x, y = at(s.m)
                 press(s, ESC + key)
-                self.assertEqual((at(s.m), under(s.m)), ((x + dx, y + dy), INVERSE_SPACE), key)
+                self.assertEqual(at(s.m), (x + dx, y + dy), key)
+                if key != b"B":             # (B: over the ']', TestOpeniisOwn)
+                    self.assertEqual(under(s.m), INVERSE_SPACE, key)
 
     def test_e_f_and_home(self):
         for _, start in self.each():
@@ -434,6 +450,146 @@ class TestTheModeByteFromOutside(unittest.TestCase):
         self.assertEqual((display(s.m)[0], s.m.peek(M80)[0], hooks(s.m)), (0x28, 0xFF, monitors_hooks(s.m)))
 
 
+class TestTheColumnOnA40ColumnDisplay(unittest.TestCase):
+    """text80.column.001 answers 1 and 2: the firmware on and the display at
+    40 columns, switched off from outside (POKE 49164,0: WNDWDTH stays $50
+    and 80STORE on) or by the firmware's own ESC 4.  Escape moves change
+    $057B and leave CH and $047B; the '+', the cursor and the next character
+    go to $057B's column, in main memory; CH follows afterwards."""
+
+    STARTS = (
+        # how, the prompt's row, $047B at that prompt
+        ("POKE 49164,0", lambda: wide("POKE 49164,0"), 3, 1),
+        ("ESC 4", lambda: press(wide(), ESC + b"4"), 1, 0),
+    )
+
+    def test_the_prompt(self):
+        for how, start, row, seen in self.STARTS:
+            with self.subTest(display=how):
+                s = start()
+                self.assertEqual((s.m.peek(CV)[0], column_bytes(s.m), s.m.peek(M80)[0], s.m.bus.sw.col80),
+                                 (row, (1, 1, seen), 0x09, False))
+                self.assertEqual(main_cell(s.m, 1), INVERSE_SPACE)
+        s = wide("POKE 49164,0")                 # answer 1: the ']' in main memory, auxiliary memory blank
+        self.assertEqual((main_cell(s.m, 0), bytes(s.m.bus.aux[row_base(3):row_base(3) + 40])), (0xDD, b"\xa0" * 40))
+
+    def test_esc_j_then_a_character(self):
+        for how, start, _, seen in self.STARTS:
+            with self.subTest(display=how):
+                s = press(start(), ESC + b"J")
+                self.assertEqual((column_bytes(s.m), main_cell(s.m, 0)), ((1, 0, seen), PLUS))
+                press(s, b" ")                   # escape mode ends: the cursor is the ']' in inverse
+                self.assertEqual((s.m.peek(CH)[0], s.m.peek(COL80)[0], main_cell(s.m, 0)), (1, 0, 0x1D))
+                press(s, b"X")                   # the X takes the ']''s cell; the cursor is at column 1
+                self.assertEqual((column_bytes(s.m), main_cell(s.m, 0), main_cell(s.m, 1)),
+                                 ((1, 1, 1), 0xD8, INVERSE_SPACE))
+
+    def test_esc_k_then_a_character(self):
+        for how, start, _, seen in self.STARTS:
+            with self.subTest(display=how):
+                s = press(start(), ESC + b"K")
+                self.assertEqual((column_bytes(s.m), main_cell(s.m, 2)), ((1, 2, seen), PLUS))
+                press(s, b" ")
+                self.assertEqual((s.m.peek(CH)[0], s.m.peek(COL80)[0], main_cell(s.m, 2)), (1, 2, INVERSE_SPACE))
+                press(s, b"X")
+                self.assertEqual((column_bytes(s.m), main_cell(s.m, 2), main_cell(s.m, 3)),
+                                 ((3, 3, 3), 0xD8, INVERSE_SPACE))
+
+    def test_typing_with_no_escape(self):
+        # answer 1: A to column 1, B to column 2, the three bytes alike after each
+        s = press(wide("POKE 49164,0"), b"A")
+        self.assertEqual((main_cell(s.m, 1), column_bytes(s.m)), (0xC1, (2, 2, 2)))
+        press(s, b"B")
+        self.assertEqual((main_cell(s.m, 2), column_bytes(s.m)), (0xC2, (3, 3, 3)))
+
+    def test_auxiliary_memory_and_04fb_stay(self):
+        # answer 1: auxiliary memory of the row stays blank throughout, $04FB $09
+        s = wide("POKE 49164,0")
+        for keys in (ESC + b"J", b" ", b"X", ESC + b"K", b" ", b"X", b"AB"):
+            press(s, keys)
+            self.assertEqual((bytes(s.m.bus.aux[row_base(3):row_base(3) + 40]), s.m.peek(M80)[0]),
+                             (b"\xa0" * 40, 0x09), keys)
+
+    def test_the_contracts_lines(self):
+        # ESC J, Return (the Return ends escape mode and is not entered)
+        s = press(wide("POKE 49164,0"), ESC + b"J\r")
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(COL80)[0], s.m.peek(M80)[0], main_cell(s.m, 0)),
+                         (1, 0, 0x09, 0x1D))
+
+
+class TestTheHolesWhileTheMonitorWaits(unittest.TestCase):
+    """text80.column.001 answer 3: the firmware never started (40 columns
+    from a cold start, the Monitor's hooks) and $04FB poked.  For some values
+    the Monitor's key wait writes the cursor's column and row to $057B and
+    $05FB; the output never does, and $047B is never written."""
+
+    WRITTEN = (0x00, 0x01, 0x08, 0x09, 0x20)
+    NOT_WRITTEN = (0x02, 0x04, 0x10, 0x3F, 0x40, 0x7F, 0x80, 0xF7, 0xFE, 0xFF)
+    LINE = 'PRINT "AB";: POKE 768,PEEK(1403): POKE 769,PEEK(1531): POKE 770,PEEK(1147): POKE 771,PEEK(36)'
+
+    def setUp(self):
+        self.cold = holes(prompt().m)            # $047B, $04FB, $057B, $05FB after a cold start
+        self.assertEqual(self.cold[1], 0xFF)
+
+    def test_written_while_the_prompt_waits(self):
+        # (a), (e): CH 1, CV 4, $057B 1, $05FB 4, the Monitor's hooks; $047B as it was
+        for v in self.WRITTEN:
+            s = prompt(f"POKE 1275,{v}")
+            self.assertEqual(((s.m.peek(CH)[0], s.m.peek(CV)[0]), holes(s.m), hooks(s.m)),
+                             ((1, 4), (self.cold[0], v, 1, 4), monitors_hooks(s.m)), v)
+
+    def test_not_written_for_the_other_values(self):
+        # (e): a plain cold start ($04FB $FF): not at the prompt, not after A,
+        # and $057B is still as it was after ESC K (CH 2)
+        s = prompt("A=1")
+        self.assertEqual(holes(s.m), self.cold)
+        press(s, b"A")
+        self.assertEqual((s.m.peek(CH)[0], holes(s.m)), (2, self.cold))
+        s = press(prompt("A=1"), ESC + b"K")
+        self.assertEqual((s.m.peek(CH)[0], holes(s.m)), (2, self.cold))
+        # and ten values poked
+        for v in self.NOT_WRITTEN:
+            s = prompt(f"POKE 1275,{v}")
+            self.assertEqual(holes(s.m), (self.cold[0], v) + self.cold[2:], v)
+            press(s, b"A")
+            self.assertEqual((s.m.peek(CH)[0], holes(s.m)), (2, (self.cold[0], v) + self.cold[2:]), v)
+
+    def test_the_cursor_is_the_monitors(self):
+        # (a): row 4, column 1 alternates between $FF and the space under it; (d): no '+' after ESC
+        s = prompt("POKE 1275,0")
+        for keys in (b"", ESC):
+            press(s, keys)
+            seen = set()
+            for _ in range(60):
+                s.m.run(50_000, stop_when_waiting=False)
+                seen.add(s.m.bus.main[row_base(4) + 1])
+            self.assertEqual((seen, s.m.peek(M80)[0]), ({0xFF, 0xA0}, 0x00), keys)
+        press(s, b"K")                           # (d): then K: CH 2 and $057B 2
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(COL80)[0]), (2, 2))
+
+    def test_the_output_does_not_write_them(self):
+        # (b): inside the line they still hold where the cursor was when
+        # Return was typed (column 14, row 6); CH is 2 after AB; 1 and 8 at
+        # the next prompt
+        for v in (0, 1, 8):
+            s = prompt(f"POKE 1275,{v}", self.LINE)
+            self.assertEqual(tuple(s.m.peek(0x0300, 4)), (0x0E, 0x06, self.cold[0], 0x02), v)
+            self.assertEqual(((s.m.peek(CH)[0], s.m.peek(CV)[0]), holes(s.m)[2:]), ((1, 8), (1, 8)), v)
+
+    def test_after_a_key(self):
+        # (c): A typed at the prompt: CH 2, $057B 2, $05FB 4, $047B as it was
+        for v in (0, 1, 8):
+            s = press(prompt(f"POKE 1275,{v}"), b"A")
+            self.assertEqual((s.m.peek(CH)[0], holes(s.m)), (2, (self.cold[0], v, 2, 4)), v)
+
+    @openii_only("which bits of $04FB stop the two writes (7, 6, 4, 2, 1) is OpenII's reading of the fifteen "
+                 "values measured (text80.column.001 answer 3)")
+    def test_other_values_by_the_five_bits(self):
+        for v, written in ((0x21, True), (0x28, True), (0x29, True), (0x06, False), (0x12, False), (0x50, False)):
+            got = holes(prompt(f"POKE 1275,{v}").m)[2:]
+            self.assertEqual(got, (1, 4) if written else self.cold[2:], v)
+
+
 class TestControlsOffAndOn(unittest.TestCase):
     """Answer 6: ESC ctrl-D and ESC ctrl-E."""
 
@@ -699,9 +855,10 @@ class TestPr0WithTheFirmwareNeverStarted(unittest.TestCase):
     """text80.quit.001 answer 4(b): 40 columns from a cold start, a window
     POKEd (05 14 00 18), then PR#0.  It leaves the window, the hooks, the
     switches and the screen whatever $04FB holds; $04FB itself stays at $FF
-    and at $57, and $00 becomes $FF.  Not matched, and not asserted: with
-    $00 the reference's 40-column routines also write $057B and $05FB (1 and
-    the row at the prompt before, 0 and the row after the PR#0)."""
+    and at $57, and $00 becomes $FF.  With $00, $057B and $05FB hold the
+    cursor: 1 and the prompt's row before (the Monitor's key wait writes
+    them, TestTheHolesWhileTheMonitorWaits), 0 and the next row once the
+    PR#0 has run."""
 
     def run_pr0(self, poke):
         lines = ["POKE 32,5: POKE 33,20"] + ([f"POKE 1275,{poke}"] if poke is not None else [])
@@ -724,6 +881,15 @@ class TestPr0WithTheFirmwareNeverStarted(unittest.TestCase):
     def test_04fb_00_becomes_ff(self):
         was, now = self.run_pr0(0)
         self.assertEqual((was[1], now[1]), (0x00, 0xFF))
+
+    def test_04fb_00_the_two_holes(self):
+        # $057B 1 and $05FB the prompt's row; then PR#0 leaves 0 and the row
+        # the cursor is on when it runs, one below.  $047B is not written.
+        s = prompt("POKE 32,5: POKE 33,20", "POKE 1275,0")
+        row, was = s.m.peek(CV)[0], holes(s.m)
+        self.assertEqual(was[1:], (0x00, 1, row))
+        s.type("PR#0")
+        self.assertEqual(holes(s.m), (was[0], 0xFF, 0, row + 1))
 
 
 MAIN, AUX = slice(0x0400, 0x0800), slice(0x0400, 0x0800)
@@ -929,10 +1095,44 @@ class TestOpeniisOwn(unittest.TestCase):
             s = press(wide(), ESC + key)         # the firmware's: a move, staying
             self.assertEqual(under(s.m), PLUS, key)
 
-    @openii_only("$047B after the firmware's ESC 8 is the column, as CH is: only CH and $057B were measured there")
+    @openii_only("$047B after the firmware's ESC 8 stays as it was, as it does after ESC 4 (text80.column.001 "
+                 "answer 2): only CH and $057B were measured after ESC 8")
     def test_047b_after_esc_8(self):
         s = press(wide(), ESC + b"8")
-        self.assertEqual((s.m.peek(CH)[0], s.m.peek(0x047B)[0], at(s.m)[0]), (1, 1, 1))
+        self.assertEqual((s.m.peek(CH)[0], s.m.peek(0x047B)[0], at(s.m)[0]), (1, 0, 1))
+        press(s, b"X")                           # and the X goes to column 1 all the same
+        self.assertEqual((s.m.bus.main[row_base(s.m.peek(CV)[0])], at(s.m)[0]), (0xD8, 2))
+
+    @openii_only("the firmware's cursor over a character in 80 columns is the character in inverse: measured on a "
+                 "40-column display (text80.column.001 answer 1) and, in 80 columns, over a space only")
+    def test_the_cursor_over_a_character_in_80_columns(self):
+        for keys in (ESC + b"J ", ESC + b"B"):
+            self.assertEqual(under(press(wide(), keys).m), 0x1D, keys)
+
+    @openii_only("$047B takes CH at the key that ends escape mode, so that the CH left behind is not taken for a "
+                 "move: $047B was measured inside escape mode and after the next character, not between")
+    def test_047b_after_the_key_that_ends_escape_mode(self):
+        s = press(wide(), ESC + b"4")
+        self.assertEqual(column_bytes(press(s, ESC + b"J").m), (1, 0, 0))
+        self.assertEqual(column_bytes(press(s, b" ").m), (1, 0, 1))
+
+    @openii_only("a second escape sequence before anything is printed starts from $057B, and CH still stays: "
+                 "one sequence was measured")
+    def test_two_escape_sequences_on_a_40_column_display(self):
+        s = press(wide("POKE 49164,0"), ESC + b"J " + ESC + b"KK")
+        self.assertEqual((column_bytes(s.m), main_cell(s.m, 2)), ((1, 2, 1), PLUS))
+        press(s, b" X")
+        self.assertEqual((main_cell(s.m, 2), column_bytes(s.m)), (0xD8, (3, 3, 3)))
+
+    @openii_only("HTAB before a key is read with the firmware at 40 columns: the cursor waits at HTAB's column "
+                 "and the next character goes there (not measured)")
+    def test_htab_before_get_on_a_40_column_display(self):
+        s = press(wide(), ESC + b"4")
+        s.type('10 HTAB 10: GET A$: PRINT "X";: GET A$')        # (GET is no direct command)
+        s.type("RUN")
+        self.assertEqual((s.m.peek(CH)[0], main_cell(s.m, 9)), (9, INVERSE_SPACE))
+        press(s, b"Q")
+        self.assertEqual((main_cell(s.m, 9), main_cell(s.m, 10), s.m.peek(CH)[0]), (0xD8, INVERSE_SPACE, 10))
 
     @openii_only("the Monitor's cursor in 80 columns is the cell's inverse form whatever it holds: "
                  "measured over a space and a backslash only (text80.quit.001 answers 5, 6)")

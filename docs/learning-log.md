@@ -4,6 +4,112 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-18 — one list of differences; the column when CH and $057B disagree (text80.column.001)
+
+**A count that was not a list.** The reply drafted for issue 3 and a
+sentence in docs/sources.md said two measured points were all OpenII did not
+match. The owner asked for "the last known difference" to be resolved, under
+a mission to resolve every one. Before answering, the claim was checked
+against the source comments, the tests marked as OpenII's own, the entry
+table and the whole of this log: ten points on the current build, ten more
+recorded here as left and never rechecked, and the ones withheld or ruled
+on. The two were only the two newest. They are one list now, "Measured and
+not matched" at the end of docs/sources.md, and a point leaves it when a
+test asserts the measured value. Lesson: "N remain" is a claim about the
+whole record; it has to be counted from a list, and the list has to exist
+before the sentence does.
+
+**The two, matched** (contract text80.column.001, three answers):
+
+- *The firmware on, the display at 40 columns* (its own ESC 4, or 80COL
+  switched off by POKE 49164,0). The escape moves change $057B and leave CH
+  and $047B; the '+', the cursor and the next character go to $057B's
+  column in main memory; CH follows after that character. The cursor is the
+  cell's own character in inverse ($1D over the ']'), not always $20.
+  OpenII moved CH with $057B.
+- *The firmware never started, $04FB poked.* The Monitor's key wait writes
+  the cursor's column and row to $057B and $05FB for $00, $01, $08, $09 and
+  $20, and for none of ten other values; the output never writes them;
+  $047B is never written. PR#0 writes them once more as it turns $00 into
+  $FF (text80.quit.001 answer 4(b)). OpenII wrote neither. Which bits of
+  $04FB count (7, 6, 4, 2, 1 clear) is OpenII's reading of fifteen values,
+  and is marked so in the tests; each of the five bits has a measured value
+  that isolates it.
+
+**How.** Every key is its own call through WRAP80, so the wrapper is where
+the column is decided. It keeps the CH it was called with on the stack. A
+key wait never writes CH; escape mode takes its column from $057B and does
+not look at CH; when escape mode ends, CH goes back as it came and $047B
+takes that value, so the next call does not read the stale CH as an HTAB.
+$057B is written on the way in only on the 80-column display. Dead ends, so
+they are not tried again: telling "after escape mode" from "after HTAB" by
+bit 3 of $04FB or by which of the three bytes are equal; reading the next
+key inside the same call; a helper in the internal ROM for the Monitor's
+wait (no room there either).
+
+**"27 bytes free" was no room at all.** The first build failed: a 13-byte
+unit fit no gap in $F800-$FFFF with 138 bytes nominally free, and a search
+of 40 million steps found no packing. The pack's free bytes are what is left
+between pinned entries: 19 gaps of one and two bytes. Room came from three
+compactions that an earlier pass had verified and not applied: the hi-res
+pen's row (3 bytes, checked for all 65,536 values of $26-$27), the
+Monitor's W and R (3), and OLDRST sharing $FF65's bell (4). $C800 is now
+exactly full: 2047 of 2047. Lesson: for a pack, the figure that matters is
+the largest gap, not the sum; docs/memory-layout.md lists the gaps.
+
+**What it cost.** An 80-column character through COUT takes 336 cycles, 321
+before (the reference: 274, basic.disks.timing.001). The output's column
+and row out now call the routine the Monitor's wait and PR#0 use, which
+saved the 5 bytes the wrapper needed. A variant that won the cycles back
+(no $057B write as a key wait starts) broke a measured value, $057B $4F
+after the Monitor's ESC J in 80 columns (text80.esc.hooked.001), and was
+dropped.
+
+**Caught by the tests that were there.** Two regressions on the way, both
+on measured values: $057B written as the stale input hook's last key wait
+starts after PR#0 (text80.window.002 answer 1 has 0 there), and $047B left
+after ESC ctrl-Q (text80.quit.001 answer 1 has 1).
+
+**Tests.** 17 new in test_esc80 (154 in the two 80-column modules): the two
+displays of answers 1 and 2 as rows of (CH, $057B, $047B) and cells, the
+fifteen values of answer 3, PR#0's two holes, and five of OpenII's own. One
+more in test_monitor for $FF59 (below). 1084 in all.
+Three slips in the new tests themselves: GET typed as a direct command
+(it is none), a tuple that read CH before the key it was meant to follow,
+and ESC K pressed under values where the lab had not pressed it.
+
+**Fail-checks.** 36 changes of one line each, in scratch copies: 35 made a
+test or a contract fail. The one that did not was OLDRST without its bell.
+$FF59 had a contract (hooks and prompt) and no firmware test at all; it has
+one now, and the same change fails it. The other compacted routines were
+covered: each change to the hi-res pen failed four to six tests, each to W
+and R one to four.
+
+**And the new test found a difference nobody had listed.** Written from the
+contract's answer, it asserted S $E4 while the Monitor waits for a key (12
+below the caller's; monitor.oldrst.entry.001 answer 2, and the same figure
+in monitor.brkdef.entry.001). OpenII has $E5, as it had before this change.
+The audit two paragraphs up missed it because it read comments, marked
+tests and this log, and this value was in none of them: only in an answer
+no test had ever been written from. It is on the list now, and not
+asserted. Lesson: the list is complete only against the answers
+themselves; a ticket's every measured value needs either an assertion or a
+line in the list, and that pass over all 203 contracts has not been made.
+
+**Found while writing the tests, not measured, and worse than before:**
+with the firmware never started and $04FB poked to a value with bit 3 set
+and bit 7 clear ($08, $09, $3F), ESC goes to the firmware's escape mode,
+because bit 3 is how OpenII knows the firmware read the key. A '+' shows,
+ESC K moves $057B, and the Monitor's next wait puts the cursor back at CH.
+Before this change CH moved too and the move was kept. The lab pressed ESC
+there with $00 and $FF only. Nothing tells the two states apart but the
+hooks, and under a DOS not even those. It is in docs/sources.md as a
+question for the lab's next ticket.
+
+**Isolation.** No reference ROM, listing or trace was read; every fact is
+from the three answers of a ticket the owner reviewed. Free now: c1 7, c3 4,
+cx 10, c8 0; $F800-$FFF9 27 in gaps of one and two bytes; the rest 47.
+
 ## 2026-12-17 — Pascal's status and read keep the caller's flags
 
 A comment in text80.s said "status and read leave V to the soft-switch BITs,

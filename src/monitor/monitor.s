@@ -220,13 +220,12 @@ XINTCX      STA   SETINTCX
 * (CASSGO, READ.s; READ says ERR on a bad check).  The rest of the line goes
 * on.  Called as the reference's Monitor calls them: X = 1 after a number,
 * 0 with none, and C set (monitor.cassette.cmd.001 answers 1, 3, 5).
-CMD_WRITE   LDA   #$1C              ; CASSW
-            BRA   CMDCASS
-CMD_READ    LDA   #$1E              ; CASSR
-CMDCASS     LDY   #$00              ; the lead count, X: 0 with no number
-            BCC   :none
-            INY                     ;   1 after one
-:none       TAX
+CMD_WRITE   LDX   #$1C              ; CASSW
+            DB    $2C               ; (skips the LDX: BIT $1EA2, RAM)
+CMD_READ    LDX   #$1E              ; CASSR
+            LDA   #$00              ; the lead count, CASSGO's Y: 1 after a
+            ROL                     ;   number, 0 with none
+            TAY
             SEC
             JMP   CASSGO
 

@@ -671,6 +671,25 @@ class TestNewEntries(unittest.TestCase):
         r = text_machine().call("BELL1", x=0x5A, y=0xA5, max_cycles=500_000)
         self.assertEqual((r.outcome, r.x, r.y, r.p & 0x83), (RETURNED, 0x5A, 0x00, 0x03))
 
+    def test_oldrst_one_bell_then_the_monitor(self):
+        # monitor.oldrst.entry.001 answers 1, 2 and 4: normal video, the
+        # Monitor's hooks and the full window; one bell (192 reads of $C030),
+        # a carriage return and '*'; it waits on row 23 with the cursor in
+        # column 1.  (S while it waits is 12 below the caller's there and 11
+        # here: not asserted, and in docs/sources.md's list.)
+        m = text_machine()
+        m.poke(0x36, [0x00, 0x09, 0x00, 0x09])
+        m.poke(0x20, [0x05, 0x14, 0x02, 0x10])
+        m.poke(INVFLG, 0x3F)
+        m.poke(0x33, 0xDD)
+        m.bus.events.clear()
+        r = m.call("OLDRST", x=0x5A, y=0xA5, sp=0xF0, max_cycles=3_000_000, stop_when_waiting=True)
+        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
+        self.assertEqual(len([e for e in m.bus.events if e.addr == 0xC030]), 192, "one bell")
+        self.assertEqual((m.peek(0x36, 4).hex(), m.peek(0x20, 4).hex(), m.peek(INVFLG)[0], m.peek(0x33)[0]),
+                         ("f0fd1bfd", "00280018", 0xFF, 0xAA))
+        self.assertEqual((m.peek(CH)[0], m.peek(CV)[0], m.bus.main[0x07D0]), (1, 23, 0xAA))
+
 
 if __name__ == "__main__":
     unittest.main()

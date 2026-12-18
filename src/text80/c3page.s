@@ -13,7 +13,7 @@ C3MAIN      PHA
             BCS   :in
             JMP   FOUT80            ; output: its own path (text80.s)
 :in         LDA   #F_IN
-            DB    $2C               ; (skips the LDA: BIT $02A9, RAM; input
+            DB    $2C               ; (skips the LDA: BIT $04A9, RAM; input
 :init       LDA   #F_INIT           ;   ends with V clear)
 C3WRAP      JMP   WRAP80
 
@@ -21,7 +21,7 @@ C3WRAP      JMP   WRAP80
 * escape key while the firmware has the keyboard.  Init, write and ESC3 go
 * through WRAP80; the function code goes through X, which none of them
 * keeps: a Pascal call returns its own X, and RDCHAR saves its X around
-* ESCKEY.  Each $2C steps over the next LDX (BIT of a RAM address: $85A2,
+* ESCKEY.  Each $2C steps over the next LDX (BIT of a RAM address: $86A2,
 * $02A2).
 PINIT3      LDX   #F_PINIT
             DB    $2C

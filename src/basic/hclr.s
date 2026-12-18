@@ -17,22 +17,20 @@
 * y: bits 0-2 from $27 bits 2-4, bit 3 from $26 bit 7, bits 4-5 from $27
 * bits 0-1, bits 6-7 from $26 bits 5-6 (HPOSN's map, inverted).
 HPENXY      LDA   HBASL
-            ASL
+            ASL                     ; C: $26 bit 7; the third, $26 bits 5-6
+            AND   #$C0              ;   ($00, $28, $50), now bits 6-7
+            STA   HGRY
             LDA   HBASH
             AND   #$03
-            ROL
+            ROL                     ; (C is still the ASL's)
             ASL
             ASL
             ASL
-            STA   HGRY
+            TSB   HGRY
             LDA   HBASH
             LSR
             LSR
             AND   #$07
-            TSB   HGRY
-            LDA   HBASL             ; the third: $26 bits 5-6 ($00, $28, $50)
-            AND   #$60
-            ASL
             TSB   HGRY
 * x = 7 x $E5 + the number of the highest bit set in $30's bits 0-6 (0
 * when none is).

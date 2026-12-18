@@ -91,14 +91,26 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     are both clear (the measured values are $01, $09 and $00 on, $FF and
     $57 not; which bit of $57 counts was not measured), and a quit
     converts the screen and sets the full window only while 80STORE is
-    on. Measured and not matched: with $04FB $00 and the firmware never
-    started the reference's 40-column routines also write $057B and
-    $05FB (which of them, and when, is not measured); and with the
-    80-column display switched off by POKE 49164,0 while the firmware is
-    on, ESC J and ESC K move $057B and leave CH 1 there, where CH moves
-    with it here (`text80.esc.hooked.001` answer 4: which cell the cursor
-    and the next character then go to is not measured). These two are
-    the measured points known not to match; a new one goes in this list.
+    on.
+  - The column is $057B's wherever the display and CH disagree (contract
+    `text80.column.001`). With the firmware on and the display at 40
+    columns (its own ESC 4, or 80COL switched off by POKE 49164,0), the
+    escape moves change $057B and leave CH and $047B; the '+', the
+    cursor and the next character go to $057B's column in main memory,
+    and CH follows after that character (answers 1 and 2). The cursor
+    there is the cell's own character in inverse ($1D over a ']'). With
+    the firmware never started, the Monitor's key wait writes the
+    cursor's column and row to $057B and $05FB for some values of $04FB
+    ($00, $01, $08, $09, $20), and `PR#0` writes them once more as it
+    turns $00 into $FF; the output never writes them and $047B is left
+    (answer 3, `text80.quit.001` answer 4(b)). OpenII's reading, marked
+    in the tests: the two holes are written when bits 7, 6, 4, 2 and 1
+    of $04FB are all clear (fifteen values were measured); $047B takes
+    CH at the key that ends escape mode, and is left after ESC 8 as
+    after ESC 4; the cursor over a character other than a space in 80
+    columns is that character in inverse, as on the 40-column display.
+    A point measured and not matched goes in "Measured and not matched"
+    at the end of this file, which is the one list.
   - The Monitor's own key input ($FD1B as the input hook) on the
     80-column display is the firmware's: a steady cursor, the cell's
     inverse form, in the 80-column cursor's cell; CH reads 0 after every
@@ -172,3 +184,109 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
 - **DOS 3.3's BASIC addresses (M5).** 14 addresses DOS 3.3 calls inside
   BASIC are stubs (`BAS_xxxx`, verify) until the lab says what they do.
   Contract `basic.dos.001`.
+
+## Measured and not matched
+
+One list of every point where a reviewed answer says what the reference does
+and OpenII does something else. It was put together on 2026-12-18 from the
+source comments, the tests marked as OpenII's own, the entry table and a
+reading of the whole learning log; before that such notes lay scattered, and
+a sentence here said two points were all there were, which was wrong. A point
+leaves the list when a test asserts the measured value: the two that sentence
+meant ($04FB $00 with the firmware never started, and 80COL switched off
+with the firmware on) left it that way, by contract `text80.column.001`.
+
+Checked on the build of 2026-12-18:
+
+- **GETLN on the 80-column display returns N set** (P $B4, Y $28;
+  `monitor.getln.edit.001` answer 3d). OpenII returns N clear, as in 40
+  columns. No answer says where N comes from: a question for the lab.
+- **S while the Monitor waits for a key at its prompt** is $E4 on the
+  reference, 12 below the caller's $F0, after $FF59 and after $FA59
+  (`monitor.oldrst.entry.001` answer 2, `monitor.brkdef.entry.001` answer
+  2). Here it is $E5, 11 below, read at the keyboard. Found on 2026-12-18:
+  no test had asserted it and no comment named it.
+- **$FF70 (CALL -144): G reaches its target with S 4 below the entry's**
+  (FIREORGN: $F6, then $F2; `basic.corpus.025` answer 5). Here S is 6
+  below. A NEXT after it fails either way, as the answer says.
+- **$F830 also sets $07F8 to $00** (`basic.corpus.035` answer 6); here it
+  clears the screen and leaves $07F8. The byte at $F830 is VLINE's branch
+  offset and VLINE's 461 cycles are matched (`monitor.lores.002` answer 2),
+  so the write needs a three-byte instruction there and two pinned pieces:
+  about 10 bytes of $F800-$FFFF. KUNGFU does not depend on it.
+- **ROT=:** the reference uses ROT in full, modulo 64: eight directions at
+  SCALE 1, finer at larger SCALE, each move a staircase
+  (`basic.hires.rot.001` answers 1-5). OpenII turns by quarters only.
+- **$FC22 and $FC24 (VTAB, VTABZ):** N and V on return are bits 7 and 6 of
+  the byte read at $C015, Z follows a rule measured only in part
+  (`basic.corpus.014` answer 3). OpenII returns Z set, N and V clear, which
+  is what every title's call got.
+- **USR's jump at $0A-$0C** goes to $E199 on the reference
+  (`basic.start.001` answer 5); here to OpenII's own error entry, and
+  $E199 is not an entry (ComputerCrosswords enters it).
+- **$F000:** only the one call measured is matched; the FAC's other bytes,
+  ARG and the scratch bytes are not (`basic.corpus.014` answer 1,
+  `basic.corpus.016` answer 2).
+- **ONERR forced on at the prompt** (POKE 216,128: X=1/0) hangs on the
+  reference (`basic.onerr.001` answer 3); OpenII reports the error.
+
+Withheld by the lab, or left by a ruling:
+
+- **$FE98 with carry clear** prints in the form of the Monitor's Verify
+  command; OpenII stops at a BRK. The rule that picks between its two
+  results is withheld (`monitor.carry.001` answer 2).
+- **$FB93:** A, N and Z on return (`basic.corpus.034` answer 1; owner,
+  2026-12-16). **$F88E:** A and X on return. **$F893:** what it returns
+  (`basic.corpus.019` answer 3, struck in revision). **RND's first seed**
+  (`basic.corpus.018` answer 6, struck in revision). **$04FB's other
+  values** for the window's width (`text80.window.001`).
+- **$F9A9** is not served (owner, 2026-12-14). **Snapshot cracks** that
+  resume in the middle of a routine are not fixed (owner, 2026-12-15).
+  PopEye's 263 jumps into the middle of BASIC's routines are not followed
+  (`basic.corpus.027`; this one is a note of the log's, not a ruling).
+- The banner's text and the eight bytes at $FB09 are OpenII's own by the
+  clean-room rules.
+
+Recorded in the learning log as left, and not checked again on this build:
+
+- READ writes $2F as it starts and waits 9 bytes down the stack; the
+  reference writes $2F from the first edge on and waits 8
+  (`monitor.read.entry.001`).
+- While the 80-column firmware waits for a key the ROM is switched in; the
+  reference keeps the language card as the caller had it
+  (`reset.f8only.001`).
+- The hi-res core switches INTCXROM, where the reference touches no switch
+  (`basic.hires.switches.001`); the soft-switch accesses of $FE9E and
+  $FEA1 are not copied, and their Z is always set here
+  (`basic.corpus.027` answers 3-4).
+- On the 80-column display the reference writes six text bytes for each
+  call of $FDF0, OpenII one; the screens are the same
+  (`basic.disks.timing.001`).
+- The garbage collector clears $8A, which the reference's does not write
+  (`basic.corpus.024`).
+- ONERR without the manual's repair routine leaks 9 bytes of stack for
+  each error handled on the reference; not here (`basic.disks.001`).
+- Under BASIC's statements the reference's stack holds $D822; here it is
+  GONEGO's own return address (`basic.corpus.005`).
+- $FF00 is not served (`basic.corpus.009`: no title uses it).
+- $FC68's Y when it scrolls (`basic.corpus.035` answer 3).
+- `text80.width.001` answer 2 against `text80.width.002` on the column
+  after a change to 40 columns: the lab flagged it for review.
+
+Not measured, and poor here (found on 2026-12-18; a question for the lab's
+next ticket):
+
+- **ESC with the firmware never started and $04FB poked to a value with
+  bit 3 set and bit 7 clear ($08, $09, $3F).** Bit 3 is how OpenII knows
+  that the firmware read the key, so the ESC goes to the firmware's escape
+  mode: a '+' shows, ESC K moves $057B and leaves CH, and the Monitor's
+  next key wait puts the cursor back at CH, so the move is lost. The lab
+  pressed ESC there with $00 (the Monitor's escape, no '+') and $FF only
+  (`text80.column.001` answer 3(d)). Before the fix for that contract CH
+  moved with $057B and the move was kept.
+
+Cycle counts are a list of their own. Where an answer gives a count OpenII
+is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a
+byte against 54; the 40-column scroll, the shapes and several BASIC entries
+slower). The figures are in the learning log and in the timing contracts;
+they are ranked for speed work under the space limit, not matched one by one.

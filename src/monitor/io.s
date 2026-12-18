@@ -28,8 +28,13 @@ BELL_I      LDA   #CHR_BELL
 
 
 *@unit
+* HOLES: COL80 ($057B) := CH, then ROWCV: the 80-column firmware's column
+* and row out (WRAP80, XOUT), and the Monitor's key wait below.
 * ROWCV: ROW80 ($05FB) := CV, for SCROLL on the 80-column display (which
-* SCROLL, in its room at $FC70, tests itself).  Preserves A, X; clobbers Y.
+* SCROLL, in its room at $FC70, tests itself).  Preserves A, X and C;
+* clobbers Y.
+HOLES       LDY   CH
+            STY   COL80
 ROWCV       LDY   CV
             STY   ROW80
             RTS
@@ -254,7 +259,17 @@ KEYWAITF    BIT   RD80VID
             BPL   KEYOWN
             BIT   RDC3ROM           ; (OpenII: a card's ROM at $C300 is not
             BPL   KEYWIDE           ;   the firmware: the cursor stays here)
-KEYOWN      LDA   #$FF
+* While it waits here the cursor's column and row go to $057B and $05FB,
+* unless one of b7, b6, b4, b2 and b1 of $04FB is set: written with $00,
+* $01, $08, $09 and $20 there, not with $FF (a cold start) or $02, $04, $10,
+* $3F, $40, $7F, $80, $F7, $FE; the output does not write them, and $047B is
+* never written (text80.column.001 answer 3; which bits count is OpenII's
+* reading of those fifteen values).
+KEYOWN      LDA   #$D6
+            BIT   M80
+            BNE   :own
+            JSR   HOLES
+:own        LDA   #$FF
 KEYWAIT     LDY   CH                ; (40 columns only: the cell is main
             STA   (BASL),Y          ;   memory's)
 KEYPOLL     LDY   #64               ; (text80.s: the wait alone)

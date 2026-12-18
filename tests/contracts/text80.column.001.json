@@ -1,9 +1,9 @@
 {
  "id": "text80.column.001",
  "mode": "basic",
- "status": "pending_reference_measurement",
- "source": "LAB: text80.esc.hooked.001 answer 4 (POKE 49164,0), text80.quit.001 answer 4(b) (POKE 1275,0 with the firmware never started); the two measured points OpenII does not match after commit 8392b4f, 2026-12-17",
- "description": "Where the 80-column firmware keeps the column when the display and the mode byte disagree. Measured so far: with the firmware on and the 80-column display switched off by POKE 49164,0, ESC J and ESC K move $057B (to 0 and 2) and leave CH 1 (text80.esc.hooked.001 answer 4); with the firmware never started and $04FB poked to $00, $057B reads 1 and $05FB the prompt's row by the next prompt (text80.quit.001 answer 4b). OpenII moves CH with $057B in the first case, and writes neither hole in the second. Not measured: which cell the cursor and the next character go to in the first case, whether the firmware's own 40 columns (after ESC 4) do the same, and what writes the two holes in the second (the output, the key wait, or both) and for which values of $04FB. The setup is PR#3, POKE 49164,0, then ESC J and Return at the prompt (the Return ends escape mode and is not entered); the assert is OpenII's result now (CH $00, $057B $00, $04FB $09 while the next key is waited for). Only screen cells by row and column, memory bytes and switch states are asked for: no ROM code, no trace.",
+ "status": "measured",
+ "source": "LAB: text80.esc.hooked.001 answer 4 (POKE 49164,0), text80.quit.001 answer 4(b) (POKE 1275,0 with the firmware never started); two measured points OpenII did not match at commit 8392b4f, 2026-12-17",
+ "description": "Where the 80-column firmware keeps the column when the display and the mode byte disagree. Measured so far: with the firmware on and the 80-column display switched off by POKE 49164,0, ESC J and ESC K move $057B (to 0 and 2) and leave CH 1 (text80.esc.hooked.001 answer 4); with the firmware never started and $04FB poked to $00, $057B reads 1 and $05FB the prompt's row by the next prompt (text80.quit.001 answer 4b). OpenII moved CH with $057B in the first case, and wrote neither hole in the second, when this was asked (commit 6629f87); from the next commit it does both as answered. Asked, and answered below: which cell the cursor and the next character go to in the first case (answer 1), whether the firmware's own 40 columns (after ESC 4) do the same (answer 2), and what writes the two holes in the second (the output, the key wait, or both) and for which values of $04FB (answer 3). The setup is PR#3, POKE 49164,0, then ESC J and Return at the prompt (the Return ends escape mode and is not entered); the assert was OpenII's result then (CH $00, $057B $00, $04FB $09 while the next key is waited for); it is now the reference's, as observed (CH $01: escape mode moves $057B and leaves CH). Only screen cells by row and column, memory bytes and switch states are asked for: no ROM code, no trace.",
  "setup": {
   "lines": [
    "PR#3",
@@ -14,7 +14,7 @@
  "assert": {
   "outcome": "waits_for_key",
   "mem": {
-   "0024": "00",
+   "0024": "01",
    "057B": "00",
    "04FB": "09"
   }
@@ -23,5 +23,25 @@
   "The 80-column display switched off from outside while the firmware is on (text80.esc.hooked.001 answer 4: PR#3, then POKE 49164,0; at the next prompt 80COL is off, WNDWDTH $50, 80STORE on, CH 1, $057B 1, $04FB $09; ESC J and ESC K move $057B to 0 and 2 and leave CH 1). After ESC J there: which cell holds the '+' ($2B): main or auxiliary memory, and column 0 or column 1 of the prompt's row; and $047B. Then a space (escape mode ends) and X: the cell that takes the X, and CH, $057B and $047B while the next key is waited for. The same after ESC K. And with no ESC: type AB at that prompt: the cells that take the two letters, and CH, $057B and $047B after each.",
   "The firmware's own 40 columns (PR#3, then ESC 4: WNDWDTH $28, 80COL and 80STORE off, CH 1, $057B 1; text80.esc.hooked.001 answer 2). The same there: after ESC J and after ESC K, CH, $057B, $047B and the cell that holds the '+'; then a space and X: the cell that takes the X, and the three bytes while the next key is waited for. (OpenII moves both: CH 0 and $057B 0 after ESC J, 2 and 2 after ESC K, and the X goes to that column.)",
   "$04FB $00 with the firmware never started (text80.quit.001 answer 4(b): 40 columns from a cold start, POKE 1275,0; by the next prompt $057B reads 1 and $05FB the prompt's row). What writes them? (a) At the prompt after POKE 1275,0: CH, CV, $057B, $05FB, $047B, $04FB and $36-$39; which cell shows the cursor and which values it takes over a second (monitor.keyin.key.001 answer 3 found $FF alternating with the character after a cold start). (b) On one line: PRINT \"AB\";: POKE 768,PEEK(1403): POKE 769,PEEK(1531): POKE 770,PEEK(1147): POKE 771,PEEK(36): the four bytes at $0300 afterwards (do the holes follow the output inside a line, or change only when a key is waited for?). (c) Type A at the prompt: the bytes of (a) while the next key is waited for. (d) ESC: the cell under the cursor ($2B or the cursor as before) and $04FB; then K: CH and $057B. (e) The same (a) to (c) with POKE 1275,1 and with POKE 1275,8 in place of POKE 1275,0, and after a plain cold start ($04FB $FF): for which values the holes are written."
- ]
+ ],
+ "reference": {
+  "reference": "MAME 0.284 apple2ee, CD 443aa7c4 / EF 95e10034 (-sl6 none, -aux ext80; MAME's default slot 4 Mockingboard left in)",
+  "observed": {
+   "outcome": "WAITING_FOR_KEY",
+   "mem": {
+    "0024": "01",
+    "057B": "00",
+    "04FB": "09"
+   }
+  },
+  "masks": {},
+  "answers": {
+   "1": "Main memory, at the column $057B names, in 40-column order. At that prompt the ']' is in main memory at column 0 of row 3 and the cursor ($20) at column 1; auxiliary memory of the row is blank. After ESC J the '+' ($2B) is in main memory at column 0 (over the ']'); CH 1, $057B 0, $047B 1. A space then ends escape mode: the cursor shows at column 0 as the ']' in inverse ($1D), CH still 1. X then goes into main memory at column 0, replacing the ']', and the cursor moves to column 1: CH 1, $057B 1, $047B 1. After ESC K the '+' is in main memory at column 2: CH 1, $057B 2, $047B 1. A space leaves the cursor ($20) at column 2. X goes to main memory column 2, and then CH 3, $057B 3, $047B 3. With no ESC, A goes to main memory column 1 (CH 2, $057B 2, $047B 2), and B to column 2 (CH 3, $057B 3, $047B 3). Auxiliary memory of the row stays blank throughout, and $04FB stays $09. For this contract's lines (ESC J, Return): CH 1, $057B 0, $04FB $09, the cursor at column 0 over the ']'.",
+   "2": "The same as with the display switched off. At that prompt (row 1), CH 1, $057B 1, $047B 0, the cursor ($20) in main memory at column 1. ESC J: the '+' in main memory at column 0; CH 1, $057B 0, $047B 0. A space, then X: the X goes to main memory column 0, and then CH 1, $057B 1, $047B 1. ESC K: the '+' at main memory column 2; CH 1, $057B 2, $047B 0. A space, then X: the X goes to column 2, and then CH 3, $057B 3, $047B 3. CH does not move with ESC J or ESC K; the next character goes to the column in $057B, and CH follows it afterwards.",
+   "3": "They are written while a key is waited for, not by the output, and only for some values of $04FB. (a) After POKE 1275,0, at the prompt on row 4: CH 1, CV 4, $057B 1, $05FB 4, $047B $FF, $04FB 0, and $36-$39 = F0 FD 1B FD. The cursor is at row 4, column 1 in main memory ($0601). It alternates between $FF and $A0 (the space under it), changing about every 15 frames, the same as after a plain cold start. (b) Inside the line, the four bytes read $0E, $06, $FF, $02. CH is 2 after AB, which is on row 7, but $057B and $05FB hold column 14 and row 6: where the cursor was when Return was typed at the end of the line. They do not follow the output. At the next prompt they read 1 and 8 (CH 1, CV 8). (c) After A at the prompt: CH 2, $057B 2, $05FB 4, $047B $FF. (d) ESC shows no '+': the same cell keeps alternating between $FF and $A0, and $04FB stays 0. Then K: CH 2 and $057B 2. (e) The same for POKE 1275,1 and POKE 1275,8: (a) to (c) give the same values, apart from $04FB itself. After a plain cold start ($04FB $FF) they are not written: $057B, $05FB and $047B read $FF in (a), (b) and (c), and $057B is still $FF after ESC K (CH 2). Other values tried: $09 and $20 are written like $00; $02, $04, $10, $3F, $40, $7F, $80, $F7 and $FE are not written, like $FF. $047B was never written in any of these."
+  },
+  "reviewer": "cshepherd",
+  "date": "2026-12-17",
+  "notes": "Every answer comes from lines typed at the keyboard after a cold start. Values were read while BASIC waited for the next key, and question 3(b) with the POKEs on the same line. Rows and columns count from 0. 'Main memory' and 'auxiliary memory' are the two banks of $0400-$07FF, and a column in them is the byte offset in the row. The $FF values after a plain cold start are this machine's power-on RAM, not a firmware result. Question 3(e): only the values listed were tried; more can be measured on request. This contract's assert (CH $00) is OpenII's result; the reference leaves CH 1 while $057B is 0, as observed shows."
+ }
 }

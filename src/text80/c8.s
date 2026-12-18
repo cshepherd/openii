@@ -11,8 +11,8 @@
 * WRAP80: run 80-column firmware function A (F_* in text80.s) with the ROM
 * readable.  The caller's A is on the stack.  BASIC functions return A and
 * keep X and Y; Pascal functions (bit 7 of the code) return A, X and C.
-* The column is synced around the call (SYNCIN, SYNCOUT; Pascal calls leave
-* $047B alone).  A BASIC call's A goes to $067B; no call writes $06FB
+* The column is synced around the call (below; Pascal calls leave $047B
+* alone).  A BASIC call's A goes to $067B; no call writes $06FB
 * (text80.holes.002 answer 1).  The results travel back on the stack.
 WRAP80      PHA                     ; the function code
             PHX
@@ -22,14 +22,18 @@ WRAP80      PHA                     ; the function code
             LDA   #$C3              ; this space's owner, for interrupts and
             STA   MSLOT             ;   for cards (TRM87 p.134)
             JSR   ROMIN
-            PHA                     ; stack: A, code, X, Y, language-card code
+            PHA                     ; stack: A, code, X, Y, language-card code,
+            LDA   CH                ;   CH as it came
+            PHA
             PHX
             TSX
-            LDA   $0106,X           ; the caller's A
+            LDA   $0107,X           ; the caller's A
             PLX
             PHA
             BCS   :pin              ; the column in (below)
             STA   R80A
+            CPX   #F_ESC*2          ; escape mode does not look at CH
+            BEQ   :pin
             LDA   CH
             CMP   CHSEEN
             BNE   :col
@@ -38,43 +42,53 @@ WRAP80      PHA                     ; the function code
             BCC   :set
             LDA   #$00
 :set        TAY                     ; Y: the column, for the key waits
-            BIT   RD80VID
-            BPL   :ch               ; 40 columns: CH is the column
-            STA   COL80
-            CPX   #F_INIT*2         ; a key wait there: CH stays as it is
-            BCC   :wait             ;   while it waits (GETKEY80, KIN80)
-:ch         STA   CH
+            BIT   RD80VID           ; (40 columns: COL80 waits for the column
+            BPL   :ch               ;   out; $057B 0 beside CH 1 at the prompt
+            STA   COL80             ;   after PR#0: text80.window.002 answer 1)
+:ch         CPX   #F_INIT*2         ; a key wait: CH stays as it is while
+            BCC   :wait             ;   it waits (GETWAIT)
+            STA   CH
 :wait       PLA
             JSR   :call
-            PHP                     ; stack: X', A', P', language-card code,
-            PHA                     ;   Y, X, code, A
+            PHP                     ; stack: X', A', P', CH as it came,
+            PHA                     ;   language-card code, Y, X, code, A
             PHX
-            LDA   CH                ; the column out (below)
-            STA   COL80
-            LDA   CV
-            STA   ROW80
+            JSR   HOLES             ; the column and row out (keeps A, X, C)
             TXA                     ; X'
             TSX                     ; (X is pulled below)
-            LDY   $0107,X           ; the function code
-            BIT   RD80VID
+            LDY   $0108,X           ; the function code (C: still the call's)
+            DEY
+            BEQ   :key              ; F_IN
+            DEY
+            BNE   :std
+            BCS   :old              ; F_ESC.  A move: escape mode stays on
+            CMP   #2                ; ESC 4, ESC 8 (X' 0, 1): CH is the
+            BCC   :back             ;   column, CHSEEN is left
+            BEQ   :std              ; ESC ctrl-Q, acted on: a key goes back
+            LDA   $0104,X           ; any other end of escape mode: CHSEEN
+            STA   CHSEEN            ;   takes the CH that came
+:old        LDA   $0104,X           ; CH as it came
+            STA   CH
+            BRA   :back
+:key        LDA   $0102,X           ; the key.  ESC: escape mode follows
+            CMP   #CHR_ESC
+            BEQ   :old
+:std        BIT   RD80VID
             BPL   :keep             ; 40 columns: CH keeps the column
-            CPY   #F_ESC            ; and after the firmware's ESC 8 (X' 1:
-            BNE   :zero             ;   E80CHARS), acted on or not
-            DEC                     ;   (text80.esc.hooked.001 answer 2,
-            BEQ   :keep             ;   text80.quit.001 answer 5)
-:zero       STZ   CH
-:keep       TYA
+            STZ   CH
+:keep       TYA                     ; (the code less 2)
             BMI   :pout
             LDA   CH                ; BASIC: CHSEEN
             STA   CHSEEN
             BRA   :back
 :pout       LDA   $0101,X           ; Pascal: X' replaces the caller's X
-            STA   $0106,X
+            STA   $0107,X
 :back       LDA   $0102,X           ; A' replaces the caller's A
-            STA   $0108,X
+            STA   $0109,X
             PLX
             PLA
             PLP                     ; the call's C
+            PLA                     ; (CH as it came)
             PLA                     ; the language-card code (keeps C)
             PHP
             JSR   ROMOUT
@@ -90,17 +104,33 @@ WRAP80      PHA                     ; the function code
             LDY   CH                ;   V clear, C set
             CLV                     ;   (text80.basicin.entry.001 answer 2)
             RTS
-            ERR   F_IN-1            ; (the DEC above)
-:call       JMP   (F80TAB,X)
+            ERR   F_IN-1            ; (the DEC above, and the DEYs: F_ESC 2;
+            ERR   F_ESC-2           ;   the code less 2 is negative for
+:call       JMP   (F80TAB-2,X)      ;   Pascal's two only)
 
-* The column in and out (inline above, where SYNCIN and SYNCOUT were): the
-* firmware's column lives in COL80 ($057B), the row in CV with a copy in
-* ROW80; on the 80-column display CH is left 0.  A CH that differs from
-* CHSEEN, the value the firmware last left there (HTAB, POKE 36), moves the
-* cursor to it; otherwise COL80 holds (text80.cursor.001 answer 5).  A
-* column at or past the window's width is column 0 of the same row
-* (text80.cursor.002 answer 4).  Inside the call CH is the column; Pascal
-* calls take COL80 and leave CHSEEN alone.
+* The column in and out: the firmware's column lives in COL80 ($057B), the
+* row in CV with a copy in ROW80; on the 80-column display CH is left 0.  A
+* CH that differs from CHSEEN, the value the firmware last left there (HTAB,
+* POKE 36), moves the cursor to it; otherwise COL80 holds (text80.cursor.001
+* answer 5).  A column at or past the window's width is column 0 of the same
+* row (text80.cursor.002 answer 4).  Inside the call CH is the column, once
+* the key is in for a call that waits for one; Pascal calls take COL80 and
+* leave CHSEEN alone.
+* The key waits (text80.column.001 answers 1 and 2; text80.esc.hooked.001
+* answers 2 and 4): CH is not written while a key is waited for, on either
+* display.  Escape mode moves COL80 only: CH comes back as it came, so on a
+* 40-column display (ESC 4, or the 80-column display switched off from
+* outside) CH and COL80 part until the next character is printed, which
+* goes to COL80's column.  CHSEEN is left alone through escape mode; at its
+* end it takes CH, so that the CH left behind does not count as moved
+* (OpenII's way to the measured cells: $047B after the key that ends escape
+* mode was not measured).  ESC 4 acted on, and ESC 8 acted on or not, leave
+* CH the column and CHSEEN as it was (CH 1, $047B 0 at the prompt after ESC
+* 4; ESC80 gives X' 0 or 1 for those and no other).  ESC ctrl-Q acted on
+* (X' 2) hands a key back, and ends as every other key but ESC ends the
+* wait, which is as output ends ($047B 1 after it: text80.quit.001 answer 1):
+* CH 0 on the 80-column display, the column on a 40-column one, CHSEEN the
+* same.
 
 * ROMIN: if language-card RAM is being read, read the ROM instead (same
 * bank).  Returns A = 0 nothing changed, 4 bank 1 RAM was read, 2 bank 2:
