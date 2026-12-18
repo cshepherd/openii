@@ -34,6 +34,16 @@ module, emulator discrepancies. Newest first.
   rule is known for two rows only.
 - **Fail-checks:** five breaks of the $E199 change, all caught (one new
   array case added first: a third array found past two others).
+- **A ruling I made up.** Twice I told the owner the ONERR hang was "left
+  by your ruling". No such ruling exists: an earlier summary's note
+  "(owner's ruling)" meant the point was theirs to rule on, and I read
+  it as done. Found when they asked about the hang and I looked for the
+  ruling to quote. A ruling is cited from memory/ or the log, with its
+  date, or not at all.
+- **Seven questions to the lab** in `open.differences.001`, with the
+  owner's yes: the reset's bell, GETLN's N in 80 columns, VTAB's Z,
+  $F000, the BRK report at an address in RAM, the one BRK line with two
+  blanks, and what the forced ONERR does when a handler line exists.
 
 ## 2026-12-18 — G's target two bytes higher on the stack; a fourth packing fallback
 

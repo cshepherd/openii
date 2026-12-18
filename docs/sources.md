@@ -223,7 +223,10 @@ leaves the list when a test asserts the measured value: the two that sentence
 meant ($04FB $00 with the firmware never started, and 80COL switched off
 with the firmware on) left it that way, by contract `text80.column.001`.
 
-Checked on the build of 2026-12-18:
+Checked on the build of 2026-12-18. Contract `open.differences.001`, of the
+same day, asks the lab what the answers do not determine for GETLN's N,
+the VTAB flags, $F000, the ONERR hang and the reset's timing below, and
+two points on the BRK report's line:
 
 - **GETLN on the 80-column display returns N set** (P $B4, Y $28;
   `monitor.getln.edit.001` answer 3d). OpenII returns N clear, as in 40
@@ -254,7 +257,11 @@ Checked on the build of 2026-12-18:
   ARG and the scratch bytes are not (`basic.corpus.014` answer 1,
   `basic.corpus.016` answer 2).
 - **ONERR forced on at the prompt** (POKE 216,128: X=1/0) hangs on the
-  reference (`basic.onerr.001` answer 3); OpenII reports the error.
+  reference (`basic.onerr.001` answer 3); OpenII reports the error,
+  because it sends an error to the ONERR line only while a program runs.
+  Without that test a scratch build hangs the same way after a cold
+  start, and runs the handler line when a program's ONERR GOTO has run
+  before: that second case is not measured, and is asked.
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the
