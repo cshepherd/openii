@@ -336,7 +336,9 @@ def done_before(journal: Path, rom_sha: str, seconds: int, entries: bool = False
 
 # -------------------------------------------------------------------- run
 TRAP_RE = re.compile(r"OPENII: UNSUPPORTED ROM ENTRY \$([0-9A-F]{4})")
-BREAK_RE = re.compile(r"^[0-9A-F]{4}-  A=[0-9A-F]{2} X=")
+# Four blanks after the dash, as the reference prints it (monitor.brkdef.entry.001
+# answer 3); two on builds before 2785d5d, whose results the journal still holds.
+BREAK_RE = re.compile(r"^[0-9A-F]{4}-(?:  |    )A=[0-9A-F]{2} X=")
 
 
 def mode_name(m: dict | None) -> str:

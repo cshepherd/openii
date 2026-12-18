@@ -387,6 +387,9 @@ class TestOutcome(unittest.TestCase):
 
     def test_break_monitor_noboot_running(self):
         self.assertEqual(corpus.outcome(self.screen("0306-  A=42 X=17 Y=05 P=30 S=FB", "*"), {})[0], "BREAK")
+        # the line as the reference and builds since 2785d5d print it: four blanks
+        self.assertEqual(corpus.outcome(self.screen("B9E0-    A=8D X=00 Y=00 P=B4 S=F7", "*"), {}), ("BREAK", "B9E0"))
+        self.assertEqual(corpus.outcome(self.screen("B9E0-   A=8D X=00 Y=00 P=B4 S=F7", "*"), {})[0], "MONITOR")
         self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2", "*"), {})[0], "MONITOR")
         self.assertEqual(corpus.outcome(self.screen("OPENII ROM - M2"), {})[0], "NO_BOOT")
         self.assertEqual(corpus.outcome(self.screen("             OPENII ROM 1.0"), {})[0], "NO_BOOT")
