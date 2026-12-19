@@ -365,8 +365,8 @@ next ticket):
   (`text80.column.001` answer 3(d)). Before the fix for that contract CH
   moved with $057B and the move was kept.
 
-Measured, and matched as far as the answers go (2026-12-19; a question for
-the lab's next ticket):
+Measured, and matched as far as the answers go (2026-12-19; asked in
+`basic.hires.rot.002`):
 
 - **ROT='s fractions.** OpenII turns as `basic.hires.rot.001` measured
   (all five answers, every dot list): per unit of SCALE one fraction gains
@@ -374,8 +374,8 @@ the lab's next ticket):
   lists bound the start (any value from 120 to 135 out of 256 fits them)
   and each sine value (256 x sin of ROT x 5.625 degrees, rounded, is
   inside every bound) without fixing them; the choices first show at
-  SCALE 64. Asking for one-vector lists at SCALE 64 and 255 would settle
-  both.
+  SCALE 64. `basic.hires.rot.002` asks for one-move lists at SCALE 64
+  and 255, which settle both.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a
