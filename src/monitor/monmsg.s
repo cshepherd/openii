@@ -9,11 +9,11 @@
 
 * The Monitor's I, N and ctrl-E, from CXCMD (monc3.s), in the internal ROM
 * for pack 0's room; each returns A = M_NONE.  XREGCMD: a fresh line, the
-* registers shown, A3 := SAVEA to open them.  (CXTAB's slot $00 too, which
-* nothing else uses.)
-XINVCMD     JSR   SETINV
-            BRA   XNONE
-XNORMCMD    JSR   SETNORM
+* registers shown, A3 := SAVEA to open them.
+XINVCMD     LDY   #$3F              ; SETINV's work: INVFLG, Y
+            DB    $2C               ; (skips the LDY: BIT $FFA0, ROM)
+XNORMCMD    LDY   #$FF              ; SETNORM's
+            STY   INVFLG
             BRA   XNONE
 XREGCMD     JSR   NEWOUT
 * XREGS (CXTAB $16, the BRK report's): the registers shown and A3 := SAVEA
@@ -54,7 +54,19 @@ XBANNER     JSR   HOME_I
             BPL   :put
             RTS
 
+* SUFS: the operand suffixes (OPSUF in distab.s), first among the messages
+* so that an OPSUF offset is XPUTMSG's too (L, disasm.s); the mini-assembler
+* reads them up to the 0 (miniasm.s).
 MSGS
+SUFS
+SX          ASC   ",X"
+S0          DB    0
+SXP         ASC   ",X)"
+            DB    0
+SPY         ASC   "),Y"
+            DB    0
+SP          EQU   SXP+2             ; ")": the tails of the others
+SY          EQU   SPY+1             ; ",Y"
 MSG_BANNER  ASC   "OPENII ROM 1.0"
             DB    0
 MSG_UNSUP   ASC   "OPENII: UNSUPPORTED ROM ENTRY $"

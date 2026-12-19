@@ -4,6 +4,33 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — room in the packs: HPOSN and L's address to the internal ROM
+
+- **The rule for a move.** Code goes from a pack to the internal ROM only
+  if every caller already runs there, or calls it where the internal ROM
+  is switched in anyway: a documented entry ($F5CB's HPENXY) or a routine
+  that runs with the slots' ROMs in (XLDA1, XCOUT, ROMBRK) stays, or the
+  move would add soft-switch accesses the reference does not make.
+- **HPOSN (64 bytes) back to $C400**, from pack 1: HPOSC and the rest of
+  the hi-res core call it there; HDOTB, its one caller in pack 1 (once per
+  HPLOT point and line start, not per dot), through HCALLX ($2E). Pack 1:
+  41 bytes free to 103.
+- **L's address copy (10 bytes) into LISTC**, from CMD_LIST in pack 0;
+  only zero page is written, now with the internal ROM in. The packer's
+  own search said that 9 bytes off that unit let pack 0 take $F830's
+  design.
+- **The c1/cx pass's savings, applied** (2026-12-19's third pass): the
+  mnemonic text one overlapped string (171 bytes to 127, no code), MNGRP
+  and MNSEL re-laid (3), the operand suffixes printed as a message (8),
+  CXTAB's slot $00 the JMP's own operand (2), I and N sharing a store,
+  S's mode test, SHLOAD's five stores a loop, STORE/RECALL and the tape
+  call sharing tests. $F88E's decoder takes 21 exception opcodes over a
+  default per column (64 bytes): 139 cycles slower on average, $A9 186
+  against the reference's 232 (`monitor.f88e.insds.001` answer 6, which
+  leaves cycles out of what it compares). Its 80-column line clear (12 cycles a line more) was left.
+- **search.s to $C100** for $C400's room. Free: $C100 20, $C300 16, $C400
+  51, $C800 43; pack 1 103, pack 0 41.
+
 ## 2026-12-19 — ROT= in full
 
 - The rule of the ROT= entry below, in the $C400 ROM: 63 bytes on the

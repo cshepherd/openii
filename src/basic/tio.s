@@ -6,12 +6,13 @@
 
 * TIO: A1..A2 to tape, or from it (TSTMT bit 7), lead Y, carry C; then "ERR"
 * if a read's check failed, and the bell.  SHLOAD's reads are quiet.
-TIO         BIT   TSTMT
+* (WRITE's work returns C clear: no "ERR".)
+TIO         LDX   #$20              ; CASSR (cxcall.s's numbers)
+            BIT   TSTMT
             BVS   :quiet
-            BMI   :read
-            JSR   CASSW
-            BRA   :bell
-:read       JSR   CASSR
+            BMI   :go
+            LDX   #$1C              ; CASSW
+:go         JSR   CXGO
             BCC   :bell
             LDY   #MSG_ERR-MSGS
             JSR   XPUTMSG

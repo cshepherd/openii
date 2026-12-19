@@ -140,14 +140,9 @@ GOCALL      JSR   IOREST_I
 
 *@unit
 * CMD_LIST: L lists 20 instructions from the address typed, or after the
-* last listed (PCL/PCH, monitor.list.disasm.001 answer 4); disasm.s.
-CMD_LIST
-            BCC   :cont
-            LDA   A2L
-            STA   PCL
-            LDA   A2H
-            STA   PCH
-:cont       LDX   #$10
+* last listed (PCL/PCH, monitor.list.disasm.001 answer 4): LISTC,
+* disasm.s, takes C and the address.
+CMD_LIST    LDX   #$10
 CMDHC       JMP   HCALLX
 * S: the search, SRCHC (search.s), through HCALLX: it takes Y (the mode)
 * and C.

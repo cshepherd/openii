@@ -13,7 +13,14 @@
 * A branch shows its target.  PCL/PCH end after the last row (answer 4).
 *==============================================================================
 
-LISTC       LDA   #20
+* LISTC: L; C set when an address was typed (A2), else on from PCL/PCH.
+LISTC
+            BCC   :cont
+            LDA   A2L
+            STA   PCL
+            LDA   A2H
+            STA   PCH
+:cont       LDA   #20
 * LISTN: A rows (the mini-assembler's one, miniasm.s).
 LISTN       PHA
 :row        LDX   #PCL              ; a CR, "AAAA-"
@@ -78,11 +85,7 @@ LISTN       PHA
             PLA
             JSR   XHEX
 :suf        LDY   OPSUF-1,X         ; the suffix: ,X  ,Y  ,X)  ),Y  )
-:sc         LDA   SUFS,Y
-            BEQ   :next
-            JSR   XCOUT
-            INY
-            BRA   :sc
+            JSR   XPUTMSG           ;   (SUFS is MSGS: monmsg.s)
 :next       SEC                     ; PC += the length
             LDA   PCL
             ADC   INSLEN

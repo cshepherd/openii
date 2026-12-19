@@ -7,23 +7,25 @@
 *==============================================================================
 
 * MNGRP / MNSEL: the mnemonic of an opcode aaabbbcc is MNSEL[MNGRP[bbbcc] +
-* aaa], 3 x its number in MNTXT: the 6502's opcodes fall into nine groups of
-* eight by bbbcc (the ALU group, the shifts, the branches, the flag
-* instructions...), overlapped here.  Right for the 6502's 151 opcodes and
-* $80 (???); INSDSC turns every other opcode into $80 for L.  Generated
-* from harness/opcodes.py; test_monitor's every-opcode listing checks all
-* 256 through L.
+* aaa], the offset of its text in MNTXT: the 6502's opcodes fall into groups
+* of eight by bbbcc (the ALU group, the shifts, the branches, the flag
+* instructions...), overlapped here; an entry no defined opcode reads (an
+* undefined opcode's) may hold another group's byte.  Right for the 6502's
+* 151 opcodes and $80 (???); INSDSC turns every other opcode into $80 for
+* L.  From harness/opcodes.py; test_monitor's every-opcode listing checks
+* all 256 through L.
 MNGRP
-            HEX   00081000370810001808200037081000
-            HEX   280800003708100030083B0000081000
+            HEX   0A2A0000312A0000222A3900312A0000
+            HEX   122A0000312A00001A2A04000A2A00
+* (MNGRP's entry for bbbcc = 11111 is never read: cc = 11 is no 6502
+* opcode, and INSDSC makes those $80.  Its byte is MNSEL's first.)
 MNSEL
-            HEX   21577E8100603C3969064803905A3684
-            HEX   0978637B935D3F4B6F756C72459C514E
-            HEX   0978637BA29942661E1824270C0F1B12
-            HEX   2A87308DA8332D8A15545496603C39A5
-            HEX   9F0000
-* MNOF: X := 3 x the mnemonic number of opcode INSOP, the offset of its
-* text in MNTXT.  Clobbers A, Y.
+            HEX   3B2D2F31461F5035274377403342223D
+            HEX   6E7C11571C057A085F19526C4B000B54
+            HEX   1E4E14121639665C5902626461492971
+            HEX   37072574740A3D6E7C3B2D2F31472A0E
+            HEX   69
+* MNOF: X := the offset in MNTXT of opcode INSOP's mnemonic.  Clobbers A, Y.
 MNOF        LDA   INSOP
             AND   #$1F
             TAY
@@ -39,17 +41,17 @@ MNOF        LDA   INSOP
             LDX   MNSEL,Y
             RTS
 
-* MNTXT: the mnemonics, three letters each, bit 7 set.
+* MNTXT: the 57 mnemonics (with ???), three letters each, bit 7 set, as one
+* shortest string that holds them all, overlapped where one's end is the
+* next one's start ("STAX" holds STA and TAX): 127 bytes, not 171.  L and
+* the mini-assembler read three letters from MNSEL's offset.
 MNTXT
-            ASC   "???ADCANDASLBCCBCSBEQBIT"
-            ASC   "BMIBNEBPLBRKBVCBVSCLCCLD"
-            ASC   "CLICLVCMPCPXCPYDECDEXDEY"
-            ASC   "EORINCINXINYJMPJSRLDALDX"
-            ASC   "LDYLSRNOPORAPHAPHPPLAPLP"
-            ASC   "ROLRORRTIRTSSBCSECSEDSEI"
-            ASC   "STASTXSTYTAXTAYTSXTXATXS"
-            ASC   "TYA"
-MNTXTEND
+            ASC   "SEINXBVSBCSTYADEXBPLPHPH"
+            ASC   "ABEQBVCLDX???BITXSTAXROL"
+            ASC   "SRORTINCMPLASLDYJSRTSXST"
+            ASC   "XADCLISEDECLCLVBMINYTAYB"
+            ASC   "NEORANDEYNOPSECPYLDAJMPB"
+            ASC   "RKBCCPX"
 
 * By mode number: 0 undefined, 1 implied, 2-12 imm zp zpx zpy abs absx absy
 * izx izy ind rel.  OPPRE: the prefix ('#', '('); $01 never matches and $FF
@@ -58,13 +60,5 @@ OPPRE       DB    $01,$FF,$A3,0,0,0,0,0,0,$A8,$A8,$A8,0
 OPSUF       DB    S0-SUFS
             DB    S0-SUFS,S0-SUFS,SX-SUFS,SY-SUFS,S0-SUFS,SX-SUFS,SY-SUFS
             DB    SXP-SUFS,SPY-SUFS,SP-SUFS,S0-SUFS
-SUFS
-SX          ASC   ",X"
-S0          DB    0
-SXP         ASC   ",X)"
-            DB    0
-SPY         ASC   "),Y"
-            DB    0
-SP          EQU   SXP+2             ; ")": the tails of the others
-SY          EQU   SPY+1             ; ",Y"  (read up to the 0: disasm.s,
-*                                     miniasm.s)
+* SUFS (the suffixes' text) is at MSGS, in monmsg.s: L prints one with
+* XPUTMSG.

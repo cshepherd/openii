@@ -14,6 +14,47 @@
 
 * HPOSC ($F411's core): position the pen's dot; HTMP := HCOLOR's pattern
 * for its column.  HPLOTC ($F457's): the same, then plot it in that pattern.
+* HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG;
+* X = x mod 7 (HDOTB in hires.s through HCALLX, $2E).  In pack 1 until
+* 2026-12-19, for room here.
+HPOSN       LDA   HGRY
+            AND   #$C0              ; 64 * (Y div 64)
+            STA   HBASL
+            LSR
+            LSR                     ; 16 *, carry clear
+            ADC   HBASL             ; 80 * (Y div 64), at most $A0
+            STA   HBASL
+            LDA   HGRY
+            AND   #$07
+            ASL
+            ASL                     ; 4 * (Y mod 8): $400 steps
+            ORA   HPAG
+            STA   HBASH
+            LDA   HGRY
+            LSR
+            LSR
+            LSR
+            LSR                     ; C: (Y div 8) odd
+            ROR   HBASL             ; 40 * (Y div 64), + $80 if odd; C clear
+            AND   #$03              ; ((Y div 8) mod 8) div 2: $100 steps
+            TSB   HBASH
+            LDY   #$00              ; column = X div 7, dot = X mod 7
+            LDA   HGRX
+            LDX   {HGRX+$01}
+            BEQ   :div
+            LDY   #36               ; 256 = 36 * 7 + 4 (C clear)
+            ADC   #$04
+:div        CMP   #$07
+            BCC   :got
+            SBC   #$07
+            INY
+            BNE   :div
+:got        STY   HCOLB
+            TAX
+            LDA   HMTAB,X
+            STA   HMASK
+            RTS
+
 HPLOTC      JSR   HPOSC
             JMP   HPUTT
 HPOSC       JSR   HPOSN

@@ -58,9 +58,10 @@
       "modules": [
         "src/monitor/distab.s",
         "src/basic/tape.s",
-        "src/basic/tio.s"
+        "src/basic/tio.s",
+        "src/monitor/search.s"
       ],
-      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s), through HCALLX"
+      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s) and the Monitor's S (search.s), through HCALLX"
     },
     {
       "name": "cx",
@@ -72,10 +73,9 @@
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
         "src/monitor/cassette.s",
-        "src/monitor/search.s",
         "src/monitor/cxcall.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), the cassette (cassette.s) and S (search.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), and the cassette (cassette.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
     }
   ],
   "standalone": {

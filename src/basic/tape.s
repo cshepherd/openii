@@ -70,8 +70,7 @@ TAPEC       STY   TSTMT
             JMP   FINI
 
 * STORE and RECALL: the array TFIND found (LOWTR, ARYPNT).  C is set (LSR).
-TARRAY      BIT   TSTMT
-            BMI   TRECALL
+TARRAY      BNE   TRECALL           ; (LSR's A: $40 RECALL, $00 STORE)
             LDY   #2                ; its length less one
             LDA   (LOWTR),Y
             SBC   #1
@@ -99,19 +98,15 @@ TRECALL     JSR   TIO               ; lead $81 (the reference's is arbitrary)
 * start, as FRETOP and the shape-table pointer do (answer 4).
 SHLDC       DEC   A2L               ; the first record is two bytes
             JSR   TIO
+            LDX   #$FE              ; both bytes, low first, as for SAVE
             CLC                     ; HIMEM - L - 1
-            LDA   MEMSIZ
-            SBC   LINNUM
-            STA   LOWTR
-            STA   ARYPNT
-            STA   MEMSIZ
-            STA   FRETOP
-            STA   HSHAPE
-            LDA   {MEMSIZ+$01}
-            SBC   {LINNUM+$01}
-            STA   {LOWTR+$01}
-            STA   {ARYPNT+$01}
-            STA   {MEMSIZ+$01}
-            STA   {FRETOP+$01}
-            STA   {HSHAPE+$01}
+:top        LDA   {MEMSIZ+$02},X
+            SBC   {LINNUM+$02},X
+            STA   {LOWTR+$02},X
+            STA   {ARYPNT+$02},X
+            STA   {MEMSIZ+$02},X
+            STA   {FRETOP+$02},X
+            STA   {HSHAPE+$02},X
+            INX
+            BNE   :top
             BRA   TJBODY

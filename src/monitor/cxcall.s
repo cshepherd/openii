@@ -3,9 +3,10 @@
 * INTCXROM on, as HCALLX leaves it).  Original OpenII code.
 *==============================================================================
 
-* CXGO: to routine X through CXTAB (the RTS returns to HCALLX).
-CXGO        JMP   (CXTAB,X)
-CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
+* CXGO: to routine X through CXTAB (the RTS returns to HCALLX).  X is never
+* 0, so slot $00 is the JMP's own operand: CXTAB's address.
+CXGO        DB    $7C                   ; JMP (CXTAB,X)
+CXTAB       DA    CXTAB                 ; $00: none (no caller passes X = 0)
             DA    CLEOWC                ; $02: CLEOLZ's 80 columns (cleowc.s)
             DA    XESCAPE               ; $04: an escape key's action
             DA    HSHPC
@@ -30,3 +31,4 @@ CXTAB       DA    XREGCMD               ; $00: the Monitor's ctrl-E (monmsg.s)
             DA    HCOLADJL              ; $28: HPUT's colour for its column (hgrcore.s)
             DA    XOUT                  ; $2A: $FE95's hook; PR#0 leaves the 80-column firmware (text80.s)
             DA    XINP                  ; $2C: $FE8B's hook; IN#0 keeps the firmware's input (text80.s)
+            DA    HPOSN                 ; $2E: the pen's place (hgrcore.s; HDOTB in hires.s)
