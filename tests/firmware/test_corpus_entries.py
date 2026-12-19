@@ -3450,9 +3450,9 @@ class TestCorpus024(Entries):
     the lab put it: the bottom at $9000, the top at $9600."""
 
     ROOM = {0x13, 0x6F, 0x70, 0x71, 0x72, 0x8C, 0x8D, 0x9D, 0x9E, 0x9F}        # all $E3D5 writes
-    # and a collection, as the ticket lists it; OpenII's also clears $8A, the
-    # low byte of the pointer whose high byte is $8B (the port's own fix)
-    COLLECT = {0x5E, 0x5F, 0x8B, 0x8F, 0x94, 0x95, 0x9B, 0x9C} | {0x8A}
+    # and a collection, as the ticket lists it ($8A, the low byte of the
+    # pointer whose high byte is $8B, is not written)
+    COLLECT = {0x5E, 0x5F, 0x8B, 0x8F, 0x94, 0x95, 0x9B, 0x9C}
 
     def space(self, bottom=0x9000, top=0x9600, arrays=0x8000):
         """No variables, no arrays and no temporary in use."""
@@ -3536,8 +3536,10 @@ class TestCorpus024(Entries):
         # again.  No string is in use, so the room is found under the top
         m = self.m
         self.space(arrays=0x8FFC)
+        m.poke(0x8A, [0xA5])
         r, changed = self.room(5)
         self.assertEqual((r.outcome, r.a, r.x, r.y, r.p | 0x10), (RETURNED, 0x05, 0xFB, 0x95, 0x35))
+        self.assertEqual(m.peek(0x8A)[0], 0xA5, "$8A not written")
         self.assertEqual((word(m, FRETOP), m.peek(0x13)[0]), (0x95FB, 0x80))
         self.assertLessEqual(changed, self.ROOM | self.COLLECT)
         self.assertLessEqual(r.cycles, 268 + 6)                     # the reference: 268.  The collector is the port's

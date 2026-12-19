@@ -4,6 +4,21 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — two of the left differences: $8A and READ's $2F
+
+- **The garbage collector** set both bytes of its variable pointer to
+  zero (the port's "FIX BUG" line), so it wrote $8A; the reference's
+  collection writes $8B and not $8A (`basic.corpus.024` answer 1). It now
+  clears the high byte only and tests that alone at the end of a pass: a
+  variable's pointer is never in page zero. The test pokes $8A first.
+- **READ's first edge wait** stored the input in $2F as it started; the
+  reference writes $2F from the first edge on (`monitor.read.entry.001`).
+  CFIRST now waits on the input's current level by its sign and stores it
+  only at the edge; X is not counted there (its callers reset it). 15
+  bytes more in the $C300 page, which has 1 left. Its 9 bytes of stack
+  against 8 stay, under the ruling on stack use.
+- Both new checks fail on the code before this change.
+
 ## 2026-12-19 — ROT='s fractions measured (`basic.hires.rot.002`)
 
 - The lab drew one move at SCALE 64 (ROT 0-16) and 255 (ROT 8-16). The

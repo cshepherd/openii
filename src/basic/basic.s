@@ -3600,8 +3600,10 @@ GARBA2                                   ; START FROM TOP DOWN.
 FNDVAR      STX   FRETOP                 ; LIKE SO.
             STA   {FRETOP+$01}
             LDY   #$00
-            STY   {GRBPNT+$01}
-            STY   GRBPNT                 ; BOTH BYTES SET TO ZERO (FIX BUG)
+            STY   {GRBPNT+$01}           ; NONE YET.
+* OpenII: only the high byte, as the reference's collection writes $8B
+* and not $8A (basic.corpus.024 answer 1); a variable's pointer is never
+* in page zero, so GRBPAS tests the high byte alone.
             LDA   STREND
             LDX   {STREND+$01}
             STA   GRBTOP
@@ -3718,7 +3720,6 @@ GRBRTS      LDX   {INDEX1+$01}
             RTS                          ; DONE.
 * HERE WHEN MADE ONE COMPLETE PASS THROUGH STRING VARIABLES.
 GRBPAS      LDA   {GRBPNT+$01}           ; VARIABLE POINTER.
-            ORA   GRBPNT
             BEQ   GRBRTS                 ; ALL DONE.
             LDA   SIZE
             AND   #$04                   ; LEAVES C OFF.

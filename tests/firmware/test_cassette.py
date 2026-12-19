@@ -188,11 +188,14 @@ class TestRead(unittest.TestCase):
 
     def test_waits_for_a_signal_before_its_tone(self):
         # monitor.read.entry.001 answer 1: no input, no return, no $C020 access
+        # and $2F is written only from the first edge on
         m = text_machine()
         setup_read(m)
+        m.poke(0x2F, [0x5C])
         t0 = m.cpu.cycles
         r = m.call("READ", x=0x5A, max_cycles=500_000)
         self.assertNotEqual(r.outcome, RETURNED)
+        self.assertEqual(m.peek(0x2F)[0], 0x5C, "$2F before an edge")
         self.assertEqual(m.bus.cassette_out_gaps(since=t0), [])
         self.assertTrue(any(e.addr == 0xC060 for e in m.bus.events if e.cycle >= t0))
 

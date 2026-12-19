@@ -329,9 +329,9 @@ Withheld by the lab, or left by a ruling:
 
 Recorded in the learning log as left, and not checked again on this build:
 
-- READ writes $2F as it starts and waits 9 bytes down the stack; the
-  reference writes $2F from the first edge on and waits 8
-  (`monitor.read.entry.001`).
+- READ waits 9 bytes down the stack; the reference waits 8
+  (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
+  Its $2F is matched since 2026-12-19: written from the first edge on.
 - While the 80-column firmware waits for a key the ROM is switched in; the
   reference keeps the language card as the caller had it
   (`reset.f8only.001`).
@@ -342,8 +342,6 @@ Recorded in the learning log as left, and not checked again on this build:
 - On the 80-column display the reference writes six text bytes for each
   call of $FDF0, OpenII one; the screens are the same
   (`basic.disks.timing.001`).
-- The garbage collector clears $8A, which the reference's does not write
-  (`basic.corpus.024`).
 - ONERR without the manual's repair routine leaks 9 bytes of stack for
   each error handled on the reference; not here (`basic.disks.001`).
 - Under BASIC's statements the reference's stack holds $D822; here it is
