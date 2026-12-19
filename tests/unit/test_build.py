@@ -557,10 +557,16 @@ class TestAt(unittest.TestCase):
                 build.split_units(target, Path(d) / "asm")
 
     def test_the_vline_loop_is_where_f830s_byte_sends_it(self):
+        # $F830 is VLINE's offset and ADC abs; from $F833 CLRSCR's bytes read
+        # as a jump to F830X, which clears $07F8 (basic.corpus.035 answer 6)
         syms = json.loads((REPO / "dist/openii.sym.json").read_text())["symbols"]
         image = (REPO / "dist/openii-iie-enhanced.rom").read_bytes()
-        self.assertEqual(syms["VLLOOP"], "F89A")
-        self.assertEqual(image[0xF82F - 0xC000:0xF832 - 0xC000], bytes([0x90, 0x69, 0x60]))
+        at = lambda a, n: image[a - 0xC000:a - 0xC000 + n]
+        self.assertEqual(syms["VLLOOP"], "F89E")
+        self.assertEqual(at(0xF82F, 2), bytes([0x90, 0x6D]))
+        self.assertEqual(at(0xF833, 3), bytes([0x4C, 0xFA, 0xF9]))
+        self.assertEqual(syms["F830X"], "F9FA")
+        self.assertEqual(at(0xF9FA, 3), bytes([0x9C, 0xF8, 0x07]), "STZ $07F8")
 
 
 class TestPinning(unittest.TestCase):

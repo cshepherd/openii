@@ -4,6 +4,23 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — $F830 clears $07F8; $F000's whole zero result
+
+- **$F830** (`basic.corpus.035` answer 6): the design of 2026-12-18,
+  unchanged. VLINE's branch offset is $6D, ADC abs, which runs on at
+  $F833; CLRSCR's first instruction is a jump to CLRFULL at $FA4C, and
+  its bytes read from $F833 are a jump to F830X at $F9FA, which clears
+  $07F8 and goes on as CLRSCR. VLINE keeps its 461 cycles; CLRSCR is two
+  jumps (6 cycles) longer. The test takes the other screen holes as
+  untouched and the bytes at $F830, $F833 and $F9FA; a mutant without the
+  clear fails both.
+- **$F000** (`open.differences.001` answer 4): the FAC exponent, $A2-$AC
+  and ARG as measured ($00 $80 $00 $00 $00 $00), V clear: 18 bytes on
+  $F000, on pack 1's new room. $A3-$A4 and $AB (working space and a
+  withheld constant on the reference) are left $00; the FAC's mantissa
+  (a withheld constant) is left as it was. Four mutants (no CLV, no $80,
+  one byte short, the exponent kept) each fail the new test.
+
 ## 2026-12-19 — room in the packs: HPOSN and L's address to the internal ROM
 
 - **The rule for a move.** Code goes from a pack to the internal ROM only

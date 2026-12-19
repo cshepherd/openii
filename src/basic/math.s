@@ -1693,17 +1693,23 @@ CHZRTS      RTS                          ; RETURN TO CALLER.
 * ZFAC0 ($F000, placed on its entry; in hclr.s, pack 0, until $FB51 needed
 * the room): not an interface on the reference (basic.corpus.014
 * answer 1: the middle of a longer calculation, depending on much of zero
-* page).  This matches the one call measured, Blitzkrieg's from $0220
-* (basic.corpus.016 answer 2): it returns, with the FAC zero (exponent
-* $00), A, X and Y $00, Z set, N and C clear.  open.differences.001 answer 4
-* gives the reference's whole zero result (for FAC - ARG from -1 to
-* 0.999): also $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear.
-* That takes 15 bytes here, and pack 1 has no room for the 7 more
-* (docs/sources.md); its non-zero results and the FAC's mantissa are
-* withheld.
-ZFAC0       STZ   FAC
-            LDA   #$00
-            TAX
+* page).  This is its zero result, which open.differences.001 answer 4
+* measured for FAC - ARG from -1 to 0.999 (and Blitzkrieg's one call,
+* basic.corpus.016 answer 2): the FAC zero (exponent $00), $A2-$A4 and $AC
+* $00, ARG $00 $80 $00 $00 $00 $00, A, X and Y $00, Z set, N, V and C clear.
+* $A3-$A4 are the reference's working space and $AB a value of its
+* constants (withheld); they are left $00 here.  The FAC's mantissa holds
+* one of the reference's constants (withheld) and is left as it was; its
+* non-zero results are withheld too.
+ZFAC0       LDX   #$F5              ; $A2-$AC, X ending $00
+:zero       STZ   {FACOV+$01},X
+            INX
+            BNE   :zero
+            STZ   FAC
+            LDA   #$80
+            STA   ARGHO
+            TXA
             TAY
             CLC
+            CLV
             RTS

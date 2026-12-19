@@ -228,25 +228,10 @@ same day, answered what the earlier answers did not determine; GETLN's N
 in 80 columns, the flags of VTAB and its kin, and the forced ONERR are
 matched by it (below the list), and the BRK report's reading confirmed:
 
-- **$F830 also sets $07F8 to $00** (`basic.corpus.035` answer 6); here it
-  clears the screen and leaves $07F8. The byte at $F830 is VLINE's branch
-  offset and VLINE's 461 cycles are matched (`monitor.lores.002` answer 2),
-  so the write needs a three-byte instruction there and two pinned pieces.
-  Worked out on 2026-12-18: the offset $6D (ADC abs, VLLOOP at $F89E)
-  runs on at $F833; CLRSCR begins with a jump to a five-byte piece at
-  $FA4C, and those bytes read from $F833 are a jump to a five-byte piece
-  at $F9FA that clears $07F8. It assembles, and pack 0 does not pack with
-  it: not in any of the 27 placements the bytes allow, nor with every
-  compaction on file applied; only with a unit of 17 bytes or more gone.
-  So it waits for room. KUNGFU does not depend on it.
-- **$F000:** the zero result is matched only in what the one call
-  measured shows (the FAC zero, A, X, Y and the flags). The reference
-  also leaves $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear
-  (`open.differences.001` answer 4). That is 15 bytes here against 8, and
-  pack 1 (32 bytes spare, in pieces) has no room: only a unit of 35 bytes
-  or more gone would let it pack. Its non-zero results, the FAC's
-  mantissa and $AB, $AD-$AE are withheld (the reference's constants), as
-  is the rule for its ?OVERFLOW ERROR.
+- **$F000:** the zero result is matched in full since 2026-12-19
+  (`open.differences.001` answer 4), the FAC's mantissa aside. Its
+  non-zero results, the FAC's mantissa and $AB, $AD-$AE are withheld (the
+  reference's constants), as is the rule for its ?OVERFLOW ERROR.
 
 Found on 2026-12-18 by running the setup of each of the 48 per-entry
 contracts on the build and comparing every byte written below $0800, the

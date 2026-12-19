@@ -78,17 +78,18 @@ HLINE_I     JSR   PLOT_I
 * (monitor.vline.entry.001); entered with A past V2, one cell and A as
 * given (monitor.lores.002 answer 2).  Its RTS is $F831, which programs
 * call to return at once (basic.corpus.008 answer 2).  The first row is
-* here, the rest in VLLOOP: the branch's offset, $69 at $F830, is also
-* ADC #$60, which takes $F831 as its operand and runs on into CLRSCR, so
-* a call to $F830 clears the screen (basic.corpus.027 answer 1).  The
-* reference's $F830 also sets $07F8 to $00 (basic.corpus.035 answer 6):
-* not here, as the byte has no room.  KUNGFU depends only on the clear.
+* here, the rest in VLLOOP: the branch's offset, $6D at $F830, is also
+* ADC abs, which takes $F831 and $F832 as its operand (a read of $4C60,
+* RAM) and runs on at $F833, inside CLRSCR's first instruction (below).
+* So a call to $F830 clears the screen and sets $07F8 to $00
+* (basic.corpus.027 answer 1, basic.corpus.035 answer 6; KUNGFU depends
+* on the clear).
 VLNEXT      INC                     ; $F827: INC, then VLINE, as before
 VLINE_I     PHA
             JSR   PLOT_I
             PLA
             CMP   V2
-            BCC   VLLOOP            ; $F831 + $69: VLLOOP's fixed place
+            BCC   VLLOOP            ; $F831 + $6D: VLLOOP's fixed place
 VLRTS       RTS
 
 *@unit
@@ -98,8 +99,11 @@ VLRTS       RTS
 * monitor.clrtop.entry.001 answer 3).  Returns A = the bottom row, Y = $FF,
 * N and C set, V clear, X kept.  The rows' loop is CLRROWS: GBASCALC's
 * place is $F847, 15 bytes after CLRTOP.
-CLRSCR_I    LDA   #47
-            BNE   CLRALL
+* CLRSCR's four bytes are a jump to CLRFULL and the high byte of F830X.
+* CLRFULL is at $FA4C, so read from $F833, where a call to $F830 comes
+* (VLINE, above), they are 4C FA F9: a jump to F830X at $F9FA.
+CLRSCR_I    JMP   CLRFULL
+            DB    >F830X
 CLRTOP_I    LDA   #39
 CLRALL      STA   V2
             STZ   COLOR
@@ -131,11 +135,25 @@ CLRROWS     PHA                     ; rows A and A+1 share a byte
             RTS
 
 *@unit
-*@at $F89A
+*@at $FA4C
+* CLRFULL: CLRSCR's bottom row.  Its address is read two ways (CLRSCR_I):
+* the low byte is a JMP's opcode, the high byte F830X's low byte.
+CLRFULL     LDA   #47
+            JMP   CLRALL
+
+*@unit
+*@at $F9FA
+* F830X: where a call to $F830 comes: $07F8 := $00, then as CLRSCR
+* (basic.corpus.035 answer 6).
+F830X       STZ   MSLOT
+            BRA   CLRFULL
+
+*@unit
+*@at $F89E
 * VLLOOP: VLINE's rows after the first, the same instructions, on one page
 * with the branch to it, so each row costs what it did (461 cycles for
 * four rows: monitor.lores.002 answer 2).  Its address is VLINE's branch
-* offset, $69, which $F830 needs (above).
+* offset, $6D, which $F830 needs (above).
 VLLOOP      INC
             PHA
             JSR   PLOT_I

@@ -1668,6 +1668,24 @@ class TestCorpus014(Entries):
         self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, 0x00, 0x00, 0x02))
         self.assertEqual(m.peek(0x9D)[0], 0x00, "the FAC zero")
 
+    def test_f000_zero_result_in_full(self):
+        # open.differences.001 answer 4 (1): for FAC - ARG from -1 to 0.999
+        # the FAC exponent, $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00,
+        # A X Y $00, N V C clear and Z set, whatever A X Y P came in
+        m = self.m
+        for fac, arg, regs in ((bytes([0x7F, 0x80, 0, 0, 0, 0]), bytes(6), (0xFF, 0xFF, 0xFF, 0xE7)),
+                               (bytes([0x81, 0x80, 0, 0, 0, 0xFF]), bytes([0x81, 0x80, 0, 0, 0, 0xFF]), (0x00, 0x38, 0x00, 0x35))):
+            with self.subTest(fac=fac.hex(), p=regs[3]):
+                m.poke(0x9D, fac)
+                m.poke(0xA5, arg)
+                m.poke(0xAC, 0x08)
+                a, x, y, p = regs
+                r = self.call("BAS_F000", a=a, x=x, y=y, p=p)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p & 0xC3), (0x00, 0x00, 0x00, 0x02))
+                self.assertEqual((m.peek(0x9D)[0], m.peek(0xA2)[0], m.peek(0xAC)[0]), (0, 0, 0))
+                self.assertEqual(bytes(m.peek(0xA5, 6)), bytes([0x00, 0x80, 0, 0, 0, 0]))
+
     def test_fe7f_returns_at_once(self):
         # answer 1: A, X, Y and every flag unchanged; no memory change
         m = self.m
@@ -3789,7 +3807,7 @@ class TestCorpus027(Entries):
                     sw = m.bus.sw
                     self.assertEqual((sw.text, sw.hires, sw.page2, sw.mixed), (False, True, False, mixed_after))
 
-    # ---- $FEB9, $FE9E and $FEA1 (answers 1, 3, 4).  NOT MET: $F830
+    # ---- $FEB9, $FE9E, $FEA1 and $F830 (answers 1, 3, 4)
 
     def test_feb9_loads_the_registers_and_goes_through_pcl(self):
         # answer 1: A X Y P from $45-$48, on to ($3A) with nothing pushed
@@ -3802,11 +3820,13 @@ class TestCorpus027(Entries):
         self.assertEqual(r.outcome, RETURNED, r.detail)
         self.assertEqual(list(m.peek(0x0A00, 4)), [0x11, 0x22, 0x33, 0xF3])
 
-    def test_f830_clears_the_lores_screen_and_nothing_else(self):
-        # $F830 is VLINE's branch offset, $69: ADC #$60 with $F831 as its
-        # operand, then CLRSCR at $F832 (VLLOOP, at $F831 + $69, keeps
-        # VLINE's 461 cycles).  answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0, $2E $F0,
-        # A $2F, Y $FF, X kept, N and C set
+    def test_f830_clears_the_lores_screen_and_07f8(self):
+        # $F830 is VLINE's branch offset, $6D: ADC abs with $F831-$F832 as its
+        # operand, then on at $F833, where CLRSCR's bytes are a jump to a
+        # piece that clears $07F8 (VLLOOP, at $F831 + $6D, keeps VLINE's 461
+        # cycles).  answer 1: as CLRSCR; COLOR 0, V2 $2F, GBASL/GBASH $07D0,
+        # $2E $F0, A $2F, Y $FF, X kept, N and C set; basic.corpus.035
+        # answer 6: $07F8 $00, the other screen holes untouched
         m = self.m
         m.poke(0x0400, [0x55] * 0x400)
         before = bytearray(m.peek(0, 0x100))
@@ -3819,8 +3839,9 @@ class TestCorpus027(Entries):
         screen = m.peek(0x0400, 0x400)
         rows = [base + third * 0x28 for base in range(0x0000, 0x0400, 0x80) for third in range(3)]
         self.assertEqual({screen[r + c] for r in rows for c in range(40)}, {0x00}, "every block black")
-        self.assertEqual({screen[base + 0x78 + i] for base in range(0, 0x400, 0x80) for i in range(8)}, {0x55},
-                         "the screen holes left alone")
+        holes = {base + 0x78 + i for base in range(0, 0x400, 0x80) for i in range(8)}
+        self.assertEqual(screen[0x3F8], 0x00, "$07F8")
+        self.assertEqual({screen[h] for h in holes - {0x3F8}}, {0x55}, "the other screen holes left alone")
 
     def test_fe9e_and_fea1_set_a_hook(self):
         # answers 3, 4: Z set at $FE9E: (X) := Y, $FD; Z clear, or $FEA1:
