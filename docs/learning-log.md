@@ -4,6 +4,18 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — ROT='s fractions measured (`basic.hires.rot.002`)
+
+- The lab drew one move at SCALE 64 (ROT 0-16) and 255 (ROT 8-16). The
+  build matched all 26 lists, dot for dot and in order, before any change.
+- The lists settle what `basic.hires.rot.001` left open: of every start
+  from 0 to 255, only one half fits all 26, and of every value from 0 to
+  255 for each of the 15 steps of the turn (one at a time), only the
+  value OpenII uses. The OpenII-only test of the start is now a test of
+  the 26 lists; a start of $7F fails 17 of them; the second step's value one
+  less ($31) fails 3, and one of `basic.hires.rot.001`'s lists.
+- ROT r and ROT 16 - r are not mirror images (answer 4), here too.
+
 ## 2026-12-19 — $F830 clears $07F8; $F000's whole zero result
 
 - **$F830** (`basic.corpus.035` answer 6): the design of 2026-12-18,

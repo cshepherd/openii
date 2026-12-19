@@ -621,6 +621,7 @@ class TestHires(unittest.TestCase):
 
     # basic.hires.rot.001: the measured turns.
     ROT = json.loads((Path(__file__).parents[1] / "contracts" / "basic.hires.rot.001.json").read_text())["reference"]
+    ROT2 = json.loads((Path(__file__).parents[1] / "contracts" / "basic.hires.rot.002.json").read_text())["reference"]
 
     @staticmethod
     def dot_lists(text):
@@ -628,10 +629,26 @@ class TestHires(unittest.TestCase):
         return {int(n): [tuple(map(int, p.split(","))) for p in run.split()]
                 for n, run in re.findall(r"ROT (\d+): ([-\d, ]+?)(?=;|\.(?:\s|$)|$)", text)}
 
-    def drawn(self, code, rot, scale):
+    @staticmethod
+    def step_runs(text):
+        """'ROT n (k dots): U2 R1 ...' in an answer (basic.hires.rot.002: from
+        0,0, every position passed, in drawing order), as {n: [(x, y), ...]}."""
+        runs = {}
+        for n, k, steps in re.findall(r"ROT (\d+) \((\d+) dots\): ([UR\d ]+?)(?=;|\.(?:\s|$))", text):
+            x = y = 0
+            dots = [(0, 0)]
+            for run in steps.split():
+                for _ in range(int(run[1:])):
+                    x, y = (x, y - 1) if run[0] == "U" else (x + 1, y)
+                    dots.append((x, y))
+            assert len(dots) == int(k), (n, len(dots), k)
+            runs[int(n)] = dots
+        return runs
+
+    def drawn(self, code, rot, scale, at=(140, 80)):
         self.m.poke(0x1DFC, bytes([1, 0, 4, 0]) + bytes(code))
-        self.s.type(f"POKE 232,252: POKE 233,29: HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT 140,80")
-        return {(x - 140, y - 80) for x, y in lit(self.m)}
+        self.s.type(f"POKE 232,252: POKE 233,29: HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT {at[0]},{at[1]}")
+        return {(x - at[0], y - at[1]) for x, y in lit(self.m)}
 
     @staticmethod
     def model(code, rot, scale):
@@ -657,11 +674,19 @@ class TestHires(unittest.TestCase):
                 self.assertEqual(self.drawn([0x04, 0], rot, scale), set(want), (scale, rot))
                 self.assertEqual(self.model(bytes([0x04]), rot, scale), want, (scale, rot))
 
-    @openii_only("the fractions' start: one half fits every list in basic.hires.rot.001, "
-                 "as does any start from 120 to 135; the first difference is at SCALE 64")
-    def test_rot_fractions_start_at_one_half(self):
-        for rot in (2, 5, 9):
-            self.assertEqual(self.drawn([0x04, 0], rot, 64), set(self.model(bytes([0x04]), rot, 64)), rot)
+    def test_rot_at_scale_64_and_255_as_measured(self):
+        # basic.hires.rot.002 answers 1, 2: one move up, every ROT 0-16 at
+        # SCALE 64 and 8-16 at 255 (from 10,185).  These fix the fractions'
+        # start (one half) and each step of the turn: no other start, and no
+        # other value of any one of them, gives all 26 lists.
+        for scale, key, at in ((64, "1", (140, 80)), (255, "2", (10, 185))):
+            runs = self.step_runs(self.ROT2["answers"][key])
+            self.assertEqual(sorted(runs), list(range(17)) if scale == 64 else list(range(8, 17)), scale)
+            for rot, want in runs.items():
+                with self.subTest(scale=scale, rot=rot):
+                    got = shape_dots(bytes([0x04]), *at, rot, scale, order=True)
+                    self.assertEqual([(x - at[0], y - at[1]) for x, y in got], want, "the model")
+                    self.assertEqual(self.drawn([0x04, 0], rot, scale, at), set(want))
 
     def test_rot_at_scale_1_takes_the_measured_bands(self):
         # answer 3: two vectors, each plot and move up.  Straight bands light
