@@ -326,6 +326,18 @@ Withheld by the lab, or left by a ruling:
   (`basic.corpus.027`; this one is a note of the log's, not a ruling).
 - The banner's text and the eight bytes at $FB09 are OpenII's own by the
   clean-room rules.
+- **Left by the owner's rulings of 2026-12-19:** ONERR without the
+  manual's repair routine leaks 9 bytes of stack for each error handled on
+  the reference, until ?OUT OF MEMORY and a crash; not here
+  (`basic.disks.001`). Under BASIC's statements the reference's stack
+  holds $D822; here it is GONEGO's own return address, which also goes on
+  to the next statement (`basic.corpus.005`). $FF00 is not served
+  (`basic.corpus.009`: no title uses it; OpenII's bytes there are READ's).
+  The hi-res core runs in the internal ROM and switches INTCXROM, where
+  the reference touches no switch (`basic.hires.switches.001`); moving it
+  back would take about 1 KB the main ROM does not have.
+- CM2K1 (`basic.corpus.013` answer 2: the reference gets further) reads
+  $FB09, OpenII's own signature, just before it goes another way.
 
 Recorded in the learning log as left, and not checked again on this build
 (`open.differences.003`, 2026-12-19, asks after $FC68's Y, $FDF0's text
@@ -338,18 +350,16 @@ other states, and eos_game_2's breaks):
 - While the 80-column firmware waits for a key the ROM is switched in; the
   reference keeps the language card as the caller had it
   (`reset.f8only.001`).
-- The hi-res core switches INTCXROM, where the reference touches no switch
-  (`basic.hires.switches.001`); the soft-switch accesses of $FE9E and
-  $FEA1 are not copied, and their Z is always set here
-  (`basic.corpus.027` answers 3-4).
 - On the 80-column display the reference writes six text bytes for each
   call of $FDF0, OpenII one; the screens are the same
   (`basic.disks.timing.001`).
-- ONERR without the manual's repair routine leaks 9 bytes of stack for
-  each error handled on the reference; not here (`basic.disks.001`).
-- Under BASIC's statements the reference's stack holds $D822; here it is
-  GONEGO's own return address (`basic.corpus.005`).
-- $FF00 is not served (`basic.corpus.009`: no title uses it).
+- The soft-switch accesses of $FE9E and $FEA1 are not copied, and their
+  Z is always set here (`basic.corpus.027` answers 3-4). The answers
+  disagree on Z: "set when the low four bits of A on entry are 0", but
+  the titles' calls with A $07 returned Z set (CaveOfTime1 and 2), and N
+  and V follow a switch read that also reflects the keyboard. A question
+  for the lab's next ticket: Z, N and V on return against A and the
+  keyboard latch, with the switch accesses' order.
 - $FC68's Y when it scrolls (`basic.corpus.035` answer 3).
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
