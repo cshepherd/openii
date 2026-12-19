@@ -11,7 +11,8 @@
 * bit 7 picks the colour group (TRM87 pp.23-24).
 *
 * Choices the manuals leave open (contract basic.hires.001): which of HCOLOR
-* 5 and 6 is which group; quarter turns only for ROT=; dots off the screen
+* 5 and 6 is which group; ROT= to the nearest quarter turn (the reference
+* turns finer: basic.hires.rot.001, in docs/sources.md); dots off the screen
 * are skipped; the collision counter counts dots a shape lands on that were
 * already lit; after DRAW the pen is back where the shape started.
 
@@ -188,7 +189,10 @@ HDRAWXY     STX   SPTR
             STY   {SPTR+$01}
 HDRAWA      LDX   #$00
 HDRAWB      STX   DMODE
-            TAY                     ; HSHPC takes the rotation in Y
+            CLC                     ; the nearest quarter turn: at SCALE 1
+            ADC   #$05              ;   ROT 59-5 is up, 11-21 right, 27-37
+            TAY                     ;   down, 43-53 left (basic.hires.rot.001
+                                    ;   answer 3); HSHPC takes it in Y
             LDX   #$06
             JSR   HCALLX
             LDA   DQ                ; bit 2: a dot was plotted

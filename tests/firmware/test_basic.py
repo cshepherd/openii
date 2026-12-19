@@ -461,9 +461,10 @@ SHAPE_TABLE = bytes.fromhex("01 00 04 00 12 3F 20 64 2D 15 36 1E 07 00")
 
 
 def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set:
-    """The shape's dots by AS p.92's rules, quarter turns only; the screen
-    wraps at 280 columns and 192 rows (basic.hires.001 answer 6)."""
-    dots, q = set(), (rot >> 4) & 3
+    """The shape's dots by AS p.92's rules, ROT to the nearest quarter turn
+    (OpenII's: basic.hires.rot.001 answer 3 for SCALE 1); the screen wraps
+    at 280 columns and 192 rows (basic.hires.001 answer 6)."""
+    dots, q = set(), ((rot + 5) >> 4) & 3
     step = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}
     for b in code:
         if b == 0:
@@ -598,6 +599,31 @@ class TestHires(unittest.TestCase):
         for rot, scale in ((0, 1), (16, 1), (32, 2), (48, 3), (20, 1)):
             self.s.type(f"HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT 140,80")
             self.assertEqual(lit(self.m), shape_dots(code, 140, 80, rot, scale), (rot, scale))
+
+    # basic.hires.rot.001 answer 3: at SCALE 1 the 64 ROT values give 8
+    # directions in bands; a shape of two vectors, each plot and move up.
+    ROT_BANDS = {(0, -1): [*range(59, 64), *range(0, 6)], (1, 0): range(11, 22),
+                 (0, 1): range(27, 38), (-1, 0): range(43, 54)}
+    ROT_DIAGONALS = [*range(6, 11), *range(22, 27), *range(38, 43), *range(54, 59)]
+
+    def rot_dots(self, rot):
+        self.m.poke(0x1DFC, bytes([1, 0, 4, 0, 0x24, 0]))
+        self.s.type(f"POKE 232,252: POKE 233,29: HGR: HCOLOR=3: ROT={rot}: SCALE=1: DRAW 1 AT 140,80")
+        return {(x - 140, y - 80) for x, y in lit(self.m)}
+
+    def test_rot_at_scale_1_takes_the_reference_s_straight_bands(self):
+        for (dx, dy), rots in self.ROT_BANDS.items():
+            for rot in rots:
+                self.assertEqual(self.rot_dots(rot), {(0, 0), (dx, dy)}, rot)
+        self.assertEqual(self.rot_dots(64 + 30), {(0, 0), (0, 1)})   # modulo 64 (answer 5)
+
+    @openii_only("the reference steps diagonally in these bands (basic.hires.rot.001 answer 3); "
+                 "OpenII turns to the nearest quarter, the earlier of two at the band's middle")
+    def test_rot_in_the_diagonal_bands_turns_by_quarters(self):
+        for rot in self.ROT_DIAGONALS:
+            q = ((rot + 5) >> 4) & 3
+            want = [(0, -1), (1, 0), (0, 1), (-1, 0)][q]
+            self.assertEqual(self.rot_dots(rot), {(0, 0), want}, rot)
 
     def test_draw_without_at_uses_the_pen_and_xdraw_erases(self):
         self.put_shapes()

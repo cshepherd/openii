@@ -195,8 +195,8 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     handler runs. Contract `basic.onerr.001`.
   - The lo-res routines use $2A-$2B (BAS2L/H) as the row pointer and keep
     COLOR in both nibbles of $30. Contract `monitor.lores.001`.
-- **Hi-res (M5).** HCOLOR 5/6 assignment, where ROT/SCALE/page live, quarter
-  turns only for ROT=, clipping at the edges, the collision counter's
+- **Hi-res (M5).** HCOLOR 5/6 assignment, where ROT/SCALE/page live, ROT=
+  to the nearest quarter turn, clipping at the edges, the collision counter's
   meaning, the pen after DRAW, and XDRAW leaving bit 7 alone. Contract
   `basic.hires.001`. The drawing core runs from the internal $C400-$C7FF ROM
   (INTCXROM switched in and restored around each call), because $D000-$FFFF
@@ -241,7 +241,14 @@ matched by it (below the list), and the BRK report's reading confirmed:
   So it waits for room. KUNGFU does not depend on it.
 - **ROT=:** the reference uses ROT in full, modulo 64: eight directions at
   SCALE 1, finer at larger SCALE, each move a staircase
-  (`basic.hires.rot.001` answers 1-5). OpenII turns by quarters only.
+  (`basic.hires.rot.001` answers 1-5). OpenII turns to the nearest quarter
+  (ROT + 5, by sixteens), which is the reference's result at SCALE 1 in its
+  four straight bands; it differs in the diagonal bands (6-10, 22-26, 38-42,
+  54-58) and at larger SCALE for any ROT that is not a quarter turn. Of the
+  1,429 development images, 28 draw shapes in their first 30 s and three
+  use other ROTs, all at SCALE 1 in straight bands (2026-12-19). The full
+  rule is written and checked against all five answers in a scratch copy;
+  it is 63 bytes more in the $C400 ROM, which has 2 free.
 - **$F000:** the zero result is matched only in what the one call
   measured shows (the FAC zero, A, X, Y and the flags). The reference
   also leaves $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear

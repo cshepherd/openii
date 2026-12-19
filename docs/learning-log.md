@@ -4,6 +4,29 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — ROT= to the nearest quarter turn
+
+- **Which ROTs titles use.** A scratch probe counted A at each start of
+  the shape code (`HDRAWB`) over the 1,429 development images at 30 s:
+  28 draw shapes (4,724 draws), 25 with quarter turns only. Three use other
+  ROTs, all at SCALE 1: secret_agent_mission_one ROT 1, and the two
+  Spanish disks ROT 1, 20, 30 and 50. Only ROT 30 drew wrong (a quarter
+  turn where the reference turns half).
+- **Nearest, not truncated.** At SCALE 1 the reference's straight bands
+  are 11 wide and centred on the quarter turns (`basic.hires.rot.001`
+  answer 3), so ROT + 5, by sixteens, is exact there: 3 bytes in pack 1.
+  It covers every ROT the titles were seen to use.
+- **The full rule** fits all five answers: per unit of SCALE, a fraction
+  gains the cosine and another the sine (256 x sin of ROT x 5.625
+  degrees), both from one half and reset each vector; a carry steps one
+  dot, the quarter turn's direction first, a dot plotted before each
+  step. Written and checked in a scratch copy (68 one-vector paths, both
+  manual-shape lists, 236 cases against the model), it is 63 bytes more in
+  the $C400 ROM, which has 2 free. It waits for a title that needs it.
+- **Tooling:** a single-address MAME read tap on $F607 or $C458 never
+  fired; the full-range tap that `record_entries` uses, filtered for the
+  address, did.
+
 ## 2026-12-18 — before 1.0.4: both comparisons clean
 
 - **The lab's 46-disk set** on 99ca238 (`basic.disks.003`): 45 of 46 give

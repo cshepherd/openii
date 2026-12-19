@@ -91,7 +91,7 @@ HFILLC      LDA   HTMP
 HSHPC       LDA   HGRHC
             STA   HLASTC
             STZ   HCOLL
-            TYA                     ; the rotation, as the caller gave it:
+            TYA                     ; the rotation, ROT + 5 from HDRAWB:
                                     ;   quarter turns, clockwise (AS p.99)
             LSR
             LSR
