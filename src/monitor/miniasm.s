@@ -47,7 +47,6 @@ MINIC       LDY   #0
             STA   PCH
             INY
 :ins        JSR   MSKIP
-            CMP   #CHR_CR
             BEQ   :cy               ; no mnemonic
             STY   A1L
             LDX   #3                ; the mnemonic, in capitals in place
@@ -60,9 +59,8 @@ MINIC       LDY   #0
             DEX
             BNE   :up
             STY   A4L
-            JSR   MSKIP             ; the operand
             LDX   #$FF
-            CMP   #CHR_CR
+            JSR   MSKIP             ; the operand
             BEQ   :imp              ; none
             LDX   #0
             CMP   #"#"
@@ -85,10 +83,8 @@ MINIC       LDY   #0
             TAX                     ;   column (the prompt is column 0),
             INX                     ;   '^', the bell
             JSR   XSPC
-            LDA   #"^"
-            JSR   XCOUT
-            LDA   #CHR_BELL
-            JSR   XCOUT
+            LDY   #MSG_CARET-MSGS
+            JSR   XPUTMSG
             CLC
 :rts        RTS
 :imp        STX   A3H
@@ -112,7 +108,6 @@ MINIC       LDY   #0
             INY
             BRA   :sf
 :end        JSR   MSKIP
-            CMP   #CHR_CR
             BNE   :nx
             STA   A4H               ; a form fits
             JSR   MNOF              ; X: its mnemonic's text

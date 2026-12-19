@@ -34,8 +34,9 @@ CXITEM      LDY   MONIDX
 * then those in monitor.s's CMDTAB.
 CMDCHARS    DB    CHR_CR,CHR_SPACE
             ASC   ".:+-<IN"
-            DB    $90,$8B,$85                    ; ctrl-P K E: CXPRIN tells P
-*                                                  from K by bit 2 of X
+            DB    $90,$8B,$85                    ; ctrl-P K E: CXPRIN turns
+*                                                  their X, $12 $14, into XOUT's
+*                                                  and XINP's CXTAB index
 CMDCXN      EQU   12
             ASC   "GMV"
             DB    $99,$82,$83                    ; ctrl-Y B C
@@ -49,30 +50,28 @@ CMDCOUNT    EQU   23
 * preceded the command (dispatched by CXCMD, monc3.s) ----------------------
 
 * RETURN (X = 0) and space (X = 2) end a number: what it means depends on
-* the mode.
+* the mode.  Z comes from CXCMD's load of MODE (monc3.s).
 ICMD_END
             BCS   :number
-            TXA                     ; RETURN alone on the line (index 0,
-            ORA   MODE              ;   no mode): dump on
-            BNE   :keep
+            BNE   :rts              ; RETURN alone on the line (index 0,
+            DEX                     ;   no mode): dump on; else A = MODE
+            BPL   :rts
             LDY   MONIDX
             DEY
-            BNE   :keep
+            BNE   :rts
+            LDX   A1H               ; A2 := (A1 + 1) OR 7
             LDA   A1L
-            CLC
-            ADC   #1
-            ORA   #$07
+            INC
+            BNE   :nc
+            INX
+:nc         ORA   #$07
             STA   A2L
-            LDA   A1H
-            ADC   #0
-            STA   A2H
-            BRA   :dump
-:keep       LDA   MODE
-            RTS
+            STX   A2H
+            BRA   XDUMPTO
 :number     CMP   #M_DOTOPEN        ; (C clear below M_DOTOPEN)
-            BEQ   :open
+            BEQ   XSHOWA1           ; the opened line first
             DEC                     ; M_DOT .. M_MINUS: 1 .. 4
-            BEQ   :dump
+            BEQ   XDUMPTO
             DEC
             BEQ   :store
             DEC
@@ -80,17 +79,14 @@ ICMD_END
             DEC
             BEQ   :minus
             JSR   A2TOA1            ; else open A2 and show it (the dump
-:open       JSR   XSHOWA1           ;   then shows nothing more); "300.303":
-:dump       JSR   XDUMPTO           ;   the opened line first
-:none       LDA   #M_NONE
-            RTS
+            BRA   XSHOWA1           ;   then shows nothing more)
 :store      LDA   A2L
             JSR   XSTA3
             INC   A3L
             BNE   :stored
             INC   A3H
 :stored     LDA   #M_COLON
-            RTS
+:rts        RTS
 :plus       LDA   A1L               ; (C clear)
             ADC   A2L
             BRA   :sum
@@ -103,64 +99,57 @@ ICMD_END
             JSR   XCOUT
             PLA
             JSR   XHEX
-            BRA   :none
+            BRA   CXNONE
 
-* CXPRIN: ctrl-P (X = 26) / ctrl-K (X = 28): output / input to slot n, the
-* number's low three bits (none: 0), by $FE95 or $FE8B: slot n hooks $Cn00,
-* slot 0 the screen or the keyboard (or what the 80-column firmware makes
-* of slot 0: XOUT, XINP in text80.s).  $3E takes the slot number, as from
-* any call of those two.  Returns A = M_NONE.
+* CXPRIN: ctrl-P (X = $12) / ctrl-K (X = $14): output / input to slot n,
+* the number's low three bits (none: 0), as $FE95 or $FE8B: slot n hooks
+* $Cn00, slot 0 the screen or the keyboard (or what the 80-column firmware
+* makes of slot 0: XOUT, XINP in text80.s).  $3E takes the slot number, as
+* from any call of those two: they are entered at PORTY (io.s) with Y = the
+* slot and X = $2A (XOUT) or $2C (XINP), X EOR $38.  Returns A = M_NONE.
 CXPRIN      LDY   #0
             BCC   :have
             LDA   A2L
             AND   #$07
             TAY
 :have       TXA
-            AND   #$04              ; ctrl-K
-            BNE   :in
-            TYA
-            JSR   OUTPORT
-            BRA   :done
-:in         TYA
-            JSR   MON_FE8B
-:done       LDA   #M_NONE
-            RTS
+            EOR   #$38
+            TAX
+            JSR   PORTY
+            BRA   CXNONE
 
 * XDUMPTO: show A1+1 .. A2.  A line starts "AAAA-" at multiples of eight,
 * and also when the dump starts with the cursor at the left (".addr",
-* RETURN).  A3 := the last shown.
+* RETURN).  A3 := the last shown.  XSHOWA1: A1 shown first, "AAAA- XX" on
+* a fresh line.  Both return A = M_NONE.
 XDUMPTO     LDA   A1L
             CMP   A2L
             LDA   A1H
             SBC   A2H
-            BCS   :done
+            BCS   XDUMPEND
             INC   A1L
             BNE   :line
             INC   A1H
 :line       JSR   CURCOL
-            BEQ   :addr
+            BEQ   XSHOWA1
             LDA   A1L
             AND   #$07
-            BNE   :byte
-:addr       JSR   XSHOWA1           ; a fresh line, "AAAA-", " XX"
-            BRA   XDUMPTO
-:byte       JSR   XPRBA1
-            BRA   XDUMPTO
-:done       LDA   A1L
-            STA   A3L
-            LDA   A1H
-            STA   A3H
-            RTS
-
-* XSHOWA1: A1 shown, "AAAA- XX" on a fresh line.
-XSHOWA1     JSR   XNEWOUT
+            BNE   XPRBA1
+XSHOWA1     JSR   XNEWOUT           ; a fresh line, "AAAA-", " XX"
             LDX   #A1L
             JSR   XPRXD
 * XPRBA1: " XX", the byte at A1.
 XPRBA1      LDA   #CHR_SPACE
             JSR   XCOUT
             JSR   XLDA1
-            JMP   XHEX
+            JSR   XHEX
+            BRA   XDUMPTO
+XDUMPEND    LDA   A1L
+            STA   A3L
+            LDA   A1H
+            STA   A3H
+CXNONE      LDA   #M_NONE
+            RTS
 
 * XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
 * keeps Y.  In the internal ROM since basic.corpus.001's $FB36 needed its

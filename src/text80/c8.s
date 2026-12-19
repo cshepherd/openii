@@ -17,21 +17,17 @@
 WRAP80      PHA                     ; the function code
             PHX
             PHY
+            TSX
+            LDY   $0104,X           ; the caller's A (ROMIN keeps Y)
             ASL                     ; C: Pascal (kept to the BCS below:
             TAX                     ;   ROMIN keeps C)
-            LDA   #$C3              ; this space's owner, for interrupts and
-            STA   MSLOT             ;   for cards (TRM87 p.134)
-            JSR   ROMIN
+            JSR   ROMIN             ; MSLOT, and the ROM in
             PHA                     ; stack: A, code, X, Y, language-card code,
             LDA   CH                ;   CH as it came
             PHA
-            PHX
-            TSX
-            LDA   $0107,X           ; the caller's A
-            PLX
-            PHA
+            PHY
             BCS   :pin              ; the column in (below)
-            STA   R80A
+            STY   R80A
             CPX   #F_ESC*2          ; escape mode does not look at CH
             BEQ   :pin
             LDA   CH
@@ -97,9 +93,7 @@ WRAP80      PHA                     ; the function code
             PLP                     ; the call's C
             PLA                     ; (CH as it came)
             PLA                     ; the language-card code (keeps C)
-            PHP
-            JSR   ROMOUT
-            PLP                     ; stack: P, Y, X, code, A'
+            JSR   ROMOUT            ; (keeps C)
             PLY
             PLX
             PLA                     ; the function code
@@ -139,30 +133,34 @@ WRAP80      PHA                     ; the function code
 * CH 0 on the 80-column display, the column on a 40-column one, CHSEEN the
 * same.
 
-* ROMIN: if language-card RAM is being read, read the ROM instead (same
-* bank).  Returns A = 0 nothing changed, 4 bank 1 RAM was read, 2 bank 2:
-* MSTATE's bits for them.  Keeps C (WRAP80 relies on it).
-ROMIN       LDA   #0
+* ROMIN: MSLOT := $C3, this space's owner, for interrupts and for cards
+* (TRM87 p.134); then if language-card RAM is being read, read the ROM
+* instead (same bank).  Returns A = 0 nothing changed, 16 bank 1 RAM was
+* read, 8 bank 2: MSTATE's bits for them times four, ROMOUT's index.  Keeps
+* C (WRAP80 relies on it), X and Y.
+ROMIN       LDA   #$C3
+            STA   MSLOT
+            LDA   #0
             BIT   RDLCRAM
             BPL   :none
             BIT   RDLCBNK2
             BPL   :b1
             BIT   LCROMBK2
-            LDA   #2
+            LDA   #8
 :none       RTS
 :b1         BIT   LCROMBK1
-            LDA   #4
+            LDA   #16
             RTS
 
-* ROMOUT: undo ROMIN (A = its code).  The write-enable state cannot be read
-* back; RAM is restored readable AND writable.  Contract text80.lcstate.
-* Clobbers A and X; keeps Y (RESTATE relies on it).
-ROMOUT      ASL                     ; 0, 8 (bank 2), 16 (bank 1): the two
-            ASL                     ;   switches are 8 apart
+* ROMOUT: undo ROMIN (A = its code: 0, 8 bank 2, 16 bank 1; the two
+* switches are 8 apart).  The write-enable state cannot be read back; RAM
+* is restored readable AND writable.  Contract text80.lcstate.  Clobbers
+* A and X, N and Z; keeps Y (RESTATE relies on it), C and V (WRAP80 and
+* FOUT80: the reads are LDAs, not BITs).
+ROMOUT      TAX
             BEQ   :none
-            TAX
-            BIT   LCRAMWBK2-8,X     ; twice: RAM read and write-enabled
-            BIT   LCRAMWBK2-8,X
+            LDA   LCRAMWBK2-8,X     ; twice: RAM read and write-enabled
+            LDA   LCRAMWBK2-8,X
 :none       RTS
             ERR   LCRAMWBK1-LCRAMWBK2-8
 
@@ -173,23 +171,62 @@ ROMOUT      ASL                     ; 0, 8 (bank 2), 16 (bank 1): the two
 IRQ80       PHA
             PHX
             PHY
-            JSR   MSTATE
-            TAY                     ; Y = memory state
+* MSTATE (inline): A <- the memory state, encoded as TRM87 Table 6-10.
+MSTATE      LDA   RDALTZP           ; bit 7 (the rest of the byte is the
+            AND   #$80              ;   keyboard's)
+            BIT   RD80STORE
+            BPL   :n6
+            BIT   RDPAGE2
+            BPL   :n6
+            ORA   #$40
+:n6         BIT   RDRAMRD
+            BPL   :n5
+            ORA   #$20
+:n5         BIT   RDRAMWRT
+            BPL   :n4
+            ORA   #$10
+:n4         BIT   RDLCRAM
+            BPL   :n0
+            ORA   #$0C              ; RAM read, and bank 1
+            BIT   RDLCBNK2
+            BPL   :n0
+            EOR   #$06              ; bank 2: bit 1 in place of bit 2
+:n0         BIT   RDCXROM
+            BPL   :done
+            INC                     ; bit 0, clear until here
+:done       TAY                     ; Y = memory state
             TSX
             LDA   $0104,X
             AND   #$10
             CMP   #$10              ; C: a BRK (kept to the BCS below)
             TYA
-            BPL   :main
+            BPL   STDSTATE
             TXA                     ; auxiliary stack in use: its pointer to
             STA   $0101             ;   aux $0101, the main one from aux $0100
             LDX   $0100             ;   (TRM87 pp.152-153)
             STA   SETSTDZP
             TXS
             TAX                     ; X = the frame base still (for BRK80)
-:main       BCS   BRK80
-            JSR   STDSTATE          ; IRQ
-            PHY                     ; the state, on the main stack
+* STDSTATE (inline, for the IRQ and the BRK alike): the standard state for
+* a handler (TRM87 pp.152-153): text page 1, main RAM read and write, ROM
+* at $D000-$FFFF, slot ROMs in.  Y = memory state; only what it says is on
+* is switched.  Keeps X, Y and C (the BRK's: BIT # sets Z alone).
+STDSTATE    TYA
+            BIT   #$40
+            BEQ   :p
+            STA   LOWSCR
+:p          STA   RDMAINRAM
+            STA   WRMAINRAM
+            BIT   #$08              ; language-card RAM read: ROM read with
+            BEQ   :lc               ;   bank 2 selected, whichever bank it
+            BIT   LCROMBK2          ;   was (reset.brk.state.001 answer 4;
+:lc         BIT   #$01              ;   RESTATE puts the bank back)
+            BEQ   :done
+            BIT   RDC3ROM           ; only with the internal $C3 page, which
+            BMI   :done             ;   keeps this code mapped
+            JSR   C3SLOTIO
+:done       BCS   BRK80
+            PHY                     ; IRQ: the state, on the main stack
             LDA   #>IRQRET3         ; a frame for the user's RTI
             PHA
             LDA   #<IRQRET3
@@ -199,8 +236,29 @@ IRQ80       PHA
 
 * IRQEXIT: from IRQRET3.  Restore the memory state and return.
 IRQEXIT     PLY
-            JSR   RESTATE
+* RESTATE (inline): undo STDSTATE (Y = memory state), all but the zero
+* page/stack.
+RESTATE     TYA
+            LSR
+            BCC   :lc
+            STA   SETINTCX
+:lc         TYA                     ; the language card's bank, as ROMOUT
+            AND   #$06              ;   takes it
+            ASL
+            ASL
+            JSR   ROMOUT
             TYA
+            ASL
+            ASL                     ; C: bit 6, then 5, then 4
+            BCC   :r
+            STA   HISCR
+:r          ASL
+            BCC   :w
+            STA   RDAUXRAM
+:w          ASL
+            BCC   :done
+            STA   WRAUXRAM
+:done       TYA
             BPL   :out
             TSX                     ; back to the auxiliary stack
             STA   SETALTZP
@@ -212,15 +270,15 @@ IRQEXIT     PLY
             PLA
             RTI
 
-* BRK80: X = frame base, Y = memory state, the main stack in use (IRQ80).
-* Save the break where the manual says (Table 6-9), then report a BRK in ROM
-* or go through BRKV ($3F0).
-BRK80       JSR   STDSTATE
-            STY   MEMST
-            STX   SAVES             ; the frame base, while copying
+* BRK80: X = frame base, Y = memory state, the main stack in use, the
+* standard state (IRQ80).  Save the break where the manual says (Table
+* 6-9), then report a BRK in ROM or go through BRKV ($3F0).
+BRK80       STY   MEMST
+            INX                     ; the frame's first byte, while copying
+            STX   SAVES
             LDY   #5
 :copy       TYA                     ; the frame's byte Y + 1
-            SEC
+            CLC
             ADC   SAVES
             TAX
             BIT   MEMST             ; page 1 byte X of the interrupted
@@ -232,7 +290,6 @@ BRK80       JSR   STDSTATE
             STA   PCL,X
             DEY
             BPL   :copy
-            INC   SAVES
             INC   SAVES             ; S after the BRK's three pushes, less one
             LDA   PCL               ; PCL/PCH keep the stacked PC, the BRK's
             CMP   #2                ;   address + 2 (reset.brk.save.001
@@ -257,75 +314,6 @@ BRK80       JSR   STDSTATE
             JMP   (BRKV)
 
 KDEST80     DB    SAVEY-PCL,SAVEX-PCL,SAVEA-PCL,SAVEP-PCL,0,1
-
-* MSTATE: A <- the memory state, encoded as TRM87 Table 6-10.  Keeps X, Y.
-MSTATE      LDA   #0
-            BIT   RDALTZP
-            BPL   :n7
-            ORA   #$80
-:n7         BIT   RD80STORE
-            BPL   :n6
-            BIT   RDPAGE2
-            BPL   :n6
-            ORA   #$40
-:n6         BIT   RDRAMRD
-            BPL   :n5
-            ORA   #$20
-:n5         BIT   RDRAMWRT
-            BPL   :n4
-            ORA   #$10
-:n4         BIT   RDLCRAM
-            BPL   :n0
-            ORA   #$0C              ; RAM read, and bank 1
-            BIT   RDLCBNK2
-            BPL   :n0
-            EOR   #$06              ; bank 2: bit 1 in place of bit 2
-:n0         BIT   RDCXROM
-            BPL   :done
-            ORA   #$01
-:done       RTS
-
-* STDSTATE: the standard state for a handler (TRM87 pp.152-153): text page
-* 1, main RAM read and write, ROM at $D000-$FFFF, slot ROMs in.  Y = memory
-* state; only what it says is on is switched.  Keeps X, Y.
-STDSTATE    TYA
-            AND   #$40
-            BEQ   :p
-            STA   LOWSCR
-:p          STA   RDMAINRAM
-            STA   WRMAINRAM
-            TYA                     ; language-card RAM read: ROM read with
-            AND   #$08              ;   bank 2 selected, whichever bank it
-            BEQ   :lc               ;   was (reset.brk.state.001 answer 4;
-            BIT   LCROMBK2          ;   RESTATE puts the bank back)
-:lc         TYA
-            LSR
-            BCC   :done
-            BIT   RDC3ROM           ; only with the internal $C3 page, which
-            BMI   :done             ;   keeps this code mapped
-            JMP   C3SLOTIO
-:done       RTS
-
-* RESTATE: undo STDSTATE (Y = memory state), all but the zero page/stack.
-RESTATE     TYA
-            LSR
-            BCC   :lc
-            STA   SETINTCX
-:lc         TYA                     ; the language card's bank, as ROMOUT
-            AND   #$06              ;   takes it
-            JSR   ROMOUT
-            TYA
-            ASL
-            ASL                     ; C: bit 6, then 5, then 4
-            BCC   :r
-            STA   HISCR
-:r          ASL
-            BCC   :w
-            STA   RDAUXRAM
-:w          ASL
-            BCC   :done
-            STA   WRAUXRAM
-:done       RTS
 
 * ---- auxiliary memory (TRM87 ch. 4) -------------------------------------------
 

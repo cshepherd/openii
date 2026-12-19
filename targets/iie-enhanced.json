@@ -45,6 +45,7 @@
       "modules": [
         "src/text80/c8.s",
         "src/text80/text80.s",
+        "src/text80/cleowc.s",
         "src/monitor/moncx.s",
         "src/monitor/miniasm.s"
       ],
@@ -70,12 +71,11 @@
         "src/monitor/insds.s",
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
-        "src/text80/cleowc.s",
         "src/monitor/cassette.s",
         "src/monitor/search.s",
         "src/monitor/cxcall.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), CLEOLZ's 80 columns (cleowc.s), the cassette (cassette.s) and S (search.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), the cassette (cassette.s) and S (search.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
     }
   ],
   "standalone": {

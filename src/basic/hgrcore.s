@@ -14,30 +14,10 @@
 
 * HPOSC ($F411's core): position the pen's dot; HTMP := HCOLOR's pattern
 * for its column.  HPLOTC ($F457's): the same, then plot it in that pattern.
-HPOSC       JSR   HPOSN
-            LDA   HGRHC
-            JMP   HCOLADJ
 HPLOTC      JSR   HPOSC
             JMP   HPUTT
-
-* HCOLADJ: HTMP := colour byte A for HCOLB's column (HCOLADJL: HLASTC,
-* for HPUT in hires.s, through HCALLX).  The byte is for even
-* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
-* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
-HCOLADJL    LDA   HLASTC
-HCOLADJ     STA   HTMP
-            LDA   HCOLB
-            LSR
-            BCC   :done
-            LDA   HTMP
-            AND   #$7F
-            BEQ   :done             ; black
-            CMP   #$7F
-            BEQ   :done             ; white
-            LDA   HTMP
-            EOR   #$7F
-            STA   HTMP
-:done       RTS
+HPOSC       JSR   HPOSN
+            BRA   HCOLG             ; (HSHPC's end, below)
 
 * HFILLC ($F3F6's core, through HCALLX from its stub): from HPAG x 256 up
 * to the next 8 KB boundary, through HCLP ($1B ends at the boundary, $1A
@@ -48,10 +28,10 @@ HCOLADJ     STA   HTMP
 * keeps the caller's).  basic.corpus.001 answers 1 and 3, basic.corpus.004
 * answer 1, basic.corpus.014 answer 1, basic.bas_f3f6.entry.001.
 HFILLC      LDA   HTMP
-            AND   #$60
-            BEQ   :odd              ; bits 6, 5: 00 or 11, the same byte
-            EOR   #$60
-            BEQ   :odd
+            ASL
+            EOR   HTMP
+            AND   #$40              ; bit 6: bits 6 and 5 differ
+            BEQ   :odd              ; 00 or 11, the same byte
             LDA   #$7F              ; 01 or 10: bits 0-6 inverted
 :odd        EOR   HTMP
             TAX                     ; X: the odd addresses' byte
@@ -113,9 +93,30 @@ HSHPC       LDA   HGRHC
             INC   {SPTR+$01}
 :byte       LDA   (SPTR)
             BNE   :sec
-            LDA   HGRHC             ; the position: where the last move left
-            JMP   HCOLADJ           ;   it (basic.hires.pen.001 answers 1,
-                                    ;   3), $1C HCOLOR's pattern there
+* The position: where the last move left it (basic.hires.pen.001 answers
+* 1, 3), $1C HCOLOR's pattern there.  HCOLG: HCOLADJ for HGRHC.
+HCOLG       LDA   HGRHC
+            BRA   HCOLADJ
+
+* HCOLADJ: HTMP := colour byte A for HCOLB's column (HCOLADJL: HLASTC,
+* for HPUT in hires.s, through HCALLX).  The byte is for even
+* columns; in odd ones a coloured pattern's dots swap (an odd column's bit
+* 0 is an odd dot).  Black and white stay; bit 7 comes from the colour.
+* C set for black or white in an odd column, clear otherwise.
+HCOLADJL    LDA   HLASTC
+HCOLADJ     STA   HTMP
+            LDA   HCOLB
+            LSR
+            BCC   :done
+            LDA   HTMP
+            DEC                     ; bits 0-6 $00 (black) or $7F (white):
+            AND   #$7F              ;   $7F or $7E, C set
+            CMP   #$7E
+            BCS   :done
+            LDA   HTMP
+            EOR   #$7F
+            STA   HTMP
+:done       RTS
 
 * HVEC: one section (A = 0-7), SCALE times (0 means 256): plot if bit 2,
 * then move one dot in the rotated direction.
@@ -152,9 +153,9 @@ HSDOT       LDA   HMASK
             TAX
             LDY   HCOLB
             AND   (HBASL),Y
-            BEQ   :was
-            LDA   #$80              ; lit
-:was        EOR   DMODE             ; DRAW: lit counts; XDRAW: unlit counts
+            CMP   #$01              ; C: lit
+            ROR                     ; bit 7: lit
+            EOR   DMODE             ; DRAW: lit counts; XDRAW: unlit counts
             BPL   :nocnt
             INC   HCOLL
 :nocnt      BIT   DMODE

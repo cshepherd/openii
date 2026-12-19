@@ -1,5 +1,5 @@
 *==============================================================================
-* cleowc.s -- CLEOLZ's 80-column case, in the internal $C400 ROM, reached
+* cleowc.s -- CLEOLZ's 80-column case, in the internal $C800 ROM, reached
 * through HCALLX (CXTAB $20).  Original OpenII code.
 *==============================================================================
 

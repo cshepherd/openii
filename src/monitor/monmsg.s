@@ -61,4 +61,6 @@ MSG_UNSUP   ASC   "OPENII: UNSUPPORTED ROM ENTRY $"
             DB    0
 MSG_ERR     ASC   "ERR"
             DB    0
+MSG_CARET   ASC   "^"               ; the mini-assembler's refusal (miniasm.s)
+            DB    CHR_BELL,0
 

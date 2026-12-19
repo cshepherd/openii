@@ -4,6 +4,35 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — internal ROM compaction: 121 bytes, for ROT=
+
+- **Why.** The full ROT= rule needs 63 bytes in the $C400 ROM, which had
+  2 free; the packs can take one more unit of 12 bytes (pack 0) or 3
+  (pack 1), so moving code out was no answer.
+- **The 80-column code (c8.s, text80.s): 70 bytes**, and faster: an
+  80-column character 336 cycles to 307, CR 596 to 577, an interrupt about
+  19 fewer. Mostly shared tails and one-caller routines inlined (SCRCODE
+  into PRINT80, MSTATE, STDSTATE and RESTATE into the interrupt handler),
+  ROMIN returning an index so that ROMOUT needs no PHP/PLP, escape moves
+  computed instead of tabled. A differential run against the old image
+  (registers and P after every call, main, auxiliary and language-card
+  RAM, the switches, every I/O access in order) differed only in stack
+  bytes below S and in the data value of soft-switch writes, which the
+  machine ignores.
+- **The Monitor's c8 and c3 code and the hi-res core: 51 bytes.** The
+  dump's three routines one loop; ctrl-P and ctrl-K entering PORTY as
+  $FE95 and $FE8B do; MGETNUM's digit test in arithmetic (the same digits
+  for all 256 bytes; V at return is now the stop character's ADC's, which
+  basic.corpus.032 leaves unmeasured); HPOSC sharing the shape's ending.
+  A black line in odd columns costs about 2 cycles a dot more.
+- **cleowc.s moved from $C400 to $C800** (64 bytes; it is reached only
+  through CXTAB, with INTCXROM on). $C400 now has 68 free, $C800 43, $C300
+  16.
+- A third pass (c1 and the rest of cx) found 138 bytes more, kept in a
+  scratch copy: the mnemonic text as one overlapped string (44 bytes, no
+  code) among them, and a table split that makes $F88E 139 cycles slower
+  on average. Not applied.
+
 ## 2026-12-19 — ROT= to the nearest quarter turn
 
 - **Which ROTs titles use.** A scratch probe counted A at each start of

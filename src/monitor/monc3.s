@@ -19,7 +19,8 @@ CXCMD       TYA
 ICMDTAB     DA    ICMD_END,ICMD_END,ICMD_DOT,ICMD_SET,ICMD_SET
             DA    ICMD_SET,ICMD_LT
             DA    XINVCMD,XNORMCMD            ; I N (monmsg.s)
-            DA    CXPRIN,CXPRIN               ; ctrl-P ($12) ctrl-K ($14) (moncx.s)
+ICMDPRIN    DA    CXPRIN,CXPRIN               ; ctrl-P ($12) ctrl-K ($14) (moncx.s)
+            ERR   ICMDPRIN-ICMDTAB-$12        ; CXPRIN: X EOR $38 = $2A, $2C
             DA    XREGCMD                     ; ctrl-E (monmsg.s)
             ERR   *-ICMDTAB-CMDCXN-CMDCXN     ; one entry a CMDCHARS character before CMDCXN
 
@@ -30,16 +31,13 @@ MGETNUM0    STZ   A2L
             STZ   A2H
 MGETNUM     LDX   #0
 :digit      LDA   INBUF,Y
-            JSR   UPCASE
-            CMP   #$B0
-            BCC   :end
-            CMP   #$BA
+            EOR   #$B0              ; "0"-"9": 0-9
+            CMP   #$0A
             BCC   :dec
-            CMP   #$C1
+            ORA   #$20              ; "a"-"f" as "A"-"F": $71-$76
+            ADC   #$88              ; (C set) "A"-"F": $FA-$FF, the nibble
+            CMP   #$FA              ;   low; nothing else reaches $FA-$FF
             BCC   :end
-            CMP   #$C7
-            BCS   :end
-            ADC   #$09              ; (C clear) A-F: $CA-$CF, the nibble low
 :dec        CPX   #0
             BNE   :shift
             STZ   A2L
@@ -70,27 +68,25 @@ MGETNUM     LDX   #0
             ERR   M_MINUS-4
             ERR   M_LT-5
             ERR   M_DOTOPEN-M_LTDOT-1
-ICMD_SET    BCC   ICMDMODE          ; ':' '+' '-': a number before opens it
-            JSR   A2TOA1            ;   (keeps X)
-            BRA   ICMDMODE
+* '.': after "n<" the source (M_LTDOT); after a number it is opened without
+* being shown, so that a command ending the range ("300.303W") shows
+* nothing first (monitor.cassette.cmd.001 answer 2), a dump shows it at
+* the line's end (M_DOTOPEN).  With a number it goes on as ICMD_SET with
+* the X that gives that mode (EOR keeps C).
 ICMD_LT     BCC   ICMDMODE
             LDA   A2L
             STA   A4L
             LDA   A2H
             STA   A4H
+            CLC                     ; (on to the mode)
+ICMD_DOT    BCC   ICMDMODE
+            LDX   #{M_DOTOPEN+1}*2
+            EOR   #M_LT
+            BNE   ICMD_SET
+            LDX   #{M_LTDOT+1}*2
+ICMD_SET    BCC   ICMDMODE          ; ':' '+' '-': a number before opens it
+            JSR   A2TOA1            ;   (keeps X)
 ICMDMODE    TXA
             LSR
             DEC
-            RTS
-* '.': after "n<" the source (M_LTDOT); after a number it is opened without
-* being shown, so that a command ending the range ("300.303W") shows
-* nothing first (monitor.cassette.cmd.001 answer 2), a dump shows it at
-* the line's end (M_DOTOPEN).
-ICMD_DOT    BCC   ICMDMODE
-            LDY   #M_LTDOT
-            CMP   #M_LT
-            BEQ   :src
-            INY                     ; M_DOTOPEN
-:src        JSR   A2TOA1
-            TYA
             RTS
