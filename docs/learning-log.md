@@ -4,6 +4,22 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — ROT= in full
+
+- The rule of the ROT= entry below, in the $C400 ROM: 63 bytes on the
+  compaction just before (setup 19, a 17-byte sine table, a loop of the
+  two fractions and a step routine); HDRAWB's rounding is gone. $C400 has
+  5 bytes free.
+- Tests read the contract: the manual's shape at ROT 4 and 8 in drawing
+  order, all 68 one-vector lists at SCALE 2, 4, 8 and 16, the 64 SCALE 1
+  bands (diagonals as two steps), ROT modulo 64. An OpenII-only test pins
+  the fractions' start at one half, which the lists leave between 120 and
+  135. Six mutants (a sine value, the start, the step order, the cosine's
+  carry, fractions kept across vectors, no dot) each fail a test.
+- Fixed on the way: the sine add assumed C clear, but the step routine
+  returns with the move's C; the first throwaway build drew one step early
+  on 6 of the 68 lists.
+
 ## 2026-12-19 — internal ROM compaction: 121 bytes, for ROT=
 
 - **Why.** The full ROT= rule needs 63 bytes in the $C400 ROM, which had

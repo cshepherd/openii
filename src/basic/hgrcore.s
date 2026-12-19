@@ -71,7 +71,7 @@ HFILLC      LDA   HTMP
 HSHPC       LDA   HGRHC
             STA   HLASTC
             STZ   HCOLL
-            TYA                     ; the rotation, ROT + 5 from HDRAWB:
+            TYA                     ; the rotation, as the caller gave it:
                                     ;   quarter turns, clockwise (AS p.99)
             LSR
             LSR
@@ -79,6 +79,17 @@ HSHPC       LDA   HGRHC
             LSR
             AND   #$03
             STA   DQ
+            TYA                     ; ROT's low four bits, 0-15, turn by
+            AND   #$0F              ;   5.625 degrees each
+            TAY                     ;   (basic.hires.rot.001)
+            LDA   HSIN,Y
+            STA   DM
+            TYA
+            EOR   #$0F
+            TAY
+            LDA   HSIN+1,Y          ; the cosine, 256 as 0
+            DEC
+            STA   {DM+$01}
             LDA   (SPTR)
 :sec        STA   SBYTE             ; A, then B and C while what is left
             AND   #$07              ;   is not zero (C: 1-3, no plot bit)
@@ -118,31 +129,55 @@ HCOLADJ     STA   HTMP
             STA   HTMP
 :done       RTS
 
-* HVEC: one section (A = 0-7), SCALE times (0 means 256): plot if bit 2,
-* then move one dot in the rotated direction.
+* HVEC: one section (A = 0-7), SCALE times (0 means 256).  Each time
+* the quarter turn's fraction gains the cosine, then the clockwise one the
+* sine, both from one half; a carry moves one dot that way, plotting first
+* if bit 2 (basic.hires.rot.001 answers 1-5).  A quarter turn's cosine,
+* 256, always carries and its sine, 0, never does.
 HVEC        STA   DSEC
+            LDA   #$80
+            STA   DF
+            STA   {DF+$01}
             LDA   HSCALE
             STA   DCNT
-:rep        LDA   DSEC
+:rep        LDX   #$01              ; the cosine, then the sine
+:half       LDA   DF,X
+            CPX   #$01              ; C for the cosine: its step less 1
+            ADC   DM,X
+            STA   DF,X
+            BCC   :next
+            JSR   DSTEP
+:next       DEX
+            BPL   :half
+            DEC   DCNT
+            BNE   :rep
+            RTS
+
+* DSTEP: one dot, X = 1 in the quarter turn's direction, 0 a quarter
+* further clockwise; plotting first if the section's bit 2 is set.  X kept.
+DSTEP       LDA   DSEC
             AND   #$04
             BEQ   :move
-            TSB   DQ                ; a dot is plotted (the add below
-            JSR   HSDOT             ;   takes DQ's low two bits)
-:move       LDA   DSEC              ; (direction + 1) & 3: 1 up, 2 right,
-            SEC                     ;   3 down, 0 left; halved, C is
-            ADC   DQ                ;   vertical and A - 1 the step's
-            AND   #$03              ;   sign for HSTEPX/HSTEPY ($FF up or
-            LSR                     ;   left)
+            TSB   DQ                ; a dot is plotted
+            PHX
+            JSR   HSDOT
+            PLX
+:move       TXA                     ; (direction + 1) & 3: 1 up, 2 right,
+            EOR   #$01              ;   3 down, 0 left; halved, C is
+            SEC                     ;   vertical and A - 1 the step's
+            ADC   DSEC              ;   sign ($FF up or left)
+            ADC   DQ
+            AND   #$03
+            LSR
             DEC
             STA   LSX
             STA   LSY
             BCS   :v
-            JSR   HSTEPX
-            BRA   :again
-:v          JSR   HSTEPY
-:again      DEC   DCNT
-            BNE   :rep
-            RTS
+            JMP   HSTEPX
+:v          JMP   HSTEPY
+
+* HSIN: 256 x sin(n x 5.625 degrees), n = 0-16, rounded; 256 is kept as 0.
+HSIN        DB    $00,$19,$32,$4A,$62,$79,$8E,$A2,$B5,$C6,$D5,$E2,$ED,$F5,$FB,$FF,$00
 
 * HSDOT: a shape's dot at the pen (the screen wraps, so always on it).
 * The collision count: DRAW counts dots already lit, XDRAW dots that were

@@ -5,7 +5,11 @@ Expected text comes from the Applesoft BASIC Programming Reference Manual
 behaviour is OpenII's choice and carries a basic.* contract.
 """
 
+import json
+import math
+import re
 import unittest
+from pathlib import Path
 
 from harness.conformance import openii_only
 from harness.iie import REFERENCE_RAM
@@ -460,12 +464,20 @@ def lit(m: Machine, page: int = 0x20) -> set:
 SHAPE_TABLE = bytes.fromhex("01 00 04 00 12 3F 20 64 2D 15 36 1E 07 00")
 
 
-def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set:
-    """The shape's dots by AS p.92's rules, ROT to the nearest quarter turn
-    (OpenII's: basic.hires.rot.001 answer 3 for SCALE 1); the screen wraps
-    at 280 columns and 192 rows (basic.hires.001 answer 6)."""
-    dots, q = set(), ((rot + 5) >> 4) & 3
-    step = {0: (0, -1), 1: (1, 0), 2: (0, 1), 3: (-1, 0)}
+# 256 x sin(n x 5.625 degrees), rounded, 256 kept as 255: OpenII's table
+# (the lab's dot lists bound each value, basic.hires.rot.001 answers 1-4).
+SIN64 = [min(255, round(256 * math.sin(n * math.pi / 32))) for n in range(17)]
+
+
+def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1, order: bool = False):
+    """The shape's dots by AS p.92's rules, turned by ROT as basic.hires.rot.001
+    measured it: per unit of SCALE a fraction gains the cosine and another the
+    sine, both from one half and reset each section; a carry moves one dot,
+    along the quarter turn first, then a quarter further clockwise, plotting
+    first.  The screen wraps at 280 columns and 192 rows (basic.hires.001
+    answer 6).  order: the dots as a list in drawing order."""
+    dots = []
+    step = [(0, -1), (1, 0), (0, 1), (-1, 0)]
     for b in code:
         if b == 0:
             break
@@ -473,12 +485,19 @@ def shape_dots(code: bytes, x: int, y: int, rot: int = 0, scale: int = 1) -> set
         for i, (s, has_p) in enumerate(secs):
             if b >> (3 * i) == 0:
                 break                       # this and every later section zero
+            a = (rot + 16 * (s & 3)) & 63
+            q, r = a >> 4, a & 15
+            moves = [(256 if r == 0 else SIN64[16 - r], step[q]), (SIN64[r], step[(q + 1) & 3])]
+            frac = [128, 128]
             for _ in range(scale or 256):
-                if has_p and s & 4:
-                    dots.add((x % 280, y % 192))
-                dx, dy = step[(s + q) & 3]
-                x, y = x + dx, y + dy
-    return dots
+                for k, (m, (dx, dy)) in enumerate(moves):
+                    frac[k] += m
+                    if frac[k] >= 256:
+                        frac[k] -= 256
+                        if has_p and s & 4:
+                            dots.append((x % 280, y % 192))
+                        x, y = x + dx, y + dy
+    return dots if order else set(dots)
 
 
 def line_dots(x0: int, y0: int, x1: int, y1: int) -> set:
@@ -600,30 +619,67 @@ class TestHires(unittest.TestCase):
             self.s.type(f"HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT 140,80")
             self.assertEqual(lit(self.m), shape_dots(code, 140, 80, rot, scale), (rot, scale))
 
-    # basic.hires.rot.001 answer 3: at SCALE 1 the 64 ROT values give 8
-    # directions in bands; a shape of two vectors, each plot and move up.
-    ROT_BANDS = {(0, -1): [*range(59, 64), *range(0, 6)], (1, 0): range(11, 22),
-                 (0, 1): range(27, 38), (-1, 0): range(43, 54)}
-    ROT_DIAGONALS = [*range(6, 11), *range(22, 27), *range(38, 43), *range(54, 59)]
+    # basic.hires.rot.001: the measured turns.
+    ROT = json.loads((Path(__file__).parents[1] / "contracts" / "basic.hires.rot.001.json").read_text())["reference"]
 
-    def rot_dots(self, rot):
-        self.m.poke(0x1DFC, bytes([1, 0, 4, 0, 0x24, 0]))
-        self.s.type(f"POKE 232,252: POKE 233,29: HGR: HCOLOR=3: ROT={rot}: SCALE=1: DRAW 1 AT 140,80")
+    @staticmethod
+    def dot_lists(text):
+        """'ROT n: x,y x,y ...' runs in an answer, as {n: [(x, y), ...]}."""
+        return {int(n): [tuple(map(int, p.split(","))) for p in run.split()]
+                for n, run in re.findall(r"ROT (\d+): ([-\d, ]+?)(?=;|\.(?:\s|$)|$)", text)}
+
+    def drawn(self, code, rot, scale):
+        self.m.poke(0x1DFC, bytes([1, 0, 4, 0]) + bytes(code))
+        self.s.type(f"POKE 232,252: POKE 233,29: HGR: HCOLOR=3: ROT={rot}: SCALE={scale}: DRAW 1 AT 140,80")
         return {(x - 140, y - 80) for x, y in lit(self.m)}
 
-    def test_rot_at_scale_1_takes_the_reference_s_straight_bands(self):
-        for (dx, dy), rots in self.ROT_BANDS.items():
-            for rot in rots:
-                self.assertEqual(self.rot_dots(rot), {(0, 0), (dx, dy)}, rot)
-        self.assertEqual(self.rot_dots(64 + 30), {(0, 0), (0, 1)})   # modulo 64 (answer 5)
+    @staticmethod
+    def model(code, rot, scale):
+        """shape_dots' drawing order, relative to 140,80."""
+        return [(x - 140, y - 80) for x, y in shape_dots(code, 140, 80, rot, scale, order=True)]
 
-    @openii_only("the reference steps diagonally in these bands (basic.hires.rot.001 answer 3); "
-                 "OpenII turns to the nearest quarter, the earlier of two at the band's middle")
-    def test_rot_in_the_diagonal_bands_turns_by_quarters(self):
-        for rot in self.ROT_DIAGONALS:
-            q = ((rot + 5) >> 4) & 3
-            want = [(0, -1), (1, 0), (0, 1), (-1, 0)][q]
-            self.assertEqual(self.rot_dots(rot), {(0, 0), want}, rot)
+    def test_rot_turns_the_manuals_shape_as_measured(self):
+        a1 = self.ROT["answers"]["1"]
+        for rot, n in ((8, 24), (4, 36)):
+            run = re.search(rf"ROT={rot}: (.*?) \({n}", a1).group(1)
+            want = [tuple(map(int, p.split(","))) for p in run.split()]
+            self.assertEqual(self.drawn(SHAPE_TABLE[4:], rot, 2), set(want), rot)
+            self.assertEqual(self.model(SHAPE_TABLE[4:], rot, 2), want, rot)
+
+    def test_rot_turns_one_move_as_measured(self):
+        a2, notes = self.ROT["answers"]["2"], self.ROT["notes"]
+        lists = {4: a2[a2.index("SCALE=4:"):a2.index("SCALE=8:")], 8: a2[a2.index("SCALE=8:"):a2.index("Not a")],
+                 2: notes[notes.index("SCALE=2:"):notes.index("SCALE=16:")], 16: notes[notes.index("SCALE=16:"):]}
+        for scale, text in lists.items():
+            runs = self.dot_lists(text)
+            self.assertEqual(sorted(runs), list(range(17)), scale)
+            for rot, want in runs.items():
+                self.assertEqual(self.drawn([0x04, 0], rot, scale), set(want), (scale, rot))
+                self.assertEqual(self.model(bytes([0x04]), rot, scale), want, (scale, rot))
+
+    @openii_only("the fractions' start: one half fits every list in basic.hires.rot.001, "
+                 "as does any start from 120 to 135; the first difference is at SCALE 64")
+    def test_rot_fractions_start_at_one_half(self):
+        for rot in (2, 5, 9):
+            self.assertEqual(self.drawn([0x04, 0], rot, 64), set(self.model(bytes([0x04]), rot, 64)), rot)
+
+    def test_rot_at_scale_1_takes_the_measured_bands(self):
+        # answer 3: two vectors, each plot and move up.  Straight bands light
+        # the start and one step; a diagonal is two steps, the quarter turn's
+        # first (up-right: 0,0 0,-1 1,-1 1,-2), so 4 dots.
+        up, right, down, left = (0, -1), (1, 0), (0, 1), (-1, 0)
+        straight = {up: [*range(59, 64), *range(0, 6)], right: range(11, 22), down: range(27, 38), left: range(43, 54)}
+        diagonal = {(up, right): range(6, 11), (right, down): range(22, 27),
+                    (down, left): range(38, 43), (left, up): range(54, 59)}
+        for (dx, dy), rots in straight.items():
+            for rot in rots:
+                self.assertEqual(self.drawn([0x24, 0], rot, 1), {(0, 0), (dx, dy)}, rot)
+        for ((px, py), (sx, sy)), rots in diagonal.items():
+            want = {(0, 0), (px, py), (px + sx, py + sy), (2 * px + sx, 2 * py + sy)}
+            for rot in rots:
+                self.assertEqual(self.drawn([0x24, 0], rot, 1), want, rot)
+        for rot, same in ((64, 0), (128, 0), (65, 1), (72, 8), (136, 8), (200, 8)):    # answer 5
+            self.assertEqual(self.drawn([0x04, 0], rot, 8), self.drawn([0x04, 0], same, 8), rot)
 
     def test_draw_without_at_uses_the_pen_and_xdraw_erases(self):
         self.put_shapes()

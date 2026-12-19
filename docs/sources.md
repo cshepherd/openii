@@ -195,8 +195,8 @@ These are OpenII's own, each with a pending contract in `tests/contracts/`:
     handler runs. Contract `basic.onerr.001`.
   - The lo-res routines use $2A-$2B (BAS2L/H) as the row pointer and keep
     COLOR in both nibbles of $30. Contract `monitor.lores.001`.
-- **Hi-res (M5).** HCOLOR 5/6 assignment, where ROT/SCALE/page live, ROT=
-  to the nearest quarter turn, clipping at the edges, the collision counter's
+- **Hi-res (M5).** HCOLOR 5/6 assignment, where ROT/SCALE/page live,
+  clipping at the edges, the collision counter's
   meaning, the pen after DRAW, and XDRAW leaving bit 7 alone. Contract
   `basic.hires.001`. The drawing core runs from the internal $C400-$C7FF ROM
   (INTCXROM switched in and restored around each call), because $D000-$FFFF
@@ -239,16 +239,6 @@ matched by it (below the list), and the BRK report's reading confirmed:
   it: not in any of the 27 placements the bytes allow, nor with every
   compaction on file applied; only with a unit of 17 bytes or more gone.
   So it waits for room. KUNGFU does not depend on it.
-- **ROT=:** the reference uses ROT in full, modulo 64: eight directions at
-  SCALE 1, finer at larger SCALE, each move a staircase
-  (`basic.hires.rot.001` answers 1-5). OpenII turns to the nearest quarter
-  (ROT + 5, by sixteens), which is the reference's result at SCALE 1 in its
-  four straight bands; it differs in the diagonal bands (6-10, 22-26, 38-42,
-  54-58) and at larger SCALE for any ROT that is not a quarter turn. Of the
-  1,429 development images, 28 draw shapes in their first 30 s and three
-  use other ROTs, all at SCALE 1 in straight bands (2026-12-19). The full
-  rule is written and checked against all five answers in a scratch copy;
-  it is 63 bytes more in the $C400 ROM, which has 2 free.
 - **$F000:** the zero result is matched only in what the one call
   measured shows (the FAC zero, A, X, Y and the flags). The reference
   also leaves $A2 and $AC $00, ARG $00 $80 $00 $00 $00 $00 and V clear
@@ -389,6 +379,18 @@ next ticket):
   pressed ESC there with $00 (the Monitor's escape, no '+') and $FF only
   (`text80.column.001` answer 3(d)). Before the fix for that contract CH
   moved with $057B and the move was kept.
+
+Measured, and matched as far as the answers go (2026-12-19; a question for
+the lab's next ticket):
+
+- **ROT='s fractions.** OpenII turns as `basic.hires.rot.001` measured
+  (all five answers, every dot list): per unit of SCALE one fraction gains
+  the cosine and another the sine, from one half, reset each vector. The
+  lists bound the start (any value from 120 to 135 out of 256 fits them)
+  and each sine value (256 x sin of ROT x 5.625 degrees, rounded, is
+  inside every bound) without fixing them; the choices first show at
+  SCALE 64. Asking for one-vector lists at SCALE 64 and 255 would settle
+  both.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a

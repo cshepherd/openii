@@ -204,3 +204,5 @@ DSEC        EQU   {ARGEXP+$03}  ; shape: the current section
 DCNT        EQU   {ARGEXP+$04}  ; shape: SCALE repeats left
 DQ          EQU   {ARGEXP+$05}  ; shape: quarter turns (ROT / 16)
 DMODE       EQU   {FAC+$02}  ; shape: bit 7 = XDRAW (LSX/LSY are shared)
+DF          EQU   {FAC+$03}  ; shape: the fractions, clockwise (sine) then the quarter turn's (cosine)
+DM          EQU   {FAC+$05}  ; shape: the steps: the sine, then the cosine less 1
