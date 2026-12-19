@@ -327,7 +327,10 @@ Withheld by the lab, or left by a ruling:
 - The banner's text and the eight bytes at $FB09 are OpenII's own by the
   clean-room rules.
 
-Recorded in the learning log as left, and not checked again on this build:
+Recorded in the learning log as left, and not checked again on this build
+(`open.differences.003`, 2026-12-19, asks after $FC68's Y, $FDF0's text
+writes, the language card in the 80-column key wait, the warm reset from
+other states, and eos_game_2's breaks):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
@@ -351,8 +354,8 @@ Recorded in the learning log as left, and not checked again on this build:
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
 
-Not measured, and poor here (found on 2026-12-18; a question for the lab's
-next ticket):
+Not measured, and poor here (found on 2026-12-18; asked in
+`open.differences.003`):
 
 - **ESC with the firmware never started and $04FB poked to a value with
   bit 3 set and bit 7 clear ($08, $09, $3F).** Bit 3 is how OpenII knows
