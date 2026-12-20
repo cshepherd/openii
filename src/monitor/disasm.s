@@ -16,10 +16,7 @@
 * LISTC: L; C set when an address was typed (A2), else on from PCL/PCH.
 LISTC
             BCC   :cont
-            LDA   A2L
-            STA   PCL
-            LDA   A2H
-            STA   PCH
+            JSR   A2TOPC            ; (monc3.s)
 :cont       LDA   #20
 * LISTN: A rows (the mini-assembler's one, miniasm.s).
 LISTN       PHA

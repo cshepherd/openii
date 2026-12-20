@@ -1,9 +1,11 @@
 *==============================================================================
 * cassette.s -- the work of WRITE ($FECD) and READ ($FEFD), in the internal
-* $C400 ROM, reached through HCALLX (CXTAB $1C, $1E; the entries are in
-* src/entries; READ's input routines are in cassin.s, in $C800).  The format is the reference's as measured, not a manual's
-* description (monitor.cassette.001): every access to TAPEOUT flips the
-* output, so a recording is the gaps between accesses.
+* $C400 ROM, reached through HCALLX (CXTAB $1C, $20; the entries are in
+* src/entries; READ's input routines are in cassin.s and cassedge.s, after
+* this, all three in page $C7: see cassedge.s).  The format is the
+* reference's as measured, not a manual's description (monitor.cassette.001):
+* every access to TAPEOUT flips the output, so a recording is the gaps
+* between accesses.
 *   tone:  X-1 gaps of 402 cycles (none for X = 1, 255 for X = 0), then
 *          63 x 256 of 652 (656 every 256th); READ sends 21 x 256 (answer 4).
 *          With C set at entry the X-1 gaps are 652 and there is one round

@@ -28,7 +28,7 @@ BELL_I      LDA   #CHR_BELL
 
 
 *@unit
-* OUTF (HCALLX $34: COUT1's, Y = the character) and OUTFA (FOUT80's, A =
+* OUTF (HCALLX $0A: COUT1's, Y = the character) and OUTFA (FOUT80's, A =
 * the character): the 80-column firmware's output of one character, with
 * the screen holes written in the reference's order (open.differences.003
 * answer 3): the character to $067B, the row to $05FB, the column in;
@@ -42,14 +42,8 @@ OUTF        TYA
 OUTFA       STA   R80A
             TAX
             JSR   ROWCV
-            LDA   CH                ; the column in: a CH that is not what the
-            CMP   CHSEEN            ;   firmware left there (HTAB, POKE 36),
-            BNE   :col              ;   else $057B; past the window's width,
-            LDA   COL80             ;   column 0 (text80.cursor.001, .002)
-:col        CMP   WNDWDTH
-            BCC   :ok
-            LDA   #$00
-:ok         STA   CH
+            JSR   COLIN80           ; WRAP80's choice, internal ROM visible
+            STA   CH
             TXA
             JSR   OUT80A
             PHP
@@ -146,9 +140,7 @@ PRERR_I     PHX
 *@unit
 * PUTMSG: COUT the zero-terminated message at MSGS+Y (moncx.s XPUTMSG).
 PUTMSG      LDX   #$14
-            JMP   HCALLX
-
-*@unit
+            DB    $2C               ; BIT $16A2 skips PRREGS selection
 * PRREGS: the BRK report's registers, "A=.. X=.. Y=.. P=.. S=.." from the
 * register save area, and A3 := that area (monmsg.s XREGS).
 PRREGS      LDX   #$16
@@ -380,7 +372,7 @@ GETLNX      JSR   RDCHAR_I
             BEQ   GLPICK
 GLSTOR      STA   INBUF,X
             CMP   #CHR_CR
-            BEQ   GLDONE
+            BEQ   CROUT1_I          ; CR goes straight to the clear and return
             JSR   COUT              ; every other key is echoed, then acted on
             BRA   GLREST
 * CROUT1 ($FD8B): blank to the end of the line, then CROUT.
@@ -401,7 +393,6 @@ GLREST      LDA   INBUF,X           ; (the hook need not keep A)
 GLBSL       LDA   #"\"             ; ctrl-X, or the 256th character: cancel
             JSR   COUT
 GLREDO      BRA   GETLNZ_I          ; a return, then the prompt again
-GLDONE      JMP   CROUT1_I          ; the rest of the row, then Return
 * GLPICK: right arrow: the screen byte under the cursor, stored and echoed
 * as it is, so each cell keeps its video (normal, inverse or flashing;
 * monitor.getln.pick.001 answers 1-5; 80 columns: COL80's cell).

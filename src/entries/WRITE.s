@@ -4,4 +4,4 @@
             TXA
             TAY
             LDX   #$1C              ; CASSW
-            JMP   CASSGO
+            BRA   CASSGO

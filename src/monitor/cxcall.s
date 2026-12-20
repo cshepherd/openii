@@ -11,7 +11,7 @@ CXTAB       DA    CXTAB                 ; $00: none (no caller passes X = 0)
             DA    XESCAPE               ; $04: an escape key's action
             DA    HSHPC
             DA    HPOSC
-            DA    HPLOTC
+            DA    OUTF                  ; $0A: COUT1's with the 80-column firmware on (io.s)
             DA    HFILLC                ; $0C: $F3F6's fill (hgrcore.s)
             DA    INSDSC                ; $0E: $F88E's decoder (insds.s)
             DA    LISTC                 ; $10: the Monitor's L (disasm.s)
@@ -33,5 +33,4 @@ CXTAB       DA    CXTAB                 ; $00: none (no caller passes X = 0)
             DA    XINP                  ; $2C: $FE8B's hook; IN#0 keeps the firmware's input (text80.s)
             DA    HPOSN                 ; $2E: the pen's place (hgrcore.s; HDOTB in hires.s)
             DA    XRST1                 ; $30: the reset's memory (rstcx.s)
-            DA    XRST4A                ; $32: the reset's last switches (rstc1.s, rstc8.s)
-            DA    OUTF                  ; $34: COUT1's with the 80-column firmware on (io.s)
+            DA    XRST4A                ; $32: the reset's last switches (rstc8.s)

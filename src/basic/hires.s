@@ -46,10 +46,10 @@ HPOSNE      STA   HGRY
             RTS
 *@unit
 HPLOTE      STA   HGRY
-            LDA   #$0A
+            LDA   #$08              ; HPOSC, as $F411
             JSR   HPOSGO
-            LDA   (HBASL),Y
-            RTS
+            JMP   HPUTT             ; the dot: A the byte written, N and Z
+*                                     from it; X, Y (HCOLB) and C kept
 *@unit
 HPOSGO      STX   HGRX
             STY   {HGRX+$01}

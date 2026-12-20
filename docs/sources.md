@@ -20,6 +20,8 @@ in `abi/entries.json` `source` fields and in source comments.
 | OA2FS  | *Open A2 ROM Specification*, github.com/tmcintos/OpenA2FirmwareSpecification (MIT; commit dc4a7e4, v0.1.5), a clean-room prose specification of the 8-bit Apple II firmware API; approved as a source by the owner 2026-12-10, who checked it holds no ROM code or bytes (prose and tables only) | entry contracts and register effects where the manuals are silent (recorded per contract); it does not cover $FB09-$FB10 (that rule is AF-A2FS) |
 | AF-A2FS | Applefritter forum thread *Open A2 Firmware Specification*, applefritter.com/content/open-a2-firmware-specification (29 posts, Feb 2026); used: post #29 (WOZNIAC, 5 Feb 2026), a C model of ProDOS's check of $FB09-$FB10. Read for the algorithm only, through an agent told to withhold ROM byte values and not to open the thread's images, which show raw ROM bytes | the acceptance rule behind SIG_FB09 (owner's pointer, 2026-12-10); the thread disagrees on whether the check is a sum or a string compare, and says ProDOS 2.4.1 and later dropped it |
 | MSB    | Microsoft BASIC for 6502 1.1, github.com/microsoft/BASIC-M6502 (MIT) | the interpreter core, ported (`third_party/BASIC-M6502/PROVENANCE.md`) |
+| GPTREV | *OpenII ROM space review*, GPT-6.3 Astra, 2026-12-20 (zip sha256 fb368019...), made from OpenII's own source at ff6b9af, its listings, tests and contracts, and stated to hold no reference ROM data; allowed as an input by the owner 2026-12-20 | patch 01 only (owner's choice): FONE and TWOPI share the identical last coefficients of EXP's and SIN's polynomials, and HOME is dispatched directly (13 bytes in pack 1) |
+| GPTREV2 | *OpenII monitor and internal ROM review*, GPT-6.3 Astra, 2026-12-20 (zip sha256 0d6082c8...), made from OpenII's own source (ff6b9af with GPTREV's patch 01), listings, tests and contracts, and stated to hold no reference ROM material; allowed by the owner 2026-12-20 | its patch 01, less the AUXMOVE/dump comparison shared through a subroutine (12 cycles a byte for one byte): 46 bytes outside BASIC (pack 0 36 to 69 free, cx 6, c8 3); its patches 02 (7 bytes moved from the internal ROM to pack 0) and 03 (a probe) not taken |
 
 Not used, by rule: any ROM image, listing or disassembly, including the
 spec's "R only" links (CLAUDE.md). For BASIC, also never: third-party
@@ -300,8 +302,10 @@ Withheld by the lab, or left by a ruling:
 - **Stack use inside the entries** (owner, 2026-12-18: a known
   inconsistency for now; it is not certain to affect compatibility or
   what a user perceives). 41 entries have the bytes used below the return
-  address measured; 17 are equal here, 14 use more (the most: $C300 30
-  against 10, PRERR 15 against 6, $C305 14 against 5) and 10 fewer. S
+  address measured; 18 are equal here, 14 use more (the most: $C300 30
+  against 10, PRERR 15 against 6, $C305 14 against 5) and 9 fewer
+  ($FF59's became equal on 2026-12-20, when the Monitor's line input
+  went through GETLNZ in the compaction). S
   while the Monitor waits for a key at its prompt is $E4 on the reference
   and $E5 here (`monitor.oldrst.entry.001` answer 2,
   `monitor.brkdef.entry.001` answer 2): read as part of the same ruling,
@@ -372,8 +376,9 @@ answers 3 and 4); eos_game_2 is below):
   is always set, N and V clear, and no switch is touched. Not matched
   for room (2026-12-20): the bytes are shared with OUTPORT, SETVID,
   SETKBD and $FE8B, whose measured returns and the reset's 35 accesses
-  must stay, and splitting them takes about 30 bytes $F800-$FFFF does
-  not have free.
+  must stay, and splitting them takes about 30 bytes $F800-$FFFF did
+  not have free. The compaction of the same day left 69 free there; the
+  match is next.
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
 

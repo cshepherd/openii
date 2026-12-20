@@ -3,7 +3,7 @@
 *
 * Original OpenII code.  Work package A.  The reset's I/O, in order, is the
 * reference's (open.differences.001-.003); its helpers are in the internal
-* ROM (rstcx.s, rstc1.s, rstc8.s), never in $D000-$F7FF (reset.f8only.001).
+* ROM (rstcx.s, rstc8.s), never in $D000-$F7FF (reset.f8only.001).
 *
 * Interrupts and BRK are handled in the $C3/$C800 space (src/text80/c8.s),
 * where language-card RAM can never hide the handler.
@@ -37,7 +37,7 @@ RESET_I     CLD
             JSR   RSTIO             ; LORES, PAGE1, TEXT, three internal calls
             LDA   CLRAN0
             LDA   CLRAN1
-RSTSIG2     LDX   #$32              ; XRST4A (rstc1.s): AN2, AN3 on, the
+RSTSIG2     LDX   #$32              ; XRST4A (rstc8.s): AN2, AN3 on, the
 *                                     (ROMIN compares this operand too)
             JSR   HCALLX            ;   buttons, the display page; X = open-apple
             BIT   CLRROM            ; peripheral $C800 ROMs off
@@ -70,12 +70,8 @@ COLD        LDX   #$03              ; BRKV and SOFTEV ($3F0-$3F3) from
             JSR   BANNER_I
             JSR   SLOTBOOT          ; S $FD at the slot, as measured; it does
 *                                     not return (no slot: BASIC's cold start)
-* Not reached: with no bootable card SLOTBOOT goes to BASIC's cold start
-* itself, the prompt two rows under the banner (reset.cold.prompt.001
-* answer 1).  The jump stays because a unit must end with a transfer.
-* $E000 is a fixed entry, so this names nothing in $D000-$F7FF
-* (reset.f8only.001).
-            JMP   BASIC_COLD
+* SLOTBOOT never returns. Keep the signature in the unreachable tail.
+SLOTSIG     DB    $20,$00,$00,$00,$03
 
 * COLDVEC (BRKV's and SOFTEV's cold values) is after FULLWB in text40.s,
 * filling the bytes to $FB5B.
@@ -112,11 +108,6 @@ SCANNXT     LDA   LOC1
             JMP   (LOC0)            ; enter with A $20, X kept, Y $FF; N and C
 *                                     set, Z clear (reset.slotboot.001, .003)
 :none       JMP   BASIC_COLD
-
-*@unit
-* By Y - 1: $Cn01, $Cn03, $Cn05 (SLOTBOOT's; a unit of its own, to fill a
-* small gap).
-SLOTSIG     DB    $20,$00,$00,$00,$03
 
 *@unit
 * ROMBRK: a BRK executed in ROM is an unimplemented entry (the image is

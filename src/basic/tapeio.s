@@ -1,6 +1,7 @@
 *==============================================================================
-* tapeio.s -- the second record of BASIC's tape statements (tape.s), in
-* BASIC's ROM for room; the record I/O itself (TIO) is in tio.s, in $C100.
+* tapeio.s -- the second record of BASIC's tape statements (tape.s), and
+* LOAD's end, in BASIC's ROM for room; the record I/O itself (TIO) is in
+* tio.s, in $C100.
 * Run only from tape.s, through HCALLX.  Original OpenII code.
 *==============================================================================
 
@@ -23,3 +24,11 @@ TBODY       LDA   #TEMPST
             LDY   #0
             CPY   TSTMT             ; C: SAVE ($00)
             JMP   TIO               ; (tio.s, in $C100)
+
+*@unit
+* TLOADE: LOAD's end (tape.s), here for the internal ROM's room: VARTAB :=
+* A2 (A = A2L), the program's end, then FINI.
+TLOADE      STA   VARTAB
+            LDA   A2H
+            STA   {VARTAB+$01}
+            JMP   FINI

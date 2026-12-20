@@ -1,8 +1,7 @@
 *==============================================================================
-* cassin.s -- READ's byte input, in the $C3 page's internal tail after the
-* edge wait (cassedge.s); cassette.s has the rest, in $C400, which has no
-* room for it.  HCALLX switches the whole internal ROM in.
-* Original OpenII code.
+* cassin.s -- READ's byte input, in the internal $C400 ROM between
+* cassette.s, which has the rest, and the edge wait (cassedge.s).  HCALLX
+* switches the whole internal ROM in.  Original OpenII code.
 *==============================================================================
 
 * CRBYTE: a byte, most-significant bit first, a bit's two half-waves

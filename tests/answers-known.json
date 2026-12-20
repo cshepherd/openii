@@ -33,8 +33,7 @@
  },
  "monitor.oldrst.entry.001": {
   "RDCXROM": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
-  "S": "differs; left by a ruling (docs/sources.md); the figures are this tool's output",
-  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+  "S": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "monitor.prblnk.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"

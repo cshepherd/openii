@@ -60,6 +60,8 @@ BASCALC     PHA
             RTS
 
 *@unit
+*@at $F8A9
+* Preserve INITP1 at $F8AC, the destination encoded at $F399.
 * INIT ($FB2F, inline: src/entries/INIT.s) is $48 := 0, then INITLR.
 * INITLR ($FB33's target) and INITP1 ($F399's, and $FB36's tail): INIT
 * without its first steps (basic.corpus.001 answers 2, 3).
@@ -311,12 +313,14 @@ COPYROW     LDA   WNDWDTH
             PLA
 :all        TAY
 :run        DEY
-            BMI   :done
-:col        LDA   (BASL),Y
+            BMI   COPYEND
+* A page crossing here costs a cycle per taken branch during SCROLL.
+*@samepage COPYCOL COPYEND
+COPYCOL     LDA   (BASL),Y
             STA   (BAS2L),Y
             DEY
-            BPL   :col
-:done       RTS
+            BPL   COPYCOL
+COPYEND     RTS
 
 *@unit
 * COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
@@ -353,7 +357,7 @@ COUTX       PLA
             RTS
 COUTW       PHA
             TAY                     ; (HCALLX takes A)
-            LDX   #$34              ; OUTF (io.s)
+            LDX   #$0A              ; OUTF (io.s)
             JSR   HCALLX
             BRA   COUTX
 
@@ -362,9 +366,8 @@ COUTW       PHA
 * A = the new CH, N and C from comparing it with WNDWDTH; X and Y kept
 * (basic.corpus.035 answer 3).  Nine bytes, so that its RTS is $FBFC,
 * which returns at once (basic.corpus.006 answer 2), and STOADV follows on
-* $FBFD.  The unit starts at $FBF0 with the way to NEWLINE.
-ADVNL       JMP   NEWLINE           ; $FBF0
-            DS    1                 ; $FBF3
+* $FBFD.  The unit starts at $FBF1 with the way to NEWLINE.
+ADVNL       JMP   NEWLINE           ; $FBF1
 ADVANCE     INC   CH
             LDA   CH
             CMP   WNDWDTH
@@ -380,10 +383,9 @@ ADVRTS      RTS                     ; $FBFC
 * 40-column display's alone: COUT1 sends the 80-column display's to the
 * firmware, having read RD80VID already.
 STOADV      TAY
+            BPL   PUTRAW            ; low screen codes
             CMP   #$A0
-            BCS   PUTRAW
-            CMP   #$80
-            BCS   STOCTL
+            BCC   STOCTL            ; only $80-$9F
 * PUTRAW: screen code A at the cursor, then advance.
 PUTRAW      LDY   CH
             STA   (BASL),Y
@@ -391,7 +393,7 @@ PUTRAW      LDY   CH
 STOCTL      JMP   PUTCTRL
 
 *@unit
-PUTCTRL     ORA   #$80
+PUTCTRL                             ; STOADV passes only $80-$9F here
             CMP   #CHR_CR
             BEQ   NEWLINE
             CMP   #CHR_LF

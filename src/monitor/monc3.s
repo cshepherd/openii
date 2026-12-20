@@ -1,8 +1,8 @@
 *==============================================================================
 * monc3.s -- more of the Monitor in the internal ROM, here in the $C3 page's
 * free tail (moncx.s has the rest): the command handler dispatch, the number
-* parser and the mode-setting handlers.  Only the Monitor's own command loop
-* comes here.  Original OpenII code.
+* parser, the mode-setting handlers and A2TOPC (L, '!').  Reached only
+* through HCALLX.  Original OpenII code.
 *==============================================================================
 
 * CXCMD: command handler Y (twice its CMDCHARS index, moncx.s, below
@@ -29,7 +29,7 @@ ICMDPRIN    DA    CXPRIN,CXPRIN               ; ctrl-P ($12) ctrl-K ($14) (moncx
 * GETHEX, $FFA7) first sets A2 to $0000, so it is written with no digit too.
 MGETNUM0    STZ   A2L
             STZ   A2H
-MGETNUM     LDX   #0
+MGETNUM     LDX   #$FF              ; X: the digits so far, less one
 :digit      LDA   INBUF,Y
             EOR   #$B0              ; "0"-"9": 0-9
             CMP   #$0A
@@ -38,7 +38,7 @@ MGETNUM     LDX   #0
             ADC   #$88              ; (C set) "A"-"F": $FA-$FF, the nibble
             CMP   #$FA              ;   low; nothing else reaches $FA-$FF
             BCC   :end
-:dec        CPX   #0
+:dec        INX                     ; the first digit clears A2
             BNE   :shift
             STZ   A2L
             STZ   A2H
@@ -52,10 +52,18 @@ MGETNUM     LDX   #0
             ROL   A2L
             ROL   A2H
             BRA   :bit
-:next       INX
-            INY
+:next       INY
             BRA   :digit
-:end        CPX   #1
+:end        INX                     ; X: the digits
+            CPX   #1
+            RTS
+
+* A2TOPC: PCL/PCH := A2: the address L lists from (LISTC, disasm.s) and
+* the mini-assembler's "addr:" (MINIC, miniasm.s).  Keeps X, Y and C.
+A2TOPC      LDA   A2L
+            STA   PCL
+            LDA   A2H
+            STA   PCH
             RTS
 
 * ---- the mode-setting handlers: in A = MODE, C = a number came first -----

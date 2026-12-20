@@ -33,8 +33,7 @@
       "end": "C3FF",
       "modules": [
         "src/text80/c3page.s",
-        "src/monitor/monc3.s",
-        "src/monitor/cassedge.s"
+        "src/monitor/monc3.s"
       ]
     },
     {
@@ -60,9 +59,9 @@
         "src/basic/tape.s",
         "src/basic/tio.s",
         "src/monitor/search.s",
-        "src/reset/rstc1.s"
+        "src/reset/rstcx.s"
       ],
-      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s) and the Monitor's S (search.s), through HCALLX"
+      "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s), the Monitor's S (search.s) and the reset's first internal call (rstcx.s), through HCALLX"
     },
     {
       "name": "cx",
@@ -73,12 +72,12 @@
         "src/monitor/insds.s",
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
+        "src/monitor/cxcall.s",
         "src/monitor/cassette.s",
         "src/monitor/cassin.s",
-        "src/reset/rstcx.s",
-        "src/monitor/cxcall.s"
+        "src/monitor/cassedge.s"
       ],
-      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), and the cassette (cassette.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"
+      "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), and the cassette (cassette.s, cassin.s, cassedge.s), also through HCALLX; HCALLX's dispatch (cxcall.s).  The cassette's modules come last, all in page $C7: their timed loops' branches must not cross a page"
     }
   ],
   "standalone": {

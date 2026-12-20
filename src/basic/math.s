@@ -264,11 +264,6 @@ SHFTRT      CLC                          ; CLEAR OUTPUT OF FACOV.
 * LN(F*2^N)=(N+LOG2(F))*LN(2)
 * AN APPROXIMATION POLYNOMIAL IS USED TO CALCULATE LOG2(F).
 * CONSTANTS USED BY LOG:
-FONE        DB    $81                    ; 1.0
-            DB    $00
-            DB    $00
-            DB    $00
-            DB    $00
 LOGCN2      DB    $03                    ; DEGREE-1
             DB    $7F                    ; .43425594188
             DB    $5E
@@ -1285,7 +1280,7 @@ EXPCON      DB    $07                    ; DEGREE-1
             DB    $72
             DB    $18
             DB    $10
-            DB    $81                    ; 1.0
+FONE        DB    $81                    ; OpenII: share EXP polynomial constant 1.0
             DB    $00
             DB    $00
             DB    $00
@@ -1507,12 +1502,6 @@ PI2         DB    $81                    ; PI/2
             DB    {$DB-ADDPRC}
             DB    $A2
 *@unit
-TWOPI       DB    $83                    ; 2*PI.
-            DB    $49
-            DB    $0F
-            DB    {$DB-ADDPRC}
-            DB    $A2
-*@unit
 FR4         DB    $7F                    ; 1/4
             DB    $00
             DB    $00
@@ -1545,7 +1534,7 @@ SINCON      DB    $05                    ; DEGREE-1.
             DB    $5D
             DB    $E7
             DB    $28
-            DB    $83                    ; 6.2831853070
+TWOPI       DB    $83                    ; OpenII: share SIN polynomial coefficient 2*PI
             DB    $49
             DB    $0F
             DB    $DA

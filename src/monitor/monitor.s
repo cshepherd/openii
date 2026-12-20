@@ -97,9 +97,7 @@ GETHEX      LDX   #$26              ; MGETNUM0 (cxcall.s): C = a digit came
             ROL
             TAX
             RTS
-MONLINE     JSR   CROUT_I           ; also at column 0: a blank row after
-*                                     each line (basic.hgr.cursor.001 answer 3)
-            JSR   GETLN
+MONLINE     JSR   GETLNZ            ; CROUT then GETLN, even at column 0
             BRA   MONRUN
 MONBAD      JSR   BELL_I
             BRA   MONPR
@@ -139,28 +137,20 @@ GOCALL      JSR   IOREST_I
             JMP   (A1L)
 
 *@unit
-* CMD_LIST: L lists 20 instructions from the address typed, or after the
-* last listed (PCL/PCH, monitor.list.disasm.001 answer 4): LISTC,
-* disasm.s, takes C and the address.
-CMD_LIST    LDX   #$10
-CMDHC       JMP   HCALLX
-* S: the search, SRCHC (search.s), through HCALLX: it takes Y (the mode)
-* and C.
-CMD_SRCH    LDX   #$1E
-            BRA   CMDHC
-
-*@unit
 * INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on
 * return (monitor.f88e.insds.001).
 * $F893 (INSRTS) is called by three Tangled Tales data disks, which use
 * nothing it returns: any routine there that returns serves them
 * (basic.corpus.019 answer 3).  It is an RTS, which INSLEN steps over as
-* the operand of a BIT ($6060, in RAM: read and ignored).
+* the operand of BIT $60. The next two BITs skip the L and S selectors.
 INSLEN_I    STA   INSOP
             LDX   #$0E
-            DB    $2C               ; BIT abs: the next two bytes
+            DB    $24               ; BIT zp: the next byte
 INSRTS      RTS                     ; $F893
-            DB    $60
+            DB    $2C               ; BIT $10A2
+CMD_LIST    LDX   #$10              ; LISTC, carry selects the typed address
+            DB    $2C               ; BIT $1EA2, carry and Y kept
+CMD_SRCH    LDX   #$1E              ; SRCHC
             JMP   HCALLX
 
 

@@ -12,8 +12,9 @@
 * ROM stays visible throughout.
 *==============================================================================
 
-* HPOSC ($F411's core): position the pen's dot; HTMP := HCOLOR's pattern
-* for its column.  HPLOTC ($F457's): the same, then plot it in that pattern.
+* HPOSC ($F411's core, and $F457's, which then plots with HPUTT in
+* hires.s): position the pen's dot; HTMP := HCOLOR's pattern for its
+* column.
 * HPOSN: HBASL/H, HCOLB and HMASK for the pen (HGRX, HGRY), on page HPAG;
 * X = x mod 7 (HDOTB in hires.s through HCALLX, $2E).  In pack 1 until
 * 2026-12-19, for room here.
@@ -55,8 +56,6 @@ HPOSN       LDA   HGRY
             STA   HMASK
             RTS
 
-HPLOTC      JSR   HPOSC
-            JMP   HPUTT
 HPOSC       JSR   HPOSN
             BRA   HCOLG             ; (HSHPC's end, below)
 

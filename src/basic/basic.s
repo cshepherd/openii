@@ -575,7 +575,7 @@ STMDSP      DA    {END-$01}
             DA    {DRAWS-$01}
             DA    {XDRAWS-$01}
             DA    {HTABS-$01}
-            DA    {HOMES-$01}
+            DA    {HOME-$01}               ; OpenII: dispatch directly
             DA    {ROTS-$01}
             DA    {SCALES-$01}
             DA    {SHLDST-$01}

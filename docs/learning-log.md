@@ -4,6 +4,62 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — room from two outside reviews (GPTREV, GPTREV2)
+
+- The owner allowed two reviews by GPT-6.3 Astra as inputs, both made
+  from OpenII's own source, listings, tests and contracts. From the first
+  (BASIC), only patch 01 was taken: FONE and TWOPI are the last
+  coefficients of EXP's and SIN's polynomials, byte for byte, and HOME is
+  dispatched directly. 13 bytes, pack 1 51 to 64 free. Its other patches
+  were not taken: a tail call that makes the stack shallower at the input
+  hook, error text packed at 5 bits (about 24,000 cycles more a message,
+  and it relies on X and $5E surviving the output hook), and loops over
+  the floating-point stack (arithmetic 1-2% slower).
+- From the second (Monitor and internal ROM), its patch 01 less one
+  change: 46 bytes, pack 0 36 to 69 free, cx 0 to 6, c8 0 to 3. The
+  build reproduced the review's image hash before the change was taken
+  out. Taken out: AUXMOVE and the dump sharing their end test through a
+  subroutine, 12 cycles on every byte AUXMOVE copies, for 1 byte.
+- What the 46 bytes are: the 80-column wrapper and OUTF share the column
+  choice (COLIN80, c8), and the wrapper writes A' into the caller's slot
+  at once, a byte less on the stack while it runs; INSLEN, L and S share
+  one dispatch through BIT skips (RAM reads only; $F893 is still an
+  RTS); PUTMSG and PRREGS share theirs; GETLN's Return goes straight to
+  CROUT1; the Monitor's line input is GETLNZ; STOADV sorts by TAY's sign
+  and PUTCTRL drops a redundant ORA; the slot signature fills the bytes
+  after the cold start's JSR SLOTBOOT, which never returns; L and the
+  mini-assembler share A2TOPC; the banner is drawn by its length, with no
+  terminator; the mini-assembler keeps the CR's column in A4H (OpenII's
+  scratch) in place of rescanning, and reuses X. COPYROW's loop is held
+  to one page (`*@samepage`): an earlier repack put it across a page and
+  the 40-column scroll ran past its limit. INITLR is pinned at $F8A9.
+- Not taken: moving REGNAMES and HMTAB into the internal ROM (it trades
+  7 internal bytes for 7 in pack 0, and the internal ROM is now the
+  tighter), and a probe unit.
+- Merged with our own pass over the internal ROM (an agent's, from
+  ff6b9af; three-way, the overlaps resolved by hand: both had found
+  C80GO/C80A and A2TOPC, which now lives once, in monc3.s). Its own
+  savings: XFER ends in an RTI on each path; HOMECUR falls into PCR;
+  IN80K sets M80's bit through PGOTO; MGETNUM counts from $FF; HPLOT's
+  plot is HPUTT's, after HCALLX, so HPLOTC and its CXTAB slot go (OUTF
+  takes slot $0A); the reset's window comes from WIN; LOAD's tail is in
+  tapeio.s (pack 1); rstc1.s is merged into rstc8.s; PREAD80's and
+  FOUT80's bodies sit in the $C3 page in place of jumps; the interrupt
+  entries jump straight to MSTATE and RESTATE; cassedge.s, rstcx.s and
+  cxcall.s moved so that the cassette code lies in page $C7. Three
+  comments that were wrong are mended (READ's CXTAB number, HCALLX $30,
+  where tapeio.s is).
+- Altogether, from 16,033 bytes used to 15,951: pack 0 69 free, pack 1
+  55, c1 6, c3 0, cx 8, c8 38.
+- A bug found on the way and fixed: the Monitor's ctrl-E began its fresh
+  line through pack 0's NEWOUT, with the internal ROM in, so with output
+  on a card (PR#1) and the cursor mid-line the carriage return ran the
+  internal ROM at $C1xx in place of the card's firmware. It goes through
+  XNEWOUT now; a test (OpenII's own) watches RDCXROM at every output call.
+- Not checked by the build yet: the cassette timing loops and HFILLC must
+  not have a branch cross a page (an extra cycle); an intermediate
+  layout did, and a script found it. `*@samepage` covers pack units only.
+
 ## 2026-12-20 — open.differences.004: measured, three points held for room
 
 - Imported after one revision: the lab's first version quoted a

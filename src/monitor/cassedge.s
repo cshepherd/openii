@@ -1,7 +1,9 @@
 *==============================================================================
-* cassedge.s -- READ's edge wait, in the $C3 page's free tail of the internal
-* ROM (see cassette.s, cassin.s; HCALLX switches the whole internal ROM in).
-* Original OpenII code.
+* cassedge.s -- READ's edge wait, in the internal $C400 ROM after cassin.s
+* (see cassette.s; HCALLX switches the whole internal ROM in).  CEDGE's
+* loop is counted in cycles: the three cassette modules end the region, all
+* in page $C7, so that no branch of theirs crosses a page (a crossing taken
+* branch costs a cycle more).  Original OpenII code.
 *==============================================================================
 
 * CFIRST: wait for the input to change from what it is now; CASSLVL is

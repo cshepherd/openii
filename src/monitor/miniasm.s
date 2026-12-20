@@ -41,10 +41,7 @@ MINIC       LDY   #0
             LDA   INBUF,Y
             CMP   #":"
             BNE   :err0
-            LDA   A2L
-            STA   PCL
-            LDA   A2H
-            STA   PCH
+            JSR   A2TOPC            ; (monc3.s)
             INY
 :ins        JSR   MSKIP
             BEQ   :cy               ; no mnemonic
@@ -59,10 +56,10 @@ MINIC       LDY   #0
             DEX
             BNE   :up
             STY   A4L
-            LDX   #$FF
+            DEX                     ; $FF after the three-letter loop, MSKIP keeps X
             JSR   MSKIP             ; the operand
             BEQ   :imp              ; none
-            LDX   #0
+            INX                     ; no prefix yet
             CMP   #"#"
             BEQ   :p
             CMP   #"("
@@ -109,7 +106,7 @@ MINIC       LDY   #0
             BRA   :sf
 :end        JSR   MSKIP
             BNE   :nx
-            STA   A4H               ; a form fits
+            STY   A4H               ; a form fits. Remember the CR column.
             JSR   MNOF              ; X: its mnemonic's text
             LDY   A1L
 :mc         LDA   MNTXT,X
@@ -128,15 +125,12 @@ MINIC       LDY   #0
             BEQ   :st
 :nx         INC   A1H
             BNE   :op
-            LDY   A3L               ; none fitted
+            LDY   A3L               ; no form: after the number
             LDA   A4H
-            BEQ   :cy               ; no form: after the number
-            DEY                     ; else the last character: the one
-:sc         LDA   INBUF+1,Y         ;   before the CR
-            CMP   #CHR_CR
             BEQ   :cy
-            INY
-            BRA   :sc
+            TAY                     ; matching form: just before its CR
+            DEY
+            BRA   :cy
 :rel        CLC                     ; the offset: target - PC - 2
             LDA   A2L
             SBC   PCL

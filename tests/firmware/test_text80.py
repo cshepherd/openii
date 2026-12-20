@@ -86,7 +86,7 @@ class TestC3Page(unittest.TestCase):
     @openii_only("the layout of OpenII's $C800 code")
     def test_c8_code_ends_before_cfff(self):
         m = Machine()
-        for n in ("WRAP80", "IRQ80", "IRQEXIT", "AUXMOVE_I", "XFER_I", "RESTATE", "STDSTATE"):
+        for n in ("WRAP80", "MSTATE", "BRK80", "AUXMOVE_I", "XFER_I", "RESTATE", "STDSTATE"):
             self.assertTrue(0xC800 <= m.internal(n) < 0xCFFF, n)
         self.assertEqual(m.bus.rom[0xCFFF - 0xC000], 0x00, "$CFFF is fill: nothing lives there")
 

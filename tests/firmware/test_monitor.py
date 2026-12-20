@@ -162,6 +162,20 @@ class TestGoAndRegisters(unittest.TestCase):
         type_line(self.m, ":11 22")
         self.assertEqual(self.m.peek(SAVEA, 2), b"\x11\x22")
 
+    @openii_only("the output hook must see the slot ROMs, as a card's "
+                 "firmware needs; not reference-measured")
+    def test_ctrl_e_prints_with_the_slot_roms_in(self):
+        # The output hook: OR RDCXROM's bit 7 into $0370, then COUT1.  After
+        # "300" the cursor is mid-line, so ctrl-E prints a carriage return
+        # first: a card's hook (PR#1) is only reachable with INTCXROM off.
+        self.m.poke(0x0360, [0x48, 0xAD, 0x15, 0xC0, 0x29, 0x80, 0x0D, 0x70, 0x03,
+                             0x8D, 0x70, 0x03, 0x68, 0x4C, 0xF0, 0xFD])
+        self.m.poke(0x0370, [0x00])
+        self.m.poke(0x36, [0x60, 0x03])
+        type_line(self.m, b"300 \x05")
+        self.assertIn("A=", " ".join(lines(self.m)), "the registers were shown")
+        self.assertEqual(self.m.peek(0x0370)[0], 0x00, "INTCXROM on at an output call")
+
     def test_go_passes_saved_registers(self):
         self.m.poke(SAVEA, [0x33, 0x44, 0x55, 0x00])
         type_line(self.m, "300:8D 10 03 8E 11 03 8C 12 03 60")

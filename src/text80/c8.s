@@ -30,13 +30,9 @@ WRAP80      PHA                     ; the function code
             STY   R80A
             CPX   #F_ESC*2          ; escape mode does not look at CH
             BEQ   :pin
-            LDA   CH
-            CMP   CHSEEN
-            BNE   :col
-:pin        LDA   COL80             ; Pascal: the column is COL80's
-:col        CMP   WNDWDTH
-            BCC   :set
-            LDA   #$00
+            JSR   COLIN80
+            BRA   :set
+:pin        JSR   PINCOL80
 :set        TAY                     ; Y: the column, for the key waits
             BIT   RD80VID           ; (40 columns: COL80 waits for the column
             BPL   :ch               ;   out; $057B 0 beside CH 1 at the prompt
@@ -46,12 +42,12 @@ WRAP80      PHA                     ; the function code
             STA   CH
 :wait       PLA
             JSR   :call
-            PHP                     ; stack: X', A', P', CH as it came,
-            PHA                     ;   language-card code, Y, X, code, A
+            PHP                     ; X', P', CH, LC code, Y, X, code, A
             PHX
-            TXA                     ; X'
-            TSX                     ; (X is pulled below)
-            LDY   $0108,X           ; the function code (C: still the call's)
+            TSX
+            STA   $0108,X           ; replace caller's A now
+            LDA   $0101,X           ; X' for escape classification
+            LDY   $0107,X
             DEY
             BNE   :sync
             BIT   M80               ; F_IN with the firmware off (b7 of $04FB):
@@ -68,28 +64,24 @@ WRAP80      PHA                     ; the function code
             CMP   #2                ; ESC 4, ESC 8 (X' 0, 1): CH is the
             BCC   :back             ;   column, CHSEEN is left
             BEQ   :std              ; ESC ctrl-Q, acted on: a key goes back
-            LDA   $0104,X           ; any other end of escape mode: CHSEEN
-            STA   CHSEEN            ;   takes the CH that came
-:old        LDA   $0104,X           ; CH as it came
+            LDA   $0103,X           ; original CH to both locations
+            STA   CHSEEN
+:old        LDA   $0103,X
             STA   CH
             BRA   :back
-:key        LDA   $0102,X           ; the key.  ESC: escape mode follows
+:key        LDA   $0108,X
             CMP   #CHR_ESC
             BEQ   :old
 :std        BIT   RD80VID
             BPL   :keep             ; 40 columns: CH keeps the column
             STZ   CH
-:keep       TYA                     ; (the code less 2)
-            BMI   :pout
-            LDA   CH                ; BASIC: CHSEEN
+:keep       CPY   #$80              ; Pascal only (Y is function code less two)
+            BCS   :pout
+            LDA   CH
             STA   CHSEEN
             BRA   :back
-:pout       LDA   $0101,X           ; Pascal: X' replaces the caller's X
-            STA   $0107,X
-:back       LDA   $0102,X           ; A' replaces the caller's A
-            STA   $0109,X
-            PLX
-            PLA
+:pout       STA   $0106,X           ; X' still in A
+:back       PLX
             PLP                     ; the call's C
             PLA                     ; (CH as it came)
             PLA                     ; the language-card code (keeps C)
@@ -132,6 +124,16 @@ WRAP80      PHA                     ; the function code
 * wait, which is as output ends ($047B 1 after it: text80.quit.001 answer 1):
 * CH 0 on the 80-column display, the column on a 40-column one, CHSEEN the
 * same.
+
+* Shared with OUTFA, reached only while the internal ROM is visible.
+COLIN80     LDA   CH
+            CMP   CHSEEN
+            BNE   LIMIT80
+PINCOL80    LDA   COL80
+LIMIT80     CMP   WNDWDTH
+            BCC   :ok
+            LDA   #0
+:ok         RTS
 
 * ROMIN: MSLOT := $C3, this space's owner, for interrupts and for cards
 * (TRM87 p.134); then, for a BASIC call (C clear), nothing more when
@@ -179,13 +181,10 @@ ROMOUT      TAX
             ERR   LCRAMWBK1-LCRAMWBK2-8
 
 * ---- interrupts ---------------------------------------------------------------
-* Frame on the interrupted stack after IRQ80's pushes (S = frame base):
-*   $0101 Y, $0102 X, $0103 A, $0104 P, $0105 PCL, $0106 PCH.
+* Frame on the interrupted stack after IRQ3's pushes (c3page.s; S = frame
+* base):  $0101 Y, $0102 X, $0103 A, $0104 P, $0105 PCL, $0106 PCH.
 
-IRQ80       PHA
-            PHX
-            PHY
-* MSTATE (inline): A <- the memory state, encoded as TRM87 Table 6-10.
+* MSTATE (from IRQ3): A <- the memory state, encoded as TRM87 Table 6-10.
 MSTATE      LDA   RDALTZP           ; bit 7 (the rest of the byte is the
             AND   #$80              ;   keyboard's)
             BIT   RD80STORE
@@ -248,10 +247,8 @@ STDSTATE    TYA
             PHP
             JMP   (IRQLOC)
 
-* IRQEXIT: from IRQRET3.  Restore the memory state and return.
-IRQEXIT     PLY
-* RESTATE (inline): undo STDSTATE (Y = memory state), all but the zero
-* page/stack.
+* RESTATE (from IRQRET3, c3page.s, which pulls the memory state into Y):
+* undo STDSTATE (Y = memory state), all but the zero page/stack; return.
 RESTATE     TYA
             LSR
             BCC   :lc
@@ -285,8 +282,8 @@ RESTATE     TYA
             RTI
 
 * BRK80: X = frame base, Y = memory state, the main stack in use, the
-* standard state (IRQ80).  Save the break where the manual says (Table
-* 6-9), then report a BRK in ROM or go through BRKV ($3F0).
+* standard state (MSTATE, STDSTATE).  Save the break where the manual says
+* (Table 6-9), then report a BRK in ROM or go through BRKV ($3F0).
 BRK80       STY   MEMST
             INX                     ; the frame's first byte, while copying
             STX   SAVES
@@ -381,11 +378,11 @@ XFER_I
             LDA   XFERADL
             STA   $0104,X
             PLX
-            BCC   :main
+            PLA                     ; (the new stack: RAMRD and RAMWRT do not
+            BCC   :main             ;   move page 1; RTI sets the flags)
             STA   RDAUXRAM
             STA   WRAUXRAM
-            BRA   :go
+            RTI
 :main       STA   RDMAINRAM
             STA   WRMAINRAM
-:go         PLA
             RTI

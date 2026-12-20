@@ -146,7 +146,8 @@ SET80R      BIT   RD80VID
 ON80        STA   SET80STORE
             STA   SET80COL
             LDA   #80
-* WIN: a full window A columns wide.
+* WIN: a full window A columns wide.  Returns A = 24; keeps X, Y and C
+* (also the reset's, XRST1 in rstcx.s).
 WIN         STA   WNDWDTH
             STZ   WNDLFT
             STZ   WNDTOP
@@ -171,24 +172,7 @@ QUIT80      LDA   #$F7
 
 * ---- output (BASICOUT) -------------------------------------------------------
 
-* FOUT80: $C307's output: MSLOT and, when the card does not hold OpenII's
-* $F800-$FFFF, the ROM in (ROMIN); the character through OUTFA (io.s), as
-* COUT1's goes with the firmware on; the language card back.  Returns A
-* with N and Z from it, C and V as the character's action left them, X and
-* Y kept.  The caller's A is on the stack.
-FOUT80      PHX
-            PHY
-            TAX                     ; (ROMIN keeps X)
-            JSR   ROMIN
-            PHA                     ; stack: LC code, Y, X, A
-            TXA
-            JSR   OUTFA
-            PLA                     ; the LC code
-            JSR   ROMOUT            ; (keeps C and V)
-            PLY
-            PLX
-            PLA                     ; the caller's A: N and Z from it
-            RTS
+* (FOUT80, $C307's output, is in the $C3 page: c3page.s.)
 
 * INIT80: the $C300 entry (PR#3 / IN#3, or a program's JSR $C300).  Turns the
 * firmware on, then does what the call was for: input if KSW pointed at
@@ -227,8 +211,8 @@ IN80        BIT   M80               ; the firmware off (b7 of $04FB set: PR#0
 * (text80.basicin.entry.001 answer 3).  The next output clears it (OUT80S,
 * FOUT80).  Until then it tells RDCHAR that the firmware read the key,
 * whatever the input hook points at (ESCKEY, text40.s).
-IN80K       LDA   #$08
-            TSB   M80
+IN80K       JSR   PGOTO             ; b3 set: PGOTO's $08 (below; its BIT
+*                                       reads $10A9, RAM), then M80SET
             JSR   KIN80             ; ESC too: escape mode is RDCHAR's
             SEC                     ;   (text80.esc.end.001 answer 1); C set
             RTS                     ;   (text80.basicin.entry.001 answer 2)
@@ -261,8 +245,8 @@ OUT80A      ORA   #$80
             BIT   M80
             SEC                     ; (the callers keep A; C stays 1)
             BNE   :none
-:act        TXA                     ; the action, then the column and row
-            JSR   C80A              ;   out (open.differences.003 answer 3:
+:act        JSR   C80GO             ; the action, then the column and row
+*                                     out (open.differences.003 answer 3:
             JMP   HOLES             ;   a return's $057B 0, $05FB CV + 1)
 C80GO       TXA
 C80A        ASL
@@ -390,10 +374,7 @@ CR80        LDA   KBD
 * (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
 * the M80 bits: M80SET, M80CLR below)
 
-* HOMECUR: the firmware's ctrl-Y, the cursor to the window's top left.
-HOMECUR     STZ   CH
-            LDA   WNDTOP
-            JMP   TABV
+* (HOMECUR, ctrl-Y, is with PCR below.)
 
 * ---- input (BASICIN) ---------------------------------------------------------
 
@@ -488,8 +469,7 @@ ESCFIND     CMP   E80CHARS,X
             TXA                     ; 8-19, the moves: entry 15 + X mod 4
             AND   #$03
             ADC   #14               ; (C set)
-:go         TAX
-            JSR   C80GO
+:go         JSR   C80A              ; dispatch the action in A directly
             PLX
             CPX   #E80STAY          ; C=1: a cursor move, escape mode stays
             RTS
@@ -532,16 +512,7 @@ PINIT80     LDA   #$91              ; Pascal, the cursor off (not on the
             LDA   #$05              ; shows it and leaves $81, $32 $FF; A
             BRA   PWRITE80          ;   $00, X $00, C and Z set, V clear
 
-* PREAD (from PREAD3 in the $C3 page, not through WRAP80): a key, bit 7
-* clear, X $00; N and Z from the key; V, C and Y as the caller had them
-* (basic.corpus.014 answer 7).  The strobe is cleared by a write: a BIT
-* would change V.  (Pascal's status is whole in the $C3 page: PSTAT3.)
-PREAD80     LDX   #0
-:wait       LDA   KBD
-            BPL   :wait
-            STA   KBDSTRB
-            AND   #$7F
-            RTS
+* (Pascal's read and status are whole in the $C3 page: PREAD3, PSTAT3.)
 
 * PWRITE: A through the Pascal screen rules; normal or inverse is bit 2 of
 * $04FB, never $32's own value.  Init and write return A $00,
@@ -565,6 +536,11 @@ PDONE       LDA   #0
             RTS                     ;   bit 6 is the keyboard latch's
 
 
+* HOMECUR: the firmware's ctrl-Y, the cursor to the window's top left:
+* the row (TABV keeps X and Y and never looks at CH), then PCR's column 0
+* (STZ keeps TABV's A and flags).  PCR: Pascal's return, column 0.
+HOMECUR     LDA   WNDTOP
+            JSR   TABV
 PCR         STZ   CH
             RTS
 * M80's bits on (M80SET) and off (M80CLR); BRA keeps the flags.

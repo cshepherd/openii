@@ -10,9 +10,8 @@
 * with C=0 (output).
 C3MAIN      PHA
             BVS   :init
-            BCS   :in
-            JMP   FOUT80            ; output: its own path (text80.s)
-:in         LDA   #F_IN
+            BCC   FOUT80            ; output: its own path (below)
+            LDA   #F_IN
             DB    $2C               ; (skips the LDA: BIT $04A9, RAM; input
 :init       LDA   #F_INIT           ;   ends with V clear)
 C3WRAP      JMP   WRAP80
@@ -64,16 +63,49 @@ PSTAT3      TAX
 :no         CLC
             RTS
 
-PREAD3      JMP   PREAD80           ; (text80.s)
+* PREAD3: a key, bit 7 clear, X $00; N and Z from the key; V, C and Y as
+* the caller had them (basic.corpus.014 answer 7).  The strobe is cleared
+* by a write: a BIT would change V.
+PREAD3      LDX   #0
+:wait       LDA   KBD
+            BPL   :wait
+            STA   KBDSTRB
+            AND   #$7F
+            RTS
+
+* FOUT80: $C307's output (C3MAIN, the caller's A on the stack): MSLOT and,
+* when the card does not hold OpenII's $F800-$FFFF, the ROM in (ROMIN,
+* c8.s); the character through OUTFA (io.s), as COUT1's goes with the
+* firmware on; the language card back.  Returns A with N and Z from it, C
+* and V as the character's action left them, X and Y kept.
+FOUT80      PHX
+            PHY
+            TAX                     ; (ROMIN keeps X)
+            JSR   ROMIN
+            PHA                     ; stack: LC code, Y, X, A
+            TXA
+            JSR   OUTFA
+            PLA                     ; the LC code
+            JSR   ROMOUT            ; (keeps C and V)
+            PLY
+            PLX
+            PLA                     ; the caller's A: N and Z from it
+            RTS
 
 * IRQ3: the CPU's IRQ/BRK vector.  The enhanced IIe's vector points into the
 * $C3 page (TRM87 p.156) because programs copy $FFFE into language-card RAM
-* (p.151): the handler must live where that RAM never reaches.
-IRQ3        JMP   IRQ80
+* (p.151): the handler must live where that RAM never reaches.  The frame's
+* first three pushes here, then MSTATE (c8.s).
+IRQ3        PHA
+            PHX
+            PHY
+            JMP   MSTATE
 
 * IRQRET3: where the user's handler's RTI comes back to.  Here, not in the
-* $C800 space, because the user's handler may have released $C800.
-IRQRET3     JMP   IRQEXIT
+* $C800 space, because the user's handler may have released $C800.  The
+* memory state from the main stack, then RESTATE (c8.s).
+IRQRET3     PLY
+            JMP   RESTATE
 
 * NMI3: the CPU's NMI vector, through page 3 (same reasoning as IRQ3).
 NMI3        JMP   NMIJMP

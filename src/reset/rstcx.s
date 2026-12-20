@@ -1,5 +1,6 @@
 *==============================================================================
-* rstcx.s -- the reset's first internal call, in the $C400 ROM (HCALLX $32).
+* rstcx.s -- the reset's first internal call (HCALLX $30), in the internal
+* ROM ($C100 now, for the room; the name is from its first place, $C400).
 * Original OpenII code.
 *==============================================================================
 
@@ -11,12 +12,8 @@ XRST1       LDA   #$FF
             STA   INVFLG
             STA   M80
             STZ   SAVEP
-            STZ   WNDTOP
-            STZ   WNDLFT
-            LDA   #40
-            STA   WNDWDTH
-            LDA   #24
-            STA   WNDBTM
+            LDA   #40               ; the window (WIN, text80.s, in the $C800
+            JSR   WIN               ;   ROM: HCALLX has it all in); A = 24
             DEC
             STA   CV
             JMP   BASCALW

@@ -21,8 +21,8 @@
 *
 * BASIC's routines are called here with the internal ROM in: none does I/O.
 * ?OUT OF MEMORY goes through ERROR, and LOAD ends in FINI: both put the
-* slots' ROMs back first.  The records themselves are in tapeio.s, in the
-* $C800 ROM, for room.
+* slots' ROMs back first.  The second record and LOAD's end are in
+* tapeio.s, in BASIC's ROM, for room.
 *==============================================================================
 
 TSTMT       EQU   A4L               ; the statement: bit 7 read, bit 6 SHLOAD, bit 0 an array
@@ -64,10 +64,7 @@ TAPEC       STY   TSTMT
             STA   RUNFLG
             JSR   TBODY
             LDA   A2L
-            STA   VARTAB
-            LDA   A2H
-            STA   {VARTAB+$01}
-            JMP   FINI
+            JMP   TLOADE            ; (tapeio.s: VARTAB := A2, then FINI)
 
 * STORE and RECALL: the array TFIND found (LOWTR, ARYPNT).  C is set (LSR).
 TARRAY      BNE   TRECALL           ; (LSR's A: $40 RECALL, $00 STORE)

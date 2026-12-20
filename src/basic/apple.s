@@ -319,9 +319,6 @@ TABV23      LDA   #23
             JMP   TABV              ; and the cursor on the last line
 
 *@unit
-HOMES       JMP   HOME
-
-*@unit
 * NORMAL, INVERSE, FLASH: INVFLG $FF, $3F, $7F (basic.text.001) and $F3
 * 0, 0, $40 (basic.dos.003 answer 2).
 NORMS       EQU   DOSNRM            ; (the same: DOSNRM and DOSINV below)
