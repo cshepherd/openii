@@ -386,9 +386,7 @@ firmware's own ways to the hooks (OUTPORT, SETVID, SETKBD, $FE8B, BASIC's
 PR# and IN#) touch no switch there, as before. The reset writes auxiliary
 $0400 twice between its $C055 and $C054 (a test value at 8 cycles,
 OpenII's $A5, then the old byte at 16; the $C054 at 26). Left from
-answer 4: in main memory the reset changes $07F8 ($60 to $30; $C3 to $61
-after PR#3) and, after PR#3, $05FB (to $17); what those two hold and
-when is not determined, a question for a later ticket.
+answer 4: $07F8 and $05FB, measured by `open.differences.006` (below).
 
 Matched on 2026-12-20 too (`open.differences.005` answer 1, with
 `.004` answer 5): the Monitor's displays. An examine starts at the address
@@ -402,7 +400,26 @@ had put it on the next row, from the manual). A bare Return not at a
 multiple of eight goes on with the bytes alone. Displays leave A3 alone
 (OpenII had set it to the last byte shown). Left undetermined: what G
 with no address does after an examine, which now leaves A1 one past the
-address (OpenII's G uses A1, as before); a question for a later ticket.
+address (OpenII's G uses A1, as before); measured by
+`open.differences.006` (below).
+
+Measured by `open.differences.006` (2026-12-20) and not yet matched:
+
+- **$07F8** (answer 1): the reset does not write it. Each time BASIC's
+  line input starts to wait for a key it is shifted right one bit ($C1
+  to $60, $C3 to $61), after the prompt's character and before the
+  cursor; the cold start's first prompt does it too. The 80-column
+  firmware stores $C3 there, as OpenII's does. OpenII never halves it.
+  Not determined: whether RDKEY does it (any caller) or only the line
+  input, and the Monitor's prompt.
+- **$05FB** (answer 2): after PR#3 the reset writes the old CV there,
+  then $17 once CV is $17, within its first 600 cycles; without PR#3 it
+  does not write it. OpenII leaves it. Not determined: what about the
+  state before the reset makes the difference (OpenII's reading would
+  be $04FB with bit 7 clear).
+- **G with no address** (answer 3) runs at $3A-$3B (PC), not at A1;
+  none of the examine, store or Return lines changes $3A-$3B. OpenII
+  runs at A1. Not determined: whether G with an address sets $3A-$3B.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a
