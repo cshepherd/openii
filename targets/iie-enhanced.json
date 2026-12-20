@@ -34,8 +34,7 @@
       "modules": [
         "src/text80/c3page.s",
         "src/monitor/monc3.s",
-        "src/monitor/cassedge.s",
-        "src/monitor/cassin.s"
+        "src/monitor/cassedge.s"
       ]
     },
     {
@@ -73,6 +72,7 @@
         "src/monitor/disasm.s",
         "src/monitor/monmsg.s",
         "src/monitor/cassette.s",
+        "src/monitor/cassin.s",
         "src/monitor/cxcall.s"
       ],
       "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), and the cassette (cassette.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"

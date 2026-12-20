@@ -340,9 +340,11 @@ Withheld by the lab, or left by a ruling:
   $FB09, OpenII's own signature, just before it goes another way.
 
 Recorded in the learning log as left, and not checked again on this build
-(`open.differences.003`, 2026-12-19, asks after $FC68's Y, $FDF0's text
-writes, the language card in the 80-column key wait, the warm reset from
-other states, and eos_game_2's breaks):
+(`open.differences.003`, measured 2026-12-19, answers $FDF0's text writes,
+the language card in the 80-column key wait, the warm reset from other
+states, and eos_game_2's breaks; their fixes are under way. $FC68's
+registers when it scrolls were already the reference's, and ESC with
+$04FB poked is matched):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
@@ -360,21 +362,18 @@ other states, and eos_game_2's breaks):
   and V follow a switch read that also reflects the keyboard. A question
   for the lab's next ticket: Z, N and V on return against A and the
   keyboard latch, with the switch accesses' order.
-- $FC68's Y when it scrolls (`basic.corpus.035` answer 3).
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
 
-Not measured, and poor here (found on 2026-12-18; asked in
-`open.differences.003`):
+Found on 2026-12-19 in `open.differences.003` answer 2, and not yet
+determined (a question for the lab's next ticket):
 
-- **ESC with the firmware never started and $04FB poked to a value with
-  bit 3 set and bit 7 clear ($08, $09, $3F).** Bit 3 is how OpenII knows
-  that the firmware read the key, so the ESC goes to the firmware's escape
-  mode: a '+' shows, ESC K moves $057B and leaves CH, and the Monitor's
-  next key wait puts the cursor back at CH, so the move is lost. The lab
-  pressed ESC there with $00 (the Monitor's escape, no '+') and $FF only
-  (`text80.column.001` answer 3(d)). Before the fix for that contract CH
-  moved with $057B and the move was kept.
+- **A bare Return after a store.** After 4FB:08 at the Monitor's prompt,
+  the reference's bare Return printed ' 08 00 FF 00 FF': the bytes from
+  $04FB, the store's own address, to the next multiple of eight, with no
+  address before them. OpenII prints from $04FC with the address
+  ('04FC- ..'). One example does not give the rule (where the dump starts
+  after a store, and when the address is shown).
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a

@@ -582,6 +582,31 @@ class TestTheHolesWhileTheMonitorWaits(unittest.TestCase):
             s = press(prompt(f"POKE 1275,{v}"), b"A")
             self.assertEqual((s.m.peek(CH)[0], holes(s.m)), (2, (self.cold[0], v, 2, 4)), v)
 
+    def test_esc_at_the_monitor_is_the_monitors_with_04fb_poked(self):
+        # open.differences.003 answer 2: at the Monitor's prompt after
+        # 4FB:08, 4FB:09 or 4FB:3F (prompt on row 6, CH 1): ESC shows no '+'
+        # and changes nothing; K moves the cursor to column 2 and stays;
+        # $057B follows with $08 and $09 and is left with $3F; a space
+        # changes nothing; $04FB stays as poked throughout
+        for v in (0x08, 0x09, 0x3F):
+            with self.subTest(v=hex(v)):
+                s = prompt("CALL -151", f"4FB:{v:X}")
+                cv = s.m.peek(CV)[0]
+                col80 = 1 if v != 0x3F else holes(s.m)[2]
+                self.assertEqual((s.m.peek(CH)[0], holes(s.m)[1:3]), (1, (v, col80)))
+                press(s, ESC)
+                seen = set()
+                for _ in range(60):
+                    s.m.run(50_000, stop_when_waiting=False)
+                    seen.add(s.m.bus.main[row_base(cv) + 1])
+                self.assertEqual(seen, {0xFF, 0xA0}, "the Monitor's cursor, no '+'")
+                self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0], s.m.peek(M80)[0]), (1, cv, v))
+                press(s, b"K")
+                self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0], holes(s.m)[1:3]),
+                                 (2, cv, (v, 2 if v != 0x3F else col80)))
+                press(s, b" ")
+                self.assertEqual((s.m.peek(CH)[0], s.m.peek(CV)[0], s.m.peek(M80)[0]), (2, cv, v))
+
     @openii_only("which bits of $04FB stop the two writes (7, 6, 4, 2, 1) is OpenII's reading of the fifteen "
                  "values measured (text80.column.001 answer 3)")
     def test_other_values_by_the_five_bits(self):

@@ -4911,6 +4911,24 @@ class TestCorpus035(Entries):
         self.assertEqual(word(m, 0x28), 0x07D0)
         self.assertEqual(list(m.peek(0x0400, 40)), [0xC1] * 40, "row 1 now row 0")
 
+    def test_fc68_registers_with_and_without_a_scroll(self):
+        # open.differences.003 answer 1 (the keyboard latch $8D, the Return
+        # that ran the lab's code): CV $18 scrolls, whatever Y, and returns
+        # A $D0 X $03 Y $28 P $35, CV $17, BASL and $2A-$2B $07D0; CV $10
+        # does not, A $50 X $03 Y $05 P $34, BASL $0450
+        m = self.m
+        for cv, y, want, basl in ((0x18, 0x00, (0xD0, 0x03, 0x28, 0x35), 0x07D0), (0x18, 0x05, (0xD0, 0x03, 0x28, 0x35), 0x07D0),
+                                  (0x18, 0x27, (0xD0, 0x03, 0x28, 0x35), 0x07D0), (0x10, 0x05, (0x50, 0x03, 0x05, 0x34), 0x0450)):
+            with self.subTest(cv=cv, y=y):
+                self.window(0x00, cv)
+                m.bus.kbd_latch = 0x8D
+                r = self.call("MON_FC68", a=0x00, x=0x03, y=y, p=0x34, max_cycles=200_000)
+                self.assertEqual(r.outcome, RETURNED, r.detail)
+                self.assertEqual((r.a, r.x, r.y, r.p | 0x10), want)
+                self.assertEqual((m.peek(0x25)[0], word(m, 0x28)), (min(cv, 0x17), basl))
+                if cv == 0x18:
+                    self.assertEqual(word(m, 0x2A), 0x07D0)
+
     # ---- the hi-res four (answers 3 and 4: BasicBuildingBlocks1) ----
 
     HBAS, HMASK, HCOLOR1, HNDX, HPAG, HCOLL, HDIR, HDIRA = 0x26, 0x30, 0x1C, 0xE5, 0xE6, 0xEA, 0xD1, 0xD3

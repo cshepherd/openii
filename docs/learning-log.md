@@ -4,6 +4,28 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — open.differences.003: $FC68 held, ESC with $04FB poked
+
+- **$FC68** (answer 1): with the keyboard latch at $8D, as in the lab's
+  runs, OpenII already returns what the reference does, scroll or not,
+  Y $28 included. A test now holds every register, CV, BASL and $2A-$2B.
+- **ESC at the Monitor with $04FB poked** to $08, $09 or $3F, the
+  firmware never started (answer 2): the reference takes the Monitor's
+  escape mode (no '+', ESC K moves the cursor and it stays). OpenII took
+  b3 of $04FB as "the firmware read this key", which a poke also sets.
+  Now a key read through the Monitor's own input (the hook in page $FD)
+  with b7 clear is the Monitor's: the firmware's output clears b3, so
+  only a poke leaves it set there. The test goes in at ESC3, in the $C300
+  page: ESCKEY in pack 0 could not take 8 bytes more (the packer found no
+  gap for a 17-byte unit it pushed out). READ's byte input (cassin.s)
+  moved to $C400 for the room. ESC3 sits after the page's chain of skip
+  bytes into its LDX; my first try put the test inside the chain, and
+  Pascal's init ran into it.
+- The same answer showed one more difference, in the Monitor: a bare
+  Return after a store prints from the store's address with no address
+  before the bytes; OpenII prints from the next byte with one. Recorded
+  as a question.
+
 ## 2026-12-19 — two of the left differences: $8A and READ's $2F
 
 - **The garbage collector** set both bytes of its variable pointer to

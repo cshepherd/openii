@@ -428,14 +428,14 @@ BELLTONE    LDA   #$0C              ; WAIT: 535 cycles with its JSR
 * off: $FF at reset), only while the 80-column display is on (answer 4).
 ESCKEY      LDA   #$08
             BIT   M80
-            BEQ   :std
+            BEQ   ESCSTD
             BPL   :fw
             BIT   RD80VID
-            BPL   :std
+            BPL   ESCSTD
 :fw         BIT   RDC3ROM
-            BMI   :std
-            JMP   ESC3
-:std        JSR   RDKEY
+            BMI   ESCSTD
+            JMP   ESC3              ; (which may come back to ESCSTD)
+ESCSTD      JSR   RDKEY
             TAY                     ; (XESCAPE takes a-z as A-Z)
             LDX   #$04              ; XESCAPE (text80.s)
             JMP   HCALLX

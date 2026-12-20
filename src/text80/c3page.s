@@ -27,10 +27,21 @@ PINIT3      LDX   #F_PINIT
             DB    $2C
 PWRITE3     LDX   #F_PWRITE
             DB    $2C
-ESC3        LDX   #F_ESC
+ESC3F       LDX   #F_ESC
             PHA
             TXA
             BRA   C3WRAP
+* ESC3 (ESCKEY, text40.s): with b7 of $04FB clear, a key the Monitor's own
+* input read (the hook in page $FD) did not come through the firmware,
+* whose output clears b3: $04FB poked to $08, $09 or $3F with the firmware
+* never started gives the Monitor's escape mode (open.differences.003
+* answer 2).
+ESC3        BIT   M80
+            BMI   ESC3F
+            LDX   KSWH
+            CPX   #>KEYIN
+            BNE   ESC3F
+            JMP   ESCSTD
 
 * Pascal's status and read do not go through WRAP80: they touch the keyboard
 * and nothing else, and the caller's flags come back where the answer does
