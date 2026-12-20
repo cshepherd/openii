@@ -21,8 +21,11 @@ module, emulator discrepancies. Newest first.
   edge cases, a range in a scratch tree put around a branch of the real
   image that does cross (code not counted in cycles: the 80-column
   firmware, the disassembler), and a range naming no label.
-- Left: `*@samepage` in a module that is not a pack's is still ignored
-  without a word.
+- Then closed the gap that left: a pack's directive (`*@unit`, `*@at`,
+  `*@samepage`) in a module no pack takes was passed over without a word,
+  and so was a `*@` word the build does not know. check_directives()
+  refuses both; none was in the tree. Shown to fail on a `*@samepage` in
+  hgrcore.s, `*@unit`/`*@at` in cassette.s and a `*@samepge`.
 
 ## 2026-12-20 — open.differences.005: the Monitor's displays matched
 

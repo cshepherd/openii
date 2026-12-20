@@ -813,6 +813,30 @@ def lint_sources(src: Path) -> list[str]:
     return errs
 
 
+PACK_DIRECTIVES = {"*@unit", "*@at", "*@samepage"}     # read only in a pack's modules (split_units)
+DIRECTIVES = PACK_DIRECTIVES | {"*@nocross"}
+
+
+def check_directives(src: Path, target: dict) -> list[str]:
+    """A `*@` line the build would pass over without a word: a word it does
+    not know (a typo), or a pack's directive in a module no pack takes,
+    where nothing reads it (a `*@samepage` there keeps nothing on a page)."""
+    pack_mods = {m for pk in packs(target) for m in pk["modules"]}
+    errs = []
+    for f in sorted(src.rglob("*.s")):
+        rel = f.relative_to(src.parent).as_posix()
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if not line.startswith("*@"):
+                continue
+            word = line.split()[0]
+            if word not in DIRECTIVES:
+                errs.append(f"{rel}:{n}: {word} is not a build directive ({', '.join(sorted(DIRECTIVES))})")
+            elif word in PACK_DIRECTIVES and rel not in pack_mods:
+                errs.append(f"{rel}:{n}: {word} is read only in a pack's modules, and no pack takes {rel}"
+                            + (": use `*@nocross FROM TO`" if word == "*@samepage" else ""))
+    return errs
+
+
 _BRANCHES = {0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0, 0x80}   # 65C02 relative branches, BRA too
 
 
@@ -1065,6 +1089,7 @@ def build(target_path: Path, out_dir: Path, asm_dir: Path) -> dict:
                         declared_low_ram([REPO / p for p in target["includes"]]))
     errs += check_units(rows, syms, units)
     errs += check_nocross(rows, syms, nocross_ranges(REPO / "src"))
+    errs += check_directives(REPO / "src", target)
     errs += check_standalone(image, rows, target, entries)
     if errs:
         raise BuildError("image checks failed:\n  " + "\n  ".join(errs))

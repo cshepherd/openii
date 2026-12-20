@@ -51,6 +51,7 @@ class TestBuildChecksFail(unittest.TestCase):
                                  build.declared_low_ram([self.tmp / p for p in target["includes"]])) + \
             build.check_units(rows, syms, units) + \
             build.check_nocross(rows, syms, build.nocross_ranges(self.tmp / "src")) + \
+            build.check_directives(self.tmp / "src", target) + \
             build.check_standalone(image, rows, target, entries)
 
     def edit(self, rel, old, new):
@@ -158,6 +159,22 @@ class TestBuildChecksFail(unittest.TestCase):
         self.edit("src/basic/hgrcore.s", "*@nocross HFILLC HSHPC", "*@nocross HFILLC NOSUCH")
         errs = self.assemble()
         self.assertTrue(any("hgrcore.s" in e and "needs two global labels" in e for e in errs), errs)
+
+    def test_samepage_outside_a_pack_is_refused(self):
+        # Nothing reads it there: it would keep nothing on one page.
+        self.edit("src/basic/hgrcore.s", "*@nocross HFILLC HSHPC", "*@samepage HFILLC HSHPC")
+        errs = self.assemble()
+        self.assertTrue(any("hgrcore.s" in e and "*@samepage is read only in a pack" in e for e in errs), errs)
+
+    def test_unit_and_at_outside_a_pack_are_refused(self):
+        self.edit("src/monitor/cassette.s", "*@nocross CASSW CASSEND", "*@unit\n*@at $C712\n*@nocross CASSW CASSEND")
+        errs = build.check_directives(self.tmp / "src", self.target)
+        self.assertEqual(sorted(e.split(": ")[1].split()[0] for e in errs), ["*@at", "*@unit"], errs)
+
+    def test_an_unknown_directive_is_refused(self):
+        self.edit("src/monitor/lores.s", "*@samepage PREAD_I PREADZ", "*@samepge PREAD_I PREADZ")
+        errs = build.check_directives(self.tmp / "src", self.target)
+        self.assertTrue(any("lores.s" in e and "*@samepge is not a build directive" in e for e in errs), errs)
 
     def test_65816_opcode_is_refused(self):
         self.edit("src/text80/text80.s", "PCNONE      RTS", "PCNONE      XBA")              # in place: $C800 has no byte free
