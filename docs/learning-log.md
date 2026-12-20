@@ -4,6 +4,29 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — open.differences.004: measured, three points held for room
+
+- Imported after one revision: the lab's first version quoted a
+  parenthesised BRK that the import's code guard refused, and the owner
+  approved a revision request rather than loosen the guard.
+- Answer 1: eos_game_2's $80 is not RDKEY's; the cell is the reference's.
+  Answer 2 puts the title's breaks down to S at the input hook (4 bytes
+  deeper here after a BRK, 1 after $FF69): stack use, now with the owner.
+- Answers 3-5 determine $FE9E/$FEA1's flags and switch accesses, the
+  reset's two writes to auxiliary $0400 (invisible: the old byte goes
+  back) and a bare Return after a store. All three were approved for
+  matching and all three are held: they need about 60 bytes, where the
+  $C800 and $C400 ROMs have none free and pack 0's 36 lie in gaps of at
+  most 4. $FE9E/$FEA1 cost more than they look, because the bytes are
+  shared with OUTPORT, SETVID, SETKBD and $FE8B, whose measured flags and
+  the reset's 35 accesses must not move.
+- The bare Return's rule is measured only after a store, and OpenII's
+  display after an examine or a dot command comes from the manual.
+  `open.differences.005` asks for those, so that one rule (and the
+  fewest bytes) can serve all three.
+- Next: a compaction pass of its own, measured, then the bare Return,
+  $FE9E/$FEA1 and the reset's writes, in that order.
+
 ## 2026-12-20 — before 1.0.5: the 46-disk comparison (`basic.disks.004`)
 
 - On the candidate at 2be9c4d (image sha256 5aba9d4b...), 45 of the 46

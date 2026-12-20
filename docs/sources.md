@@ -350,7 +350,7 @@ with the simulator's reset putting 80COL, ALTCHAR and the language card
 back as answer 5 found; $FDF0 under the firmware writes the reference's
 text bytes in its order, with its switches for a character, and a card
 holding a copy of OpenII's $F800-$FFFF is not switched (2026-12-20,
-answers 3 and 4); eos_game_2 is still open):
+answers 3 and 4); eos_game_2 is below):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
@@ -361,31 +361,54 @@ answers 3 and 4); eos_game_2 is still open):
   language card as the caller had it and switches nothing
   (`reset.f8only.001`). With OpenII's copy there, as ProDOS makes one,
   nothing is switched here either. Pascal's calls still switch.
-- The soft-switch accesses of $FE9E and $FEA1 are not copied, and their
-  Z is always set here (`basic.corpus.027` answers 3-4). The answers
-  disagree on Z: "set when the low four bits of A on entry are 0", but
-  the titles' calls with A $07 returned Z set (CaveOfTime1 and 2), and N
-  and V follow a switch read that also reflects the keyboard. A question
-  for the lab's next ticket: Z, N and V on return against A and the
-  keyboard latch, with the switch accesses' order.
+- **$FE9E and $FEA1** (`open.differences.004` answer 3, measured
+  2026-12-20, which settles the disagreement of `basic.corpus.027`
+  answers 3-4): N and V are bits 7 and 6 of a read of $C015 (INTCXROM
+  with the last key's low seven bits); Z is set when the returned A (A
+  OR $C0) AND that byte is zero, and at $FE9E with Z set on entry the
+  test uses A as it came (the returned A is $FD then); C, D and I are
+  kept, and a waiting key does not matter. The accesses: read $C015,
+  write $C007, then write $C006 unless INTCXROM was already on. Here Z
+  is always set, N and V clear, and no switch is touched. Not matched
+  for room (2026-12-20): the bytes are shared with OUTPORT, SETVID,
+  SETKBD and $FE8B, whose measured returns and the reset's 35 accesses
+  must stay, and splitting them takes about 30 bytes $F800-$FFFF does
+  not have free.
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
 
-Found on 2026-12-19 in `open.differences.003` answer 2, and not yet
-determined (a question for the lab's next ticket):
+Found on 2026-12-19 in `open.differences.003` answer 2 and measured by
+`open.differences.004` (2026-12-20); not matched for room in the $C800
+ROM, which has no byte free:
 
-- **Memory the reset writes with PAGE2 on under 80STORE.** The reference
-  writes $C055 (cycle 741) and $C054 (767) with 80STORE on, 26 cycles
-  apart: room for writes to the auxiliary text page, which the I/O list
-  cannot show. OpenII writes nothing there. Which bytes of $0400-$07FF,
-  main and auxiliary, change across a Ctrl-Reset is not measured.
+- **The reset's two auxiliary writes.** Between its $C055 and $C054, 26
+  cycles apart and with 80STORE turned on just before (reads of $C01C
+  and $C018, a write of $C001), the reference writes auxiliary $0400
+  twice: a test value 8 cycles after $C055 (withheld: OpenII's to
+  choose), then the old byte back at 16. Auxiliary $0400-$07FF ends
+  unchanged, so no program can see the difference; OpenII writes
+  nothing there (answer 4). In main memory the reset changes the scroll
+  and the new prompt, and $07F8 ($60 to $30; $C3 to $61 after PR#3) and,
+  after PR#3, $05FB (to $17); what those two hold and when is not
+  determined, a question for a later ticket.
 
-- **A bare Return after a store.** After 4FB:08 at the Monitor's prompt,
-  the reference's bare Return printed ' 08 00 FF 00 FF': the bytes from
-  $04FB, the store's own address, to the next multiple of eight, with no
-  address before them. OpenII prints from $04FC with the address
-  ('04FC- ..'). One example does not give the rule (where the dump starts
-  after a store, and when the address is shown).
+- **A bare Return after a store** (answer 5). The reference shows from
+  the store's own start address to the next multiple of eight, less
+  one, with the address on a new line (after a blank row) only when the
+  start is a multiple of eight, otherwise the bytes alone (' 08 00 FF 00
+  FF' after 4FB:08); it leaves A1 one past the last byte shown and A2 on
+  it, A4 as it was. OpenII starts one past the store's address, always
+  with the address, and leaves A1 on the last byte shown. Whether the
+  same rule holds after an examine and a dot command, where OpenII's
+  display is the manual's, is asked by `open.differences.005` (opened
+  2026-12-20), so that one rule can cover all three.
+
+- **eos_game_2** (answers 1-2): the cell RDKEY leaves is the reference's
+  ((v AND $3F) OR $40, ALTCHAR off or on); the $80 the title sees comes
+  after the input hook. S at the hook's entry is $EB after a BRK at S $F0
+  (here $E7) and $E9 after a JSR $FF69 from S $F0 (here $E8): stack use,
+  under the ruling of 2026-12-18, brought to the owner on 2026-12-20 for
+  a decision.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a
