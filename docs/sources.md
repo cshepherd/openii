@@ -311,6 +311,15 @@ Withheld by the lab, or left by a ruling:
   `monitor.brkdef.entry.001` answer 2): read as part of the same ruling,
   being stack use at that wait. The figures are `tools/answers.py`'s
   output; `tests/answers-known.json` records which contracts differ.
+- **eos_game_2** (owner, 2026-12-20: not to be fixed; the disk is broken
+  and does not boot whatever the firmware does). Its breaks reach the
+  Monitor and its own key routine on both machines; S when that routine
+  is entered is $EB after a BRK at S $F0 on the reference and $E7 here,
+  and $E9 after a JSR $FF69 from S $F0 against $E8 here
+  (`open.differences.004` answer 2). The break displays under its lo-res
+  picture differ in S, in A on three rows and in the cell after each '*'
+  (`open.differences.003` answer 6); the cell RDKEY hands over is the
+  reference's (`.004` answer 1).
 - **INTCXROM while the Monitor waits for a key** (owner, 2026-12-18, the
   same ruling). RDCXROM reads 1 on the reference at the prompt after
   $FF59, after $FA59 and after a warm reset (`monitor.oldrst.entry.001`
@@ -354,7 +363,8 @@ with the simulator's reset putting 80COL, ALTCHAR and the language card
 back as answer 5 found; $FDF0 under the firmware writes the reference's
 text bytes in its order, with its switches for a character, and a card
 holding a copy of OpenII's $F800-$FFFF is not switched (2026-12-20,
-answers 3 and 4); eos_game_2 is below):
+answers 3 and 4); eos_game_2 is left by the owner's ruling of 2026-12-20,
+above):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
@@ -393,15 +403,6 @@ multiple of eight goes on with the bytes alone. Displays leave A3 alone
 (OpenII had set it to the last byte shown). Left undetermined: what G
 with no address does after an examine, which now leaves A1 one past the
 address (OpenII's G uses A1, as before); a question for a later ticket.
-
-Measured by `open.differences.004` (2026-12-20), left:
-
-- **eos_game_2** (answers 1-2): the cell RDKEY leaves is the reference's
-  ((v AND $3F) OR $40, ALTCHAR off or on); the $80 the title sees comes
-  after the input hook. S at the hook's entry is $EB after a BRK at S $F0
-  (here $E7) and $E9 after a JSR $FF69 from S $F0 (here $E8): stack use,
-  under the ruling of 2026-12-18, brought to the owner on 2026-12-20 for
-  a decision.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a
