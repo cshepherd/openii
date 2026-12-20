@@ -269,15 +269,10 @@ ONERR handler sets CURLIN to ONERR's own line before its GOTO (answer
 ONERR statement, in a higher block of 256 than the erring line, was
 searched for from the ONERR line onward and never found. Left:
 
-- **The warm reset's switch accesses** (`open.differences.001` answer 1,
-  `open.differences.002` answer 1): the reference reads LORES, PAGE1 and
-  TEXT, sets INTCXROM and SLOTCXROM four times over, reads RD80VID,
-  RDPAGE2 and RD80STORE, turns 80STORE on and off around PAGE2 and PAGE1,
-  reads both buttons and $CFFF; OpenII writes the even switches
-  $C00E-$C000 and its own sequence. Its bell and the jump through SOFTEV
-  are matched (below). BASIC's warm start on the reference reads RD80VID
-  and the keyboard ($C000) before its carriage return's scroll; OpenII's
-  does neither.
+- **BASIC's warm start** on the reference reads RD80VID and the keyboard
+  ($C000) before its carriage return's scroll (`open.differences.002`
+  answer 1); OpenII's does neither. (The warm reset's own I/O is the
+  reference's since 2026-12-19, below.)
 
 That pass covered the per-entry contracts only. The answers of the other
 155 contracts have not been compared value by value. It is a tool now,
@@ -336,6 +331,12 @@ Withheld by the lab, or left by a ruling:
   The hi-res core runs in the internal ROM and switches INTCXROM, where
   the reference touches no switch (`basic.hires.switches.001`); moving it
   back would take about 1 KB the main ROM does not have.
+- **The self-test** (owner, 2026-12-19: not now): with closed-apple held
+  through a reset the reference runs a built-in test for about 33 s and
+  shows a pass message (`open.differences.003` answer 5(g)); OpenII reads
+  the button and resets as usual. **Reset helpers in $D000-$F7FF**
+  (owner, 2026-12-19): not allowed; the $F800-$FFFF standalone rule
+  (`reset.f8only.001`) holds for the reset too.
 - CM2K1 (`basic.corpus.013` answer 2: the reference gets further) reads
   $FB09, OpenII's own signature, just before it goes another way.
 
@@ -343,8 +344,10 @@ Recorded in the learning log as left, and not checked again on this build
 (`open.differences.003`, measured 2026-12-19, answers $FDF0's text writes,
 the language card in the 80-column key wait, the warm reset from other
 states, and eos_game_2's breaks; their fixes are under way. $FC68's
-registers when it scrolls were already the reference's, and ESC with
-$04FB poked is matched):
+registers when it scrolls were already the reference's; ESC with $04FB
+poked is matched; and the reset's I/O is the reference's 35 accesses, in
+order, whatever the switches were, with the simulator's reset putting
+80COL, ALTCHAR and the language card back as answer 5 found):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
@@ -367,6 +370,12 @@ $04FB poked is matched):
 
 Found on 2026-12-19 in `open.differences.003` answer 2, and not yet
 determined (a question for the lab's next ticket):
+
+- **Memory the reset writes with PAGE2 on under 80STORE.** The reference
+  writes $C055 (cycle 741) and $C054 (767) with 80STORE on, 26 cycles
+  apart: room for writes to the auxiliary text page, which the I/O list
+  cannot show. OpenII writes nothing there. Which bytes of $0400-$07FF,
+  main and auxiliary, change across a Ctrl-Reset is not measured.
 
 - **A bare Return after a store.** After 4FB:08 at the Monitor's prompt,
   the reference's bare Return printed ' 08 00 FF 00 FF': the bytes from

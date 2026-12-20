@@ -1,9 +1,9 @@
 *==============================================================================
 * reset.s -- reset, interrupts and BRK, slot boot.
 *
-* Original OpenII code.  Work package A.  Pending contracts: which switches
-* reset touches and in what order, what a warm reset preserves, the AN3
-* state, and the BRK save details (which PC is saved, S).
+* Original OpenII code.  Work package A.  The reset's I/O, in order, is the
+* reference's (open.differences.001-.003); its helpers are in the internal
+* ROM (rstcx.s, rstc1.s, rstc8.s), never in $D000-$F7FF (reset.f8only.001).
 *
 * Interrupts and BRK are handled in the $C3/$C800 space (src/text80/c8.s),
 * where language-card RAM can never hide the handler.
@@ -26,24 +26,31 @@ SETVK       JSR   SETVID            ; (also the 80-column firmware's quit,
 RESET_I     CLD
             LDX   #$FF
             TXS
-            LDY   #CLRALTCHAR-CLR80STORE  ; $C00E-$C000, the even ones:
-:sw         STA   CLR80STORE,Y      ;   80STORE off, main memory read and
-            DEY                     ;   written, slot ROMs, main zero page,
-            DEY                     ;   slot 3's ROM, 40 columns, the
-            BPL   :sw               ;   primary character set
-            LDA   LCROMWBK2         ; ROM read, RAM write, bank 2 (TRM87 p.93)
-            LDA   LCROMWBK2
-            JSR   SETTX36           ; annunciators 0, 1 off; 2, 3 on (p.93):
-*                                     $FB36's (its text window, INITIO's too)
-            BIT   KBDSTRB
+* The I/O this makes, in order, is the reference's (open.differences.001
+* answer 1, .002 answer 1, .003 answer 5): the hardware's reset has
+* already put 80COL, ALTCHAR, the memory switches and the language card
+* back (ROM read, bank 2, RAM write-enabled), so none is touched here.
+            LDA   LORES
+            LDA   LOWSCR
+            LDA   TXTSET
+            LDX   #$30              ; XRST1 (rstcx.s): $04FB and INVFLG $FF,
+            JSR   HCALLX            ;   $48 0, the full window, row 23
+            JSR   SETVK             ; the screen and keyboard hooks (two more
+*                                     internal calls, no I/O with $04FB $FF)
+            LDA   CLRAN0
+            LDA   CLRAN1
+            LDX   #$32              ; XRST4A (rstc1.s): AN2, AN3 on, the
+            JSR   HCALLX            ;   buttons, the display page; C = open-apple
+            PHP
             BIT   CLRROM            ; peripheral $C800 ROMs off
-            JSR   INITIO            ; cursor at the bottom (p.93): SETTXT
+            BIT   KBDSTRB
+            BIT   RD80VID           ; (the reference's read here, 871 cycles in)
             JSR   BELL1             ; with its wait: the tone's first toggle
 *                                     12,581 cycles after the reset, before
 *                                     the jump through SOFTEV (open.differences
 *                                     .002 answer 1)
-            BIT   BUTN0             ; open-apple held: force a cold start
-            BMI   COLD
+            PLP                     ; open-apple held: force a cold start
+            BCS   COLD
             LDA   SOFTEV+1
             EOR   #$A5
             CMP   PWREDUP

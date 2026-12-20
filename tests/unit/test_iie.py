@@ -107,19 +107,22 @@ class TestLanguageCard(unittest.TestCase):
 
 
 class TestReset(unittest.TestCase):
-    def test_reset_restores_memory_switches(self):  # NEEDS_MAME: exact set
+    def test_reset_restores_memory_switches(self):
+        # open.differences.003 answer 5: back before the vector is read
         m = IIe(ROM, ram_fill=0)
-        for a in (0xC001, 0xC003, 0xC005, 0xC007, 0xC009, 0xC00B):
+        for a in (0xC001, 0xC003, 0xC005, 0xC007, 0xC009, 0xC00B, 0xC00D, 0xC00F):
             m.write(a, 0)
+        m.read(0xC08B)                            # bank 1 RAM, write-enabled
         m.read(0xC08B)
-        m.read(0xC08B)
-        m.write(0xC00D, 0)                        # 80COL: an IOU switch
+        m.read(0xC055)                            # PAGE2: the firmware's
+        m.read(0xC057)                            # HIRES: the firmware's
         m.reset()
         sw = m.sw
         self.assertFalse(sw.store80 or sw.ramrd or sw.ramwrt or sw.intcxrom or sw.altzp or sw.slotc3rom)
-        self.assertTrue(sw.lc_bank2)
-        self.assertFalse(sw.lc_read_ram or sw.lc_write)
-        self.assertTrue(sw.col80, "display switches are left to firmware")
+        self.assertFalse(sw.col80 or sw.altchar)
+        self.assertTrue(sw.lc_bank2 and sw.lc_write)
+        self.assertFalse(sw.lc_read_ram)
+        self.assertTrue(sw.page2 and sw.hires, "the other display switches are left to firmware")
 
 
 class TestCxRom(unittest.TestCase):

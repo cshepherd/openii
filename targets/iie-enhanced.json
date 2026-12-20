@@ -46,7 +46,8 @@
         "src/text80/text80.s",
         "src/text80/cleowc.s",
         "src/monitor/moncx.s",
-        "src/monitor/miniasm.s"
+        "src/monitor/miniasm.s",
+        "src/reset/rstc8.s"
       ],
       "_doc": "ends at $CFFE: any access to $CFFF releases the $C800 space"
     },
@@ -58,7 +59,8 @@
         "src/monitor/distab.s",
         "src/basic/tape.s",
         "src/basic/tio.s",
-        "src/monitor/search.s"
+        "src/monitor/search.s",
+        "src/reset/rstc1.s"
       ],
       "_doc": "internal ROM behind slots 1-2, visible only with INTCXROM: the L command's tables (disasm.s); BASIC's tape statements (tape.s) and the Monitor's S (search.s), through HCALLX"
     },
@@ -73,6 +75,7 @@
         "src/monitor/monmsg.s",
         "src/monitor/cassette.s",
         "src/monitor/cassin.s",
+        "src/reset/rstcx.s",
         "src/monitor/cxcall.s"
       ],
       "_doc": "internal ROM behind slots 4-7, visible only with INTCXROM: hi-res drawing, reached through HCALLX (hires.s); the Monitor's messages, register line and banner (monmsg.s), and the cassette (cassette.s), also through HCALLX; HCALLX's dispatch (cxcall.s)"

@@ -112,14 +112,17 @@ class IIe:
 
     # ------------------------------------------------------------------ reset
     def reset(self) -> None:
-        """The RESET line.  The MMU's memory switches return to their power-on
-        state, so the CPU fetches the vector from ROM whatever software left
-        mapped.  Display switches (IOU) are left alone: firmware sets those.
-        NEEDS_MAME: the exact set, and the language card's write state."""
+        """The RESET line.  The memory switches, 80COL and ALTCHAR return to
+        their power-on state, and the language card to ROM read, bank 2, RAM
+        write-enabled, before the CPU fetches the vector: the reference's
+        reset touches none of them and they are back at the prompt
+        (open.differences.003 answer 5).  The other display switches are the
+        firmware's to set."""
         sw = self.sw
         sw.store80 = sw.ramrd = sw.ramwrt = sw.intcxrom = sw.altzp = False
         sw.slotc3rom = sw.intc8rom = False
-        sw.lc_bank2, sw.lc_read_ram, sw.lc_write, sw.lc_prewrite = True, False, False, False
+        sw.col80 = sw.altchar = False
+        sw.lc_bank2, sw.lc_read_ram, sw.lc_write, sw.lc_prewrite = True, False, True, False
 
     # ------------------------------------------------------------------ util
     def floating(self) -> int:

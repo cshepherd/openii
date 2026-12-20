@@ -160,22 +160,77 @@ class TestReset(unittest.TestCase):
         self.assertTrue(sw.text)
         self.assertTrue(sw.mixed, "MIXED is left alone (reset.warm.basic.001 answer 6)")
 
-    def test_a_jump_to_the_reset_vector_puts_the_memory_switches_back(self):
-        # without the hardware's reset (a program's JMP ($FFFC)), the
-        # firmware's own writes to $C000-$C00E do it
-        m = Machine()
-        m.boot(stop_when_waiting=True)
-        sw = m.bus.sw
-        for a in (0xC001, 0xC003, 0xC005, 0xC007, 0xC009, 0xC00B, 0xC00D, 0xC00F):
-            m.bus.write(a, 0)
-        self.assertTrue(sw.slotc3rom and sw.col80 and sw.altchar)
-        m.cpu.reset()                             # the CPU's half only: the bus keeps its switches
-        r = m.run(2_000_000, stop_when_waiting=True)
-        self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
-        self.assertEqual({k: getattr(sw, k) for k in ("store80", "ramrd", "ramwrt", "intcxrom", "altzp",
-                                                        "slotc3rom", "col80", "altchar")},
-                         dict.fromkeys(("store80", "ramrd", "ramwrt", "intcxrom", "altzp",
-                                        "slotc3rom", "col80", "altchar"), False))
+    # open.differences.001 answer 1 (.002 answer 1): every I/O access of a
+    # Ctrl-Reset other than the tone's $C030, in order, up to the jump
+    # through SOFTEV; .003 answer 5: the same list whatever the switches
+    # were, since the hardware's reset has put them back already.
+    RESET_IO = [("r", 0xC056), ("r", 0xC054), ("r", 0xC051),
+                ("r", 0xC015), ("w", 0xC007), ("r", 0xC01F), ("w", 0xC006),
+                ("r", 0xC015), ("w", 0xC007), ("w", 0xC006),
+                ("r", 0xC015), ("w", 0xC007), ("w", 0xC006),
+                ("r", 0xC058), ("r", 0xC05A),
+                ("r", 0xC015), ("w", 0xC007), ("r", 0xC05D), ("r", 0xC05F),
+                ("r", 0xC062), ("r", 0xC061), ("w", 0xC00B), ("w", 0xC006),
+                ("w", 0xC007), ("r", 0xC01C), ("r", 0xC018), ("w", 0xC001),
+                ("w", 0xC055), ("w", 0xC054), ("w", 0xC000), ("w", 0xC00A),
+                ("w", 0xC006), ("r", 0xCFFF), ("r", 0xC010), ("r", 0xC01F)]
+
+    def reset_io(self, m, setup=lambda m: None):
+        """Ctrl-Reset at BASIC's prompt with SOFTEV at $0380: the I/O up to
+        $0380, the tone's apart, and the tone's count."""
+        m.poke(0x03F2, [0x80, 0x03, 0x03 ^ 0xA5])
+        m.hook(0x0380, lambda mm, c: "stop")
+        setup(m)
+        seen, touch = [], m.bus._cx_touch
+
+        def cfff(addr):
+            if addr == 0xCFFF:
+                seen.append((m.cpu.cycles, "r", addr))
+            touch(addr)
+        m.bus._cx_touch = cfff
+        m.bus.events.clear()
+        self.assertEqual(m.boot(max_cycles=200_000).outcome, HOOK_STOP)
+        m.bus._cx_touch = touch
+        seen += [(e.cycle, e.kind, e.addr) for e in m.bus.events if e.addr != 0xC030]
+        tone = sum(e.addr == 0xC030 for e in m.bus.events)
+        return [(k, a) for _, k, a in sorted(seen, key=lambda t: t[0])], tone
+
+    def test_ctrl_reset_makes_the_measured_io_whatever_the_switches(self):
+        sw_keys = ("altchar", "col80", "store80", "page2", "ramrd", "ramwrt", "altzp",
+                   "lc_read_ram", "lc_bank2", "lc_write")
+
+        def lc_bank1_ram_write(m):
+            m.bus.read(0xC08B)
+            m.bus.read(0xC08B)
+        setups = {"usual": lambda m: None,
+                  "ALTCHAR": lambda m: m.bus.write(0xC00F, 0),
+                  "80VID": lambda m: m.bus.write(0xC00D, 0),
+                  "80STORE": lambda m: m.bus.write(0xC001, 0),
+                  "PAGE2": lambda m: m.bus.read(0xC055),
+                  "card bank 1": lc_bank1_ram_write}
+        for name, setup in setups.items():
+            with self.subTest(name):
+                m = booted()
+                io, tone = self.reset_io(m, setup)
+                self.assertEqual(io, self.RESET_IO)
+                self.assertEqual(tone, 192)
+                sw = m.bus.sw
+                self.assertEqual({k: getattr(sw, k) for k in sw_keys},
+                                 {**dict.fromkeys(sw_keys, False), "lc_bank2": True, "lc_write": True})
+
+    def test_open_apple_is_read_before_the_tone_and_starts_cold(self):
+        # .001 answer 1: both buttons are read before the tone and nothing
+        # after it
+        m = booted()
+        m.bus.buttons[0] = True
+        m.poke(0x03F2, [0x80, 0x03, 0x03 ^ 0xA5])
+        m.hook(0x0380, lambda mm, c: "stop")
+        m.bus.events.clear()
+        self.assertEqual(m.boot(stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+        ev = m.bus.events
+        last_tone = max(e.cycle for e in ev if e.addr == 0xC030)
+        self.assertEqual([e.addr for e in ev if e.addr in (0xC061, 0xC062)][:2], [0xC062, 0xC061])
+        self.assertTrue(all(e.cycle < last_tone for e in ev if e.addr in (0xC061, 0xC062)))
 
     def test_reset_with_language_card_ram_mapped_still_uses_rom(self):
         m = Machine()

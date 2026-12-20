@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-19 — the reset's I/O is the reference's
+
+- `open.differences.003` answer 5: the hardware's reset puts 80COL,
+  ALTCHAR, the memory switches and the language card back before the
+  vector is read, and the reference's reset touches none of them. The
+  simulator's reset now does the same (it had left 80COL and ALTCHAR to
+  the firmware and the card write-protected), and the firmware's writes
+  to $C000-$C00E and the card are gone. A program's JMP ($FFFC) no longer
+  puts the memory switches back: the reference's would not either, and
+  the old test of it was OpenII's own idea.
+- The 35 accesses: LORES, PAGE1, TEXT; four calls into the internal ROM
+  (HCALLX's read of $C015, INTCXROM, then SLOTCXROM on the way out): the
+  first sets $04FB, INVFLG, $48 and the window and reads RD80VID through
+  BASCALW; the next two are SETVID's and SETKBD's own; the last turns
+  AN2 and AN3 on, reads both buttons and does the slot-3 and 80STORE/PAGE2
+  steps. Its second half runs in $C800, which INTC8ROM keeps in sight
+  while the slot ROMs are in: a read in the $C300 page first sets it.
+  Open-apple comes back in C and is kept on the stack through the bell:
+  no button is read after the tone.
+- Room: 9 more bytes in $F800-$FFF9. HPENXY, there only for room and
+  called only from hires.s, moved to $D000-$F7FF (47 bytes); the tables
+  in hclr.s stay, since HPOSN in the internal ROM reads HMTAB. The owner
+  ruled (2026-12-19) no reset helpers in $D000-$F7FF and no self-test for
+  now; the internal ROM was always allowed.
+
 ## 2026-12-19 — open.differences.003: $FC68 held, ESC with $04FB poked
 
 - **$FC68** (answer 1): with the keyboard latch at $8D, as in the lab's
