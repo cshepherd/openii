@@ -4,6 +4,21 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — before 1.0.5: the 46-disk comparison (`basic.disks.004`)
+
+- On the candidate at 2be9c4d (image sha256 5aba9d4b...), 45 of the 46
+  disks give the reference's capture at 25 s, as at 99ca238; the 46th
+  (the ProDOS 1.1.1 date prompt) differs only in the cursor's phase. No
+  disk that matched before differs now. Ctrl-Reset at the four ProDOS
+  BASIC prompts gives the same screen and switches on both machines. No
+  ROM entry is named.
+- New in the method: the hi-res page on show was compared too. On three
+  disks the picture at 25 s differs only in how far the drawing or
+  animation has got (on one they agree again from 28 s); they differed
+  the same way at 99ca238, which compared only the text page and the
+  switches. Pace, not outcome: a matter for the timing comparison
+  ([basic.disks.timing.001](../tests/contracts/basic.disks.timing.001.json)).
+
 ## 2026-12-20 — $FDF0 under the firmware; the card holding OpenII's Monitor
 
 - `open.differences.003` answer 3: $FDF0 with the 80-column firmware on
