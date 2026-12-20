@@ -48,7 +48,7 @@ BELL_I      LDA   #CHR_BELL
 * on a wrap the line's end), for a control its action and then $057B and $05FB
 * (OUT80A, text80.s); RD80VID read, and on the 80-column display CH left 0;
 * $04FB with b3 clear; CH to $047B.  Returns C and V as the character's
-* action left them; clobbers A, X and Y (ctrl-] through the firmware
+* action left them, N and Z from CH; clobbers A, X and Y (ctrl-] through the firmware
 * stores CV at $2A, CLREOL's Y: OpenII's, not measured).
 OUTF        TYA
 OUTFA       STA   R80A
@@ -58,15 +58,13 @@ OUTFA       STA   R80A
             STA   CH
             TXA
             JSR   OUT80A
-            PHP
-            BIT   RD80VID
+            LDA   RD80VID           ; (a load: C and V stay as OUT80A left them)
             BPL   :keep
             STZ   CH
 :keep       LDA   #$08              ; b3 of $04FB off: $FF becomes $F7, an
             TRB   M80               ;   active $01 stays (text80.basicout
             LDA   CH                ;   .entry.001 answer 3)
             STA   CHSEEN
-            PLP
             RTS
 
 *@unit
@@ -334,7 +332,12 @@ UPCASE      CMP   #$E1
 * One escape code hands a key back: the 80-column firmware's ESC ctrl-Q
 * ends with A = ctrl-X, which cancels GETLN's line (backslash, return, the
 * prompt again: text80.quit.001 answer 1).  No other code ends with it.
-RDCHAR_I    JSR   RDKEY
+* Each call first shifts $07F8 right one bit, before the input hook is
+* entered (open.differences.007 answer 1; RDKEY alone does not).  After
+* an escape sequence the next key is read without a second shift: once a
+* call, as measured with keys alone (escape sequences are not measured).
+RDCHAR_I    LSR   MSLOT
+:key        JSR   RDKEY
             CMP   #CHR_ESC
             BNE   :done
 :esc        PHX
@@ -342,7 +345,7 @@ RDCHAR_I    JSR   RDKEY
             PLX                     ; (C, escape mode on, survives)
             BCS   :esc
             CMP   #CHR_CANCEL
-            BNE   RDCHAR_I
+            BNE   :key
 :done       CLV                     ; V clear (monitor.rdchar.entry.001)
             RTS
 
@@ -377,23 +380,23 @@ GLLEFT      TXA                     ; left arrow: from index 0 it cancels,
 * GETLNX ($FD75): the same from buffer index X, with no prompt
 * (monitor.fd75.getln.001).  Integer BASIC reads its lines here
 * (reset.f8only.001 answer 7).
-GETLNX      JSR   RDCHAR_I
-            LSR   MSLOT             ; each key shifts $07F8 right one bit
-*                                     (text40.scroll.wide.001 answer 1)
+GETLNX      JSR   RDCHAR_I          ; (which shifts $07F8 for each key, before
+*                                     the wait: text40.scroll.wide.001 answer
+*                                     1, open.differences.007 answer 1)
             CMP   #CHR_FWD
             BEQ   GLPICK
 GLSTOR      STA   INBUF,X
             CMP   #CHR_CR
             BEQ   CROUT1_I          ; CR goes straight to the clear and return
             JSR   COUT              ; every other key is echoed, then acted on
-            BRA   GLREST
+            LDA   INBUF,X           ; (the hook need not keep A; here, so that
+            BRA   GLREST            ;   CROUT1 stays on $FD8B)
 * CROUT1 ($FD8B): blank to the end of the line, then CROUT.
 CROUT1_I    JSR   CLREOL
 * CROUT ($FD8E): a carriage return through COUT.
 CROUT_I     LDA   #CHR_CR
             JMP   COUT
-GLREST      LDA   INBUF,X           ; (the hook need not keep A)
-            CMP   #CHR_BS
+GLREST      CMP   #CHR_BS
             BEQ   GLLEFT
             CMP   #CHR_CANCEL
             BEQ   GLBSL

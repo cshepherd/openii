@@ -403,23 +403,28 @@ with no address does after an examine, which now leaves A1 one past the
 address (OpenII's G uses A1, as before); measured by
 `open.differences.006` (below).
 
-Measured by `open.differences.006` (2026-12-20) and not yet matched:
+Matched on 2026-12-20 as well (`open.differences.006` answers 1-3,
+`open.differences.007` answers 1-3):
 
-- **$07F8** (answer 1): the reset does not write it. Each time BASIC's
-  line input starts to wait for a key it is shifted right one bit ($C1
-  to $60, $C3 to $61), after the prompt's character and before the
-  cursor; the cold start's first prompt does it too. The 80-column
-  firmware stores $C3 there, as OpenII's does. OpenII never halves it.
-  Not determined: whether RDKEY does it (any caller) or only the line
-  input, and the Monitor's prompt.
-- **$05FB** (answer 2): after PR#3 the reset writes the old CV there,
-  then $17 once CV is $17, within its first 600 cycles; without PR#3 it
-  does not write it. OpenII leaves it. Not determined: what about the
-  state before the reset makes the difference (OpenII's reading would
-  be $04FB with bit 7 clear).
-- **G with no address** (answer 3) runs at $3A-$3B (PC), not at A1;
-  none of the examine, store or Return lines changes $3A-$3B. OpenII
-  runs at A1. Not determined: whether G with an address sets $3A-$3B.
+- **$07F8:** each RDCHAR call shifts it right one bit before the input
+  hook is entered, so the line input of BASIC and of the Monitor shifts
+  it once a key and once at each prompt; RDKEY alone and GET do not. The
+  reset does not write it. OpenII had shifted it in GETLN after each key
+  came back (text40.scroll.wide.001 answer 1): as many shifts, but a
+  waiting prompt showed the old value. After an escape sequence RDCHAR
+  reads the next key without a second shift (escape sequences are not
+  measured).
+- **$05FB:** the reset writes CV's new row ($17) there when $04FB has none
+  of bits 1, 2, 4, 6 and 7 set (the 80-column firmware's PR#3 leaves
+  $09), and leaves it otherwise. The reference also stores the old CV
+  there first; nothing can see that store, since the new one follows with
+  no I/O between, and the $C800 ROM has no room for it. When it writes,
+  the reference reaches the soft-reset vector about 355 cycles later; a
+  cycle figure, in the list below.
+- **G and L:** G with no address starts at $3A-$3B (PCL, PCH); G or L with
+  an address sets $3A-$3B and A1 to it and clears A2 (G sets A3 as well,
+  as before; not measured), and L leaves $3A-$3B after its last
+  instruction, as it did.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a

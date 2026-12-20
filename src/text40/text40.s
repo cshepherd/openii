@@ -258,8 +258,8 @@ VTABAY      LDY   #0
 * SCROLLDN: move window rows down one and blank the top row.  The cursor
 * stays.  Clobbers A, X, Y.
 SCROLLDN    LDX   WNDBTM
-:row        DEX
-            CPX   WNDTOP
+            DEX
+:row        CPX   WNDTOP            ; X: the row to fill
             BEQ   :first
             BCC   :first
             TXA
@@ -269,8 +269,7 @@ SCROLLDN    LDX   WNDBTM
             STA   BAS2H
             DEX
             TXA
-            JSR   BASCALW           ; from the row above it
-            INX
+            JSR   BASCALW           ; from the row above it, the next to fill
             JSR   COPYROW
             BRA   :row
 :first      LDA   WNDTOP

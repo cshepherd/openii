@@ -12,7 +12,9 @@
 
 * CXITEM: the next command on the line (MONITEM, monitor.s): its number
 * into A2, then its character looked up.  Returns X = its CMDTAB index ($FE
-* if none: negative), C = a number came first; MONIDX past it.
+* if none: negative), C = a number came first; MONIDX past it.  G with a
+* number has its address taken here (A2PCG, distab.s: PCL/PCH, A1, A3,
+* then A2 := 0), so that CMD_GO only runs from PCL/PCH.
 CXITEM      LDY   MONIDX
             JSR   MGETNUM
             PHP
@@ -29,7 +31,11 @@ CXITEM      LDY   MONIDX
             ASL
             TAX
             PLP
-            RTS
+            BCC   :rts
+            EOR   #CMDCXN*2         ; G (CMDTAB's first)?  (EOR keeps C)
+            BNE   :rts
+            JSR   A2PCG             ; (keeps X, Y and C)
+:rts        RTS
 * Those handled in the internal ROM (CXCMD, monc3.s) first, up to CMDCXN;
 * then those in monitor.s's CMDTAB.
 CMDCHARS    DB    CHR_CR,CHR_SPACE
@@ -122,6 +128,9 @@ CXPRIN      LDY   #0
 * where the cursor is.  An address is a new row: a carriage return, even
 * at the left (a blank row after the line typed), then "AAAA-"; then
 * " XX" a byte.  A2 and A3 are left alone.  Both return A = M_NONE.
+XDUMP       LDA   A1L
+            AND   #$07
+            BNE   XBYTE
 XSHOW       LDX   #A1L
             JSR   XCRXD             ; (monitor.s)
 XBYTE       LDA   #CHR_SPACE
@@ -129,11 +138,7 @@ XBYTE       LDA   #CHR_SPACE
             JSR   XLDA1
             JSR   XHEX
             JSR   NXTA1             ; C: that was A2 (or past it); A1 + 1
-            BCS   CXNONE
-XDUMP       LDA   A1L
-            AND   #$07
-            BEQ   XSHOW
-            BRA   XBYTE
+            BCC   XDUMP
 CXNONE      LDA   #M_NONE
 CXRTS       RTS
 

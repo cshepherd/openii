@@ -218,6 +218,21 @@ class TestReset(unittest.TestCase):
                 self.assertEqual({k: getattr(sw, k) for k in sw_keys},
                                  {**dict.fromkeys(sw_keys, False), "lc_bank2": True, "lc_write": True})
 
+    def test_ctrl_reset_writes_05fb_by_04fb(self):
+        # open.differences.007 answer 3: written ($17, CV's new row) when
+        # $04FB has none of bits 1, 2, 4, 6, 7 set; else left
+        written = (0x00, 0x01, 0x08, 0x09, 0x20, 0x21, 0x28, 0x29)
+        left = (0x02, 0x03, 0x04, 0x0A, 0x0C, 0x10, 0x18, 0x22, 0x24, 0x30, 0x3F, 0x40, 0x60, 0x7F,
+                0x80, 0xA0, 0xBF, 0xC0, 0xFE, 0xFF)
+        for v in written + left:
+            with self.subTest(m80=hex(v)):
+                m = booted()
+                m.poke(0x04FB, v)
+                m.poke(0x05FB, 0x05)
+                self.assertEqual(m.boot(stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+                self.assertEqual((m.peek(0x05FB)[0], m.peek(0x04FB)[0], m.peek(CV)[0]),
+                                 (0x17 if v in written else 0x05, 0xFF, 0x17))
+
     def test_ctrl_reset_writes_aux_0400_twice_under_page2(self):
         # open.differences.004 answer 4: between the $C055 and the $C054,
         # 26 cycles apart, two writes to auxiliary $0400: a test value 8
@@ -681,6 +696,27 @@ class TestKeyboard(unittest.TestCase):
                 r = m.call("KEYIN", a=a, x=0x77, y=0x34)
                 self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0xD1, 0x77, 7))
                 self.assertEqual(m.peek(row_base(2) + 7)[0], a)
+
+    def test_rdchar_shifts_07f8_before_the_hook_and_rdkey_does_not(self):
+        # open.differences.007 answer 1 (a)-(c)
+        for entry, want in (("RDCHAR", [0x60, 0x30, 0x18]), ("RDKEY", [0xC1, 0xC1, 0xC1])):
+            with self.subTest(entry=entry):
+                m = text_machine()
+                m.poke(0x07F8, 0xC1)
+                seen, got = [], []
+                m.poke(KSWL, [0x00, 0x09])
+                m.hook(0x0900, lambda mm, c: (seen.append(mm.peek(0x07F8)[0]),
+                                              setattr(mm.cpu, "a", 0xC1), "rts")[2])
+                for _ in range(3):
+                    self.assertEqual(m.call(entry).outcome, RETURNED)
+                    got.append(m.peek(0x07F8)[0])
+                self.assertEqual((seen, got), (want, want))
+
+    def test_the_prompt_has_shifted_07f8_while_it_waits(self):
+        # open.differences.006 answer 1: $C1 before the cold start's prompt,
+        # $60 at it
+        m = booted()
+        self.assertEqual(m.peek(0x07F8)[0], 0x60)
 
     def test_getln_shifts_07f8_once_per_key(self):                 # text40.scroll.wide.001 answer 1
         for keys, start, want in ((b"\r", 0x80, 0x40), (b"A\r", 0x80, 0x20), (b"AB\r", 0x80, 0x10),

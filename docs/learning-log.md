@@ -4,6 +4,34 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — open.differences.006 and .007: $07F8, $05FB, G and L matched
+
+- .006 measured three differences and left one point of each open; .007
+  settled them, and the shape of each match came from those answers: the
+  shift of $07F8 belongs to RDCHAR, G with an address sets $3A-$3B (so G
+  always runs from there), and $04FB's bits decide the reset's $05FB.
+- I had told the owner OpenII never shifted $07F8. It did, in GETLN after
+  each key (text40.scroll.wide.001), as many times as the reference; the
+  check I ran looked only at prompts waiting for a key, where the
+  reference has already shifted and OpenII had not yet. The test that
+  pinned the old place still passes: it counts shifts per line.
+- Room was the hard part. $F800-$FFF9 had 50 bytes free, but in holes:
+  26 bytes in holes of 1-4 bytes that no unit fits, and RDCHAR, pinned on
+  $FD35, shrank the hole after it from 30 bytes (CLRCOL's, exactly) to 27.
+  An exact search over the units and holes (not the build's packer)
+  showed no packing at all for several layouts with 39-48 bytes of slack.
+  What fitted: G's address taken in CXITEM (internal ROM) through A2PCG,
+  so CMD_GO shrinks to a JSR and a JMP; L's through A2PC beside it; OUTF
+  reads RD80VID with LDA, not PHP/BIT/PLP; SCROLLDN loses an INX; MONBAD
+  jumps to OLDBELL; the dump loop loses its BRA; the reset's routine
+  (rstcx.s) moves to the $C800 ROM. GETLN's own shift goes, and the three
+  bytes it held stay in front of CROUT1 (GLREST's load moves up): GETLN's
+  unit is laid around CROUT1 at $FD8B and CROUT at $FD8E, and without
+  them it no longer pins, and 70 bytes go loose.
+- Room after: pack 0 60 free (from 50), c8 2, c1 1, cx 8.
+- Left out: the reference's first store to $05FB (the old CV), which
+  nothing can see; no room in c8.
+
 ## 2026-12-20 — page crossings in timed loops, checked by the build
 
 - The compaction's note: an intermediate layout put a cassette loop's

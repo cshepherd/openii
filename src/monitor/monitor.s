@@ -99,8 +99,8 @@ GETHEX      LDX   #$26              ; MGETNUM0 (cxcall.s): C = a digit came
             RTS
 MONLINE     JSR   GETLNZ            ; CROUT then GETLN, even at column 0
             BRA   MONRUN
-MONBAD      JSR   BELL_I
-            BRA   MONPR
+MONBAD      JMP   OLDBELL           ; the bell, then MON ($FF69): its CLD changes
+*                                     nothing (the Monitor runs with D clear)
 * The handlers in CMDTAB leave no mode (M_NONE): it is cleared before they
 * run, and they get it in Y as well.  They are entered by a jump and return
 * to MONITEM, so G's target runs with S 4 below MONRUN's entry (two return
@@ -126,15 +126,17 @@ A2TOA1      LDA   A2L
 * to MONITEM -------------------------------------------------------------------
 
 *@unit
-CMD_GO
-            BCC   :go
-            JSR   A2TOA1
-:go         JSR   GOCALL
+* G: from $3A-$3B (PCL, PCH); with an address, that address goes there and
+* to A1, and A2 is cleared, first (open.differences.007 answer 2; .006
+* answer 3: G alone starts at PCL/PCH, which examines, stores and RETURN
+* leave alone).  A3 := the address as well, as before (not measured).
+* CXITEM (moncx.s) has done that by now, through A2PCG (distab.s).
+CMD_GO      JSR   GOCALL
             JMP   IOSAVE
 *@unit
 * OpenII: GOCALL a unit of its own (CMD_GO's 17 bytes split, for packing).
 GOCALL      JSR   IOREST_I
-            JMP   (A1L)
+            JMP   (PCL)
 
 *@unit
 * INSLEN ($F88E): the opcode decoder in insds.s, through HCALLX; Y = 0 on

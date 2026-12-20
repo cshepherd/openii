@@ -209,13 +209,35 @@ class TestGoAndRegisters(unittest.TestCase):
         self.assertEqual(self.m.peek(SAVEA, 2), b"\x42\x07", "registers saved on return")
         self.assertEqual(lines(self.m)[self.m.peek(CV)[0]], "*", "back at the prompt")
 
-    def test_g_alone_uses_a1(self):
-        # A1 is the store's address after "300:..." (open.differences.005
-        # answer 1).  G alone after an examine, which leaves A1 one past the
-        # address, is not measured.
+    def test_g_alone_runs_from_pcl_pch(self):
+        # open.differences.006 answer 3, .007 answer 2: G alone starts at
+        # $3A-$3B, which a store, an examine and RETURN leave alone; G or L
+        # with an address puts it there.
         type_line(self.m, "300:A9 55 60")
+        self.m.poke(0x3A, [0x00, 0x03])
+        type_line(self.m, "310")                       # an examine: A1 $0311
         type_line(self.m, "G")
         self.assertEqual(self.m.peek(SAVEA), b"\x55")
+
+    def test_g_and_l_with_an_address_set_pc_and_a1_and_clear_a2(self):
+        # open.differences.007 answer 2 (a)-(c)
+        w = lambda a: self.m.peek(a)[0] | self.m.peek(a + 1)[0] << 8   # noqa: E731
+        regs = lambda: (w(0x3A), w(0x3C), w(0x3E))                    # noqa: E731
+        self.m.poke(0x300, [0x60]); self.m.poke(0x310, [0x60])
+        type_line(self.m, "300G")
+        self.assertEqual(regs(), (0x0300, 0x0300, 0x0000))
+        ran = []
+        for a in (0x300, 0x310):
+            self.m.hook(a, lambda mm, c: ran.append(c.address))
+        type_line(self.m, "G")
+        type_line(self.m, "310G")
+        type_line(self.m, "300")
+        self.assertEqual(regs(), (0x0310, 0x0301, 0x0300))
+        type_line(self.m, "G")
+        self.assertEqual(ran, [0x0300, 0x0310, 0x0310])
+        self.m.poke(0x320, [0xAD] * 0x60)
+        type_line(self.m, "320L", cycles=6_000_000)
+        self.assertEqual(regs(), (0x035C, 0x0320, 0x0000))
 
     def test_ctrl_e_shows_and_opens_registers(self):
         self.m.poke(SAVEA, [0x0A, 0xFF, 0xD8, 0xB0, 0xF8])

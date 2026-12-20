@@ -62,3 +62,22 @@ OPSUF       DB    S0-SUFS
             DB    SXP-SUFS,SPY-SUFS,SP-SUFS,S0-SUFS
 * SUFS (the suffixes' text) is at MSGS, in monmsg.s: L prints one with
 * XPUTMSG.
+
+* A2PCG: G's address (CXITEM, moncx.s, for G with a number): A3 := A2 as well,
+* as G has always set it (not measured), then A2PC.
+* A2PC: L's address (LISTC, disasm.s): PCL/PCH and A1 := A2, then A2 := 0
+* (open.differences.007 answer 2: 300G and 300L leave A1 $0300, A2 $0000;
+* L leaves $3A-$3B after the last instruction listed).  Keeps X, Y and C.
+A2PCG       LDA   A2L
+            STA   A3L
+            LDA   A2H
+            STA   A3H
+A2PC        LDA   A2L
+            STA   PCL
+            STA   A1L
+            LDA   A2H
+            STA   PCH
+            STA   A1H
+            STZ   A2L
+            STZ   A2H
+            RTS

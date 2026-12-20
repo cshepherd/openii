@@ -58,8 +58,8 @@ MGETNUM     LDX   #$FF              ; X: the digits so far, less one
             CPX   #1
             RTS
 
-* A2TOPC: PCL/PCH := A2: the address L lists from (LISTC, disasm.s) and
-* the mini-assembler's "addr:" (MINIC, miniasm.s).  Keeps X, Y and C.
+* A2TOPC: PCL/PCH := A2: the mini-assembler's "addr:" (MINIC, miniasm.s).
+* (L's address goes through A2PC, distab.s.)  Keeps X, Y and C.
 A2TOPC      LDA   A2L
             STA   PCL
             LDA   A2H

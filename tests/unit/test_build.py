@@ -787,12 +787,12 @@ class TestMemoryLayoutDoc(unittest.TestCase):
     def test_a_moved_module_makes_it_stale(self):
         t = copy.deepcopy(self.target)
         regs = {r["name"]: r for r in t["regions"]}
-        regs["c1"]["modules"].remove("src/reset/rstcx.s")
-        regs["c1"]["modules"].insert(0, "src/reset/rstcx.s")
+        regs["c1"]["modules"].remove("src/monitor/search.s")
+        regs["c1"]["modules"].insert(0, "src/monitor/search.s")
         text = self.layout.render(t, self.entries, self.tmp / "asm")
         self.assertNotEqual(text, self.layout.DOC.read_text())
         c1 = text[text.index("### `c1`"):text.index("### `c3`")]
-        self.assertIn("| `src/reset/rstcx.s` | $C100", c1)
+        self.assertIn("| `src/monitor/search.s` | $C100", c1)
 
 
 if __name__ == "__main__":
