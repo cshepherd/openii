@@ -20,6 +20,7 @@
 * CASSW: A1..A2 out, with Y = the lead count (WRITE's X) and C as at entry.  The check is kept
 * in Y: the reference's WRITE writes no zero page but A1L and, through COUT1,
 * YSAV1 (monitor.write.entry.001 answer 3).  Returns C clear, X = 0, Y = $2C.
+*@nocross CASSW CASSEND
 CASSW       LDA   #63
             JSR   CTONE
             LDY   #$FF

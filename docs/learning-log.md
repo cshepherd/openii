@@ -4,6 +4,26 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — page crossings in timed loops, checked by the build
+
+- The compaction's note: an intermediate layout put a cassette loop's
+  branch across a page and only a script found it. `*@samepage` could not
+  have helped: it steers the packer, and only for pack units, while the
+  cassette modules and HFILLC sit in an internal region in source order.
+- `*@nocross FROM TO`, in any source, now makes the build refuse a branch
+  from FROM up to TO whose target is on another page than the instruction
+  after it (the 65C02's extra cycle). The cassette (CASSW to CASSEND, a
+  new label after CEDGE, 17 branches) and HFILLC (to HSHPC, 3) carry one.
+  The paddle read is a pack unit, so it gets `*@samepage PREAD_I PREADZ`
+  instead, which places it rather than only refusing; WAIT and BELLTONE
+  are pinned inside one page and cannot move. The image did not change.
+- Shown to fail (tests/unit/test_build.py): rows made by hand for the
+  edge cases, a range in a scratch tree put around a branch of the real
+  image that does cross (code not counted in cycles: the 80-column
+  firmware, the disassembler), and a range naming no label.
+- Left: `*@samepage` in a module that is not a pack's is still ignored
+  without a word.
+
 ## 2026-12-20 — open.differences.005: the Monitor's displays matched
 
 - The follow-up asked the bare Return after an examine and a dot command

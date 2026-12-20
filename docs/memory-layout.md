@@ -41,6 +41,11 @@ When each internal range is the firmware's:
   gaps their spans leave, in order. Pack 0 (the Monitor and the 40-column display) stays in
   $F800-$FFF9; pack 1 (BASIC) fills $E000-$F7FF, then $D000-$DFFF.
 - **Internal regions** hold their modules in order, from the region's start.
+- **Loops counted in cycles**, where a taken branch onto another page would cost a cycle:
+  in a pack, `*@samepage FROM TO` makes the packer keep the two labels on one page (the
+  40-column clear and scroll, the paddle read); anywhere, `*@nocross FROM TO` makes the
+  build refuse a branch from FROM up to TO that lands on another page than the
+  instruction after it (the cassette, HFILLC).
 - **Standalone** (C100-CFFE, F800-FFFF): the Monitor, the display and the
   internal ROM must work with D000-F7FF replaced (reset.f8only.001), so their
   code names nothing there but ABI entries. Exempt, because they are BASIC's: `src/basic/hgrcore.s`, `src/basic/tape.s`.

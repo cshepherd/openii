@@ -27,3 +27,5 @@ CEDGE       INX
             EOR   CASSLVL
             STA   CASSLVL
             RTS
+* CASSEND: the end of the cassette's timed code (cassette.s's `*@nocross`).
+CASSEND

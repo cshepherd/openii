@@ -201,11 +201,13 @@ SCRN_I      LSR                     ; the text row; C: the lower block
 *@unit
 * PREAD: paddle X (0-3) as 0-255 in Y, by counting while its timer runs
 * (about 3 ms full scale, TRM87 p.42: 11 cycles a count).  Clobbers A.
+* Held to one page: a taken branch onto another costs a cycle a count.
+*@samepage PREAD_I PREADZ
 PREAD_I     LDA   PTRIG
             LDY   #$00
 :count      LDA   PADDL0,X
-            BPL   :done
+            BPL   PREADZ
             INY
             BNE   :count
             DEY                     ; still running: the maximum
-:done       RTS
+PREADZ      RTS

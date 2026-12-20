@@ -202,6 +202,11 @@ def render(target: dict, entries: list[dict], asm_dir: Path) -> str:
     w("  gaps their spans leave, in order. Pack 0 (the Monitor and the 40-column display) stays in")
     w("  $F800-$FFF9; pack 1 (BASIC) fills $E000-$F7FF, then $D000-$DFFF.")
     w("- **Internal regions** hold their modules in order, from the region's start.")
+    w("- **Loops counted in cycles**, where a taken branch onto another page would cost a cycle:")
+    w("  in a pack, `*@samepage FROM TO` makes the packer keep the two labels on one page (the")
+    w("  40-column clear and scroll, the paddle read); anywhere, `*@nocross FROM TO` makes the")
+    w("  build refuse a branch from FROM up to TO that lands on another page than the")
+    w("  instruction after it (the cassette, HFILLC).")
     w(f"- **Standalone** ({', '.join(std.get('code', []))}): the Monitor, the display and the")
     w(f"  internal ROM must work with {std.get('forbid', '')} replaced (reset.f8only.001), so their")
     w("  code names nothing there but ABI entries. Exempt, because they are BASIC's: "

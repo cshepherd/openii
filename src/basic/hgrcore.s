@@ -67,6 +67,7 @@ HPOSC       JSR   HPOSN
 * HTMP are all set ($7E, $7F, $FF), clear otherwise; X clobbered (the stub
 * keeps the caller's).  basic.corpus.001 answers 1 and 3, basic.corpus.004
 * answer 1, basic.corpus.014 answer 1, basic.bas_f3f6.entry.001.
+*@nocross HFILLC HSHPC
 HFILLC      LDA   HTMP
             ASL
             EOR   HTMP

@@ -46,9 +46,11 @@ class TestBuildChecksFail(unittest.TestCase):
         units, image, text = build.layout_and_assemble(target, entries, asm)
         rows = build.listing_mod.parse(text)
         syms = build.pin_symbols(build.listing_mod.symbols(rows), units, entries)
+        self.rows, self.syms = rows, syms
         return build.check_image(image, rows, syms, target, entries,
                                  build.declared_low_ram([self.tmp / p for p in target["includes"]])) + \
             build.check_units(rows, syms, units) + \
+            build.check_nocross(rows, syms, build.nocross_ranges(self.tmp / "src")) + \
             build.check_standalone(image, rows, target, entries)
 
     def edit(self, rel, old, new):
@@ -129,6 +131,33 @@ class TestBuildChecksFail(unittest.TestCase):
         t["regions"][0]["end"] = "D07F"
         with self.assertRaises(build.BuildError):
             self.assemble(target=t)
+
+    def test_a_branch_across_a_page_inside_a_nocross_range_is_refused(self):
+        # The tree's own ranges (the cassette, HFILLC) pass; one put around a
+        # branch of the image that does cross a page (code not counted in
+        # cycles) must be refused.
+        self.assertEqual(self.assemble(), [])
+        self.assertTrue(build.nocross_ranges(self.tmp / "src"))
+        labels = sorted((a, n) for n, a in self.syms.items()
+                        if any(r.label == n and r.type == "Code" for r in self.rows))
+        for r in self.rows:
+            if r.type == "Code" and r.obj and r.obj[0] in build._BRANCHES:
+                nxt = r.addr + 2
+                to = nxt + (r.obj[1] - 256 if r.obj[1] > 127 else r.obj[1])
+                lo = [n for a, n in labels if a <= r.addr]
+                hi = [n for a, n in labels if a > r.addr]
+                if to >> 8 != nxt >> 8 and lo and hi:
+                    break
+        else:
+            self.skipTest("no branch of this image crosses a page")
+        self.edit("src/defs.s", "*", f"*@nocross {lo[-1]} {hi[0]}\n*")
+        errs = self.assemble()
+        self.assertTrue(any(f"${r.addr:04X} branches to" in e and "across a page" in e for e in errs), errs)
+
+    def test_a_nocross_range_naming_no_label_is_refused(self):
+        self.edit("src/basic/hgrcore.s", "*@nocross HFILLC HSHPC", "*@nocross HFILLC NOSUCH")
+        errs = self.assemble()
+        self.assertTrue(any("hgrcore.s" in e and "needs two global labels" in e for e in errs), errs)
 
     def test_65816_opcode_is_refused(self):
         self.edit("src/text80/text80.s", "PCNONE      RTS", "PCNONE      XBA")              # in place: $C800 has no byte free
@@ -245,6 +274,41 @@ class TestBuildChecksFail(unittest.TestCase):
 
 
 @unittest.skipUnless(have_merlin(), "merlin32 not installed")
+
+class TestNoCross(unittest.TestCase):
+    """check_nocross on rows made by hand: the cycle is lost when the target
+    is on another page than the instruction after the branch."""
+
+    @staticmethod
+    def row(addr, obj):
+        return build.listing_mod.Row(1, "t.s", 1, "Code", len(obj), addr, obj, None, "BNE", "")
+
+    def errs(self, *rows):
+        return build.check_nocross(list(rows), {"A": 0xC4F0, "B": 0xC510}, [("t.s:1", "A", "B")])
+
+    def test_back_across_a_page_is_refused(self):
+        self.assertTrue(self.errs(self.row(0xC4FE, [0xD0, 0xF0])))       # next $C500, to $C4F0
+
+    def test_forward_across_a_page_is_refused(self):
+        self.assertTrue(self.errs(self.row(0xC4FC, [0xD0, 0x02])))       # next $C4FE, to $C500
+
+    def test_bra_counts_too(self):
+        self.assertTrue(self.errs(self.row(0xC4FC, [0x80, 0x02])))
+
+    def test_a_branch_ending_the_page_to_the_next_is_not_a_crossing(self):
+        self.assertEqual(self.errs(self.row(0xC4FE, [0xD0, 0x00])), [])  # next and target both $C500
+
+    def test_within_a_page_and_outside_the_range_pass(self):
+        self.assertEqual(self.errs(self.row(0xC4F2, [0xD0, 0xFC]), self.row(0xC520, [0xD0, 0x80])), [])
+
+    def test_the_end_label_is_not_inside(self):
+        self.assertEqual(self.errs(self.row(0xC510, [0xD0, 0xEE])), [])  # at B: outside
+
+    def test_labels_missing_or_out_of_order_are_refused(self):
+        r = build.check_nocross([], {"A": 0xC510, "B": 0xC4F0}, [("t.s:1", "A", "B"), ("t.s:2", "A", "C")])
+        self.assertEqual(len(r), 2)
+        self.assertTrue(all("needs two global labels" in e for e in r), r)
+
 
 class TestTotals(unittest.TestCase):
     """apply_totals(): the last step, three unused bytes that give a range

@@ -813,6 +813,42 @@ def lint_sources(src: Path) -> list[str]:
     return errs
 
 
+_BRANCHES = {0x10, 0x30, 0x50, 0x70, 0x90, 0xB0, 0xD0, 0xF0, 0x80}   # 65C02 relative branches, BRA too
+
+
+def nocross_ranges(src: Path) -> list[tuple[str, str, str]]:
+    """`*@nocross FROM TO` lines: (where, FROM, TO).  A loop counted in
+    cycles (the cassette, HFILLC) where a taken branch onto another page
+    would cost a cycle more.  Any source file; for a pack unit the packer
+    is told with `*@samepage` instead, which this does not replace."""
+    out = []
+    for f in sorted(src.rglob("*.s")):
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if line.startswith("*@nocross"):
+                out.append((f"{f.relative_to(src.parent)}:{n}", *(line.split()[1:3] + ["", ""])[:2]))
+    return out
+
+
+def check_nocross(rows, syms: dict, ranges: list[tuple[str, str, str]]) -> list[str]:
+    """Each branch from FROM up to (not at) TO, global labels, must land on
+    the page of the instruction after it."""
+    errs = []
+    for where, a, b in ranges:
+        lo, hi = syms.get(a), syms.get(b)
+        if lo is None or hi is None or lo >= hi:
+            errs.append(f"{where}: `*@nocross {a} {b}` needs two global labels, the first lower")
+            continue
+        for r in rows:
+            if r.type != "Code" or not r.obj or not lo <= r.addr < hi or r.obj[0] not in _BRANCHES:
+                continue
+            nxt = r.addr + 2
+            to = (nxt + (r.obj[1] - 256 if r.obj[1] > 127 else r.obj[1])) & 0xFFFF
+            if to >> 8 != nxt >> 8:
+                errs.append(f"{r.file.lstrip('./')}:{r.file_line}: ${r.addr:04X} branches to ${to:04X}, "
+                            f"across a page inside `*@nocross {a} {b}` ({where}): a cycle more when taken")
+    return errs
+
+
 def check_image(image: bytes, rows, syms: dict, target: dict, entries: list[dict],
                 low_ram: set[int] | None = None) -> list[str]:
     errs = []
@@ -1028,6 +1064,7 @@ def build(target_path: Path, out_dir: Path, asm_dir: Path) -> dict:
     errs += check_image(image, rows, syms, target, entries,
                         declared_low_ram([REPO / p for p in target["includes"]]))
     errs += check_units(rows, syms, units)
+    errs += check_nocross(rows, syms, nocross_ranges(REPO / "src"))
     errs += check_standalone(image, rows, target, entries)
     if errs:
         raise BuildError("image checks failed:\n  " + "\n  ".join(errs))
