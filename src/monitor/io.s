@@ -28,6 +28,42 @@ BELL_I      LDA   #CHR_BELL
 
 
 *@unit
+* OUTF (HCALLX $34: COUT1's, Y = the character) and OUTFA (FOUT80's, A =
+* the character): the 80-column firmware's output of one character, with
+* the screen holes written in the reference's order (open.differences.003
+* answer 3): the character to $067B, the row to $05FB, the column in;
+* then for a printed one PUTF (text80.s: $057B, the cell, $057B again, and
+* on a wrap the line's end), for a control its action and then $057B and $05FB
+* (OUT80A, text80.s); RD80VID read, and on the 80-column display CH left 0;
+* $04FB with b3 clear; CH to $047B.  Returns C and V as the character's
+* action left them; clobbers A, X and Y (ctrl-] through the firmware
+* stores CV at $2A, CLREOL's Y: OpenII's, not measured).
+OUTF        TYA
+OUTFA       STA   R80A
+            TAX
+            JSR   ROWCV
+            LDA   CH                ; the column in: a CH that is not what the
+            CMP   CHSEEN            ;   firmware left there (HTAB, POKE 36),
+            BNE   :col              ;   else $057B; past the window's width,
+            LDA   COL80             ;   column 0 (text80.cursor.001, .002)
+:col        CMP   WNDWDTH
+            BCC   :ok
+            LDA   #$00
+:ok         STA   CH
+            TXA
+            JSR   OUT80A
+            PHP
+            BIT   RD80VID
+            BPL   :keep
+            STZ   CH
+:keep       LDA   #$08              ; b3 of $04FB off: $FF becomes $F7, an
+            TRB   M80               ;   active $01 stays (text80.basicout
+            LDA   CH                ;   .entry.001 answer 3)
+            STA   CHSEEN
+            PLP
+            RTS
+
+*@unit
 * HOLES: COL80 ($057B) := CH, then ROWCV: the 80-column firmware's column
 * and row out (WRAP80, XOUT), and the Monitor's key wait below.
 * ROWCV: ROW80 ($05FB) := CV, for SCROLL on the 80-column display (which

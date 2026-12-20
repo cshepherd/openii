@@ -149,7 +149,14 @@ XDUMPEND    LDA   A1L
             LDA   A1H
             STA   A3H
 CXNONE      LDA   #M_NONE
-            RTS
+CXRTS       RTS
+
+* XNEWOUT: a carriage return through XCOUT (monitor.s) unless the cursor is
+* already at the left.  Here since $F800-$FFF9 had no room left.
+XNEWOUT     JSR   CURCOL
+            BEQ   CXRTS
+            LDA   #CHR_CR
+            JMP   XCOUT
 
 * XSPC: X spaces, through XCOUT, for code in the internal ROM (L, '!');
 * keeps Y.  In the internal ROM since basic.corpus.001's $FB36 needed its

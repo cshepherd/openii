@@ -165,13 +165,16 @@ CLREOLX     JSR   CLRCUR
 *@unit
 * STORECELL: A -> the cell in column Y of the window on the BASL row.  With
 * the 80-column display on, even columns are in auxiliary memory, odd ones
-* in main (TRM87 p.31), reached through 80STORE and PAGE2, which the
-* 80-column firmware sets.  Preserves A, X, Y.
+* in main (TRM87 p.31), reached through 80STORE and PAGE2: 80STORE is
+* turned on and PAGE2 read on and off, as the reference stores a character
+* (open.differences.003 answer 3: $C01F, $C001 written, $C055 and $C054
+* read).  Preserves A, X, Y.
 STORECELL   BIT   RD80VID
             BMI   :wide
             STA   (BASL),Y
             RTS
-:wide       PHY
+:wide       STA   SET80STORE
+            PHY
             PHA
             JSR   WIDEY
             PLA
@@ -186,7 +189,7 @@ LOADCELL    BIT   RD80VID
 :wide       PHY
             JSR   WIDEY
             LDA   (BASL),Y
-CELLX       STA   LOWSCR
+CELLX       LDY   LOWSCR            ; (a read: A is kept)
             PLY
             RTS
 *@unit
@@ -200,7 +203,7 @@ WIDEY       LDA   WNDLFT
             LSR                     ; the byte; C: an odd column, main memory
             TAY
             BCS   :main
-            STA   HISCR
+            LDA   HISCR
 :main       RTS
 
 *@unit
@@ -324,17 +327,35 @@ COPYROW     LDA   WNDWDTH
 * the bell (monitor.prhex.entry.001, .prntyx, .crout1, .bell, .prerr).
 * COUTZ ($FDF6) is the same without the mask: A goes to the screen and
 * comes back as given (basic.corpus.019 answer 6; David's Midnight Magic).
-COUT1_I     CMP   #$A0
-            BCC   COUTZ
-            AND   INVFLG            ; never $80-$9F after the mask
-COUTZ       STY   YSAV1
+* RD80VID is read first, as the reference reads it in every call
+* (monitor.prhex.entry.001, .bell.entry.001; open.differences.003 answer
+* 3).  On the 80-column display the character goes to the firmware's
+* output in the internal ROM (OUTF, io.s), unmasked, and comes back as
+* given.  On the 40-column one the store reads nothing more (PUTRAW), so
+* a character costs one read of $C01F, as measured.  COUTZ is the same
+* with C clear: no mask.
+COUTZ       CLC
+            DB    $24               ; (skips the SEC: BIT $38, zero page)
+COUT1_I     SEC
+            STY   YSAV1
             PHX
-            PHA
+            BIT   RD80VID           ; (keeps C)
+            BMI   COUTW
+            BCC   COUTP
+            CMP   #$A0
+            BCC   COUTP
+            AND   INVFLG            ; never $80-$9F after the mask
+COUTP       PHA
             JSR   STOADV
-            PLA
+COUTX       PLA
             PLX
             LDY   YSAV1
             RTS
+COUTW       PHA
+            TAY                     ; (HCALLX takes A)
+            LDX   #$34              ; OUTF (io.s)
+            JSR   HCALLX
+            BRA   COUTX
 
 *@unit
 * ADVANCE ($FBF4): cursor right, to the next line at the window's edge:
@@ -355,7 +376,9 @@ ADVRTS      RTS                     ; $FBFC
 * codes; COUT1 applies INVFLG to $A0-$FF first (monitor.cout1.print.001
 * answers 2, 3).  After PUTRAW, A = the new CH and Y = the old one, N set,
 * Z and C clear (ADVANCE's compare), or VTAB's return after a wrap
-* (basic.corpus.014 answer 4).  Nineteen bytes, up to BACKSP's $FC10.
+* (basic.corpus.014 answer 4).  Up to BACKSP's $FC10.  The store is the
+* 40-column display's alone: COUT1 sends the 80-column display's to the
+* firmware, having read RD80VID already.
 STOADV      TAY
             CMP   #$A0
             BCS   PUTRAW
@@ -363,7 +386,7 @@ STOADV      TAY
             BCS   STOCTL
 * PUTRAW: screen code A at the cursor, then advance.
 PUTRAW      LDY   CH
-            JSR   STORECELL
+            STA   (BASL),Y
             BRA   ADVANCE
 STOCTL      JMP   PUTCTRL
 

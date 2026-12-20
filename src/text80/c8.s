@@ -134,13 +134,27 @@ WRAP80      PHA                     ; the function code
 * same.
 
 * ROMIN: MSLOT := $C3, this space's owner, for interrupts and for cards
-* (TRM87 p.134); then if language-card RAM is being read, read the ROM
-* instead (same bank).  Returns A = 0 nothing changed, 16 bank 1 RAM was
-* read, 8 bank 2: MSTATE's bits for them times four, ROMOUT's index.  Keeps
-* C (WRAP80 relies on it), X and Y.
+* (TRM87 p.134); then, for a BASIC call (C clear), nothing more when
+* $F800-$FFFF as it reads now is OpenII's, the ROM or a copy of it in the
+* card (reset.f8only.001): two of its bytes are compared, the operands of
+* the reset's two LDX #s (reset.s RSTSIG1, RSTSIG2; a change there only
+* makes this switch, as before).  The reference leaves the card alone
+* (open.differences.003 answer 4; text80.lcstate.001: write-protection
+* kept), and neither $C011 nor $C012 is read then.  Else, if language-card
+* RAM is being read, read the ROM instead (same bank).  Returns A = 0
+* nothing changed, 16 bank 1 RAM was read, 8 bank 2: MSTATE's bits for
+* them times four, ROMOUT's index.  Keeps C (WRAP80 relies on it), X and
+* Y.
 ROMIN       LDA   #$C3
             STA   MSLOT
-            LDA   #0
+            BCS   :sw               ; Pascal's: by the switches alone
+            LDA   RSTSIG1+1         ; (EOR: C stays)
+            EOR   #$30
+            BNE   :sw
+            LDA   RSTSIG2+1
+            EOR   #$32
+            BEQ   :none
+:sw         LDA   #0
             BIT   RDLCRAM
             BPL   :none
             BIT   RDLCBNK2

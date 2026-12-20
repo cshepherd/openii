@@ -171,39 +171,18 @@ QUIT80      LDA   #$F7
 
 * ---- output (BASICOUT) -------------------------------------------------------
 
-* FOUT80: $C307's output, WRAP80's work for OUT80 without its general
-* dispatch (an 80-column character cost 430 cycles against the reference's
-* 274, basic.disks.timing.001 answer 3).  The same steps in the same order:
-* MSLOT, the ROM in, A to $067B, the column in (SYNCIN), OUT80, the column
-* out (SYNCOUT), the language card back; returns A with N and Z from it, C
-* and V as OUT80 left them, X and Y kept.  The caller's A is on the stack.
+* FOUT80: $C307's output: MSLOT and, when the card does not hold OpenII's
+* $F800-$FFFF, the ROM in (ROMIN); the character through OUTFA (io.s), as
+* COUT1's goes with the firmware on; the language card back.  Returns A
+* with N and Z from it, C and V as the character's action left them, X and
+* Y kept.  The caller's A is on the stack.
 FOUT80      PHX
             PHY
-            TAX                     ; the caller's A (ROMIN keeps X; Y stays
-            JSR   ROMIN             ;   the caller's: ctrl-] stores it at $2A,
-*                                     CLREOL).  MSLOT, and the ROM in
+            TAX                     ; (ROMIN keeps X)
+            JSR   ROMIN
             PHA                     ; stack: LC code, Y, X, A
-            STX   R80A
-            LDA   CH                ; SYNCIN
-            CMP   CHSEEN
-            BNE   :col
-            LDA   COL80
-:col        CMP   WNDWDTH
-            BCC   :colok
-            LDA   #$00
-:colok      STA   CH
-            LDA   #$08              ; OUT80: b3 of $04FB off
-            TRB   M80
-            TXA                     ; (X: no control's input)
-            JSR   OUT80A
-            PHP                     ; the call's C and V
-            JSR   HOLES             ; the column and row out (io.s)
-            BIT   RD80VID
-            BPL   :keep
-            STZ   CH
-:keep       LDA   CH
-            STA   CHSEEN
-            PLP
+            TXA
+            JSR   OUTFA
             PLA                     ; the LC code
             JSR   ROMOUT            ; (keeps C and V)
             PLY
@@ -275,13 +254,16 @@ OUT80A      ORA   #$80
             BPL   :find
 :none       RTS                     ; not a control the firmware knows
 :hit        TXA                     ; the return (entry 0) and the last
-            BEQ   C80A              ;   three act even when ESC ctrl-D has
+            BEQ   :act              ;   three act even when ESC ctrl-D has
             CPX   #C80COUNT-3       ;   turned controls off
-            BCS   C80A
+            BCS   :act
             LDA   #$20
             BIT   M80
             SEC                     ; (the callers keep A; C stays 1)
             BNE   :none
+:act        TXA                     ; the action, then the column and row
+            JSR   C80A              ;   out (open.differences.003 answer 3:
+            JMP   HOLES             ;   a return's $057B 0, $05FB CV + 1)
 C80GO       TXA
 C80A        ASL
             TAX
@@ -304,7 +286,22 @@ PRINT80     BIT   INVFLG
             PLA
             BCC   :put              ; MouseText on (bit 0 clear): keep $40-$5F
             AND   #$3F
-:put        JMP   PUTRAW
+:put
+* PUTF: the column to $057B, the character into its cell, the next column
+* to $057B, and past the window's edge the next line, then HOLES: $057B 0
+* and $05FB the new row (open.differences.003 answer 3, column 79).  C
+* clear when the line goes on, else as the line's end left it.
+PUTF        LDY   CH
+            STY   COL80
+            JSR   STORECELL         ; (keeps Y)
+            INY
+            STY   CH
+            STY   COL80
+            CPY   WNDWDTH
+            BCC   :rts
+            JSR   NEWLINE
+            JMP   HOLES
+:rts        RTS
 
 * PWRITE1: one character of Pascal's write (PWRITE80, below).
 PWRITE1     ORA   #$80
@@ -375,9 +372,9 @@ C80TAB      DA    CR80
 
 * CR80: return; a ctrl-S waiting at the keyboard stops output until the next
 * key (Table 3-3b).  A ctrl-C that ends the stop stays for the program.
-CR80        LDA   #$0D              ; marks a return (text80.holes.002
-            STA   CRMARK            ;   answer 1)
-            LDA   KBD
+* The keyboard is read before $077B is written (open.differences.003
+* answer 3).
+CR80        LDA   KBD
             CMP   #$93
             BNE   :cr
             BIT   KBDSTRB
@@ -386,7 +383,9 @@ CR80        LDA   #$0D              ; marks a return (text80.holes.002
             CMP   #$83
             BEQ   :cr
             BIT   KBDSTRB
-:cr         JMP   NEWLINE
+:cr         LDA   #$0D              ; marks a return (text80.holes.002
+            STA   CRMARK            ;   answer 1)
+            JMP   NEWLINE
 
 * (scrolling and clearing a row: SCROLLDN, SCRLVT, CLRROW0 in text40.s;
 * the M80 bits: M80SET, M80CLR below)

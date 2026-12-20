@@ -54,6 +54,9 @@
  "monitor.setgr.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
+ "monitor.verify.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
  "monitor.write.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
@@ -61,6 +64,9 @@
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "text80.basicin.entry.001": {
+  "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
+ },
+ "text80.basicout.entry.001": {
   "stack": "differs; left by a ruling (docs/sources.md); the figures are this tool's output"
  },
  "text80.c3init.entry.001": {

@@ -300,8 +300,8 @@ Withheld by the lab, or left by a ruling:
 - **Stack use inside the entries** (owner, 2026-12-18: a known
   inconsistency for now; it is not certain to affect compatibility or
   what a user perceives). 41 entries have the bytes used below the return
-  address measured; 20 are equal here, 10 use more (the most: $C300 30
-  against 10, PRERR 17 against 6, $C305 14 against 5) and 11 fewer. S
+  address measured; 17 are equal here, 14 use more (the most: $C300 30
+  against 10, PRERR 15 against 6, $C305 14 against 5) and 10 fewer. S
   while the Monitor waits for a key at its prompt is $E4 on the reference
   and $E5 here (`monitor.oldrst.entry.001` answer 2,
   `monitor.brkdef.entry.001` answer 2): read as part of the same ruling,
@@ -343,21 +343,24 @@ Withheld by the lab, or left by a ruling:
 Recorded in the learning log as left, and not checked again on this build
 (`open.differences.003`, measured 2026-12-19, answers $FDF0's text writes,
 the language card in the 80-column key wait, the warm reset from other
-states, and eos_game_2's breaks; their fixes are under way. $FC68's
-registers when it scrolls were already the reference's; ESC with $04FB
-poked is matched; and the reset's I/O is the reference's 35 accesses, in
-order, whatever the switches were, with the simulator's reset putting
-80COL, ALTCHAR and the language card back as answer 5 found):
+states, and eos_game_2's breaks. $FC68's registers when it scrolls were
+already the reference's; ESC with $04FB poked is matched; the reset's I/O
+is the reference's 35 accesses, in order, whatever the switches were,
+with the simulator's reset putting 80COL, ALTCHAR and the language card
+back as answer 5 found; $FDF0 under the firmware writes the reference's
+text bytes in its order, with its switches for a character, and a card
+holding a copy of OpenII's $F800-$FFFF is not switched (2026-12-20,
+answers 3 and 4); eos_game_2 is still open):
 
 - READ waits 9 bytes down the stack; the reference waits 8
   (`monitor.read.entry.001`; stack use, under the ruling of 2026-12-18).
   Its $2F is matched since 2026-12-19: written from the first edge on.
-- While the 80-column firmware waits for a key the ROM is switched in; the
-  reference keeps the language card as the caller had it
-  (`reset.f8only.001`).
-- On the 80-column display the reference writes six text bytes for each
-  call of $FDF0, OpenII one; the screens are the same
-  (`basic.disks.timing.001`).
+- While the 80-column firmware waits for a key with the card's
+  $F800-$FFFF not a copy of OpenII's (answer 4(b): zeros there, the input
+  hook called directly), the ROM is switched in; the reference keeps the
+  language card as the caller had it and switches nothing
+  (`reset.f8only.001`). With OpenII's copy there, as ProDOS makes one,
+  nothing is switched here either. Pascal's calls still switch.
 - The soft-switch accesses of $FE9E and $FEA1 are not copied, and their
   Z is always set here (`basic.corpus.027` answers 3-4). The answers
   disagree on Z: "set when the low four bits of A on entry are 0", but

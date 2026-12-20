@@ -10,7 +10,7 @@
 * differences.001 answer 1).  The hardware's reset has already put 80COL,
 * ALTCHAR, the memory switches and the language card back (open.
 * differences.003 answer 5).  HCALLX then switches the slot ROMs in.
-* Keeps C.
+* Keeps X.
 XRST4B      STA   SETSLOTC3
             STA   SETSLOTCX
             STA   SETINTCX

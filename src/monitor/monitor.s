@@ -165,18 +165,13 @@ INSRTS      RTS                     ; $F893
 
 
 *@unit
-* XNEWOUT: for code in the internal ROM, a carriage return through XCOUT
-* unless the cursor is already at the left.
-XNEWOUT     JSR   CURCOL
-            BEQ   XCOUTX
-            LDA   #CHR_CR
 * XCOUT: COUT for code in the internal $C100-$CFFF ROM: the slot ROMs back
 * in for the call, the internal ROM again after (HCALLX restores the
 * caller's setting at the end).
 XCOUT       STA   SETSLOTCX
             JSR   COUT
             STA   SETINTCX
-XCOUTX      RTS
+            RTS
 
 *@unit
 * XHEX: PRBYTE the same way (A as two hex digits; keeps X and Y).

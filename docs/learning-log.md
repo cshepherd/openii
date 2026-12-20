@@ -4,6 +4,43 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — $FDF0 under the firmware; the card holding OpenII's Monitor
+
+- `open.differences.003` answer 3: $FDF0 with the 80-column firmware on
+  writes $067B, $05FB, $057B, the cell, $057B again (and on a wrap $057B 0
+  and $05FB, the next row), $04FB and $047B, in that order. A return reads
+  the keyboard before $077B. OpenII wrote one byte. Now COUT1 reads
+  RD80VID first, as the reference does in every call. On the 80-column
+  display the character goes through HCALLX to OUTF (io.s), the
+  firmware's output, which FOUT80 ($C307) shares. A character's switches
+  are the answer's ten: $C01F, HCALLX's $C015 and $C007, STORECELL's
+  $C01F, 80STORE on, PAGE2 read on and off around the auxiliary write,
+  $C01F, $C006. On the 40-column display the store reads nothing more
+  (PUTRAW stores directly), so one read of $C01F a character, as
+  `monitor.prhex.entry.001` measured. COUTZ shares the code, with C
+  clear for no mask.
+- Answer 4: with a copy of the ROM's $F800-$FFFF in the card and the card
+  read, the reference's firmware switches nothing. ROMIN now compares two
+  bytes of $F800-$FFFF as it reads: the operands of the reset's two LDX
+  #s, $30 and $32 (RSTSIG1, RSTSIG2). When they match, $F800-$FFFF is
+  OpenII's, ROM or copy, and a BASIC call switches nothing, nor reads
+  $C011/$C012 (`text80.basicout.entry.001`: two reads of $C01F and no
+  more). Pascal's calls still switch. Answer 4(b), zeros in the card's
+  $F800-$FFFF, is left: there the ROM is still switched in.
+- Correction to the entry below: open-apple now comes back in X, which
+  COUT1 keeps through the bell: the bell goes through COUT1 for its read
+  of RD80VID.
+- Stack use: $C307 now uses 10 bytes (the reference 8) and VERIFY 12 (13).
+  Both are recorded under the ruling of 2026-12-18.
+- Room was the work. $F800-$FFF9 had 39 bytes spare and still could not
+  pack: an exact search over the units found no arrangement, because the
+  free bytes were in pieces. Saved: COUT1 and COUTZ in one unit, OUTF's
+  row through ROWCV, INITIO folded into RSTIO, open-apple in X, PUTRAW's
+  direct store, one byte in PUTF. XNEWOUT moved to moncx.s in $C800,
+  where only the internal ROM calls it. Moving TIO or RECALL's check into
+  BASIC's $D000-$F7FF did not work: that pack needs about 40 bytes
+  spare, and both packs are now split at every point that costs nothing.
+
 ## 2026-12-19 — the reset's I/O is the reference's
 
 - `open.differences.003` answer 5: the hardware's reset puts 80COL,

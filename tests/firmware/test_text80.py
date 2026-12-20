@@ -759,6 +759,54 @@ class TestLanguageCardSafety(unittest.TestCase):
             self.assertEqual(sw.lc_bank2, bank2)
         self.assertEqual(screen80(m)[0], "AZZ")
 
+    def card_copy(self, m: Machine, bank2: bool) -> None:
+        """open.differences.003 answer 4's setup: this ROM's $F800-$FFFF
+        copied into the card, the rest of it zeros, and the card switched
+        to read RAM, write-protected, in the bank given."""
+        bus, sw = m.bus, m.bus.sw
+        monitor = bytes(bus.read(a) for a in range(0xF800, 0x10000))
+        bus.main[0xD000:0x10000] = bytes(0x2800) + monitor
+        bus.lc1_main[:] = bytes(len(bus.lc1_main))
+        sw.lc_read_ram, sw.lc_bank2, sw.lc_write = True, bank2, False
+
+    def test_rdkey_through_a_card_copy_switches_nothing(self):
+        # open.differences.003 answer 4: RDKEY entered in the card's copy of
+        # the Monitor, the firmware's input on: no access to $C080-$C08F,
+        # A = the key, the card as it was (bank 2, and bank 1 for (a))
+        for bank2 in (True, False):
+            with self.subTest(bank2=bank2):
+                m = activated()
+                self.assertEqual(m.peek(0x38, 2), b"\x05\xC3", "KSW $C305")
+                self.card_copy(m, bank2)
+                m.bus.type_keys(b"Z")
+                m.bus.events.clear()
+                r = m.call("RDKEY")
+                self.assertEqual((r.outcome, r.a), (RETURNED, 0xDA), r.detail)
+                card = [hex(e.addr) for e in m.bus.events if 0xC080 <= e.addr <= 0xC08F]
+                self.assertEqual(card, [])
+                sw = m.bus.sw
+                self.assertEqual((sw.lc_read_ram, sw.lc_bank2, sw.lc_write), (True, bank2, False))
+
+    def test_output_through_a_card_copy_switches_nothing(self):
+        # the same for the firmware's output, which takes the same path in
+        m = activated()
+        self.card_copy(m, True)
+        m.bus.events.clear()
+        r = m.call("BASICOUT", a=0xDA)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual([hex(e.addr) for e in m.bus.events if 0xC080 <= e.addr <= 0xC08F], [])
+        self.assertEqual(screen80(m)[0], "AZ")
+
+    def test_basicout_with_the_firmware_off_reads_c01f_twice(self):
+        # text80.basicout.entry.001 answer 4: "$C01F read x2", and no other
+        # switch: the language card's state is not read with the ROM in
+        m = text_machine()
+        m.bus.events.clear()
+        r = m.call("BASICOUT", a=0xC1)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        self.assertEqual([(e.kind, e.addr) for e in m.bus.events if 0xC000 <= e.addr < 0xC100],
+                         [("r", 0xC01F), ("r", 0xC01F)])
+
 
 class TestAuxMemory(unittest.TestCase):
     def test_auxmove_both_ways(self):

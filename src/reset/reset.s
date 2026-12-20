@@ -10,14 +10,18 @@
 *==============================================================================
 
 *@unit
-* INITIO: normal video, page 1 text mode, 40 columns, full window, default
-* I/O hooks, 80-column firmware off.  Clobbers A.  Preserves X, Y.
-INITIO      LDA   #$FF
-            STA   INVFLG
-            STA   M80
-            STA   CLR80COL
-            STA   CLRALTCHAR        ; MIXED left alone (reset.warm.basic.001
-            JSR   INIT              ;   answer 6)
+* RSTIO: the reset's first accesses, and OLDRST's ($FF59): LORES, PAGE1,
+* TEXT, then three calls into the internal ROM, the first reading RD80VID
+* (open.differences.001 answer 1; monitor.oldrst.entry.001 answer 4): XRST1
+* (rstcx.s: INVFLG and $04FB $FF, $48 0, the full window, row 23), then
+* SETVK: the screen and keyboard hooks, SETVID's and SETKBD's own calls
+* (no I/O with $04FB $FF).  MIXED is left alone (reset.warm.basic.001
+* answer 6).  Clobbers A, X, Y.
+RSTIO       LDA   LORES
+            LDA   LOWSCR
+            LDA   TXTSET
+RSTSIG1     LDX   #$30              ; (ROMIN, c8.s, compares this operand)
+            JSR   HCALLX
 SETVK       JSR   SETVID            ; (also the 80-column firmware's quit,
             JMP   SETKBD            ;   text80.s)
 
@@ -30,27 +34,21 @@ RESET_I     CLD
 * answer 1, .002 answer 1, .003 answer 5): the hardware's reset has
 * already put 80COL, ALTCHAR, the memory switches and the language card
 * back (ROM read, bank 2, RAM write-enabled), so none is touched here.
-            LDA   LORES
-            LDA   LOWSCR
-            LDA   TXTSET
-            LDX   #$30              ; XRST1 (rstcx.s): $04FB and INVFLG $FF,
-            JSR   HCALLX            ;   $48 0, the full window, row 23
-            JSR   SETVK             ; the screen and keyboard hooks (two more
-*                                     internal calls, no I/O with $04FB $FF)
+            JSR   RSTIO             ; LORES, PAGE1, TEXT, three internal calls
             LDA   CLRAN0
             LDA   CLRAN1
-            LDX   #$32              ; XRST4A (rstc1.s): AN2, AN3 on, the
-            JSR   HCALLX            ;   buttons, the display page; C = open-apple
-            PHP
+RSTSIG2     LDX   #$32              ; XRST4A (rstc1.s): AN2, AN3 on, the
+*                                     (ROMIN compares this operand too)
+            JSR   HCALLX            ;   buttons, the display page; X = open-apple
             BIT   CLRROM            ; peripheral $C800 ROMs off
             BIT   KBDSTRB
-            BIT   RD80VID           ; (the reference's read here, 871 cycles in)
-            JSR   BELL1             ; with its wait: the tone's first toggle
-*                                     12,581 cycles after the reset, before
-*                                     the jump through SOFTEV (open.differences
-*                                     .002 answer 1)
-            PLP                     ; open-apple held: force a cold start
-            BCS   COLD
+            LDA   #CHR_BELL         ; through COUT1: its read of RD80VID, 871
+            JSR   COUT1             ;   cycles in, then BELL1's wait and tone,
+*                                     the first toggle 12,581 cycles after the
+*                                     reset, before the jump through SOFTEV
+*                                     (open.differences.002 answer 1); X kept
+            TXA                     ; open-apple held: force a cold start
+            BMI   COLD
             LDA   SOFTEV+1
             EOR   #$A5
             CMP   PWREDUP
@@ -125,8 +123,8 @@ SLOTSIG     DB    $20,$00,$00,$00,$03
 * filled with BRK): report it and enter the Monitor.  Reached from the BRK
 * handler (c8.s) with BRK + 2 saved at PCL/PCH and the ROM readable.
 ROMBRK      LDA   CV                ; the report stays on the cursor's row
-            PHA                     ;   (INITIO's SETTXT moves it to the bottom)
-            JSR   INITIO
+            PHA                     ;   (RSTIO's window puts it at the bottom)
+            JSR   RSTIO
             PLA
             JSR   TABV  
             JSR   NEWOUT

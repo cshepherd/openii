@@ -615,6 +615,101 @@ class TestTheHolesWhileTheMonitorWaits(unittest.TestCase):
             self.assertEqual(got, (1, 4) if written else self.cold[2:], v)
 
 
+class TestCout1UnderTheFirmware(unittest.TestCase):
+    """open.differences.003 answer 3: $FDF0 called from a program with the
+    firmware on (PR#3; HOME:VTAB 6, then HTAB 11 or 80), A = $C1 and then
+    $8D: the text-page writes in order, and the soft switches of the
+    character's call."""
+
+    PROGRAM = 0x0800
+    MAIN, AUX = "main", "aux"
+
+    def run_calls(self, htab: int) -> list[list[tuple]]:
+        """For each call, in order: its writes to $0400-$07FF as ("W",
+        address, memory, value) and its accesses to $C000-$C0FF as ("r" or
+        "w", address)."""
+        s = wide()
+        m = s.m
+        chars = (0xC1, 0x8D)
+        code = []
+        for c in chars:
+            code += [0xA9, c, 0x20, 0xF0, 0xFD]          # LDA #c, JSR $FDF0
+        m.poke(self.PROGRAM, code + [0x60])
+        calls: list[list[tuple]] = []
+        on = [False]
+        bus = m.bus
+        read, write = bus.read, bus.write
+
+        def logged_read(addr):
+            if on[0] and 0xC000 <= addr < 0xC100:
+                calls[-1].append(("r", addr))
+            return read(addr)
+
+        def logged_write(addr, v):
+            bank = bus._ram_bank(addr, True) if 0x0400 <= addr < 0x0800 else None
+            if on[0] and 0xC000 <= addr < 0xC100:
+                calls[-1].append(("w", addr))
+            write(addr, v)
+            if on[0] and bank is not None:
+                calls[-1].append(("W", addr, self.AUX if bank is bus.aux else self.MAIN, v))
+        bus.read, bus.write = logged_read, logged_write
+
+        def start(mm, c):
+            calls.append([])
+            on[0] = True
+
+        def end(mm, c):
+            on[0] = False
+        for i in range(len(chars)):
+            m.hook(self.PROGRAM + 2 + 5 * i, start)
+        m.hook(self.PROGRAM + 5 * len(chars), end)
+        try:
+            s.type(f"HOME:VTAB 6:HTAB {htab}:CALL {self.PROGRAM}")
+        finally:
+            bus.read, bus.write = read, write
+        self.assertEqual(len(calls), len(chars))
+        return calls
+
+    @staticmethod
+    def writes(log: list[tuple]) -> list[tuple]:
+        return [e[1:] for e in log if e[0] == "W"]
+
+    def test_writes_at_column_10(self):
+        a, cr = self.run_calls(11)
+        M, X = self.MAIN, self.AUX
+        self.assertEqual(self.writes(a), [(0x067B, M, 0xC1), (0x05FB, M, 0x05), (0x057B, M, 0x0A),
+                                          (0x0685, X, 0xC1), (0x057B, M, 0x0B), (0x04FB, M, 0x01),
+                                          (0x047B, M, 0x00)])
+        self.assertEqual(self.writes(cr), [(0x067B, M, 0x8D), (0x05FB, M, 0x05), (0x077B, M, 0x0D),
+                                           (0x057B, M, 0x00), (0x05FB, M, 0x06), (0x04FB, M, 0x01),
+                                           (0x047B, M, 0x00)])
+
+    def test_writes_at_column_79(self):
+        a, cr = self.run_calls(80)
+        M = self.MAIN
+        self.assertEqual(self.writes(a), [(0x067B, M, 0xC1), (0x05FB, M, 0x05), (0x057B, M, 0x4F),
+                                          (0x06A7, M, 0xC1), (0x057B, M, 0x50), (0x057B, M, 0x00),
+                                          (0x05FB, M, 0x06), (0x04FB, M, 0x01), (0x047B, M, 0x00)])
+        self.assertEqual(self.writes(cr), [(0x067B, M, 0x8D), (0x05FB, M, 0x06), (0x077B, M, 0x0D),
+                                           (0x057B, M, 0x00), (0x05FB, M, 0x07), (0x04FB, M, 0x01),
+                                           (0x047B, M, 0x00)])
+
+    def test_the_switches_of_a_character(self):
+        # the switches in order, the cell's write between $C055 and $C054
+        a, _ = self.run_calls(11)
+        got = [e if e[0] != "W" else "cell" for e in a if e[0] != "W" or e[1] == 0x0685]
+        self.assertEqual(got, [("r", 0xC01F), ("r", 0xC015), ("w", 0xC007), ("r", 0xC01F), ("w", 0xC001),
+                               ("r", 0xC055), "cell", ("r", 0xC054), ("r", 0xC01F), ("w", 0xC006)])
+
+    def test_a_return_reads_the_keyboard_once_before_077b(self):
+        _, cr = self.run_calls(11)
+        keys = [i for i, e in enumerate(cr) if e[:2] == ("r", 0xC000)]
+        mark = [i for i, e in enumerate(cr) if e[0] == "W" and e[1] == 0x077B]
+        self.assertEqual(len(keys), 1, cr)
+        self.assertEqual(len(mark), 1, cr)
+        self.assertLess(keys[0], mark[0])
+
+
 class TestControlsOffAndOn(unittest.TestCase):
     """Answer 6: ESC ctrl-D and ESC ctrl-E."""
 
