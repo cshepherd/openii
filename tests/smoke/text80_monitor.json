@@ -56,9 +56,10 @@
         "1": "*310:C1 C2 C3 C4 C5 C6 C7 C8 C9 CA CB CC CD CE CF D0",
         "2": "",
         "3": "*310.31F",
-        "4": "0310- C1 C2 C3 C4 C5 C6 C7 C8",
-        "5": "0318- C9 CA CB CC CD CE CF D0",
-        "6": "*"
+        "4": "",
+        "5": "0310- C1 C2 C3 C4 C5 C6 C7 C8",
+        "6": "0318- C9 CA CB CC CD CE CF D0",
+        "7": "*"
       },
       "screen_lacks": [
         "OPENII ROM 1.0"

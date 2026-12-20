@@ -4,6 +4,26 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — open.differences.005: the Monitor's displays matched
+
+- The follow-up asked the bare Return after an examine and a dot command
+  as well as after a store, and one rule came back for all of them (see
+  docs/sources.md). It also showed a difference nobody had asked about:
+  the reference's address line starts with a carriage return even at the
+  left, so every examine and dot display has a blank row after the line
+  typed. OpenII's layout there came from the manual, and the examine
+  tests had been written to it; they now assert the measured layout
+  (`shown()` in test_monitor.py checks the blank row).
+- The measured rule is simpler than OpenII's was. A1 is the next byte to
+  show; the loop prints a byte and ends through NXTA1 (pack 0), which
+  compares A1 with A2 and steps A1; an address line is XCRXD's carriage
+  return and "AAAA-". The old code stepped A1 first, chose the address by
+  the cursor's column, and copied A1 to A3 at the end. 31 bytes less in
+  c8 (10 to 41 free).
+- A consequence left open: G with no address after an examine now runs
+  at the address plus one, since the examine leaves A1 there (as the
+  reference does); what the reference's G does then is not measured.
+
 ## 2026-12-20 — $FE9E/$FEA1 and the reset's auxiliary writes matched
 
 - $FE9E and $FEA1 (open.differences.004 answer 3) now take one read of

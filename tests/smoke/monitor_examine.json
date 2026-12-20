@@ -12,7 +12,7 @@
     {"op": "snapshot", "label": "dumped"}
   ],
   "expect": [
-    {"snapshot": "dumped", "row_startswith": {"4": "*300:C1 C2 C3", "5": "", "6": "*300.302", "7": "0300- C1 C2 C3", "8": "*"}}
+    {"snapshot": "dumped", "row_startswith": {"4": "*300:C1 C2 C3", "5": "", "6": "*300.302", "7": "", "8": "0300- C1 C2 C3", "9": "*"}}
   ],
   "echo_ok": ["*300:C1 C2 C3", "*300.302"],
   "_doc": "echo_ok: rows 4 and 6 check the echo (row 5: the carriage return the Monitor prints before every prompt, basic.hgr.cursor.001 answer 3); the dump row is produced by the parser and is not in the typed text."

@@ -47,6 +47,15 @@ def after(m: Machine, command: str) -> list[str]:
     return ls[idx + 1:]
 
 
+def shown(m: Machine, command: str) -> list[str]:
+    """A memory display's lines: an address line starts with a carriage
+    return even at the left, so a blank row follows the line typed
+    (open.differences.005 answer 1)."""
+    out = after(m, command)
+    assert out[0] == "", out[:2]
+    return out[1:]
+
+
 class TestExamine(unittest.TestCase):
     def setUp(self):
         self.m = monitor()
@@ -54,40 +63,94 @@ class TestExamine(unittest.TestCase):
 
     def test_examine_one(self):
         type_line(self.m, "305")
-        self.assertEqual(after(self.m, "305")[0], "0305- 05")
+        self.assertEqual(shown(self.m, "305")[0], "0305- 05")
 
     def test_range_within_a_line(self):
         type_line(self.m, "300.307")
-        self.assertEqual(after(self.m, "300.307")[0], "0300- 00 01 02 03 04 05 06 07")
+        self.assertEqual(shown(self.m, "300.307")[0], "0300- 00 01 02 03 04 05 06 07")
 
     def test_range_breaks_at_multiples_of_eight(self):
         type_line(self.m, "302.30A")
-        out = after(self.m, "302.30A")
+        out = shown(self.m, "302.30A")
         self.assertEqual(out[:2], ["0302- 02 03 04 05 06 07", "0308- 08 09 0A"])
 
     def test_return_alone_continues_to_the_next_multiple_of_eight(self):
+        # open.differences.005 answer 1 (a): from A1, one past the last byte
+        # shown; no address unless the first byte is at a multiple of eight
         type_line(self.m, "300")
         type_line(self.m, "")
-        self.assertEqual(after(self.m, "")[0], "0301- 01 02 03 04 05 06 07")
+        self.assertEqual(after(self.m, "")[0], " 01 02 03 04 05 06 07")
         type_line(self.m, "")
-        self.assertEqual(after(self.m, "")[0], "0308- 08 09 0A 0B 0C 0D 0E 0F")
+        self.assertEqual(shown(self.m, "")[0], "0308- 08 09 0A 0B 0C 0D 0E 0F")
 
     def test_dot_alone_dumps_from_the_last_opened(self):
         type_line(self.m, "304")
         type_line(self.m, ".309")
-        self.assertEqual(after(self.m, ".309")[:2], ["0305- 05 06 07", "0308- 08 09"])
+        self.assertEqual(shown(self.m, ".309")[:2], ["0305- 05 06 07", "0308- 08 09"])
 
     def test_second_address_below_first_shows_one_byte(self):
         type_line(self.m, "305.301")
-        self.assertEqual(after(self.m, "305.301")[0], "0305- 05")
+        self.assertEqual(shown(self.m, "305.301")[0], "0305- 05")
 
     def test_only_the_last_four_digits_count_and_lowercase_hex(self):
         type_line(self.m, "10030a")
-        self.assertEqual(after(self.m, "10030a")[0], "030A- 0A")
+        self.assertEqual(shown(self.m, "10030a")[0], "030A- 0A")
 
     def test_several_commands_on_a_line(self):
         type_line(self.m, "301 303")
-        self.assertEqual(after(self.m, "301 303")[:2], ["0301- 01", "0303- 03"])
+        self.assertEqual(shown(self.m, "301 303")[:2], ["0301- 01", "0303- 03"])
+
+
+class TestDisplayRule(unittest.TestCase):
+    """open.differences.005 answer 1 (and .004 answer 5): from a cold start,
+    300:0 1 .. F and a bare Return first; then each case.  Rows after the
+    line typed, and A1, A2, A3 after the last line."""
+
+    CASES = {
+        "a": (["300", "", ""], ["", "0300- 00", "*", " 01 02 03 04 05 06 07", "*", "",
+                                "0308- 08 09 0A 0B 0C 0D 0E 0F", "*"], (0x0310, 0x030F, 0x0300)),
+        "b": (["300.302", ""], ["", "0300- 00 01 02", "*", " 03 04 05 06 07", "*"], (0x0308, 0x0307, 0x0300)),
+        "c": (["307", ""], ["", "0307- 07", "*", "", "0308- 08 09 0A 0B 0C 0D 0E 0F", "*"], (0x0310, 0x030F, 0x0307)),
+        "d": (["304", ".309"], ["", "0304- 04", "*.309", "", "0305- 05 06 07", "0308- 08 09", "*"],
+              (0x030A, 0x0309, 0x0304)),
+        "e": (["300.302", ".309"], ["", "0300- 00 01 02", "*.309", "", "0303- 03 04 05 06 07", "0308- 08 09", "*"],
+              (0x030A, 0x0309, 0x0300)),
+        "f": (["300.302", "", ".30C"], ["", "0300- 00 01 02", "*", " 03 04 05 06 07", "*.30C", "",
+                                        "0308- 08 09 0A 0B 0C", "*"], (0x030D, 0x030C, 0x0300)),
+    }
+
+    @staticmethod
+    def regs(m):
+        w = lambda a: m.peek(a)[0] | m.peek(a + 1)[0] << 8
+        return w(0x3C), w(0x3E), w(0x40)
+
+    def start(self):
+        m = monitor()
+        type_line(m, "300:0 1 2 3 4 5 6 7 8 9 A B C D E F")
+        self.assertEqual(self.regs(m), (0x0300, 0x000F, 0x0310))
+        self.assertEqual(after(m, "300:0 1 2 3 4 5 6 7 8 9 A B C D E F")[:2], ["", "*"])
+        type_line(m, "")
+        self.assertEqual(shown(m, "")[:2], ["0300- 00 01 02 03 04 05 06 07", "*"])
+        self.assertEqual(self.regs(m), (0x0308, 0x0307, 0x0310))
+        return m
+
+    def test_the_six_cases(self):
+        for name, (typed, rows, regs) in self.CASES.items():
+            with self.subTest(case=name):
+                m = self.start()
+                for t in typed:
+                    type_line(m, t)
+                self.assertEqual(after(m, typed[0])[:len(rows)], rows)
+                self.assertEqual(self.regs(m), regs)
+
+    def test_a_store_then_return_shows_from_its_address(self):
+        # .004 answer 5: 307:01 then a bare Return shows ' 01' alone; A1
+        # $0308, A2 $0307
+        m = monitor()
+        type_line(m, "307:01")
+        type_line(m, "")
+        self.assertEqual(after(m, "")[0], " 01")
+        self.assertEqual(self.regs(m)[:2], (0x0308, 0x0307))
 
 
 class TestStoreMoveVerify(unittest.TestCase):
@@ -114,7 +177,7 @@ class TestStoreMoveVerify(unittest.TestCase):
     def test_a_number_after_g_is_opened_not_stored(self):
         self.m.poke(0x320, [0x77])
         type_line(self.m, "300:60 300G 320")              # store an RTS, run it, then look at $0320
-        self.assertEqual(after(self.m, "300:60 300G 320")[:2], ["0320- 77", "*"])
+        self.assertEqual(shown(self.m, "300:60 300G 320")[:2], ["0320- 77", "*"])
         self.assertEqual(self.m.peek(0x300, 2)[:1], b"\x60")
 
     def test_move_into_its_own_source_replicates(self):
@@ -146,9 +209,11 @@ class TestGoAndRegisters(unittest.TestCase):
         self.assertEqual(self.m.peek(SAVEA, 2), b"\x42\x07", "registers saved on return")
         self.assertEqual(lines(self.m)[self.m.peek(CV)[0]], "*", "back at the prompt")
 
-    def test_g_alone_uses_last_opened(self):
+    def test_g_alone_uses_a1(self):
+        # A1 is the store's address after "300:..." (open.differences.005
+        # answer 1).  G alone after an examine, which leaves A1 one past the
+        # address, is not measured.
         type_line(self.m, "300:A9 55 60")
-        type_line(self.m, "300")
         type_line(self.m, "G")
         self.assertEqual(self.m.peek(SAVEA), b"\x55")
 
@@ -230,7 +295,7 @@ class TestOtherCommands(unittest.TestCase):
         # what follows on the line starts afresh: "300" opens and shows $300
         self.m.poke(0x300, 0xA5)
         type_line(self.m, b"0\x10300")
-        self.assertEqual(after(self.m, "0300")[:2], ["0300- A5", "*"])   # ctrl-P not shown
+        self.assertEqual(shown(self.m, "0300")[:2], ["0300- A5", "*"])   # ctrl-P not shown
 
     def test_ctrl_k_takes_input_from_the_slot(self):
         self.m.hook(0xC500, lambda mm, c: "stop")
@@ -252,7 +317,7 @@ class TestOtherCommands(unittest.TestCase):
         type_line(self.m, b"\x19")
         r = type_line(self.m, "300")
         self.assertEqual(r.outcome, WAITING_FOR_KEY)
-        self.assertEqual(after(self.m, "300")[0][:5], "0300-")
+        self.assertEqual(shown(self.m, "300")[0][:5], "0300-")
 
     def test_ctrl_b_enters_basic(self):
         r = type_line(self.m, b"\x02")
@@ -263,7 +328,7 @@ class TestOtherCommands(unittest.TestCase):
         self.m.poke(0x300, [0x11, 0x22])
         self.m.bus.events.clear()
         type_line(self.m, "300 Z 301")
-        out = after(self.m, "300 Z 301")
+        out = shown(self.m, "300 Z 301")
         self.assertEqual(out[0], "0300- 11")
         self.assertNotIn("0301- 22", out)
         self.assertTrue(any(e.addr == 0xC030 for e in self.m.bus.events), "bell")
@@ -869,7 +934,7 @@ class TestStandalone(unittest.TestCase):
         m = monitor()
         m.bus.slot_rom[6] = bytes([0xA9, 0x42, 0xEA, 0x60, 0x00, 0x11, 0x22, 0x33] + [0xEA] * 248)
         type_line(m, "C600.C607")
-        self.assertEqual(after(m, "C600.C607")[0], "C600- A9 42 EA 60 00 11 22 33")
+        self.assertEqual(shown(m, "C600.C607")[0], "C600- A9 42 EA 60 00 11 22 33")
         type_line(m, "C600L", cycles=6_000_000)
         rows = after(m, "C600L")
         self.assertEqual(rows[1], "C600-   A9 42" + " " * 7 + "LDA   #$42")
@@ -1025,4 +1090,4 @@ class TestMiniAssembler(unittest.TestCase):
     def test_the_monitor_works_after(self):
         m, _ = self.mini("300:LDA #01")
         type_line(m, "300.301")
-        self.assertEqual(after(m, "300.301")[0], "0300- A9 01")
+        self.assertEqual(shown(m, "300.301")[0], "0300- A9 01")

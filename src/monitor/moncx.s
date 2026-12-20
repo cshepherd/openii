@@ -59,27 +59,24 @@ ICMD_END
             LDY   MONIDX
             DEY
             BNE   :rts
-            LDX   A1H               ; A2 := (A1 + 1) OR 7
-            LDA   A1L
-            INC
-            BNE   :nc
-            INX
-:nc         ORA   #$07
+            LDA   A1L               ; A2 := A1 OR 7: on to the next
+            ORA   #$07              ;   multiple of eight, less one
             STA   A2L
-            STX   A2H
-            BRA   XDUMPTO
+            LDA   A1H
+            STA   A2H
+            BRA   XDUMP
 :number     CMP   #M_DOTOPEN        ; (C clear below M_DOTOPEN)
-            BEQ   XSHOWA1           ; the opened line first
+            BEQ   XSHOW             ; "n.m": from A1, the address first
             DEC                     ; M_DOT .. M_MINUS: 1 .. 4
-            BEQ   XDUMPTO
+            BEQ   XSHOW             ; ".m": from A1, the address first
             DEC
             BEQ   :store
             DEC
             BEQ   :plus
             DEC
             BEQ   :minus
-            JSR   A2TOA1            ; else open A2 and show it (the dump
-            BRA   XSHOWA1           ;   then shows nothing more)
+            JSR   A2TOA1            ; else an examine: A1 and A3 := A2,
+            BRA   XSHOW             ;   shown with its address
 :store      LDA   A2L
             JSR   XSTA3
             INC   A3L
@@ -118,36 +115,25 @@ CXPRIN      LDY   #0
             JSR   PORTY
             BRA   CXNONE
 
-* XDUMPTO: show A1+1 .. A2.  A line starts "AAAA-" at multiples of eight,
-* and also when the dump starts with the cursor at the left (".addr",
-* RETURN).  A3 := the last shown.  XSHOWA1: A1 shown first, "AAAA- XX" on
-* a fresh line.  Both return A = M_NONE.
-XDUMPTO     LDA   A1L
-            CMP   A2L
-            LDA   A1H
-            SBC   A2H
-            BCS   XDUMPEND
-            INC   A1L
-            BNE   :line
-            INC   A1H
-:line       JSR   CURCOL
-            BEQ   XSHOWA1
-            LDA   A1L
-            AND   #$07
-            BNE   XPRBA1
-XSHOWA1     JSR   XNEWOUT           ; a fresh line, "AAAA-", " XX"
-            LDX   #A1L
-            JSR   XPRXD
-* XPRBA1: " XX", the byte at A1.
-XPRBA1      LDA   #CHR_SPACE
+* XSHOW, XDUMP: show A1 .. A2, A1 left one past the last byte shown
+* (open.differences.005 answer 1, .004 answer 5).  XSHOW starts with the
+* address (an examine, "n.m", ".m"); XDUMP (a bare RETURN, up to the next
+* multiple of eight) only at a multiple of eight, else the bytes go on
+* where the cursor is.  An address is a new row: a carriage return, even
+* at the left (a blank row after the line typed), then "AAAA-"; then
+* " XX" a byte.  A2 and A3 are left alone.  Both return A = M_NONE.
+XSHOW       LDX   #A1L
+            JSR   XCRXD             ; (monitor.s)
+XBYTE       LDA   #CHR_SPACE
             JSR   XCOUT
             JSR   XLDA1
             JSR   XHEX
-            BRA   XDUMPTO
-XDUMPEND    LDA   A1L
-            STA   A3L
-            LDA   A1H
-            STA   A3H
+            JSR   NXTA1             ; C: that was A2 (or past it); A1 + 1
+            BCS   CXNONE
+XDUMP       LDA   A1L
+            AND   #$07
+            BEQ   XSHOW
+            BRA   XBYTE
 CXNONE      LDA   #M_NONE
 CXRTS       RTS
 

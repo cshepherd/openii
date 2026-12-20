@@ -380,18 +380,21 @@ answer 4: in main memory the reset changes $07F8 ($60 to $30; $C3 to $61
 after PR#3) and, after PR#3, $05FB (to $17); what those two hold and
 when is not determined, a question for a later ticket.
 
-Measured by `open.differences.004` (2026-12-20) and not yet matched:
+Matched on 2026-12-20 too (`open.differences.005` answer 1, with
+`.004` answer 5): the Monitor's displays. An examine starts at the address
+typed and sets A3 to it; a dot command and a bare Return start at A1,
+which every display leaves one past the last byte shown (A2 on it); a
+bare Return goes to the next multiple of eight, less one. An examine's or
+a dot command's display starts a new row with the address, and so does
+any row at a multiple of eight; an address line starts with a carriage
+return even at the left, so a blank row follows the line typed (OpenII
+had put it on the next row, from the manual). A bare Return not at a
+multiple of eight goes on with the bytes alone. Displays leave A3 alone
+(OpenII had set it to the last byte shown). Left undetermined: what G
+with no address does after an examine, which now leaves A1 one past the
+address (OpenII's G uses A1, as before); a question for a later ticket.
 
-- **A bare Return after a store** (answer 5). The reference shows from
-  the store's own start address to the next multiple of eight, less
-  one, with the address on a new line (after a blank row) only when the
-  start is a multiple of eight, otherwise the bytes alone (' 08 00 FF 00
-  FF' after 4FB:08); it leaves A1 one past the last byte shown and A2 on
-  it, A4 as it was. OpenII starts one past the store's address, always
-  with the address, and leaves A1 on the last byte shown. Whether the
-  same rule holds after an examine and a dot command, where OpenII's
-  display is the manual's, is asked by `open.differences.005` (opened
-  2026-12-20), so that one rule can cover all three.
+Measured by `open.differences.004` (2026-12-20), left:
 
 - **eos_game_2** (answers 1-2): the cell RDKEY leaves is the reference's
   ((v AND $3F) OR $40, ALTCHAR off or on); the $80 the title sees comes
