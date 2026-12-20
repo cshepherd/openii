@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-20 — $FE9E/$FEA1 and the reset's auxiliary writes matched
+
+- $FE9E and $FEA1 (open.differences.004 answer 3) now take one read of
+  $C015 for N, V and Z, then write $C007 and, unless INTCXROM was on,
+  $C006. Their bytes had been shared with OUTPORT, SETVID, SETKBD and
+  $FE8B, whose measured returns (Z set, N and V clear) and the reset's 35
+  accesses had to stay: those now set the hook inside XOUT (internal ROM,
+  where they already were; it falls through, no jump) and PORTY gives the
+  flags with a BIT of a $00 at $FE9C. BASIC's PR# and IN# set a slot's
+  hook inline. OUTPORT's file is four chained entries now (OUTPORT,
+  MON_FE98, MON_FE9E, MON_FEA1: `falls_into`), so the tests can name them;
+  $FEA1's tail (OUTSW) is a 13-byte unit. Cost: 19 bytes in pack 0, 12 in
+  c8, 6 in pack 1. The first plan, which kept the switch-free hook code
+  in pack 0 as a 19-byte unit, did not pack (a 17-byte text40 unit lost
+  its gap).
+- An older corpus test asserted Z set for every $FE9E/$FEA1 call, from
+  the titles' returns; with no key yet typed the $C015 read is $00, so it
+  still holds, and the new tests take answer 3's table by last key.
+- The reset (rstc8.s) writes auxiliary $0400 twice between its $C055 and
+  $C054: LDY the old byte, STA a test value (OpenII's $A5; the
+  reference's is withheld) at 8 cycles, STY it back at 16, $C054 at 26,
+  with NOPs for the spacing. 16 bytes in c8.
+- Room left: pack 0 50, pack 1 49, c1 6, c3 0, cx 8, c8 10.
+
 ## 2026-12-20 — room from two outside reviews (GPTREV, GPTREV2)
 
 - The owner allowed two reviews by GPT-6.3 Astra as inputs, both made

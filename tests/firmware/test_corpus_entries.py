@@ -3866,6 +3866,58 @@ class TestCorpus027(Entries):
         r = self.call(0xFEA1, a=0x07, x=0xFF, y=0x0F, p=0xB4)
         self.assertEqual((m.peek(0xFF)[0], m.peek(0x00)[0]), (0x00, 0xC7))
 
+    # open.differences.004 answer 3: P on return by the last key, X $38,
+    # Y $F0, INTCXROM off; A on entry $00 $07 $08 $0F $10 $C7 $D0 $FD.
+    FE_AS = (0x00, 0x07, 0x08, 0x0F, 0x10, 0xC7, 0xD0, 0xFD)
+    FE_P = {   # key: ($FEA1 and $FE9E with Z clear, $FE9E with Z set)
+        0x8D: ((0x36, 0x34, 0x34, 0x34, 0x36, 0x34, 0x36, 0x34),
+               (0x36, 0x34, 0x34, 0x34, 0x36, 0x34, 0x36, 0x34)),
+        0xC1: ((0x74,) * 8,
+               (0x76, 0x74, 0x76, 0x74, 0x76, 0x74, 0x74, 0x74)),
+        0xB1: ((0x36, 0x34, 0x36, 0x34, 0x34, 0x34, 0x34, 0x34),
+               (0x36, 0x34, 0x36, 0x34, 0x34, 0x34, 0x34, 0x34)),
+    }
+
+    def fe_call(self, addr, a, p, key, strobe=False):
+        m = self.m
+        m.bus.kbd_latch, m.bus.kbd_strobe = key, strobe
+        m.poke(0x38, [0x11, 0x22])
+        m.bus.events.clear()
+        r = self.call(addr, a=a, x=0x38, y=0xF0, p=p)
+        self.assertEqual(r.outcome, RETURNED, r.detail)
+        return r, [(e.kind, e.addr) for e in m.bus.events]
+
+    def test_fe9e_and_fea1_flags_follow_c015(self):
+        m = self.m
+        for key, (zc, zs) in self.FE_P.items():
+            for i, a in enumerate(self.FE_AS):
+                for addr, p_in, want in ((0xFEA1, 0x34, zc[i]), (0xFEA1, 0x36, zc[i]), (0xFEA1, 0xB4, zc[i]),
+                                         (0xFE9E, 0x34, zc[i]), (0xFE9E, 0x36, zs[i])):
+                    with self.subTest(key=f"${key:02X}", addr=f"${addr:04X}", a=f"${a:02X}", p=f"${p_in:02X}"):
+                        r, io = self.fe_call(addr, a, p_in, key, strobe=(i % 2 == 0))
+                        self.assertEqual(r.p | 0x30, want)
+                        if addr == 0xFE9E and p_in & 0x02:
+                            self.assertEqual((r.a, r.y, list(m.peek(0x38, 2))), (0xFD, 0xF0, [0xF0, 0xFD]))
+                        else:
+                            self.assertEqual((r.a, r.y, list(m.peek(0x38, 2))), (a | 0xC0, 0x00, [0x00, a | 0xC0]))
+                        self.assertEqual(r.x, 0x38)
+                        self.assertEqual(io, [("r", 0xC015), ("w", 0xC007), ("w", 0xC006)])
+                        self.assertFalse(m.bus.sw.intcxrom)
+
+    def test_fe9e_and_fea1_with_intcxrom_on_leave_it_on(self):
+        # answer 3: N set as well ($FEA1, last key Return: $B4 for all eight
+        # values of A; $FE9E with Z clear is the same), and no write of $C006
+        m = self.m
+        for addr in (0xFEA1, 0xFE9E):
+            for a in self.FE_AS:
+                with self.subTest(addr=f"${addr:04X}", a=f"${a:02X}"):
+                    m.bus.sw.intcxrom = True
+                    r, io = self.fe_call(addr, a, 0x34, 0x8D)
+                    self.assertEqual(r.p | 0x30, 0xB4)   # ($FE9E with Z clear is $FEA1's)
+                    self.assertEqual(io, [("r", 0xC015), ("w", 0xC007)])
+                    self.assertTrue(m.bus.sw.intcxrom)
+                    m.bus.sw.intcxrom = False
+
 
 class TestCorpus025(Entries):
     """basic.corpus.025 answer 5: $FC10, $FBE4 and $FF70, which

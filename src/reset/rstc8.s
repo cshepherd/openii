@@ -21,15 +21,28 @@ XRST4A      BIT   C3MAIN
 * differences.001 answer 1).  The hardware's reset has already put 80COL,
 * ALTCHAR, the memory switches and the language card back (open.
 * differences.003 answer 5).  HCALLX then switches the slot ROMs in.
-* Keeps X.
+* With PAGE2 on under 80STORE, auxiliary $0400 is written twice: a test
+* value 8 cycles after the $C055, then its old byte back at 16, and the
+* $C054 at 26 (open.differences.004 answer 4: aux $0400-$07FF ends as it
+* was; the reference's test value is withheld, $A5 is OpenII's).  Keeps X;
+* A and Y are not kept.
 XRST4B      STA   SETSLOTC3
             STA   SETSLOTCX
             STA   SETINTCX
             BIT   RDPAGE2
             BIT   RD80STORE
             STA   SET80STORE
-            STA   HISCR
-            STA   LOWSCR
+            LDA   #$A5              ; the test value
+            STA   HISCR             ; cycle 0 (each store writes on its
+            LDY   $0400             ;   last cycle): the old byte, aux
+            STA   $0400             ; 8: the test value
+            NOP                     ; (spacing, to the reference's cycles)
+            NOP
+            STY   $0400             ; 16: the old byte back
+            NOP
+            NOP
+            NOP
+            STA   LOWSCR            ; 26
             STA   CLR80STORE
             STA   SETINTC3
             RTS

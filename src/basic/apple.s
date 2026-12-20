@@ -388,7 +388,11 @@ INSLOT      LDY   #KSWL
             BNE   :keys
             JMP   SETVID
 :keys       JMP   SETKBD
-:slot       JMP   OUTPN             ; $FEA1: the hook := $Cn00, nothing else
+:slot       ORA   #$C0              ; the hook := $Cn00, nothing else
+            LDY   #$00              ;   written, no switch touched
+            STY   $00,X
+            STA   $01,X
+            RTS
 *                                     written (basic.corpus.027 answer 3)
 
 FCERRB      JMP   FCERR

@@ -41,8 +41,8 @@ SET80       STA   SETALTCHAR
             JMP   HOME_I
 * XINP, XOUT (HCALLX $2C, $2A): every $FE8B and $FE95 comes here (PORTY,
 * io.s), Y = the slot, and the hook is set as the Monitor's code sets it
-* (OUTPZ, OUTSET: src/entries/OUTPORT.s; the caller came through the ROM,
-* so it is readable).  Slot 0 with the firmware on is the firmware's:
+* (no switch touched: $FE9E's and $FEA1's switch accesses are their own;
+* the caller came through the ROM, so it is readable).  Slot 0 with the firmware on is the firmware's:
 * - PR#0 leaves the firmware first: 40 columns, $04FB $FF and COUT1 before
 *   the statement ends (text80.window.002 answers 1 to 3); the input hook
 *   follows at the next key (IN80).  Not measured: the cursor when PR#0
@@ -67,7 +67,7 @@ XOUT        LDX   #CSWL
             BNE   :quit
             LDY   #<BASICIN
             LDA   #>BASICIN
-            JMP   OUTSET
+            BRA   XSET
 :quit       JSR   CURCOL            ; in 80 columns the column is $057B and
             STA   CH                ;   CH was left 0: the cursor stays put
             JSR   HOLES             ; $057B and $05FB take the cursor (seen
@@ -77,7 +77,16 @@ XOUT        LDX   #CSWL
             LDA   #$00              ; A: the slot
 :std        LDY   XLOW-CSWL,X       ; COUT1 or KEYIN's low byte
             STA   A2L
-            JMP   OUTPZ
+            ORA   #$00              ; slot 0: hook := Y, $FD (COUT1's and
+            BEQ   :scr              ;   KEYIN's page); else $00, $Cn
+            ORA   #$C0
+            LDY   #$00
+            DB    $2C               ; BIT $FDA9: steps over the LDA
+:scr        LDA   #>COUT1
+XSET        STY   $00,X             ; (PORTY, io.s, gives the flags)
+            STA   $01,X
+            RTS
+            ERR   {COUT1/$0100}-{KEYIN/$0100}
 XLOW        DB    <COUT1,0,<KEYIN   ; (by CSWL, -, KSWL)
             ERR   KSWL-CSWL-2
 * QUITD: the display's part of leaving the firmware: $04FB with b7 set (A),

@@ -218,6 +218,36 @@ class TestReset(unittest.TestCase):
                 self.assertEqual({k: getattr(sw, k) for k in sw_keys},
                                  {**dict.fromkeys(sw_keys, False), "lc_bank2": True, "lc_write": True})
 
+    def test_ctrl_reset_writes_aux_0400_twice_under_page2(self):
+        # open.differences.004 answer 4: between the $C055 and the $C054,
+        # 26 cycles apart, two writes to auxiliary $0400: a test value 8
+        # cycles after the $C055 (the value is withheld), then the old byte
+        # back at 16; auxiliary $0400-$07FF ends unchanged.
+        for old in (0x00, 0xA0):
+            with self.subTest(old=old):
+                m = booted()
+                m.bus.aux[0x0400:0x0800] = bytes([old]) * 0x400
+                before = bytes(m.bus.aux[0x0400:0x0800])
+                log, write = [], m.bus.write
+
+                def logged(addr, v):
+                    if addr < 0xC000 and m.bus._ram_bank(addr, True) is m.bus.aux:
+                        log.append((m.bus.cycle_source(), addr, v))
+                    write(addr, v)
+                m.bus.write = logged
+                m.poke(0x03F2, [0x80, 0x03, 0x03 ^ 0xA5])
+                m.hook(0x0380, lambda mm, c: "stop")
+                m.bus.events.clear()
+                self.assertEqual(m.boot(max_cycles=200_000).outcome, HOOK_STOP)
+                m.bus.write = write
+                io = [(e.cycle, e.addr) for e in m.bus.events if e.kind == "w"]
+                t55 = next(c for c, a in io if a == 0xC055)
+                t54 = next(c for c, a in io if a == 0xC054)
+                self.assertEqual(t54 - t55, 26)
+                self.assertEqual([(c - t55, a) for c, a, _ in log], [(8, 0x0400), (16, 0x0400)])
+                self.assertEqual(log[1][2], old)
+                self.assertEqual(bytes(m.bus.aux[0x0400:0x0800]), before)
+
     def test_open_apple_is_read_before_the_tone_and_starts_cold(self):
         # .001 answer 1: both buttons are read before the tone and nothing
         # after it
@@ -773,7 +803,9 @@ class TestStackBalance(unittest.TestCase):
                 y = 0x30
                 m.poke(0x3000, [0x00, 0x00])
                 m.poke(0xE7, [0x01])
-            r = m.call(e["name"], a=0x05, x=x, y=y, sp=0xF0, max_cycles=2_000_000)
+            p = 0x25 if e["name"] == "MON_FE98" else 0x24   # with C clear OpenII traps
+            r = m.call(e["name"], a=0x05, x=x, y=y, p=p, sp=0xF0,   #   (test_corpus_entries)
+                       max_cycles=2_000_000)
             self.assertEqual(r.outcome, RETURNED, e["name"])
             self.assertEqual(r.sp, 0xF0, e["name"])
 

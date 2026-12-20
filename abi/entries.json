@@ -2387,7 +2387,37 @@
    "impl": "inline",
    "source": "LAB: contract basic.disks.001 answer 4, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
-   "note": "Output to slot A (PR#n from machine code): CSW := $Cn00, or COUT1 for A = 0; A to $3E; returns A = CSW high, X = $36, Y = CSW low."
+   "note": "Output to slot A (PR#n from machine code): CSW := $Cn00, or COUT1 for A = 0; A to $3E; returns A = CSW high, X = $36, Y = CSW low.",
+   "falls_into": "MON_FE98"
+  },
+  {
+   "name": "MON_FE98",
+   "addr": "FE98",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contracts monitor.carry.001 answer 2 and basic.corpus.035 answer 2, reference-measured, owner-reviewed tickets",
+   "verify": false,
+   "falls_into": "MON_FE9E",
+   "note": "With C set as $FEA1 (two more RAM bytes the reference changes are withheld); with C clear the reference prints in Verify's form, and OpenII stops at the BRK at $FE9A. Both Carmen World 2 images."
+  },
+  {
+   "name": "MON_FE9E",
+   "addr": "FE9E",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contracts basic.corpus.027 answer 3 and open.differences.004 answer 3, reference-measured, owner-reviewed tickets 2026-12-14 and 2026-12-20",
+   "verify": false,
+   "falls_into": "MON_FEA1",
+   "note": "Z set: hook at X := Y, $FD, A = $FD; Z clear: as $FEA1. N, V from a read of $C015, Z from it AND A (A as it came when Z was set); then $C007 and, unless INTCXROM was on, $C006. CaveOfTime2, broadsides."
+  },
+  {
+   "name": "MON_FEA1",
+   "addr": "FEA1",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contracts basic.corpus.027 answer 3 and open.differences.004 answer 3, reference-measured, owner-reviewed tickets 2026-12-14 and 2026-12-20",
+   "verify": false,
+   "note": "Hook at X := $00, A OR $C0; A = that byte, Y = 0. N, V from a read of $C015, Z from it AND A; C kept; then $C007 and, unless INTCXROM was on, $C006. CaveOfTime1."
   },
   {
    "name": "MON_FEB9",

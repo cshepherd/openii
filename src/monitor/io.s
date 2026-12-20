@@ -12,14 +12,26 @@
 * (HCALLX takes A).  XOUT and XINP (text80.s) set the hook in the internal
 * ROM, where there is room for what slot 0 means with the 80-column
 * firmware on: PR#0 leaves 80 columns, IN#0 keeps the firmware's input.
-* They leave X = the hook's address and Y its low byte; A and the flags
-* are set again by OUTSET (HCALLX takes both), which stores the same two
-* bytes once more.
+* They set the hook and leave X = its address and Y its low byte; A and
+* the flags are set here (HCALLX takes both).
 OUTPORTX    TAY
             LDX   #$2A              ; XOUT
 PORTY       JSR   HCALLX
             LDA   $01,X             ; the hook's high byte
-            JMP   OUTSET
+            BIT   OUTZ              ; a $00 (MON_FE98.s): Z set, N and V
+            RTS                     ;   clear, C kept (the measured returns)
+
+*@unit
+* OUTSW: $FE9E's and $FEA1's tail (MON_FEA1.s), the flags already set by
+* their read of $C015: the hook at X := Y, A; then a write of $C007 and,
+* unless that read's bit 7 (N) says INTCXROM was on, one of $C006
+* (open.differences.004 answer 3).  Stores leave the flags alone.
+OUTSW       STY   $00,X
+            STA   $01,X
+            STA   SETINTCX
+            BMI   :in
+            STA   SETSLOTCX
+:in         RTS
 
 *@unit
 * BELL: a bell character (ctrl-G) through COUT.

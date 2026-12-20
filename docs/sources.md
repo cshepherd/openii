@@ -365,37 +365,22 @@ answers 3 and 4); eos_game_2 is below):
   language card as the caller had it and switches nothing
   (`reset.f8only.001`). With OpenII's copy there, as ProDOS makes one,
   nothing is switched here either. Pascal's calls still switch.
-- **$FE9E and $FEA1** (`open.differences.004` answer 3, measured
-  2026-12-20, which settles the disagreement of `basic.corpus.027`
-  answers 3-4): N and V are bits 7 and 6 of a read of $C015 (INTCXROM
-  with the last key's low seven bits); Z is set when the returned A (A
-  OR $C0) AND that byte is zero, and at $FE9E with Z set on entry the
-  test uses A as it came (the returned A is $FD then); C, D and I are
-  kept, and a waiting key does not matter. The accesses: read $C015,
-  write $C007, then write $C006 unless INTCXROM was already on. Here Z
-  is always set, N and V clear, and no switch is touched. Not matched
-  for room (2026-12-20): the bytes are shared with OUTPORT, SETVID,
-  SETKBD and $FE8B, whose measured returns and the reset's 35 accesses
-  must stay, and splitting them takes about 30 bytes $F800-$FFFF did
-  not have free. The compaction of the same day left 69 free there; the
-  match is next.
 - `text80.width.001` answer 2 against `text80.width.002` on the column
   after a change to 40 columns: the lab flagged it for review.
 
-Found on 2026-12-19 in `open.differences.003` answer 2 and measured by
-`open.differences.004` (2026-12-20); not matched for room in the $C800
-ROM, which has no byte free:
+Matched on 2026-12-20, in the room the compaction of that day made
+(`open.differences.004` answers 3 and 4): $FE9E and $FEA1 set N and V
+from a read of $C015 and Z from it AND A (A as it came at $FE9E with Z
+set), keep C, and write $C007, then $C006 unless INTCXROM was on; the
+firmware's own ways to the hooks (OUTPORT, SETVID, SETKBD, $FE8B, BASIC's
+PR# and IN#) touch no switch there, as before. The reset writes auxiliary
+$0400 twice between its $C055 and $C054 (a test value at 8 cycles,
+OpenII's $A5, then the old byte at 16; the $C054 at 26). Left from
+answer 4: in main memory the reset changes $07F8 ($60 to $30; $C3 to $61
+after PR#3) and, after PR#3, $05FB (to $17); what those two hold and
+when is not determined, a question for a later ticket.
 
-- **The reset's two auxiliary writes.** Between its $C055 and $C054, 26
-  cycles apart and with 80STORE turned on just before (reads of $C01C
-  and $C018, a write of $C001), the reference writes auxiliary $0400
-  twice: a test value 8 cycles after $C055 (withheld: OpenII's to
-  choose), then the old byte back at 16. Auxiliary $0400-$07FF ends
-  unchanged, so no program can see the difference; OpenII writes
-  nothing there (answer 4). In main memory the reset changes the scroll
-  and the new prompt, and $07F8 ($60 to $30; $C3 to $61 after PR#3) and,
-  after PR#3, $05FB (to $17); what those two hold and when is not
-  determined, a question for a later ticket.
+Measured by `open.differences.004` (2026-12-20) and not yet matched:
 
 - **A bare Return after a store** (answer 5). The reference shows from
   the store's own start address to the next multiple of eight, less
