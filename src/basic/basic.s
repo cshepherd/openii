@@ -1140,12 +1140,14 @@ NODELC      STY   {HIGHDS+$01}
             LDY   {STREND+$01}
             STA   VARTAB
             STY   {VARTAB+$01}
+* OpenII: down to byte 0 by TYA, not by BPL as in Microsoft's source: there a
+* count over 129 ended the loop after one byte, and a long line was lost.
             LDY   COUNT
-            DEY
-STOLOP      LDA   {BUF-$04},Y
+STOLOP      DEY
+            LDA   {BUF-$04},Y
             STA   (LOWTR),Y
-            DEY
-            BPL   STOLOP
+            TYA
+            BNE   STOLOP
 * OpenII: LOAD ends here, from the internal ROM (tape.s): the slots' ROMs
 * back first.  A run-only program then runs (basic.tape.001 answer 2).
 FINI        STA   SETSLOTCX

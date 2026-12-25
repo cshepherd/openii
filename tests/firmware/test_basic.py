@@ -788,6 +788,22 @@ class TestSavedProgram(unittest.TestCase):
         self.assertEqual(s.m.peek(0x0801, len(want)), want)
         self.assertEqual(word(s.m, VARTAB), 0x0801 + len(want))
 
+    def test_typed_lines_of_every_length_are_stored(self):
+        # Saved Applesoft programs hold lines of up to 237 stored bytes, link
+        # to end (809 lines over 129, in 123 programs of the PDSOF disks).
+        for n in (1, 100, 121, 122, 123, 124, 125, 126, 200, 226):
+            with self.subTest(n=n):
+                s = Session()
+                text = bytes(65 + i % 26 for i in range(n))
+                s.type("5 REM")
+                s.type("20 END")
+                s.type('10 PRINT "' + text.decode() + '"')
+                want = self.image([(5, b"\xb2"), (10, bytes([self.PRINT]) + b'"' + text + b'"'), (20, b"\x80")])
+                self.assertEqual(s.m.peek(0x0801, len(want)), want)
+                s.type("10")                                 # and deleted again
+                want = self.image([(5, b"\xb2"), (20, b"\x80")])
+                self.assertEqual(s.m.peek(0x0801, len(want)), want)
+
 
 class TestManualExamples(unittest.TestCase):
     """Printed results the Applesoft manual gives (page cited per case)."""

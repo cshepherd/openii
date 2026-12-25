@@ -4,6 +4,30 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-25 — Applesoft programs from the PDSOF disks: long lines were lost
+
+- The owner pointed at eleven public-domain disks (PDSOF, 1985-87) as a
+  test of Applesoft. By the corpus rule potpourri2 and utilities2 are held
+  out and were only catalogued by file system; the other nine hold 126
+  different Applesoft programs. Only those programs' text was looked at, no
+  binary file and no DOS track.
+- Found and fixed: **a line whose stored form (link, number, tokens, end)
+  passed 129 bytes was dropped without a word**, typed or from EXEC. MAIN1's
+  copy loop (STOLOP) counted down with DEY/BPL, as Microsoft's published
+  source does whatever its buffer size (72, 81 or 240), since the first
+  BASIC commit (2026-12-09), so in every release to v1.0.5. The disks hold
+  809 longer lines, up to 237 bytes, in 123 programs. The loop ends on TYA
+  now, in the same bytes. No other loop in BASIC counts that far by sign.
+- What found it needs no reference run: the files were saved from real
+  Applesoft, so typing a program's lines back must store the same
+  bytes. 11,141 lines do; the 20 that do not were not typed in that form
+  (blanks kept between tokens, a name with ON in it left whole). All 126
+  programs LIST as their tokens say.
+- A second kind of finding is for the lab: 21 ROM addresses these programs
+  use that OpenII does not list ($D3D6 $D412 $D61A $D6A5 $D863 $D912 $D941
+  $D9C6 $DA5B $DA7B $E1BC $E3ED $E73D $EAFB $EBB4 $F94C $FC55 $FD5C $FD78
+  $FE5E $FFC7), from CALLs, the & vector, POKEd machine code and runs.
+
 ## 2026-12-20 — open.differences.006 and .007: $07F8, $05FB, G and L matched
 
 - .006 measured three differences and left one point of each open; .007
