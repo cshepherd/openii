@@ -256,6 +256,15 @@ SHFTR8      BNE   SHFTR3                 ; $$$ ( MOST EXPENSIVE ! )
 SHFTRT      CLC                          ; CLEAR OUTPUT OF FACOV.
             RTS
 *@unit
+*@at $E913
+* OpenII: 1.0 is held at $E913: a compiled Applesoft program (mastertype2)
+* takes its loops' step from there.  EXPCON's 1.0 cannot stand in for it.
+FONE        DB    $81                    ; 1.0
+            DB    $00
+            DB    $00
+            DB    $00
+            DB    $00
+*@unit
 
 *----------------------------------------------------------------------
 * NATURAL LOG FUNCTION.
@@ -1280,7 +1289,7 @@ EXPCON      DB    $07                    ; DEGREE-1
             DB    $72
             DB    $18
             DB    $10
-FONE        DB    $81                    ; OpenII: share EXP polynomial constant 1.0
+            DB    $81                    ; 1.0
             DB    $00
             DB    $00
             DB    $00

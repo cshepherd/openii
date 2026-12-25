@@ -805,6 +805,16 @@ class TestSavedProgram(unittest.TestCase):
                 self.assertEqual(s.m.peek(0x0801, len(want)), want)
 
 
+class TestCompiledPrograms(unittest.TestCase):
+    @openii_only("where OpenII keeps its 1.0; not measured on the reference")
+    def test_the_constant_one_is_at_e913(self):
+        # mastertype2 (ff6001ec7af7), a compiled program, takes its loops'
+        # step from $E913; OpenII had 1.0 there to v1.0.5, by its layout.
+        m = basic()
+        self.assertEqual(m.call("BAS_EAF9", a=0x13, y=0xE9).outcome, RETURNED)
+        self.assertEqual(m.peek(0x9D, 6), bytes([0x81, 0x80, 0, 0, 0, 0]))     # FAC (AS App. L)
+
+
 class TestManualExamples(unittest.TestCase):
     """Printed results the Applesoft manual gives (page cited per case)."""
 

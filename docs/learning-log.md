@@ -4,6 +4,22 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-25 — before 1.0.6: a constant a program reads from the ROM
+
+- All 1,429 development images were run for 15 s on v1.0.5's image and on
+  main's. One ended differently, every time: mastertype2 (ff6001ec7af7),
+  ?OUT OF DATA. It is a compiled Applesoft program that takes its loops'
+  step, 1.0, from $E913 in the ROM; OpenII had its 1.0 there to v1.0.5 only
+  because of the layout, and the compaction of 2026-12-20 (672b935) dropped
+  that copy as a duplicate of EXP's. With 1.0 put back there in a copy of the
+  image the program ran, which is how it was confirmed.
+- FONE is at $E913 on purpose now (`*@at`), with a test. What the reference
+  has there is not measured. " IN " (INTXT), which had moved into those
+  bytes, went to const.s in $F800-$FFF9: BASIC's area has room only in
+  holes of 1-3 bytes.
+- The gate had passed: its contracts and tests never named the address.
+  A layout change needs the corpus as well, against the last release.
+
 ## 2026-12-25 — Applesoft programs from the PDSOF disks: long lines were lost
 
 - The owner pointed at eleven public-domain disks (PDSOF, 1985-87) as a

@@ -860,9 +860,7 @@ ERRUF       EQU   $E0
 *@unit
 ERR         DB    $20,$45,$52,$52,$4F,$52 ; " ERROR"
             DB    $07,$00                ; OpenII: bell (basic.errors.001)
-*@unit
-INTXT       DB    $20,$49,$4E,$20        ; " IN "
-            DB    $00
+* (INTXT, " IN ", is in const.s.)
 *@unit
 * OpenII: no "OK" (AS p.2: the prompt alone); BREAK on a line of its own.
 BRKTXT      DB    $42,$52,$45,$41,$4B    ; "BREAK"
