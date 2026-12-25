@@ -1,0 +1,33 @@
+{
+ "bytes_fill": 372,
+ "bytes_used": 16012,
+ "crc32": {
+  "openii-cd.bin": "f7956789",
+  "openii-ef.bin": "4efc65e7",
+  "openii-iie-enhanced.rom": "49224cba"
+ },
+ "entries": {
+  "data_pending": 0,
+  "implemented": 253,
+  "stub": 0,
+  "total": 260
+ },
+ "files": {
+  "openii-cd.bin": "dc9ad74f242d6aa72abfb65e9504cc9615813f63bbcf2e4c3158093f472d0841",
+  "openii-ef.bin": "1cc05699b293dda6cb18b0967978a55c04211fa081a2819db2f0d9b7960d346b",
+  "openii-iie-enhanced.rom": "ac64de029f53be8056f49c850d05c4b99045531aead60502dc925499516c18eb"
+ },
+ "git": {
+  "commit": "f04a1de746fb91be2bfc4017dc928104c29cb81f",
+  "dirty": false
+ },
+ "sources_sha256": "1488ce71bd45efbcc1fd2b4d5b6dc23332625834c3b5f27eabe1d1928f54e29a",
+ "target": "iie-enhanced",
+ "tools": {
+  "merlin32": {
+   "sha256": "4ba1c7abf34eaaa09befe61d8a7b31a7d944673f6f69c556906827e45282d53c",
+   "version": "merlin32 v1.1.10, (c) Brutal Deluxe 2011-2015"
+  },
+  "python": "3.14.2"
+ }
+}
