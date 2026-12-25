@@ -117,7 +117,9 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
             PHA                     ;   (RSTIO's window puts it at the bottom)
             JSR   RSTIO
             PLA
-            JSR   TABV  
+            JMP   ROMBR2            ; (two units, to fit)
+*@unit
+ROMBR2      JSR   TABV  
             JSR   NEWOUT
             LDY   #MSG_UNSUP-MSGS
             JSR   PUTMSG
@@ -128,8 +130,6 @@ ROMBRK      LDA   CV                ; the report stays on the cursor's row
             LDA   PCH
             SBC   #0
             JSR   PRNTAX_I
-            LDX   #$FF
-            TXS
             JMP   MON_I
 
 *@unit

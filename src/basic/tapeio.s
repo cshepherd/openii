@@ -32,3 +32,8 @@ TLOADE      STA   VARTAB
             LDA   A2H
             STA   {VARTAB+$01}
             JMP   FINI
+
+*@unit
+* TAPOM: ?OUT OF MEMORY from the internal ROM: the slots' ROMs back first.
+TAPOM       STA   SETSLOTCX
+            JMP   OMERR

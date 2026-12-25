@@ -247,8 +247,9 @@ after READ is $3A here as on the reference (`monitor.cassette.001` answer
 4); the $2C first listed came from running that contract's own entry,
 which is WRITE, against the answer's account of READ. And one of the
 older points is matched: through $FF70 (CALL -144) G reaches its target
-with S 4 below the entry's (FIREORGN: $F6, then $F2; `basic.corpus.025`
-answer 5), where it was 6 below. And another: the cold start's USR jump
+with S 2 below the entry's, one return address (`basic.corpus.025` answer
+5, FIREORGN's two calls: $F6, then $F2; `basic.corpus.036` answer 2; it
+was first read as 4 below, and 4 it was to 1.0.6). And another: the cold start's USR jump
 at $0A-$0C goes to $E199, which raises ?ILLEGAL QUANTITY ERROR
 (`basic.start.001` answer 5; entry `BAS_E199`). And, by
 `open.differences.001`: GETLN returns the flags of its carriage return's
@@ -425,6 +426,30 @@ Matched on 2026-12-20 as well (`open.differences.006` answers 1-3,
   an address sets $3A-$3B and A1 to it and clears A2 (G sets A3 as well,
   as before; not measured), and L leaves $3A-$3B after its last
   instruction, as it did.
+
+Matched on 2026-12-25 (`basic.corpus.036`, the ROM addresses the PDSOF
+disks' Applesoft programs use): $D3D6, $D412, $D61A, $D6A5, $D863, $D912,
+$D941, $D9C6, $DA5B, $DA7B, $E3ED, $E73D, $EAFB, $EBB4, $F94C, $FC55,
+$FD5C, $FD78, $FE5E and $FFC7 are entries now, each tested on the answers'
+examples. With them:
+
+- the stack check behind $D3D6 (GOSUB, FOR and the formula evaluator use
+  it) has the reference's margin, 8 bytes less than Microsoft's source;
+- RUN takes one from CURLIN's high byte first, seen as the number an
+  ?UNDEF'D STATEMENT error of a typed RUN 30 shows (answer 3);
+- G leaves one return address above the Monitor's caller's, so $D9C6
+  returns to BASIC's CALL -144. Registers are not saved when the program
+  returns, as `basic.corpus.025` answer 5's list of changed bytes implies
+  (OpenII had saved them); a direct measurement has not been asked for.
+
+Not matched, from the same contract:
+
+- **$FE5E's registers on return:** the reference gives A $00 and P $37;
+  OpenII's A and flags are by-products. Four bytes, and $F800-$FFFF has no
+  hole for them; no program seen uses them (BASIC's CALL ignores them).
+- **$E1BC** (?OUT OF DATA, reached by STORE on the reference) is not an
+  entry: on the reference the two programs that reached it on OpenII never
+  do (answer 5); they did here because $E913 had lost its 1.0.
 
 Cycle counts are a list of their own. Where an answer gives a count OpenII
 is near it and seldom equal (CLRSCR about 11,000 against 217,741; MOVE 53 a

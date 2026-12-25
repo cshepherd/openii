@@ -93,6 +93,26 @@
    "note": "Copies memory: $94-$95 destination, $96-$97 source; Y+1 bytes from offset Y down to 0, then X-1 pages, both high bytes lowered X times; returns X 0, Y 0, Z set (A: the last byte copied; answered $00). ProGolf, StoneOfSysyphus."
   },
   {
+   "name": "BAS_D3D6",
+   "addr": "D3D6",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GETSTK",
+   "source": "LAB: contract basic.corpus.036 answer 2, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "A = two-byte items wanted on the stack: returns if there is room, else ?OUT OF MEMORY. DYNOMATH."
+  },
+  {
+   "name": "BAS_D412",
+   "addr": "D412",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "ERROR",
+   "source": "LAB: contract basic.corpus.036 answer 2, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "Error X (its PEEK(222) code): the ONERR line, or the message and the prompt. DYNOMATH."
+  },
+  {
    "name": "BAS_D43C",
    "addr": "D43C",
    "kind": "nonreturning",
@@ -172,6 +192,16 @@
    "note": "RUN without a line number: the variables cleared (as $D66C), the program run from its first line with S $F8; never returns. With no program, the prompt with TXTPTR = TXTTAB-1. The SSI titles jump to it after $D66C."
   },
   {
+   "name": "BAS_D61A",
+   "addr": "D61A",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FNDLIN",
+   "source": "LAB: contract basic.corpus.036 answer 2, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The line numbered $50-$51: C set and $9B-$9C on it, or C clear and on the next higher line or the program's end. DYNOMATH."
+  },
+  {
    "name": "BAS_D64B",
    "addr": "D64B",
    "kind": "call",
@@ -220,6 +250,16 @@
    "source": "LAB: contract basic.corpus.014 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "TXTPTR := TXTTAB-1; returns A = the new high byte, X and Y kept, C set unless TXTTAB was 0. Computer Bismarck, President Elect, Monty Plays Scrabble."
+  },
+  {
+   "name": "BAS_D6A5",
+   "addr": "D6A5",
+   "kind": "call",
+   "impl": "jump",
+   "target": "LIST",
+   "source": "LAB: contract basic.corpus.036 answer 3, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "LIST with TXTPTR and A as the character fetch leaves them; goes on at the statement loop, or returns at once for a character that starts no range. AMPERSAND UTILITIES."
   },
   {
    "name": "BAS_D7D2",
@@ -271,6 +311,16 @@
    "note": "DATPTR := TXTTAB-1; returns A, Y = it, X kept, C set unless the low byte was 0. Monty Plays Scrabble."
   },
   {
+   "name": "BAS_D863",
+   "addr": "D863",
+   "kind": "call",
+   "impl": "jump",
+   "target": "CTCTST",
+   "source": "LAB: contract basic.corpus.036 answer 4, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The ctrl-C test for the character in A: BREAK for $03, else returns; under ONERR code 255 whatever A is. FILE CABINET."
+  },
+  {
    "name": "BAS_D865",
    "addr": "D865",
    "kind": "call",
@@ -291,6 +341,26 @@
    "note": "Continues a stopped program: TXTPTR := $79-$7A, CURLIN := $77-$78; returns A/Y = that line, X $D2, C kept; ?CAN'T CONTINUE when $7A is 0. Millionaire."
   },
   {
+   "name": "BAS_D912",
+   "addr": "D912",
+   "kind": "call",
+   "impl": "jump",
+   "target": "RUN",
+   "source": "LAB: contract basic.corpus.036 answer 3, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "RUN: Z set, from the first line, returning with S $F8; else from the line number at TXTPTR. $76 goes down by one first. AMPERSAND UTILITIES."
+  },
+  {
+   "name": "BAS_D941",
+   "addr": "D941",
+   "kind": "call",
+   "impl": "jump",
+   "target": "GOTOLN",
+   "source": "LAB: contract basic.corpus.036 answer 2, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "GOTO the line numbered $50-$51: TXTPTR just before it; ?UNDEF'D STATEMENT if there is none. DYNOMATH."
+  },
+  {
    "name": "BAS_D995",
    "addr": "D995",
    "kind": "call",
@@ -309,6 +379,26 @@
    "source": "LAB: contract basic.corpus.018 answer 1, reference-measured, owner-reviewed ticket 2026-12-13",
    "verify": false,
    "note": "TXTPTR := TXTPTR + Y; A = the new low byte, C the carry into the high byte; X, Y kept. FlyingColorsIIIb, iwtoolkit, WingsOutOfShadow."
+  },
+  {
+   "name": "BAS_D9C6",
+   "addr": "D9C6",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "PULRTS",
+   "source": "LAB: contract basic.corpus.036 answer 2, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "Drops two bytes of the stack and returns to the caller's caller: how a line of Monitor commands CALL -144 runs goes back to BASIC. DYNOMATH."
+  },
+  {
+   "name": "BAS_DA5B",
+   "addr": "DA5B",
+   "kind": "nonreturning",
+   "impl": "jump",
+   "target": "LETSTO",
+   "source": "LAB: contract basic.corpus.036 answer 6, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The end of LET: the variable's $11 and $12 pulled from the stack, the value stored at ($85) by type. HI-RES SCREEN FUNCTION."
   },
   {
    "name": "BAS_DA63",
@@ -339,6 +429,16 @@
    "source": "LAB: contract basic.corpus.010 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Integer store without the conversion: $A0 (high), $A1 (low) to (FORPNT); A low byte, Y 1. f15se."
+  },
+  {
+   "name": "BAS_DA7B",
+   "addr": "DA7B",
+   "kind": "call",
+   "impl": "jump",
+   "target": "INPCOM",
+   "source": "LAB: contract basic.corpus.036 answer 4, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The string value whose descriptor ($A0) points to, stored in the variable at ($85). FILE CABINET."
   },
   {
    "name": "BAS_DAD2",
@@ -699,6 +799,16 @@
    "note": "Room for a new string: A = the length. FRETOP $6F-$70 goes down by A; returns A as given, X/Y = the block's address, C set, N and Z from A. Writes $8C-$8D (what $A0-$A1 held), $6F-$72, $9D-$9F (a descriptor of the block) and $13 (shifted right). Collects string space when short; ?OUT OF MEMORY ERROR if that does not help. HomeFilerDemo calls it."
   },
   {
+   "name": "BAS_E3ED",
+   "addr": "E3ED",
+   "kind": "call",
+   "impl": "jump",
+   "target": "STRLT2",
+   "source": "LAB: contract basic.corpus.036 answer 4, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "A string value from the text at Y/A, up to 0, $0D's or $0E's character. FILE CABINET."
+  },
+  {
    "name": "BAS_E42A",
    "addr": "E42A",
    "kind": "call",
@@ -807,6 +917,16 @@
    "source": "LAB: contract basic.corpus.001 answer 3, reference-measured, owner-reviewed ticket 2026-12-11",
    "verify": false,
    "note": "CONINT after its POSINT: $A0 must be 0 (else ?ILLEGAL QUANTITY ERROR); X := $A1; returns the current character with CHRGOT's flags, Y and the FAC kept. AnAppleADay1, MatheMagic, MindProberA."
+  },
+  {
+   "name": "BAS_E73D",
+   "addr": "E73D",
+   "kind": "call",
+   "impl": "jump",
+   "target": "ST2TXT",
+   "source": "LAB: contract basic.corpus.036 answer 4, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "TXTPTR := $AD-$AE, by X and Y. FILE CABINET."
   },
   {
    "name": "BAS_E74C",
@@ -988,6 +1108,16 @@
    "note": "The FAC from the five-byte number at A (low), Y (high); INDEX $5E-$5F = it; $AC = 0; returns A = the exponent, Y $00, X kept. ComputerCrosswords-Dell, AnAppleADay1, MatheMagic, MindProber."
   },
   {
+   "name": "BAS_EAFB",
+   "addr": "EAFB",
+   "kind": "call",
+   "impl": "jump",
+   "target": "MOVFMN",
+   "source": "LAB: contract basic.corpus.036 answer 5, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "MOVFM with the address's low byte in $5E already. FP LISTER.EXP, DISK ARRANGER.EXP."
+  },
+  {
    "name": "BAS_EB21",
    "addr": "EB21",
    "kind": "call",
@@ -1086,6 +1216,16 @@
    "source": "LAB: contract basic.corpus.006 answer 1, reference-measured, owner-reviewed ticket 2026-12-12",
    "verify": false,
    "note": "Compares FAC with the packed number at A, Y: A $01 greater, $00 equal, $FF less, N and Z from A; X = its exponent; $60-$61 its address. ComputerCrosswords-Dell."
+  },
+  {
+   "name": "BAS_EBB4",
+   "addr": "EBB4",
+   "kind": "call",
+   "impl": "jump",
+   "target": "FCOMPN",
+   "source": "LAB: contract basic.corpus.036 answer 5, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "FCOMP with the address's low byte in $60 already. FP LISTER.EXP, DISK ARRANGER.EXP."
   },
   {
    "name": "BAS_EBB8",
@@ -1489,11 +1629,11 @@
    "name": "BAS_F6EC",
    "addr": "F6EC",
    "kind": "call",
-   "impl": "jump",
+   "impl": "inline",
    "source": "LAB: contract basic.disks.001 answer 2, reference-measured, owner-reviewed ticket 2026-12-10",
    "verify": false,
    "note": "HCOLOR= X from machine code: the colour byte to $E4 and A; X, Y kept; X of 8 or more is ?ILLEGAL QUANTITY.",
-   "target": "HCOLX"
+   "falls_into": "BAS_F6F0"
   },
   {
    "name": "BAS_F6F0",
@@ -1703,6 +1843,16 @@
    "impl": "jump",
    "source": "REF82 p.220; TRM87 p.223",
    "verify": false
+  },
+  {
+   "name": "MON_F94C",
+   "addr": "F94C",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.corpus.036 answer 8, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The character in A, then X-1 blanks, through CSW. DISK MODIFIER.",
+   "target": "PRBL2C"
   },
   {
    "name": "BRKDEF",
@@ -2048,6 +2198,15 @@
    "verify": false
   },
   {
+   "name": "MON_FC55",
+   "addr": "FC55",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.036 answer 7, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "Y := $35's byte, N and Z from it. LOAN DIRECT REDUCTION."
+  },
+  {
    "name": "HOME",
    "addr": "FC58",
    "kind": "call",
@@ -2202,6 +2361,16 @@
    "verify": false
   },
   {
+   "name": "MON_FD5C",
+   "addr": "FD5C",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.corpus.036 answer 7, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "The bell, then a line into $0200 from X+1, no prompt (CALL -676). SHOPPING LIST PROGRAM.",
+   "target": "GLWAIT"
+  },
+  {
    "name": "GETLNZ",
    "addr": "FD67",
    "kind": "call",
@@ -2234,6 +2403,16 @@
    "verify": true,
    "note": "Line input from buffer index X: keys through the input hook, echoed, stored at $0200+X until Return; returns A = $8D, X at the Return. GETLN1's loop entered at X; implemented from the owner's description ahead of the lab's measurement (verify stays true).",
    "target": "GETLNX"
+  },
+  {
+   "name": "MON_FD78",
+   "addr": "FD78",
+   "kind": "call",
+   "impl": "jump",
+   "source": "LAB: contract basic.corpus.036 answer 8, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "GETLN from buffer index X with its first key in A. MEMORY SCROLLER.",
+   "target": "GLKEY"
   },
   {
    "name": "CROUT1",
@@ -2326,6 +2505,15 @@
    "impl": "jump",
    "source": "REF82 p.223; TRM87",
    "verify": false
+  },
+  {
+   "name": "MON_FE5E",
+   "addr": "FE5E",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.036 answer 7, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "Lists 20 instructions from $3A-$3B (CALL -418); X = 1: from A1. DISK MODIFIER."
   },
   {
    "name": "MON_FE7F",
@@ -2552,6 +2740,15 @@
    "source": "LAB: contract basic.corpus.032 answer 2, reference-measured, owner-reviewed ticket 2026-12-15",
    "verify": false,
    "note": "Hex digits (0-9, A-F, bit 7 set) at $0200+Y into A2 $3E-$3F, the last four counting; A2 $0000 when none; stops at the first other character (no spaces skipped). Returns Y = that character's index plus one, X $01 if a digit was read, else $00; S as before, I kept; A, N, V, Z, C by-products (withheld by the lab). Lower case is not measured: OpenII takes a-f as its Monitor does."
+  },
+  {
+   "name": "MON_FFC7",
+   "addr": "FFC7",
+   "kind": "call",
+   "impl": "inline",
+   "source": "LAB: contract basic.corpus.036 answer 8, reference-measured, owner-reviewed ticket 2026-12-25",
+   "verify": false,
+   "note": "MODE ($31) and Y zero; A, X, C kept. MEMORY SCROLLER."
   }
  ]
 }

@@ -110,6 +110,13 @@ PRNTAX_I    JSR   PRBYTE_I
             JMP   PRBYTE_I
 
 *@unit
+* COUTW: COUT1's way on the 80-column display (below).  The unit is laid
+* around five entries: PRBYTE, PRHEX, COUT, COUT1 and COUTZ.
+COUTW       PHA
+            TAY                     ; (HCALLX takes A)
+            LDX   #$0A              ; OUTF (above)
+            JSR   HCALLX
+            BRA   COUTX
 * PRBYTE ($FDDA): A as two hex digits through COUT.  Clobbers A.
 PRBYTE_I    PHA
             LSR
@@ -128,13 +135,53 @@ PRHEX_I     AND   #$0F
 * COUT ($FDED): A through the output hook CSW.  The three routines are
 * the 22 bytes from $FDDA to COUT1.
 COUT_I      JMP   (CSWL)
+* COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
+* Y; A too, except that $A0-$FF come back masked by INVFLG, as they went
+* to the screen ($C1 under INVERSE returns $01).  monitor.cout1.print.001
+* answers 2, 3.  N and Z come from Y (it is reloaded last), C as the
+* character's path left it: clear for a printed one or a return, set for
+* the bell (monitor.prhex.entry.001, .prntyx, .crout1, .bell, .prerr).
+* COUTZ ($FDF6) is the same without the mask: A goes to the screen and
+* comes back as given (basic.corpus.019 answer 6; David's Midnight Magic).
+* RD80VID is read first, as the reference reads it in every call
+* (monitor.prhex.entry.001, .bell.entry.001; open.differences.003 answer
+* 3).  On the 80-column display the character goes to the firmware's
+* output in the internal ROM (OUTF, above), unmasked, and comes back as
+* given.  On the 40-column one the store reads nothing more (PUTRAW), so
+* a character costs one read of $C01F, as measured.  COUTZ is the same
+* with C clear: no mask.
+* The two run on from COUT, each on its own address; COUT1's six bytes take
+* the cycles its jump there took (the reset's bell is timed through it).
+COUT1_I     SEC
+            STY   YSAV1
+            PHX
+            BRA   COUTB
+            ERR   *-COUT1_I-6
+COUTZ       CLC
+            STY   YSAV1
+            PHX
+COUTB       BIT   RD80VID           ; (keeps C)
+            BMI   COUTW
+            BCC   COUTP
+            CMP   #$A0
+            BCC   COUTP
+            AND   INVFLG            ; never $80-$9F after the mask
+COUTP       PHA
+            JSR   STOADV
+COUTX       PLA
+            PLX
+            LDY   YSAV1
+            RTS
 
 *@unit
 * PRBL2: X blanks through COUT; X = 0 gives 256.  (PRBLNK is inline: X = 3.)
+* PRBL2C ($F94C): the character in A, then X-1 blanks (basic.corpus.036
+* answer 8).
 PRBL2_I     LDA   #CHR_SPACE
-            JSR   COUT
+PRBL2C      JSR   COUT
+            LDA   #CHR_SPACE        ; (A on return, whatever was printed)
             DEX
-            BNE   PRBL2_I
+            BNE   PRBL2C
             RTS
 
 *@unit
@@ -216,9 +263,7 @@ VERIFY_I    LDA   (A1L)
             JSR   CROUT_I           ; always (monitor.verify.entry.001)
             JSR   PRA1DASH
             LDA   (A1L)
-            JSR   PRBYTE_I
-            LDA   #CHR_SPACE
-            JSR   COUT
+            JSR   PRBYSP            ; (VERIFY fills the bytes to $FE5E)
             LDA   #"("
             JSR   COUT
             LDA   (A4L)
@@ -229,6 +274,11 @@ VERIFY_I    LDA   (A1L)
 :same       JSR   NXTA4             ;   (monitor.verify.x.001 answer 2)
             BCC   VERIFY_I
             RTS
+
+*@unit
+PRBYSP      JSR   PRBYTE_I          ; VERIFY's: a byte in hex, then a space
+            LDA   #CHR_SPACE
+            JMP   COUT
 
 *@unit
 * RDKEY: one key through the input hook, entered with A = the main-memory
@@ -368,6 +418,15 @@ RDCHAR_I    LSR   MSLOT
 * open.differences.001 answer 2).
 * The unit runs from GETLNZ at $FD67 to past NEWOUT, laid around the
 * entries inside it: GETLNX at $FD75, CROUT1 at $FD8B and CROUT at $FD8E.
+* GLWAIT ($FD5C, CALL -676): the bell, then a line read as GETLN goes on
+* after a key: into the buffer from X + 1, no prompt (basic.corpus.036
+* answer 7).  Programs wait for Return with it.
+GLWAIT      JSR   BELL_I
+            BRA   GLMORE
+* NEWOUT: start a fresh output line unless the cursor is already at the left.
+NEWOUT      JSR   CURCOL
+            BNE   CROUT_I
+            RTS
 * GETLNZ ($FD67): a return, then GETLN.  GETLN ($FD6A): COUT the prompt,
 * then GETLN1 ($FD6F).
 GETLNZ_I    JSR   CROUT_I
@@ -383,7 +442,7 @@ GLLEFT      TXA                     ; left arrow: from index 0 it cancels,
 GETLNX      JSR   RDCHAR_I          ; (which shifts $07F8 for each key, before
 *                                     the wait: text40.scroll.wide.001 answer
 *                                     1, open.differences.007 answer 1)
-            CMP   #CHR_FWD
+GLKEY       CMP   #CHR_FWD          ; $FD78: with the first key in A
             BEQ   GLPICK
 GLSTOR      STA   INBUF,X
             CMP   #CHR_CR
@@ -401,9 +460,9 @@ GLREST      CMP   #CHR_BS
             CMP   #CHR_CANCEL
             BEQ   GLBSL
             CPX   #$F8
-            BCC   :more
+            BCC   GLMORE
             JSR   BELL_I
-:more       INX
+GLMORE      INX
             BNE   GETLNX
 GLBSL       LDA   #"\"             ; ctrl-X, or the 256th character: cancel
             JSR   COUT
@@ -415,7 +474,3 @@ GLPICK      JSR   CURCOL
             TAY
             JSR   LOADCELL
             BRA   GLSTOR
-* NEWOUT: start a fresh output line unless the cursor is already at the left.
-NEWOUT      JSR   CURCOL
-            BNE   CROUT_I
-            RTS

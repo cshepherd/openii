@@ -55,6 +55,8 @@ HPOSN       LDA   HGRY
             LDA   HMTAB,X
             STA   HMASK
             RTS
+* HMTAB: the dot masks, bit 7 set too, as $F411 leaves $30.
+HMTAB       DB    $81,$82,$84,$88,$90,$A0,$C0
 
 HPOSC       JSR   HPOSN
             BRA   HCOLG             ; (HSHPC's end, below)

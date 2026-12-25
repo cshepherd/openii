@@ -22,12 +22,7 @@
 * HCOLOR= 0-7 (AS p.89).  The byte is the pattern for an even byte column:
 * 1 and 5 light odd dots, 2 and 6 even dots (TRM87 p.24); 4-7 set bit 7.
 HCOLS       JSR   GETBYT
-* HCOLX ($F6EC): HCOLOR= X from machine code: the byte to $E4 and A, X and
-* Y kept; 8 or more is ?ILLEGAL QUANTITY (basic.disks.001 answer 2).
-HCOLX       CPX   #$08
-            BCS   :bad
-            JMP   BAS_F6F0          ; the colour byte (basic.hires.f6f0.001)
-:bad        JMP   FCERR
+            JMP   HCOLX             ; ($F6EC, src/entries/BAS_F6EC.s)
 * (HCTAB, HCOLOR='s eight bytes, is in hclr.s.)
 
 *@unit
@@ -539,7 +534,9 @@ HPENXY      LDA   HBASL
             AND   #$03
             ROL                     ; (C is still the ASL's)
             ASL
-            ASL
+            JMP   HPENX2            ; (two units, to start on $F5CB)
+*@unit
+HPENX2      ASL
             ASL
             TSB   HGRY
             LDA   HBASH

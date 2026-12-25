@@ -217,7 +217,9 @@ WIDEY       LDA   WNDLFT
 HOME_I      PHP
             LDA   WNDTOP
             JSR   TABV
-            STZ   CH
+            JMP   HOME2             ; (two units: this one is on $FC58)
+*@unit
+HOME2       STZ   CH
             BIT   RD80VID           ; the 80-column display: its column too
             BPL   CLREOPP           ;   (CH alone would not move it)
             STZ   COL80
@@ -321,44 +323,7 @@ COPYCOL     LDA   (BASL),Y
             BPL   COPYCOL
 COPYEND     RTS
 
-*@unit
-* COUT1: the default output hook.  Saves Y in YSAV1 ($35).  Preserves X,
-* Y; A too, except that $A0-$FF come back masked by INVFLG, as they went
-* to the screen ($C1 under INVERSE returns $01).  monitor.cout1.print.001
-* answers 2, 3.  N and Z come from Y (it is reloaded last), C as the
-* character's path left it: clear for a printed one or a return, set for
-* the bell (monitor.prhex.entry.001, .prntyx, .crout1, .bell, .prerr).
-* COUTZ ($FDF6) is the same without the mask: A goes to the screen and
-* comes back as given (basic.corpus.019 answer 6; David's Midnight Magic).
-* RD80VID is read first, as the reference reads it in every call
-* (monitor.prhex.entry.001, .bell.entry.001; open.differences.003 answer
-* 3).  On the 80-column display the character goes to the firmware's
-* output in the internal ROM (OUTF, io.s), unmasked, and comes back as
-* given.  On the 40-column one the store reads nothing more (PUTRAW), so
-* a character costs one read of $C01F, as measured.  COUTZ is the same
-* with C clear: no mask.
-COUTZ       CLC
-            DB    $24               ; (skips the SEC: BIT $38, zero page)
-COUT1_I     SEC
-            STY   YSAV1
-            PHX
-            BIT   RD80VID           ; (keeps C)
-            BMI   COUTW
-            BCC   COUTP
-            CMP   #$A0
-            BCC   COUTP
-            AND   INVFLG            ; never $80-$9F after the mask
-COUTP       PHA
-            JSR   STOADV
-COUTX       PLA
-            PLX
-            LDY   YSAV1
-            RTS
-COUTW       PHA
-            TAY                     ; (HCALLX takes A)
-            LDX   #$0A              ; OUTF (io.s)
-            JSR   HCALLX
-            BRA   COUTX
+* (COUT1 and COUTZ are in io.s, on their entries.)
 
 *@unit
 * ADVANCE ($FBF4): cursor right, to the next line at the window's edge:

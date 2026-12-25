@@ -236,9 +236,9 @@ class TestBuildChecksFail(unittest.TestCase):
         _, image, text = build.layout_and_assemble(self.target, self.entries, asm)
         rows = build.listing_mod.parse(text)
         syms = build.listing_mod.symbols(rows)
-        del syms["HOME"]
+        del syms["CLREOP"]
         errs = build.check_image(image, rows, syms, self.target, self.entries)
-        self.assertTrue(any("HOME missing" in x for x in errs), errs)
+        self.assertTrue(any("CLREOP missing" in x for x in errs), errs)
 
     def test_reference_crc_is_refused(self):
         t = copy.deepcopy(self.target)

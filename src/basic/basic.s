@@ -966,6 +966,17 @@ DECBLT      DEC   {HIGHTR+$01}
 * NUMLEV LOCATIONS NEED NOT CALL THIS.
 * ON EXIT:
 * [A] AND [X] HAVE BEEN MODIFIED.
+* OpenII: this unit holds $D3D6 (GETSTK), $D412 (ERROR) and $D43C (MAIN),
+* which programs enter (basic.corpus.036 answer 2, basic.dos.001).
+GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
+            ADC   #$36                   ; OpenII: the reference's margin, 8 less
+* than Microsoft's 2*NUMLEV+3*ADDPRC+13 (basic.corpus.036 answer 2)
+            BCS   OMERR                  ; WILL REMAIN IN STACK.
+            STA   INDEX
+            TSX                          ; GET STACKED.
+            CPX   INDEX                  ; COMPARE.
+            BCC   OMERR                  ; IF STACK.LE.INDEX1, OM.
+            RTS
 * [Y,A] IS A CERTAIN ADDRESS. "REASON" MAKES SURE
 * IT IS LESS THAN [FRETOP].
 REASON      CPY   {FRETOP+$01}
@@ -998,20 +1009,17 @@ REARTS      RTS
 *----------------------------------------------------------------------
 * ERROR HANDLER, READY, TERMINAL INPUT, COMPACTIFY, NEW, REINIT.
 *----------------------------------------------------------------------
+            NOP                          ; (ERROR on $D412)
 OMERR       LDX   #ERROM
-* OpenII: the slots' ROMs back first, for an error raised in the internal
-* ROM (tape.s).
-ERROR       STA   SETSLOTCX
-            JSR   ONERRT                 ; OpenII: ONERR GOTO active?
-            BCC   ERRCRD
+ERROR       BIT   ERRFLG                 ; OpenII: ONERR GOTO active?
+            BPL   ERRCRD
             JMP   ONERRH
 ERRCRD      JSR   CRDO                   ; OpenII: a CR even at column 0 (basic.errors.001)
             JSR   OUTQST                 ; PRINT A QUESTION MARK
 * OUTPUT IT.
 GETERR      LDA   ERRTAB,X
             PHA
-            AND   #$7F                   ; GET RID OF HIGH BIT.
-            JSR   OUTDO                  ; OUTPUT IT.
+            JSR   OUTDO                  ; OUTPUT IT (it sets bit 7 itself).
             INX
             PLA                          ; LAST CHAR OF MESSAGE?
             BPL   GETERR                 ; NO. GO GET NEXT AND OUTPUT IT.
@@ -1056,17 +1064,6 @@ MAIN1J      JMP   MAIN1
 * 2); which one, OpenII's own runs of the title on 256 variants of its own
 * image found.  MAIN on $D43C holds this unit, and so this jump, in the page.
 WARMSTK     JMP   STKINI
-* OpenII: GETSTK is here, at the end of the unit, so that MAIN can sit on
-* $D43C.
-GETSTK      ASL                          ; MULT [A] BY 2. NB, CLEARS C BIT.
-            ADC   #{{{$02*NUMLEV}+{$03*ADDPRC}}+$0D} ; MAKE SURE 2*NUMLEV+13 LOCS
-* (13 BECAUSE OF FBUFFR)
-            BCS   OMERR                  ; WILL REMAIN IN STACK.
-            STA   INDEX
-            TSX                          ; GET STACKED.
-            CPX   INDEX                  ; COMPARE.
-            BCC   OMERR                  ; IF STACK.LE.INDEX1, OM.
-            RTS
 *@unit
 * OpenII: a unit of its own, so that neither half needs a gap of 300 bytes
 * between the pinned entries.
@@ -1481,15 +1478,13 @@ STXTPT      CLC
             LDA   {TXTTAB+$01}
             ADC   #$FF
             STA   {TXTPTR+$01}           ; SETUP TEXT POINTER.
-            RTS
-*@unit
+LSTRTS      RTS
 
 *----------------------------------------------------------------------
 * THE "LIST" COMMAND.
-* OpenII: LSTRTS stands in for STKRTS, which is in another unit now that
-* STXTPT is pinned at $D697 on its own.
+* OpenII: at $D6A5, straight after STXTPT at $D697: programs point the &
+* vector at it (basic.corpus.036 answer 3).
 *----------------------------------------------------------------------
-LSTRTS      RTS
 LIST        BCC   GOLST                  ; IT IS A DIGIT.
             BEQ   GOLST                  ; IT IS A TERMINATOR.
             CMP   #MINUTK                ; DASH PRECEDING?
@@ -1788,12 +1783,19 @@ CONTRT      RTS                          ; RETURN TO CALLER.
 *----------------------------------------------------------------------
 * RUN,GOTO,GOSUB,RETURN.
 *----------------------------------------------------------------------
-RUN         BNE   JCC3                   ; IF NO LINE # ARGUMENT.
+* OpenII: one unit from here to IF's end, laid to the addresses programs enter:
+* RUN $D912, GOTO's search $D941, ADDON $D998, PULRTS $D9C6 (basic.corpus.036
+* answers 2, 3; basic.corpus.018).  RUN takes one from CURLIN's high byte
+* first, as measured.
+RUN         PHP
+            DEC   {CURLIN+$01}
+            PLP
+            BNE   JCC3                   ; IF NO LINE # ARGUMENT.
             JMP   RUNC
 JCC3
             JSR   CLEARC                 ; CLEAN UP -- RESET THE STACK.
-            JMP   RUNC2                  ; MUST REPLACE RTS ADDR.
-*@unit
+            BRA   RUNC2                  ; MUST REPLACE RTS ADDR.
+            NOP
 * A GOSUB ENTRY ON THE STACK HAS THE FOLLOWING FORMAT:
 * LOW ADDRESS:
 * THE GOSUTK ONE BYTE
@@ -1816,9 +1818,8 @@ GOSUB       LDA   #$03
 RUNC2       JSR   CHRGOT                 ; GET CHARACTER AND SET CODES FOR LINGET.
             JSR   GOTO                   ; USE RTS SCHEME TO "NEWSTT".
             JMP   NEWSTT
-*@unit
 GOTO        JSR   LINGET                 ; PICK UP THE LINE NUMBER IN "LINNUM".
-            JSR   REMN                   ; SKIP TO END OF LINE.
+GOTOLN      JSR   REMN                   ; SKIP TO END OF LINE.
             LDA   {CURLIN+$01}
             CMP   {LINNUM+$01}
             BCS   LUK4IT
@@ -1855,6 +1856,11 @@ RGERR       LDX   #ERRRG                 ; (OpenII: POP's too)
 USERR       LDX   #ERRUS                 ; NO MATCH SO "US" ERROR.
             JMP   ERROR                  ; YES.
 SNERR2      JMP   SNERR
+* OpenII: ONERRT: C set if ONERR GOTO is active (bit 7 of ERRFLG, $D8;
+* apple.s says more).  Clobbers A.  Its four bytes put ADDON on $D998.
+ONERRT      LDA   ERRFLG
+            ASL
+            RTS
 RETU1       PLA                          ; REMOVE GOSUTK.
             PLA                          ; GET LINE NUMBER "GOSUB" WAS FROM.
             STA   CURLIN
@@ -1892,7 +1898,13 @@ REMER       LDA   (TXTPTR),Y
             INY                          ; PROGRESS TO NEXT CHARACTER.
             CMP   #$22                   ; IS IT A QUOTE?
             BNE   REMER                  ; NO, JUST CONTINUE.
-            BEQ   EXCHQT                 ; YES, TIME TO TRADE.
+            BRA   EXCHQT                 ; YES, TIME TO TRADE.
+            NOP
+* OpenII: $D9C6: back to the caller's caller: what a program that runs a line
+* of Monitor commands ends it with (D9C6G) to go on with its BASIC.
+PULRTS      PLA
+            PLA
+            RTS
 
 *----------------------------------------------------------------------
 * "IF ... THEN" CODE.
@@ -1985,7 +1997,8 @@ LET         JSR   PTRGET                 ; GET PNTR TO VARIABLE INTO "VARPNT".
             LDA   VALTYP                 ; RETAIN THE VARIABLE'S VALUE TYPE.
             PHA
             JSR   FRMEVL                 ; GET VALUE OF FORMULA INTO "FAC".
-            PLA
+* OpenII: LETSTO is $DA5B and INPCOM $DA7B (basic.corpus.036 answers 4, 6).
+LETSTO      PLA
             ROL                          ; CARRY SET FOR STRING, OFF FOR
 * NUMERIC.
             JSR   CHKVAL                 ; MAKE SURE "VALTYP" MATCHES CARRY.
@@ -3675,40 +3688,11 @@ ARYSTR      CPX   {ARYPNT+$01}           ; END OF THE ARRAY?
             CMP   ARYPNT
             BEQ   ARYVA3                 ; YES.
 GOGO        JSR   DVAR
-            BEQ   ARYSTR                 ; CYCLE.
-DVARS
-            LDA   (INDEX1),Y
-            BMI   DVARTS
-            INY
-            LDA   (INDEX1),Y
-            BPL   DVARTS
-            INY
-DVAR        LDA   (INDEX1),Y             ; IS LENGTH=0?
-            BEQ   DVARTS                 ; YES, RETURN.
-            INY
-            LDA   (INDEX1),Y             ; GET LOW(ADR).
-            TAX
-            INY
-            LDA   (INDEX1),Y
-            CMP   {FRETOP+$01}           ; COMPARE HIGHS.
-            BCC   DVAR2                  ; IF THIS STRING'S PNTR .GE. [FRETOP]
-            BNE   DVARTS                 ; NO NEED TO MESS WITH IT FURTHER.
-            CPX   FRETOP                 ; COMPARE LOWS.
-            BCS   DVARTS
-DVAR2       CMP   {GRBTOP+$01}
-            BCC   DVARTS                 ; IF THIS STRING IS BELOW PREVIOUS,
-* FORGET IT.
-            BNE   DVAR3
-            CPX   GRBTOP                 ; COMPARE LOW ORDERS.
-            BCC   DVARTS                 ; [X,A] .LE. [GRBTOP].
-DVAR3       STX   GRBTOP
-            STA   {GRBTOP+$01}
-            LDA   INDEX1
-            LDX   {INDEX1+$01}
-            STA   GRBPNT
-            STX   {GRBPNT+$01}
-            LDA   FOUR6
-            STA   SIZE
+            BRA   ARYSTR                 ; CYCLE.
+* OpenII: two units, GARBA2 on $E484 and this one on $E51B (DVARTS), with
+* DVARS after GRBPAS: both addresses are entered (basic.corpus.001, .014),
+* and in Microsoft's order the two are further apart.
+*@unit
 DVARTS      LDA   FOUR6
             CLC
             ADC   INDEX1
@@ -3748,6 +3732,40 @@ GRBPAS      LDA   {GRBPNT+$01}           ; VARIABLE POINTER.
             INY
             STA   (GRBPNT),Y             ; CHANGE ADDR OF STRING IN VAR.
             JMP   FNDVAR                 ; GO TO FNDVAR WITH SOMETHING FOR
+DVARS
+            LDA   (INDEX1),Y
+            BMI   DVARTS
+            INY
+            LDA   (INDEX1),Y
+            BPL   DVARTS
+            INY
+DVAR        LDA   (INDEX1),Y             ; IS LENGTH=0?
+            BEQ   DVARTS                 ; YES, RETURN.
+            INY
+            LDA   (INDEX1),Y             ; GET LOW(ADR).
+            TAX
+            INY
+            LDA   (INDEX1),Y
+            CMP   {FRETOP+$01}           ; COMPARE HIGHS.
+            BCC   DVAR2                  ; IF THIS STRING'S PNTR .GE. [FRETOP]
+            BNE   DVARTS                 ; NO NEED TO MESS WITH IT FURTHER.
+            CPX   FRETOP                 ; COMPARE LOWS.
+            BCS   DVARTS
+DVAR2       CMP   {GRBTOP+$01}
+            BCC   DVARTS                 ; IF THIS STRING IS BELOW PREVIOUS,
+* FORGET IT.
+            BNE   DVAR3
+            CPX   GRBTOP                 ; COMPARE LOW ORDERS.
+            BCC   DVARTS                 ; [X,A] .LE. [GRBTOP].
+DVAR3       STX   GRBTOP
+            STA   {GRBTOP+$01}
+            LDA   INDEX1
+            LDX   {INDEX1+$01}
+            STA   GRBPNT
+            STX   {GRBPNT+$01}
+            LDA   FOUR6
+            STA   SIZE
+            BRA   DVARTS
 *@unit
 * [FRETOP].
 * THE FOLLOWING ROUTINE CONCATENATES TWO STRINGS.
@@ -3764,10 +3782,9 @@ CAT         LDA   FACLO                  ; PSH HIGH ORDER ONTO STACK.
             STA   STRNG1                 ; GET HIGH ORDER OF OLD DESC.
             PLA
             STA   {STRNG1+$01}
-            LDY   #$00
-            LDA   (STRNG1),Y             ; GET LENGTH OF OLD STRING.
+            LDA   (STRNG1)               ; GET LENGTH OF OLD STRING.
             CLC
-            ADC   (FACMO),Y
+            ADC   (FACMO)
             BCC   SIZEOK                 ; RESULT IS LESS THAN 256.
             LDX   #ERRLS                 ; ERROR "LONG STRING".
             JMP   ERROR
@@ -4100,8 +4117,7 @@ FNWAIT      JSR   GETNUM
             BEQ   ZSTORD
             JSR   COMBYT                 ; GET MASK2.
 STORDO      STX   EORMSK
-            LDY   #$00
-WAITER      LDA   (POKER),Y
+WAITER      LDA   (POKER)
             EOR   EORMSK
             AND   ANDMSK
             BEQ   WAITER

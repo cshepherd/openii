@@ -89,7 +89,7 @@ TRECALL     JSR   TIO               ; lead $81 (the reference's is arbitrary)
             LDA   {LINNUM+$01}
             SBC   (LOWTR),Y
             BCC   TJBODY
-            JMP   OMERR
+            JMP   TAPOM             ; (tapeio.s)
 
 * SHLOAD: the table read to end just below HIMEM, which then marks its
 * start, as FRETOP and the shape-table pointer do (answer 4).

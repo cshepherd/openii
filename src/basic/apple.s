@@ -90,9 +90,7 @@ TRCNUM      LDX   CURLIN
 * typed line turns it off; forced on in one (POKE 216,128: X=1/0) the
 * error goes to $F4-$F5 as it stands (open.differences.001 answer 7).
 * Clobbers A.
-ONERRT      LDA   ERRFLG
-            ASL
-            RTS
+* (ONERRT is in basic.s, in GOTO's unit.)
 
 *@unit
 * CTRLC: ctrl-C seen while running.  Under ONERR it is error 255 (AS p.81).
@@ -427,10 +425,13 @@ POPS
 
 *@unit
 * Low-resolution graphics (AS pp.84-87) on the Monitor's routines.
-* GR: 40x40 with four text lines, cleared, COLOR=0.
+* GR: 40x40 with four text lines, cleared, COLOR=0.  It starts at $F390 and
+* goes on from there, in two units to fit.
 GRS         LDA   LORES             ; $C056, $C053, $C050, $C053, as the
             LDA   MIXSET            ;   reference (basic.corpus.007 answer 1)
-            LDA   TXTCLR
+            JMP   GRS2
+*@unit
+GRS2        LDA   TXTCLR
             LDA   MIXSET
             JSR   CLRTOP            ; (COLOR := 0 too)
             LDA   #20
@@ -622,6 +623,9 @@ DOSLOD      JSR   RUNC
 *@unit
 * DOSERR ($D865): DOS's error X.  Under ONERR, BASIC's error X; else with
 * A = 3, a stop like ctrl-C (BREAK); else nothing.
+* CTCTST ($D863): the same for the character in A as a test for ctrl-C, code
+* 255 (basic.corpus.036 answer 4).
+CTCTST      LDX   #$FF
 DOSERR      BIT   ERRFLG
             BPL   :off
             JMP   ONERRH

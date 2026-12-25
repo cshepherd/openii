@@ -22,13 +22,12 @@ SRCHC
             STA   A2L
             LDA   A1H
             STA   A2H
-:scan       LDY   #$00
-:cmp        JSR   XLDA1Y            ; A1's byte, then the next one
-            CMP   A4L,Y
+:scan       LDY   #$01              ; the byte after A1 first, as the
+:cmp        JSR   XLDA1Y            ;   reference reads it (monitor.cmd.s.001
+            CMP   A4L,Y             ;   answer 4), then A1's
             BNE   :next
-            INY
-            CPY   #$02
-            BNE   :cmp
+            DEY
+            BPL   :cmp
             LDX   #A1L              ; a CR, "AAAA-"
             JSR   XCRXD
 :next       JSR   NXTA1

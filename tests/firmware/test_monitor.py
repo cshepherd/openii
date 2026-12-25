@@ -204,20 +204,25 @@ class TestGoAndRegisters(unittest.TestCase):
         self.m = monitor()
 
     def test_go_runs_and_returns(self):
-        type_line(self.m, "300:A9 42 A2 07 60")
-        type_line(self.m, "300G")
-        self.assertEqual(self.m.peek(SAVEA, 2), b"\x42\x07", "registers saved on return")
+        self.m.poke(SAVEA, [1, 2, 3, 4, 5])
+        type_line(self.m, "300:A9 42 A2 07 8D 80 03 F8 60")          # ... SED, RTS
+        type_line(self.m, "300G 380.380")
+        self.assertEqual(self.m.peek(0x380), b"\x42", "it ran")
+        # basic.corpus.025 answer 5: $45-$49 do not change when it returns
+        self.assertEqual(self.m.peek(SAVEA, 5), bytes([1, 2, 3, 4, 5]))
+        self.assertIn("0380- 42", lines(self.m), "the line goes on, in binary mode")
+        self.assertFalse(self.m.cpu.p & 0x08, "D clear")
         self.assertEqual(lines(self.m)[self.m.peek(CV)[0]], "*", "back at the prompt")
 
     def test_g_alone_runs_from_pcl_pch(self):
         # open.differences.006 answer 3, .007 answer 2: G alone starts at
         # $3A-$3B, which a store, an examine and RETURN leave alone; G or L
         # with an address puts it there.
-        type_line(self.m, "300:A9 55 60")
+        type_line(self.m, "300:A9 55 8D 80 03 60")
         self.m.poke(0x3A, [0x00, 0x03])
         type_line(self.m, "310")                       # an examine: A1 $0311
         type_line(self.m, "G")
-        self.assertEqual(self.m.peek(SAVEA), b"\x55")
+        self.assertEqual(self.m.peek(0x380), b"\x55")
 
     def test_g_and_l_with_an_address_set_pc_and_a1_and_clear_a2(self):
         # open.differences.007 answer 2 (a)-(c)

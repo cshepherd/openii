@@ -4028,21 +4028,21 @@ class TestCorpus025(Entries):
             "RUN")
         self.assertEqual([ln.strip() for ln in out if ln.strip()], ["SAME LINE", "161 178 195"])
 
-    def test_ff70_g_reaches_its_target_with_s_4_below_the_entrys(self):
-        # answer 5: FIREORGN's call has S $F6 at $FF70's first instruction
-        # and BASIC goes on from D823G with S $F2
+    def test_ff70_g_reaches_its_target_with_one_return_address(self):
+        # answer 5: FIREORGN's calls enter $FF70 with S $F6, then $F2: the
+        # first one's D823G left BASIC at $F4, 2 below; basic.corpus.036
+        # answer 2: under G's return address lies the CALL's
         m = self.m
         m.poke(0x1000, [0xBA, 0x8E, 0x00, 0x03, 0x60])           # TSX: STX $0300: RTS
         m.poke(0x0200, [c | 0x80 for c in b"1000G\r"])
         r = self.call("MON_FF70", sp=0xF0, max_cycles=3_000_000)
         self.assertEqual(r.outcome, WAITING_FOR_KEY, r.detail)
-        self.assertEqual(m.peek(0x0300)[0], 0xEE - 4, "the entry's S is $EE")
+        self.assertEqual(m.peek(0x0300)[0], 0xEE - 2, "the entry's S is $EE")
 
-    def test_ff70_from_basic_goes_on_with_s_4_below_the_entrys(self):
-        # answer 5: "S is 4 lower than before the CALL" (FIREORGN: $F6 in
-        # $FF70, $F2 where BASIC goes on).  A routine called before and
-        # after stores the S it is entered with: 6 apart, the 4 and the
-        # CALL's own return address, which stays too
+    def test_ff70_from_basic_goes_on_with_s_4_lower(self):
+        # answer 5: "S is 4 lower than before the CALL": G's return address
+        # and the CALL's own stay.  A routine called before and after
+        # stores the S it is entered with
         out = self.s.out(
             "NEW",
             '10 A$ = "N D823G": FOR I = 1 TO LEN (A$): POKE 511 + I, ASC ( MID$ (A$,I,1)) + 128: NEXT',
@@ -4050,7 +4050,7 @@ class TestCorpus025(Entries):
             "14 CALL 768: S = PEEK (784)",
             "15 CALL -144: CALL 768: PRINT S - PEEK (784)",
             "RUN")
-        self.assertEqual([ln.strip() for ln in out if ln.strip()], ["6"])
+        self.assertEqual([ln.strip() for ln in out if ln.strip()], ["4"])
 
 
 def fac025(v: float) -> list[int]:
@@ -5112,3 +5112,292 @@ class TestCorpus035(Entries):
                 r, _, _ = self.plot(name, 0x00, 0xC0, 0x7F, d1=0x01, y=0x27)
                 self.assertEqual((self.m.peek(self.HMASK)[0], self.m.peek(self.HNDX)[0]), (0x81, 0x00))
                 self.assertEqual(self.regs(r), (0xFE, 0x00, 0x00), "Y $00 after $27")
+
+
+class TestCorpus036Basic(Entries):
+    """basic.corpus.036 answers 2-6: the BASIC addresses the PDSOF disks'
+    Applesoft programs enter (1987update2, business2, utilities1, graphics2)."""
+
+    def program(self):
+        for ln in ('10 PRINT "ONE"', '20 PRINT "TWO"', '40 PRINT "FOUR"'):
+            self.s.type(ln)
+        self.assertEqual(word(self.m, PRGEND), 0x0825, "the lines are at $0801, $080C and $0817")
+
+    # ---- DYNOMATH (answer 2)
+    def test_d9c6_returns_to_the_callers_caller(self):
+        m = self.m
+        m.poke(0x4000, [0x20, 0x10, 0x40, 0x60])                 # JSR $4010: RTS
+        m.poke(0x4010, [0x20, 0xC6, 0xD9, 0x00])                 # JSR $D9C6: BRK
+        r = self.call(0x4000, a=0x55, x=0x66, y=0x77)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x40, 0x66, 0x77), r.detail)
+
+    def test_a_line_of_monitor_commands_goes_back_to_basic(self):
+        # CALL -144 on '... N D9C6G': the statement after the CALL, then the
+        # next line; S as before, so a FOR loop around it goes on
+        out = self.s.out(
+            "NEW",
+            '10 A$ = "1000:A1 N D9C6G": FOR I = 1 TO LEN (A$): POKE 511 + I, ASC ( MID$ (A$,I,1)) + 128: NEXT',
+            '15 FOR J = 1 TO 2: CALL -144: PRINT "SAME LINE";J: NEXT',
+            "20 PRINT PEEK (4096)", "RUN")
+        self.assertEqual([ln.strip() for ln in out if ln.strip()], ["SAME LINE1", "SAME LINE2", "161"])
+
+    def test_d61a_finds_the_line_numbered_in_50(self):
+        self.program()
+        for line, at, c in ((0, 0x0801, False), (10, 0x0801, True), (20, 0x080C, True), (30, 0x0817, False),
+                            (40, 0x0817, True), (50, 0x0823, False), (63999, 0x0823, False)):
+            with self.subTest(line=line):
+                self.m.poke(LINNUM, [line & 0xFF, line >> 8])
+                r = self.call("BAS_D61A")
+                self.assertEqual((r.outcome, word(self.m, 0x9B), self.flags()["c"], r.x), (RETURNED, at, c, at >> 8))
+                if c:
+                    self.assertTrue(self.flags()["z"])
+
+    def test_d3d6_checks_the_stacks_room(self):
+        for a, back in ((0, 0x36), (1, 0x38), (3, 0x3C), (0x10, 0x56), (0x40, 0xB6), (0x80, 0x37)):
+            with self.subTest(a=a):
+                r = self.call("BAS_D3D6", a=a, y=0x77)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, self.m.peek(0x5E)[0], self.flags()["c"]),
+                                 (RETURNED, back, 0xEE, 0x77, back, True))
+        self.assertEqual(self.call("BAS_D3D6", a=3, sp=0x3E).outcome, RETURNED, "S $3C at the entry")
+        self.error(self.call("BAS_D3D6", a=3, sp=0x3D), "?OUT OF MEMORY ERROR")
+
+    def test_d941_goes_to_the_line_numbered_in_50(self):
+        self.program()
+        for here in (0x0805, 0x0810, 0x081B):
+            for line, at in ((10, 0x0800), (20, 0x080B), (40, 0x0816)):
+                with self.subTest(here=hex(here), line=line):
+                    self.m.poke(TXTPTR, [here & 0xFF, here >> 8])
+                    self.m.poke(CURLIN, [20, 0])
+                    self.m.poke(LINNUM, [line, 0])
+                    r = self.call("BAS_D941")
+                    self.assertEqual((r.outcome, word(self.m, TXTPTR), word(self.m, 0x9B)), (RETURNED, at, at + 1))
+                    self.assertEqual((r.a, r.x, r.y, word(self.m, CURLIN), word(self.m, 0x0D)), (at >> 8, 0x08, 2, 20, 0))
+        self.m.poke(TXTPTR, [0x05, 0x08])
+        self.m.poke(LINNUM, [30, 0])
+        self.error(self.call("BAS_D941"), "?UNDEF'D STATEMENT ERROR")
+
+    def test_d412_reports_the_error_in_x(self):
+        for x, text in ((0x00, "?NEXT WITHOUT FOR"), (0x10, "?SYNTAX"), (0x16, "?RETURN WITHOUT GOSUB"),
+                        (0x35, "?ILLEGAL QUANTITY"), (0x4D, "?OUT OF MEMORY"), (0x5A, "?UNDEF'D STATEMENT")):
+            with self.subTest(x=hex(x)):
+                self.s.type("HOME")
+                self.error(self.call("BAS_D412", x=x), text + " ERROR")
+        out = self.s.out("10 ONERR GOTO 100", "20 POKE 768,162: POKE 769,90: POKE 770,76: POKE 771,18: POKE 772,212: CALL 768",
+                         "100 PRINT PEEK (222);" + '" ";' + "PEEK (218) + 256 * PEEK (219)", "RUN")
+        self.assertEqual(out, ["90 20"])
+
+    # ---- AMPERSAND UTILITIES (answer 3)
+    def amper(self, addr):
+        self.program()
+        self.s.type(f"POKE 1013,76: POKE 1014,{addr & 255}: POKE 1015,{addr >> 8}")
+
+    def test_the_ampersand_on_d6a5_lists(self):
+        self.amper(0xD6A5)
+        one, two, four = ' 10  PRINT "ONE"', ' 20  PRINT "TWO"', ' 40  PRINT "FOUR"'
+        for typed, want in (("&", [one, two, four]), ("& 20", [two]), ("& 10,20", [one, two]), ("&20,", [two, four]),
+                            ("&,20", [one, two]), ("&10-20", [one, two]), ("&30", [])):
+            with self.subTest(typed=typed):
+                self.s.type("HOME")
+                self.assertEqual([ln for ln in self.s.out(typed) if ln], want)
+        self.s.type("HOME")
+        self.assertEqual([ln for ln in self.s.out('&10:PRINT "X"') if ln], [one, "X"])
+        self.assertIn("?SYNTAX ERROR", self.s.out("&A"))
+
+    def test_the_ampersand_on_d6a5_in_a_program(self):
+        self.amper(0xD6A5)
+        self.s.type('20 & 10,20: PRINT "SAME LINE"')
+        self.assertEqual([ln for ln in self.s.out("RUN") if ln],
+                         ["ONE", ' 10  PRINT "ONE"', ' 20  & 10,20: PRINT "SAME LINE"', "SAME LINE", "FOUR"])
+
+    def test_the_ampersand_on_d912_runs(self):
+        self.amper(0xD912)
+        for typed, want in (("&", ["ONE", "TWO", "FOUR"]), ("& 20", ["TWO", "FOUR"]), ("& 10,20", ["ONE", "TWO", "FOUR"])):
+            with self.subTest(typed=typed):
+                self.s.type("HOME")
+                self.assertEqual([ln for ln in self.s.out(typed) if ln], want)
+        for typed in ("&30", "&HELLO"):
+            self.assertIn("?UNDEF'D STATEMENT ERROR", "\n".join(self.s.out(typed)))
+        self.s.type("X=5:&20")
+        self.assertEqual(self.s.out("PRINT X"), ["0"])
+
+    def test_the_ampersand_on_d912_in_a_program_is_a_run(self):
+        self.amper(0xD912)
+        out = self.s.out('10 X = X + 1: PRINT "ONE";X', "20 & 40", '30 PRINT "THREE"', '40 PRINT "FOUR";X', "RUN")
+        self.assertEqual(out, ["ONE1", "FOUR0"])
+
+    # ---- FILE CABINET (answer 4)
+    def test_e3ed_makes_a_string_of_text_in_memory(self):
+        m = self.m
+        for at, text, addr, top in ((0x0200, b"ABC", 0xBFFD, 0xBFFD), (0x4000, b"ABC", 0x4000, 0xC000),
+                                    (0x0200, b"", 0xC000, 0xC000), (0x4000, b"L" * 200, 0x4000, 0xC000)):
+            with self.subTest(at=hex(at), n=len(text)):
+                m.poke(FRETOP, [0x00, 0xC0])
+                m.poke(TEMPPT, [0x55])
+                m.poke(0x0D, [0, 0])
+                m.poke(at, list(text) + [0])
+                r = self.call("BAS_E3ED", a=at & 0xFF, y=at >> 8)
+                self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, addr >> 8, 0x58, 0xFF))
+                self.assertEqual(list(m.peek(0x9D, 3)), [len(text), addr & 0xFF, addr >> 8])
+                self.assertEqual((word(m, FRETOP), m.peek(VALTYP)[0], word(m, 0xA0)), (top, 0xFF, 0x55))
+                self.assertEqual((m.peek(addr, len(text)), word(m, 0xAD)), (text, at + len(text)))
+
+    def test_e73d_points_txtptr_past_the_text(self):
+        self.m.poke(0xAD, [0x06, 0x02])
+        r = self.call("BAS_E73D", a=0x9A)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, word(self.m, TXTPTR), r.cycles), (RETURNED, 0x9A, 0x06, 0x02, 0x0206, 24))
+
+    def test_da7b_stores_the_string(self):
+        m = self.m
+        m.poke(FRETOP, [0xF0, 0xBF])
+        for d, desc, want in ((0x55, 0xBFF0, 0xBFF0), (0x55, 0x4200, 0x4200), (0x4300, 0x4200, 0x4200), (0x4300, 0xBFF0, 0xBFED)):
+            with self.subTest(d=hex(d), text=hex(desc)):
+                m.poke(FRETOP, [0xF0, 0xBF])
+                m.poke(TEMPPT, [0x58, 0x55] if d == 0x55 else [0x55, 0x00])
+                m.poke(desc, list(b"XYZ"))
+                m.poke(d, [3, desc & 0xFF, desc >> 8])
+                m.poke(0xA0, [d & 0xFF, d >> 8])
+                m.poke(0x85, [0x00, 0x41])
+                r = self.call("BAS_DA7B")
+                self.assertEqual((r.outcome, r.a, r.y), (RETURNED, want >> 8, 2), r.detail)
+                self.assertEqual((list(m.peek(0x4100, 3)), m.peek(want, 3)), ([3, want & 0xFF, want >> 8], b"XYZ"))
+                self.assertEqual(word(m, FRETOP), want if want == 0xBFED else 0xBFF0)
+
+    def test_d863_is_the_ctrl_c_test_for_a(self):
+        for a in (0x41, 4, 2):
+            r = self.call("BAS_D863", a=a, y=0x77)
+            self.assertEqual((r.outcome, r.a, r.x, r.y, self.flags()["c"]), (RETURNED, a, 0xFF, 0x77, a >= 3))
+        # JSR $030A: a routine that jumps to it with 3: BREAK, and CONT goes on
+        self.setUp()
+        self.s.type("10 POKE 778,169: POKE 779,3: POKE 780,76: POKE 781,99: POKE 782,216")
+        self.assertIn("BREAK IN 20", self.s.out('20 CALL 778: PRINT "ON"', "RUN"))
+        self.assertEqual(self.s.out("CONT"), ["ON"])
+        # under ONERR, code 255 whatever A is
+        self.s.type("5 ONERR GOTO 90")
+        self.s.type("15 POKE 779,65")
+        self.assertEqual(self.s.out("90 PRINT PEEK (222)", "RUN"), ["255"])
+
+    # ---- FP LISTER.EXP, DISK ARRANGER.EXP (answer 5)
+    def test_eafb_loads_with_the_low_byte_in_5e(self):
+        for v, a in ((1, 0x81), (-3.25, 0x82), (123456, 0x91), (0, 0x00)):
+            with self.subTest(v=v):
+                f = fac025(v)
+                self.m.poke(0x4010, [f[0], (f[1] & 0x7F) | f[5]] + f[2:5] if v else [0] * 5)
+                self.m.poke(0x5E, [0x10])
+                r = self.call("BAS_EAFB", x=0x66, y=0x40)
+                self.assertEqual((r.outcome, r.a, r.x, r.y, self.flags()["z"]), (RETURNED, a, 0x66, 0, v == 0))
+                self.assertEqual((self.m.peek(0x5F)[0], self.m.peek(0xAC)[0], self.m.peek(0xA2)[0] >> 7), (0x40, 0, v < 0))
+
+    def test_ebb4_compares_with_the_low_byte_in_60(self):
+        for fac, num, a in ((1, 1, 0), (1, 2, 0xFF), (2, 1, 1), (-1, 1, 0xFF), (1, -1, 1), (-1, -2, 1), (-2, -1, 0xFF),
+                            (0, 1, 0xFF), (1, 0, 1), (0, 0, 0), (0, -1, 1), (-1, 0, 0xFF), (100, 1, 1), (-1, -1, 0)):
+            with self.subTest(fac=fac, num=num):
+                n = fac025(num)
+                self.m.poke(0x9D, fac025(fac))
+                self.m.poke(0xAC, [0])
+                self.m.poke(0x4010, [n[0], (n[1] & 0x7F) | n[5]] + n[2:5] if num else [0] * 5)
+                self.m.poke(0x60, [0x10])
+                r = self.call("BAS_EBB4", y=0x40)
+                self.assertEqual((r.outcome, r.a, self.m.peek(0x61)[0]), (RETURNED, a, 0x40))
+
+    # ---- HI-RES SCREEN FUNCTION (answer 6)
+    def test_da5b_stores_by_the_stacked_types(self):
+        m = self.m
+        for v, itype, want in ((1, 0, [0x81, 0, 0, 0, 0]), (-3.25, 0, [0x82, 0xD0, 0, 0, 0]), (0, 0, [0] * 5),
+                               (1, 0x80, [0, 1]), (3.7, 0x80, [0, 3]), (-3.7, 0x80, [0xFF, 0xFC]), (32767, 0x80, [0x7F, 0xFF])):
+            with self.subTest(v=v, itype=itype):
+                m.poke(0x4000, [0xA9, itype, 0x48, 0xA9, 0x00, 0x48, 0x4C, 0x5B, 0xDA])   # push both, JMP $DA5B
+                m.poke(VALTYP, [0])
+                m.poke(0x9D, fac025(v))
+                m.poke(0xAC, [0])
+                m.poke(0x85, [0x00, 0x41])
+                m.poke(0x4100, [0xEE] * 5)
+                self.assertEqual(self.call(0x4000).outcome, RETURNED)
+                self.assertEqual(list(m.peek(0x4100, len(want))), want)
+        m.poke(VALTYP, [0xFF])
+        m.poke(0x4000, [0xA9, 0, 0x48, 0x48, 0x4C, 0x5B, 0xDA])
+        self.error(self.call(0x4000), "?TYPE MISMATCH ERROR")
+
+    # ---- answer 9
+    def test_a_typed_line_keeps_239_characters(self):
+        for n, length in ((121, 131), (122, 132), (200, 210), (228, 238), (229, 238), (244, 238)):
+            with self.subTest(n=n):
+                self.s.type("NEW")
+                self.s.type('10 PRINT "' + "A" * n + '"')
+                self.assertEqual(word(self.m, PRGEND) - 0x0801, length)
+        self.s.type("NEW")
+        self.s.type('10 PRINT "' + "A" * 245 + '"')
+        self.assertEqual(word(self.m, PRGEND) - 0x0801, 2, "the 256th character starts an empty line")
+
+
+class TestCorpus036Monitor(Entries):
+    """basic.corpus.036 answers 7 and 8: the Monitor addresses."""
+
+    def test_fc55_loads_35(self):
+        self.m.poke(0x35, [0x28])
+        r = self.call("MON_FC55", a=0xFC, x=0x9D, y=0x55)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, r.cycles), (RETURNED, 0xFC, 0x9D, 0x28, 15))
+        self.setUp()
+        self.assertEqual(self.s.out('PRINT "ABOVE"', "CALL -939", 'PRINT "NEXT"'), ["NEXT"])
+
+    def test_fd5c_beeps_then_reads_to_return(self):
+        m = self.m
+        bells = []
+        m.hook(0xFF3A, lambda mm, c: bells.append(1))
+        m.bus.type_keys(b"AB\r")
+        r = self.call("MON_FD5C", a=0xFD, x=0x9D, y=0x5C, max_cycles=3_000_000)
+        self.assertEqual((r.outcome, r.a, r.x, r.y), (RETURNED, 0x8D, 0xA0, 0x28))
+        self.assertEqual(m.peek(0x029E, 3), b"\xC1\xC2\x8D")
+        self.assertEqual(len(bells), 1)
+        self.setUp()
+        m = self.m
+        self.s.type("HOME")
+        m.bus.type_keys(b'PRINT "PRESS";: CALL -676: PRINT "BACK"\rAB\r')
+        self.assertEqual(m.run(10_000_000, stop_when_waiting=True).outcome, WAITING_FOR_KEY)
+        scr = self.s.screen()
+        self.assertEqual(scr[3:5], ["PRESSAB", "BACK"], scr[:6])     # (the command fills its row)
+
+    def test_fe5e_lists_20_instructions_from_3a(self):
+        m = self.m
+        m.poke(0x4000, [0xEA] * 0x60)
+        self.s.type("HOME")
+        self.s.type('POKE 58,0: POKE 59,64: CALL -418: PRINT "BACK"')
+        rows = [ln for ln in self.s.screen() if ln.startswith("40")]
+        self.assertEqual(len(rows), 20, rows)
+        self.assertTrue(rows[0].startswith("4000-") and rows[-1].startswith("4013-"), rows)
+        self.assertTrue(rows[-1].endswith("NOPBACK"), rows[-1])
+        self.assertEqual(word(m, 0x3A), 0x4014)
+        r = self.call("MON_FE5E", x=0x9D, max_cycles=3_000_000)
+        self.assertEqual((r.outcome, word(m, 0x3A)), (RETURNED, 0x4028), "it goes on from there")
+        # (A $00 and P $37 on return are not matched: docs/sources.md)
+        # X = 1: from A1; X = 0: nothing copied; X = $9D: $D9 to $D7
+        m.poke(0x3C, [0x00, 0x40])
+        self.assertEqual(self.call("MON_FE5E", x=1, max_cycles=3_000_000).outcome, RETURNED)
+        self.assertEqual(word(m, 0x3A), 0x4014)
+        self.call("MON_FE5E", x=0, max_cycles=3_000_000)
+        self.assertEqual(word(m, 0x3A), 0x4028)
+        m.poke(0xD7, [0x11, 0x22, 0x33])
+        self.call("MON_FE5E", x=0x9D, max_cycles=3_000_000)
+        self.assertEqual(m.peek(0xD7, 3), b"\x33\x22\x33")
+
+    def test_fd78_reads_on_from_a_first_key(self):
+        m = self.m
+        m.bus.type_keys(b"00\r")
+        r = self.call("MON_FD78", a=0xB8, x=0, max_cycles=3_000_000)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, m.peek(0x0200, 4)), (RETURNED, 0x8D, 3, 0x28, b"\xB8\xB0\xB0\x8D"))
+        r = self.call("MON_FD78", a=0x8D, x=5)
+        self.assertEqual((r.outcome, r.a, r.x, m.peek(0x0205)[0]), (RETURNED, 0x8D, 5, 0x8D))
+
+    def test_ffc7_clears_the_mode_and_y(self):
+        self.m.poke(0x31, [0x55])
+        r = self.call("MON_FFC7", a=0x8D, x=3, y=0x28, p=0x35)
+        self.assertEqual((r.outcome, r.a, r.x, r.y, self.m.peek(0x31)[0], r.cycles), (RETURNED, 0x8D, 3, 0, 0, 17))
+        self.assertEqual((self.flags()["z"], self.flags()["n"], self.flags()["c"]), (True, False, True))
+
+    def test_f94c_prints_a_then_blanks(self):
+        for x, n in ((3, 3), (1, 1), (0, 256), (2, 2)):
+            out = []
+            self.setUp()
+            self.m.hook(0xFDF0, lambda mm, c: (out.append(c.a), "rts")[1])
+            self.m.poke(0x36, [0xF0, 0xFD])
+            r = self.call("MON_F94C", a=0xC1, x=x, y=0x77)
+            self.assertEqual((r.outcome, r.a, r.x, r.y, out), (RETURNED, 0xA0, 0, 0x77, [0xC1] + [0xA0] * (n - 1)))

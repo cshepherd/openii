@@ -13,9 +13,10 @@
 * CXITEM: the next command on the line (MONITEM, monitor.s): its number
 * into A2, then its character looked up.  Returns X = its CMDTAB index ($FE
 * if none: negative), C = a number came first; MONIDX past it.  G with a
-* number has its address taken here (A2PCG, distab.s: PCL/PCH, A1, A3,
+* number has its address taken here (A2PC, distab.s: PCL/PCH, A1, A3,
 * then A2 := 0), so that CMD_GO only runs from PCL/PCH.
-CXITEM      LDY   MONIDX
+CXITEM      CLD                     ; (G's program may have left D set)
+            LDY   MONIDX
             JSR   MGETNUM
             PHP
             LDA   INBUF,Y
@@ -34,7 +35,7 @@ CXITEM      LDY   MONIDX
             BCC   :rts
             EOR   #CMDCXN*2         ; G (CMDTAB's first)?  (EOR keeps C)
             BNE   :rts
-            JSR   A2PCG             ; (keeps X, Y and C)
+            JSR   A2PC              ; (keeps X, Y and C)
 :rts        RTS
 * Those handled in the internal ROM (CXCMD, monc3.s) first, up to CMDCXN;
 * then those in monitor.s's CMDTAB.

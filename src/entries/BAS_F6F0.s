@@ -6,3 +6,4 @@
             LDA   HCTAB,X
             STA   HGRHC
             RTS
+HCBAD       JMP   FCERR             ; ($F6EC's)

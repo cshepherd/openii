@@ -804,6 +804,8 @@ class TestStackBalance(unittest.TestCase):
                 continue                   #   start (TestNumberReader checks its S)
             if e["name"] in ("READ", "WRITE"):  # no return without a signal; 10.7M cycles:
                 continue                   #   test_cassette checks both
+            if "basic.corpus.036" in e["source"]:   # need BASIC's state or a line of keys
+                continue                   #   (TestCorpus036 checks their S)
             if e["name"] == "BAS_E74C":    # a comma, then GETBYT: CHRGET again
                 continue                   #   (TestCorpus018 checks its S)
             if e["name"] == "BAS_F6B9":    # two expressions through CHRGET

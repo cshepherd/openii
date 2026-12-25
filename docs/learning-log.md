@@ -4,6 +4,31 @@ Spec section 10 asks for a record to carry into OpenGS: contract counts, test
 yield, failure categories, false positives, isolation incidents, bytes per
 module, emulator discrepancies. Newest first.
 
+## 2026-12-25 — basic.corpus.036: twenty addresses, and the room for them
+
+- The lab ran the nine PDSOF programs that failed here: all nine work on
+  the reference. Two (FP LISTER.EXP, DISK ARRANGER.EXP) were already right
+  with 1.0 back at $E913. DYNOMATH, FILE CABINET, AMPERSAND UTILITIES,
+  SHOPPING LIST's CALL -676, DISK MODIFIER's CALL -418 and LOAN DIRECT
+  REDUCTION work with the entries added now. MEMORY SCROLLER does not yet:
+  it also calls $FD96, which the answers name without an interface.
+- Most of the BASIC entries cost nothing: laid in Microsoft's order, the
+  routines fall on the addresses, and most of the JMPs that served the
+  listed ones went. RUN, GOTO, RETURN, DATA and IF are one unit now; the
+  collector is two, to start on $E484 and $E51B both. DYNOMATH showed that
+  G had left two return addresses where the reference leaves one; our
+  reading of FIREORGN's figures (basic.corpus.025 answer 5) had missed that
+  the CALL's own address was among them.
+- $F800-$FFFF took the longest: 48 bytes free, but none in a hole a unit
+  fits. What told the way was a search over the units' sizes alone, outside
+  the build: it named the one unit that could not be placed, then the
+  splits that work. COUT1 and COUTZ run on from COUT, each on its entry.
+- The 1,429 development images, 15 s each, against 1.0.6: all end alike.
+  Of the 261 whose screens differ, 243 differ by the cursor's blink or not
+  at all on a repeat; the rest are tickers, screens caught half drawn, disks
+  known to break on the reference too, and Gumball's fill colour, which it
+  takes from reading the ROM as data. No PDSOF program does worse.
+
 ## 2026-12-25 — before 1.0.6: a constant a program reads from the ROM
 
 - All 1,429 development images were run for 15 s on v1.0.5's image and on

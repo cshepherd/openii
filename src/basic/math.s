@@ -569,7 +569,7 @@ MOVFR       LDA   RESHO
 *@unit
 * MOVE MEMORY INTO FAC (UNPACKED).
 MOVFM       STA   INDEX1
-            STY   {INDEX1+$01}
+MOVFMN      STY   {INDEX1+$01}           ; OpenII: $EAFB (basic.corpus.036)
             LDY   #{$03+ADDPRC}
             LDA   (INDEX1),Y
             STA   FACLO

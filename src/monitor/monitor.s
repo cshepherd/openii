@@ -60,7 +60,7 @@ MONITEM     LDX   #$1A              ; CXITEM (moncx.s): X = the command's
             LDA   INBUF-1,Y
             CMP   #CHR_CR
             BNE   MONITEM
-            BRA   MONPR
+            BRA   MON_I             ; (its CLD: G's program may leave D set)
 * The commands before CMDCXN (moncx.s CMDCHARS) are handled in the internal
 * ROM (monc3.s CXCMD, which takes MODE and stores the new one itself); C
 * passes through: the test keeps it for the handlers.  The others: A = MODE.
@@ -103,23 +103,14 @@ MONBAD      JMP   OLDBELL           ; the bell, then MON ($FF69): its CLD change
 *                                     nothing (the Monitor runs with D clear)
 * The handlers in CMDTAB leave no mode (M_NONE): it is cleared before they
 * run, and they get it in Y as well.  They are entered by a jump and return
-* to MONITEM, so G's target runs with S 4 below MONRUN's entry (two return
-* addresses: basic.corpus.025 answer 5, FIREORGN's $F6 and $F2).
+* to MONITEM.
 MONTAB      PLP
             TAY
             STZ   MODE
             JMP   (CMDTAB-CMDCXN-CMDCXN,X)
             ERR   M_NONE
 
-*@unit
-* A2TOA1: open A2: it becomes the last-opened (A1) and next-changeable (A3).
-A2TOA1      LDA   A2L
-            STA   A1L
-            STA   A3L
-            LDA   A2H
-            STA   A1H
-            STA   A3H
-            RTS
+* (A2TOA1, for the internal ROM's handlers, is in distab.s.)
 
 * ---- handlers: in A and Y = MODE as it was (MODE itself is M_NONE by now),
 * C = a number preceded the command; those in CMDTAB that return come back
@@ -130,12 +121,14 @@ A2TOA1      LDA   A2L
 * to A1, and A2 is cleared, first (open.differences.007 answer 2; .006
 * answer 3: G alone starts at PCL/PCH, which examines, stores and RETURN
 * leave alone).  A3 := the address as well, as before (not measured).
-* CXITEM (moncx.s) has done that by now, through A2PCG (distab.s).
-CMD_GO      JSR   GOCALL
-            JMP   IOSAVE
-*@unit
-* OpenII: GOCALL a unit of its own (CMD_GO's 17 bytes split, for packing).
-GOCALL      JSR   IOREST_I
+* CXITEM (moncx.s) has done that by now, through A2PC (distab.s).
+* The program finds one return address (MONITEM's) above the Monitor's
+* caller's: $D9C6 drops it to go back to BASIC's CALL -144 (basic.corpus.036
+* answer 2; basic.corpus.025 answer 5: S 4 lower after the CALL than before,
+* its own two bytes included).  When it returns, the line goes on; the
+* registers are not saved (basic.corpus.025 answer 5: $45-$49 are not among
+* the bytes that differ after such a line, and $49 would hold a new S).
+CMD_GO      JSR   IOREST_I
             JMP   (PCL)
 
 *@unit
@@ -157,48 +150,45 @@ CMD_SRCH    LDX   #$1E              ; SRCHC
 
 
 *@unit
-* XCOUT: COUT for code in the internal $C100-$CFFF ROM: the slot ROMs back
-* in for the call, the internal ROM again after (HCALLX restores the
-* caller's setting at the end).
-XCOUT       STA   SETSLOTCX
-            JSR   COUT
-            STA   SETINTCX
-            RTS
-
-*@unit
-* XHEX: PRBYTE the same way (A as two hex digits; keeps X and Y).
+* The trampolines, in four units: for code in the internal $C100-$CFFF ROM, the slot ROMs
+* back in for a call or an access, the internal ROM again after (HCALLX
+* restores the caller's setting at the end).
+* XHEX: PRBYTE (A as two hex digits; keeps X and Y).
 XHEX        STA   SETSLOTCX
             JSR   PRBYTE_I
             JMP   XINTCX
-
 *@unit
-* XPRXD: PRXDASH (io.s) the same way, the pair at $00,X; XCRXD: a carriage
-* return first (XCOUT's, as CROUT's).  Clobber A, X.
+* XPRXD: PRXDASH (io.s), the pair at $00,X; XCRXD: a carriage return first
+* (XCOUT's, as CROUT's).  Clobber A, X.
 XCRXD       LDA   #CHR_CR
             JSR   XCOUT
 XPRXD       STA   SETSLOTCX
             JSR   PRXDASH
             JMP   XINTCX
-
 *@unit
-* XLDA1, XSTA3: the byte at A1, and A stored at A3, for code in the internal
-* ROM, with the slot ROMs in, so that $C100-$CFFF are the slots' as the
-* Monitor's user sees them.  Keep A (XLDA1: the byte, flags from it).
-* XLDA1 leaves Y = 0 (its callers, the examine and search commands, keep
-* nothing there); XLDA1Y: the byte at (A1L),Y, for S (search.s).
+* XCOUT: COUT.
+XCOUT       STA   SETSLOTCX
+            JSR   COUT
+XINTCX      STA   SETINTCX
+            RTS
+*@unit
+* XLDA1, XSTA3: the byte at A1, and A stored at A3, so that $C100-$CFFF are
+* the slots' as the Monitor's user sees them.  Keep A (XLDA1: the byte,
+* flags from it).  XLDA1 leaves Y = 0 (its callers, the examine and search
+* commands, keep nothing there); XLDA1Y: the byte at (A1L),Y, for S
+* (search.s).
 XLDA1       LDY   #$00
 XLDA1Y      STA   SETSLOTCX
             LDA   (A1L),Y
-            BRA   XINTCX
+            BRA   XINTCJ
 XSTA3       STA   SETSLOTCX
             STA   (A3L)
-            BRA   XINTCX
+            BRA   XINTCJ
 * XLDPC: the byte at (PCL),Y the same way, for L (disasm.s); XLDPC0: Y = 0.
 XLDPC0      LDY   #$00
 XLDPC       STA   SETSLOTCX
             LDA   (PCL),Y
-XINTCX      STA   SETINTCX
-            RTS
+XINTCJ      JMP   XINTCX
 
 *@unit
 * W and R: A1..A2 to and from cassette ("300.303W": A1 from the dot, A2 the
